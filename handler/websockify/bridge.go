@@ -46,9 +46,8 @@ type bridge struct {
 	ws  atomic.Pointer[websocket.Connection]
 	b64 bool
 	// pace carries the bytes both ways, the target as side A, from its
-	// open, and the WebSocket as side B, once it is open: what the target
-	// sends before then is kept, up to the watermark, and its reads held
-	// past it.
+	// open, and the WebSocket as side B, once it is open: the target's
+	// reads are held until then, and what it sent before is kept.
 	pace *fib.Relay
 
 	// mu orders the dial's outcome, the switch, the target's close and a

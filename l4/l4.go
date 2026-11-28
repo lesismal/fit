@@ -12,8 +12,8 @@
 // that refuses it, after which the client's next datagram starts another.
 //
 // Nothing waits. The upstream's connection is dialed through fib's engine,
-// asynchronously; what the client sends meanwhile is kept, up to Watermark,
-// past which its reads are held. Each side's data is sent on from the
+// asynchronously, while the client's reads are held, and what it had sent
+// before is kept for the upstream. Each side's data is sent on from the
 // callback that received it by a fib.Relay, which holds a side's reads while
 // the other has more than Watermark of it unsent, until that has drained to
 // half, and turns both connections' own write backpressure off, since it
@@ -104,8 +104,8 @@ func (s *Service) start(c *fib.Connection, release func(), initial []byte, dst n
 	}
 	r := &relay{s: s, client: c, release: release, udp: c.IsUDP(), idle: s.idle, dst: dst,
 		pick: stdhttp.Request{RemoteAddr: c.RemoteAddr().String()}}
-	// What the client sends before the upstream opens is kept, up to the
-	// watermark, and its reads held past it.
+	// The client's reads are held until the upstream opens; what it sent
+	// before is kept for it.
 	r.pace = fib.NewRelay(c, fib.RelayConfig{Watermark: Watermark})
 	if len(initial) > 0 {
 		r.pace.Forward(fib.RelayA, initial)
