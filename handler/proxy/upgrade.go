@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	fib "github.com/lesismal/fib"
 	fibhttp "github.com/lesismal/fib/http"
 
 	"github.com/lesismal/fit/upstream"
@@ -22,9 +23,9 @@ import (
 // A request that asks to switch protocols, as a WebSocket handshake does,
 // is passed on to the upstream as an HTTP/1.1 upgrade. If the upstream
 // switches, the client's request is switched too, with the upstream's
-// answer, and the two tunnels are joined: what arrives on one is sent on
-// the other, each side's reads held while the other has more than
-// tunnelWatermark waiting to go to its peer. An HTTP/1.1 client asks with
+// answer, and the two tunnels are joined by a fib.Relay: what arrives on
+// one is sent on the other, each side's reads held while the other has more
+// than tunnelWatermark waiting to go to its peer. An HTTP/1.1 client asks with
 // its Upgrade and Connection fields; an HTTP/2 or HTTP/3 one with an
 // extended CONNECT (RFC 8441, RFC 9220) for websocket, which goes upstream
 // as the HTTP/1.1 handshake it stands for. Any other answer the upstream
@@ -94,12 +95,13 @@ type relay struct {
 	x *exchange
 
 	// client and up are the two tunnels, once each has switched; clientH1
-	// says the client's is a connection of its own, whose output can be
-	// waited for without a goroutine.
+	// says the client's is a connection of its own.
 	client, up *fibhttp.Tunnel
 	clientH1   bool
-
-	holdingClient, holdingUp atomic.Bool
+	// pace carries the bytes between them, the upstream's tunnel as side A
+	// and the client's as side B. Made before the client's tunnel opens,
+	// it is set before any tunnel's handler runs.
+	pace *fib.Relay
 	// last is when data last went either way, in Unix nanoseconds.
 	last  atomic.Int64
 	timer *time.Timer
@@ -212,6 +214,12 @@ func (r *relay) answer(resp *fibhttp.ClientResponse, err error) {
 	r.mu.Lock()
 	r.up = up
 	r.mu.Unlock()
+	// The relay paces each side by the other's backlog, with fib.HoldRelay
+	// holds, and turns each side's own pacing by its backlog off: that would
+	// stop it reading the peer whose answers it waits to pass on (see fib's
+	// Connection.SetWriteBackpressure); over HTTP/2 and HTTP/3 the client's
+	// stream keeps its flow control.
+	r.pace = fib.NewRelay(up, fib.RelayConfig{Watermark: tunnelWatermark})
 	r.last.Store(time.Now().UnixNano())
 	// Given up before the upstream switched, as a client gone before the
 	// handshake was sent, whose cancel came too late for the call.
@@ -235,15 +243,7 @@ func (r *relay) answer(resp *fibhttp.ClientResponse, err error) {
 	r.mu.Lock()
 	r.client = client
 	r.mu.Unlock()
-	// The relay paces each side by the other's backlog, with HoldReads; a
-	// connection's own pacing of its reads by its backlog would stop it
-	// reading the peer whose answers it waits to pass on (see fib's
-	// Connection.SetWriteBackpressure). The upstream's connection is the
-	// tunnel's alone, and so is an HTTP/1 client's.
-	up.Conn().SetWriteBackpressure(false)
-	if r.clientH1 {
-		client.Conn().SetWriteBackpressure(false)
-	}
+	r.pace.Attach(client)
 	if cause := r.x.cause.Load(); cause != nil {
 		r.abandon(*cause)
 		return
@@ -317,12 +317,10 @@ func (r *relay) checkIdle() {
 	r.timer.Reset(r.idle - since)
 }
 
-// sideClosed counts a side's tunnel ending, and ends the other's: once the
-// second has ended, the relay is over.
-func (r *relay) sideClosed(other *fibhttp.Tunnel) {
-	if other != nil {
-		other.CloseAfterSend()
-	}
+// sideClosed counts a side's tunnel ending, and ends the other's once what
+// was sent to it has gone: once the second has ended, the relay is over.
+func (r *relay) sideClosed(from fib.RelayEnd) {
+	r.pace.Closed(from)
 	if r.ended.Add(1) == 2 {
 		r.finish(false)
 	}
@@ -344,51 +342,18 @@ func (r *relay) finish(failed bool) {
 	})
 }
 
-// pass sends data, which arrived on from, to to, and holds from's reads
-// while to has more than the watermark waiting.
-func (r *relay) pass(from, to *fibhttp.Tunnel, toH1 bool, holding *atomic.Bool, data []byte) {
-	r.last.Store(time.Now().UnixNano())
-	if to.Send(data) != nil || to.Unsent() <= tunnelWatermark || !holding.CompareAndSwap(false, true) {
-		return
-	}
-	from.HoldReads(true)
-	resume := func(error) {
-		from.HoldReads(false)
-		holding.Store(false)
-	}
-	if toH1 {
-		// The connection says when its output has drained; nothing waits.
-		if !to.Conn().NotifyOutput(tunnelWatermark, resume) {
-			resume(nil)
-		}
-		return
-	}
-	// An HTTP/2 or HTTP/3 stream can only be waited for (fib-api-requests,
-	// A30): a goroutine waits, one at most a held side.
-	go func() { resume(to.WaitSendable(tunnelWatermark / 2)) }()
-}
-
 // clientSide is the client tunnel's handler.
 type clientSide relay
 
 func (s *clientSide) OnTunnelOpen(*fibhttp.Tunnel) {}
 
-func (s *clientSide) OnTunnelData(t *fibhttp.Tunnel, data []byte) {
+func (s *clientSide) OnTunnelData(_ *fibhttp.Tunnel, data []byte) {
 	r := (*relay)(s)
-	r.mu.Lock()
-	up := r.up
-	r.mu.Unlock()
-	// The upstream's tunnel is an HTTP/1.1 connection of its own.
-	r.pass(t, up, true, &r.holdingClient, data)
+	r.last.Store(time.Now().UnixNano())
+	r.pace.Forward(fib.RelayB, data)
 }
 
-func (s *clientSide) OnTunnelClose(*fibhttp.Tunnel, error) {
-	r := (*relay)(s)
-	r.mu.Lock()
-	up := r.up
-	r.mu.Unlock()
-	r.sideClosed(up)
-}
+func (s *clientSide) OnTunnelClose(*fibhttp.Tunnel, error) { (*relay)(s).sideClosed(fib.RelayB) }
 
 // upSide is the upstream tunnel's handler. It opens once answer has
 // returned, by when the client's tunnel is open, or the handshake failed
@@ -405,15 +370,12 @@ func (s *upSide) OnTunnelOpen(t *fibhttp.Tunnel) {
 	}
 }
 
-func (s *upSide) OnTunnelData(t *fibhttp.Tunnel, data []byte) {
+// OnTunnelData passes what the upstream sent to the client: its tunnel opens
+// once answer has returned, when the client's has been joined to the relay.
+func (s *upSide) OnTunnelData(_ *fibhttp.Tunnel, data []byte) {
 	r := (*relay)(s)
-	r.mu.Lock()
-	client := r.client
-	r.mu.Unlock()
-	if client == nil {
-		return
-	}
-	r.pass(t, client, r.clientH1, &r.holdingUp, data)
+	r.last.Store(time.Now().UnixNano())
+	r.pace.Forward(fib.RelayA, data)
 }
 
 func (s *upSide) OnTunnelClose(*fibhttp.Tunnel, error) {
@@ -424,7 +386,7 @@ func (s *upSide) OnTunnelClose(*fibhttp.Tunnel, error) {
 	if client == nil {
 		return // the handshake failed, and finished the relay
 	}
-	r.sideClosed(client)
+	r.sideClosed(fib.RelayA)
 }
 
 // relaySet is a proxy's relays, for a drain to close.

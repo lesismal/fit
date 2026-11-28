@@ -45,38 +45,31 @@ type bridge struct {
 	// has gone to it.
 	ws  atomic.Pointer[websocket.Connection]
 	b64 bool
+	// pace carries the bytes both ways, the target as side A, from its
+	// open, and the WebSocket as side B, once it is open: what the target
+	// sends before then is kept, up to the watermark, and its reads held
+	// past it.
+	pace *fib.Relay
 
 	// mu orders the dial's outcome, the switch, the target's close and a
-	// cancel: what the target sent before the WebSocket opened waits in
-	// pending, at most one read since its reads are held until then.
+	// cancel.
 	mu          sync.Mutex
 	state       int
 	gone        bool // given up while dialing
 	cause       error
 	targetEnded bool
-	pending     []byte
 
 	// carry is the base64 of the client's that did not make whole groups of
 	// four, for the next frame; only the client's reads touch it.
 	carry  [3]byte
 	ncarry uint8
 
-	toTarget, toClient direction
 	// last is when data last went either way, in Unix nanoseconds.
 	last    atomic.Int64
 	timer   *time.Timer
 	closing atomic.Bool // the idle timeout closed the WebSocket once
 	ended   atomic.Int32
 	once    sync.Once
-}
-
-// direction is one way through a bridge, and whether the side it reads from
-// is held for the other's backlog.
-type direction struct {
-	mu   sync.Mutex
-	held atomic.Bool
-	// lift is made once, under mu, the first time it is needed.
-	lift func(error)
 }
 
 // dial connects to the target: the address, or an address of the upstream.
@@ -160,10 +153,9 @@ func (b *bridge) upgrade(up *fib.Connection) {
 	w.st.bridged.Add(1)
 	w.st.open.Add(1)
 	b.mu.Lock()
-	if len(b.pending) > 0 {
-		b.send(ws, b.pending)
-		b.pending = nil
-	}
+	// What the target sent meanwhile goes first; a target that has ended
+	// already has the WebSocket closed once that has gone.
+	b.pace.Attach(&wsSide{b: b, ws: ws})
 	b.ws.Store(ws)
 	// Made before the bridge is open, which is before it can finish and
 	// stop it.
@@ -177,14 +169,9 @@ func (b *bridge) upgrade(up *fib.Connection) {
 		// The target's end, which targetClosed left to this.
 		b.sideEnded()
 	}
-	switch {
-	case gone:
+	if gone {
 		// Given up while it switched.
 		b.abandon(cause)
-	case ended:
-		_ = ws.Close(websocket.CloseNormal, "")
-	default:
-		up.HoldReads(false)
 	}
 }
 
@@ -231,47 +218,22 @@ func (b *bridge) checkIdle() {
 // fromClient passes a frame the client sent to the target, and holds the
 // client's reads while the target has more than the watermark unsent.
 func (b *bridge) fromClient(ws *websocket.Connection, fin bool, payload []byte) {
-	up := b.up.Load()
 	b.last.Store(time.Now().UnixNano())
-	if b.b64 {
-		data, err := b.decode(payload, fin)
-		if err != nil {
-			_ = ws.Close(websocket.CloseInvalidPayload, "invalid base64")
-			return
-		}
-		if data != nil {
-			_ = up.Send(data)
-			b.w.st.toTarget.Add(uint64(len(data)))
-			bufferpool.Put(data)
-		}
-	} else {
-		_ = up.Send(payload)
+	if !b.b64 {
+		b.pace.Forward(fib.RelayB, payload)
 		b.w.st.toTarget.Add(uint64(len(payload)))
-	}
-	d := &b.toTarget
-	if d.held.Load() {
 		return
 	}
-	d.mu.Lock()
-	// Held under the lock, so that a lift that comes before HoldReads(true)
-	// has returned cannot be undone by it.
-	if d.lift == nil {
-		d.lift = func(error) { b.lift(d, ws.HoldReads) }
+	data, err := b.decode(payload, fin)
+	if err != nil {
+		_ = ws.Close(websocket.CloseInvalidPayload, "invalid base64")
+		return
 	}
-	if !d.held.Load() && up.NotifyOutput(watermark, d.lift) {
-		d.held.Store(true)
-		ws.HoldReads(true)
+	if data != nil {
+		b.pace.Forward(fib.RelayB, data)
+		b.w.st.toTarget.Add(uint64(len(data)))
+		bufferpool.Put(data)
 	}
-	d.mu.Unlock()
-}
-
-// lift lets the side d holds read again, once the other's backlog has
-// drained or it is closing.
-func (b *bridge) lift(d *direction, hold func(bool)) {
-	d.mu.Lock()
-	d.held.Store(false)
-	hold(false)
-	d.mu.Unlock()
 }
 
 // decode decodes what the frame payload carries of a base64 message, and
@@ -309,59 +271,57 @@ func (b *bridge) decode(payload []byte, fin bool) ([]byte, error) {
 	return dst[:m], nil
 }
 
-// send sends data the target sent to the client, as a binary message or a
-// text one of base64, and reports whether the client then has more than
-// the watermark unsent.
-func (b *bridge) send(ws *websocket.Connection, data []byte) bool {
-	var above bool
+// wsSide is the WebSocket as the relay's side B: what it is sent goes to the
+// client as a binary message, or a text one of base64. Its drain is the
+// WebSocket's, at half its PendingWriteLimit, which is the watermark.
+type wsSide struct {
+	b  *bridge
+	ws *websocket.Connection
+	// above says the last message left more than the limit unsent; only
+	// the target's reads, one at a time, send.
+	above bool
+}
+
+func (s *wsSide) Send(data []byte) error {
 	var err error
-	if b.b64 {
+	if s.b.b64 {
 		enc := bufferpool.Get(base64.StdEncoding.EncodedLen(len(data)))
 		base64.StdEncoding.Encode(enc, data)
-		above, err = ws.WriteMessageNoWait(websocket.Text, enc)
+		s.above, err = s.ws.WriteMessageNoWait(websocket.Text, enc)
 		bufferpool.Put(enc)
 	} else {
-		above, err = ws.WriteMessageNoWait(websocket.Binary, data)
+		s.above, err = s.ws.WriteMessageNoWait(websocket.Binary, data)
 	}
-	b.w.st.toClient.Add(uint64(len(data)))
-	return err == nil && above
+	s.b.w.st.toClient.Add(uint64(len(data)))
+	return err
+}
+
+// NotifyOutput looks no further than the last send, which said whether the
+// WebSocket is past its limit.
+func (s *wsSide) NotifyOutput(_ int64, fn func(error)) bool { return s.above && s.ws.OnWritable(fn) }
+
+func (s *wsSide) HoldReadsFor(reason fib.HoldReason, hold bool) { s.ws.HoldReadsFor(reason, hold) }
+
+// CloseAfterSend closes the WebSocket with a close frame behind what it was
+// sent, as the target's end does.
+func (s *wsSide) CloseAfterSend() { _ = s.ws.Close(websocket.CloseNormal, "") }
+
+func (s *wsSide) Close() error {
+	s.ws.Abort(net.ErrClosed)
+	return nil
 }
 
 // fromTarget passes what the target sent to the client, or keeps it until
 // the WebSocket is open, and holds the target's reads while the client has
 // more than the watermark unsent.
-func (b *bridge) fromTarget(up *fib.Connection, data []byte) {
-	ws := b.ws.Load()
-	if ws == nil {
-		b.mu.Lock()
-		if ws = b.ws.Load(); ws == nil {
-			b.pending = append(b.pending, data...)
-			b.mu.Unlock()
-			return
-		}
-		b.mu.Unlock()
-	}
+func (b *bridge) fromTarget(data []byte) {
 	b.last.Store(time.Now().UnixNano())
-	if !b.send(ws, data) {
-		return
-	}
-	d := &b.toClient
-	d.mu.Lock()
-	if d.lift == nil {
-		d.lift = func(error) { b.lift(d, up.HoldReads) }
-	}
-	if !d.held.Load() && ws.OnWritable(d.lift) {
-		d.held.Store(true)
-		up.HoldReads(true)
-	}
-	d.mu.Unlock()
+	b.pace.Forward(fib.RelayA, data)
 }
 
 // clientClosed ends the target's side once what the client sent has gone.
 func (b *bridge) clientClosed() {
-	if up := b.up.Load(); up != nil {
-		up.CloseAfterSend()
-	}
+	b.pace.Closed(fib.RelayB)
 	b.sideEnded()
 }
 
@@ -372,13 +332,16 @@ func (b *bridge) targetClosed() {
 	b.targetEnded = true
 	state := b.state
 	b.mu.Unlock()
+	// The WebSocket is closed once what the target sent has gone: now, or
+	// by Attach as it opens. The client's reads may be held for the
+	// target's backlog, which will never drain now; its NotifyOutput lifts
+	// them as the target closes.
+	if b.pace != nil {
+		b.pace.Closed(fib.RelayA)
+	}
 	if state != open {
 		return
 	}
-	ws := b.ws.Load()
-	// The client's reads may be held for the target's backlog, which will
-	// never drain now; its NotifyOutput lifts them as the target closes.
-	_ = ws.Close(websocket.CloseNormal, "")
 	b.sideEnded()
 }
 
@@ -412,17 +375,16 @@ func (b *bridge) finish() {
 // target is the target connection's handler.
 type target bridge
 
-// OnOpen holds the target's reads until the WebSocket is open: a server
-// that speaks first, as VNC does, has its greeting sent once there is
-// somewhere to send it.
+// OnOpen makes the relay, which keeps what the target sends until the
+// WebSocket is open: a server that speaks first, as VNC does, has its
+// greeting sent once there is somewhere to send it.
 func (t *target) OnOpen(up *fib.Connection) {
 	b := (*bridge)(t)
-	up.SetWriteBackpressure(false)
-	up.HoldReads(true)
+	b.pace = fib.NewRelay(up, fib.RelayConfig{Watermark: watermark})
 	b.up.Store(up)
 }
 
-func (t *target) OnData(up *fib.Connection, data []byte) { (*bridge)(t).fromTarget(up, data) }
+func (t *target) OnData(_ *fib.Connection, data []byte) { (*bridge)(t).fromTarget(data) }
 
 func (t *target) OnPriorityData(*fib.Connection, []byte) {}
 

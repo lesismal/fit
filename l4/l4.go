@@ -12,12 +12,12 @@
 // that refuses it, after which the client's next datagram starts another.
 //
 // Nothing waits. The upstream's connection is dialed through fib's engine,
-// asynchronously, while the client's reads are held; each side's data is
-// sent on from the callback that received it; and a side's reads are held
-// while the other has more than Watermark of it unsent, until
-// Connection.NotifyOutput says that has drained. Both connections' own
-// write backpressure is off, as fib's relays have it, since the relay paces
-// each by the other.
+// asynchronously; what the client sends meanwhile is kept, up to Watermark,
+// past which its reads are held. Each side's data is sent on from the
+// callback that received it by a fib.Relay, which holds a side's reads while
+// the other has more than Watermark of it unsent, until that has drained to
+// half, and turns both connections' own write backpressure off, since it
+// paces each by the other.
 //
 // A side that ends ends the other once what it sent has gone. A connection
 // that carries nothing either way for the service's idle timeout is closed,
@@ -104,21 +104,17 @@ func (s *Service) start(c *fib.Connection, release func(), initial []byte, dst n
 	}
 	r := &relay{s: s, client: c, release: release, udp: c.IsUDP(), idle: s.idle, dst: dst,
 		pick: stdhttp.Request{RemoteAddr: c.RemoteAddr().String()}}
+	// What the client sends before the upstream opens is kept, up to the
+	// watermark, and its reads held past it.
+	r.pace = fib.NewRelay(c, fib.RelayConfig{Watermark: Watermark})
 	if len(initial) > 0 {
-		r.pending = append([]byte(nil), initial...)
+		r.pace.Forward(fib.RelayA, initial)
 	}
-	r.toUp.resume = func(error) { r.toUp.lift() }
-	r.toClient.resume = func(error) { r.toClient.lift() }
 	r.last.Store(time.Now().UnixNano())
 	if r.udp {
 		// The session's idle timeout is the relay's, not the engine's.
 		r.idle = s.udpIdle
 		c.SetUDPIdleTimeout(-1)
-	} else {
-		// Nothing is read from the client until there is somewhere to send
-		// it.
-		c.HoldReads(true)
-		c.SetWriteBackpressure(false)
 	}
 	c.SetAttachment(r)
 	s.add(r)
@@ -188,59 +184,18 @@ type relay struct {
 
 	// up is the upstream's connection, once it is open.
 	up atomic.Pointer[fib.Connection]
-	// mu orders the dial's outcome with the client's data and close: what
-	// the client sent before the upstream opened waits in pending, or for
-	// UDP in datagrams, and clientGone says the client closed first.
-	mu         sync.Mutex
-	pending    []byte
-	datagrams  [][]byte
-	clientGone bool
+	// pace carries the bytes both ways, the client as side A and the
+	// upstream as side B; clientGone says the client closed, which ends
+	// the dial's retries.
+	pace       *fib.Relay
+	clientGone atomic.Bool
 
-	toUp, toClient direction
 	// last is when data last went either way, in Unix nanoseconds.
 	last   atomic.Int64
 	timer  *time.Timer
 	ended  atomic.Int32 // sides that are over
 	failed bool         // the last dial failed, which counts against the backend
 	once   sync.Once
-}
-
-// direction is one way through a relay, and whether the side it reads from
-// is held for the other's backlog.
-type direction struct {
-	mu   sync.Mutex
-	held atomic.Bool
-	from *fib.Connection
-	// resume is lift, made once, for NotifyOutput.
-	resume func(error)
-}
-
-// lift lets the held side read again, once the other's backlog has drained
-// or it is closing.
-func (d *direction) lift() {
-	d.mu.Lock()
-	d.held.Store(false)
-	d.from.HoldReads(false)
-	d.mu.Unlock()
-}
-
-// pass sends data, which arrived on from, to to, and holds from's reads
-// while to has more than the watermark unsent.
-func (r *relay) pass(d *direction, from, to *fib.Connection, data []byte) {
-	r.last.Store(time.Now().UnixNano())
-	// A datagram that cannot be sent is dropped.
-	if to.Send(data) != nil || r.udp || d.held.Load() {
-		return
-	}
-	d.mu.Lock()
-	// Held under the lock, so that a lift that comes before HoldReads(true)
-	// has returned cannot be undone by it.
-	if !d.held.Load() && to.NotifyOutput(Watermark, d.resume) {
-		d.held.Store(true)
-		d.from = from
-		from.HoldReads(true)
-	}
-	d.mu.Unlock()
 }
 
 // dial picks an address and connects to it.
@@ -260,21 +215,13 @@ func (r *relay) dial() {
 // dialed hears how the dial went, after the upstream side's OnOpen when it
 // opened. A failed one is tried on the next address, up to maxAttempts, while
 // the client is still there.
-func (r *relay) dialed(up *fib.Connection, err error) {
-	r.mu.Lock()
-	gone := r.clientGone
-	r.mu.Unlock()
+func (r *relay) dialed(_ *fib.Connection, err error) {
 	if err == nil {
-		if gone {
-			_ = up.Close()
-			return
-		}
-		if !r.udp {
-			r.client.HoldReads(false)
-		}
+		// The upstream side's OnOpen joined it to the relay, or closed it
+		// for a client already gone.
 		return
 	}
-	if !gone && r.attempt < r.s.attempts {
+	if !r.clientGone.Load() && r.attempt < r.s.attempts {
 		r.s.pool.Done(r.backend, true)
 		r.dial()
 		return
@@ -282,45 +229,21 @@ func (r *relay) dialed(up *fib.Connection, err error) {
 	// There is no upstream side to wait for.
 	r.failed = true
 	r.sideEnded()
-	_ = r.client.Close()
+	r.pace.Fail()
 }
 
 // fromClient passes what the client sent to the upstream, or keeps it until
-// the upstream has opened.
+// the upstream has opened; a datagram that cannot be sent is dropped.
 func (r *relay) fromClient(data []byte) {
-	up := r.up.Load()
-	if up == nil {
-		r.mu.Lock()
-		if up = r.up.Load(); up == nil {
-			switch {
-			case !r.udp:
-				r.pending = append(r.pending, data...)
-			case len(r.pending)+len(data) <= Watermark:
-				// Each is a slice of what pending has gathered.
-				r.pending = append(r.pending, data...)
-				r.datagrams = append(r.datagrams, r.pending[len(r.pending)-len(data):])
-			}
-			r.mu.Unlock()
-			return
-		}
-		r.mu.Unlock()
-	}
-	r.pass(&r.toUp, r.client, up, data)
+	r.last.Store(time.Now().UnixNano())
+	r.pace.Forward(fib.RelayA, data)
 }
 
-// clientClosed ends the upstream's side once what the client sent has gone.
+// clientClosed ends the upstream's side once what the client sent has gone,
+// at once for UDP.
 func (r *relay) clientClosed() {
-	r.mu.Lock()
-	r.clientGone = true
-	up := r.up.Load()
-	r.mu.Unlock()
-	if up != nil {
-		if r.udp {
-			_ = up.Close()
-		} else {
-			up.CloseAfterSend()
-		}
-	}
+	r.clientGone.Store(true)
+	r.pace.Closed(fib.RelayA)
 	r.sideEnded()
 }
 
@@ -361,11 +284,11 @@ func (r *relay) sideEnded() {
 // upSide is the upstream connection's handler.
 type upSide relay
 
-// OnOpen joins the upstream's connection to the client's, and sends it what
-// the client sent meanwhile.
+// OnOpen joins the upstream's connection to the client's, after the PROXY
+// header if the service sends one, and the relay sends it what the client
+// sent meanwhile; it closes it when the client has gone.
 func (h *upSide) OnOpen(up *fib.Connection) {
 	r := (*relay)(h)
-	up.SetWriteBackpressure(false)
 	if v := r.s.proxy; v != 0 {
 		dst := r.dst
 		if !dst.IsValid() {
@@ -375,24 +298,14 @@ func (h *upSide) OnOpen(up *fib.Connection) {
 		}
 		_ = up.Send(appendProxy(nil, v, r.client.RemoteAddrPort(), dst))
 	}
-	r.mu.Lock()
-	switch {
-	case r.udp:
-		for _, d := range r.datagrams {
-			_ = up.Send(d)
-		}
-		r.datagrams, r.pending = nil, nil
-	case len(r.pending) > 0:
-		_ = up.Send(r.pending)
-		r.pending = nil
-	}
 	r.up.Store(up)
-	r.mu.Unlock()
+	r.pace.Attach(up)
 }
 
-func (h *upSide) OnData(up *fib.Connection, data []byte) {
+func (h *upSide) OnData(_ *fib.Connection, data []byte) {
 	r := (*relay)(h)
-	r.pass(&r.toClient, up, r.client, data)
+	r.last.Store(time.Now().UnixNano())
+	r.pace.Forward(fib.RelayB, data)
 }
 
 func (h *upSide) OnPriorityData(*fib.Connection, []byte) {}
@@ -403,14 +316,10 @@ func (h *upSide) OnPriorityData(*fib.Connection, []byte) {}
 // starts another.
 func (h *upSide) OnClose(_ *fib.Connection, err error) {
 	r := (*relay)(h)
-	if r.udp {
-		if errors.Is(err, syscall.ECONNREFUSED) {
-			r.failed = true
-		}
-		_ = r.client.Close()
-	} else {
-		r.client.CloseAfterSend()
+	if r.udp && errors.Is(err, syscall.ECONNREFUSED) {
+		r.failed = true
 	}
+	r.pace.Closed(fib.RelayB)
 	r.sideEnded()
 }
 

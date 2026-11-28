@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	fib "github.com/lesismal/fib"
 	"github.com/lesismal/fib/websocket"
 
 	"github.com/lesismal/fit/config"
@@ -165,16 +166,22 @@ func TestQueryValue(t *testing.T) {
 }
 
 // TestBridgeBeforeOpen keeps what the target sends before the WebSocket
-// opens, and gives up a bridge abandoned while it dials.
+// opens, for the relay to send it first, and gives up a bridge abandoned
+// while it dials.
 func TestBridgeBeforeOpen(t *testing.T) {
 	b := &bridge{}
-	b.fromTarget(nil, []byte("RFB 003.008\n"))
-	if string(b.pending) != "RFB 003.008\n" {
-		t.Errorf("pending %q", b.pending)
-	}
+	b.pace = fib.NewRelay(&fakeSide{}, fib.RelayConfig{Watermark: watermark})
+	b.fromTarget([]byte("RFB 003.008\n"))
 	b.targetClosed()
 	if !b.targetEnded {
 		t.Error("the target's end before the WebSocket opened was not kept")
+	}
+	ws := &fakeSide{}
+	if b.pace.Attach(ws) {
+		t.Error("joined a WebSocket to a target that had ended")
+	}
+	if string(ws.sent) != "RFB 003.008\n" || !ws.closed {
+		t.Errorf("the WebSocket got %q, closed %v; want the greeting, then the close", ws.sent, ws.closed)
 	}
 	b.abandon(errDrained)
 	if !b.gone || b.cause != errDrained {
@@ -184,6 +191,18 @@ func TestBridgeBeforeOpen(t *testing.T) {
 	h.OnMessage(nil, websocket.Binary, nil)
 	(*target)(b).OnPriorityData(nil, nil)
 }
+
+// fakeSide is a relay side that keeps what it is sent.
+type fakeSide struct {
+	sent   []byte
+	closed bool
+}
+
+func (f *fakeSide) Send(data []byte) error               { f.sent = append(f.sent, data...); return nil }
+func (f *fakeSide) NotifyOutput(int64, func(error)) bool { return false }
+func (f *fakeSide) HoldReadsFor(fib.HoldReason, bool)    {}
+func (f *fakeSide) CloseAfterSend()                      { f.closed = true }
+func (f *fakeSide) Close() error                         { f.closed = true; return nil }
 
 // TestStatsShared keeps a name's counters while a handler has it, apart
 // from another engine's.
