@@ -64,6 +64,16 @@ master.
   read and muxed again). It builds fit here and runs `bench/vod/host.sh` on the host under
   `flock /root/bench.lock`; the library is made there with ffmpeg the first time. About five
   minutes.
+- `bench/relay/host.sh DIR [ROUNDS] [SCENARIOS...]` compares two builds of fit's byte relays, which
+  fitbench's scenarios do not reach: the L4 TCP proxy and the WebSocket (HTTP/1.1 Upgrade) proxy,
+  with [`relaybench`](cmd/relaybench) as backend (an echo, the same behind a 101, and a source that
+  writes without end) and load (`echo`: round trips of 64 B or 16 KiB, ops/s and p50/p99/p999;
+  `download`: as fast as it can, or 200 slow readers at 2 MB/s each), reading fit's CPU and peak
+  RSS from `/proc`. DIR holds `fit-A`, `fit-B` (linux/amd64), `relaybench` and
+  [`relay/fit.json`](relay/fit.json); each run starts its own fit on CPUs 0,1,8,9, the backends on
+  2,3,10,11 and the load on 4-7,12-15, the order of A and B swapped every round. Run it under
+  `/root/akio-bench/quiet.sh run flock -x /root/fitbench.lock`. Five rounds of the eight scenarios
+  take about 20 minutes.
 
 ## What runs where
 

@@ -1,0 +1,22 @@
+{
+  "engine": {"backlog": 4096},
+  "listeners": [
+    {"name": "tcp", "address": "127.0.0.1:7000", "protocols": ["tcp"]},
+    {"name": "tcpsrc", "address": "127.0.0.1:7002", "protocols": ["tcp"]},
+    {"name": "h1", "address": "127.0.0.1:7080", "protocols": ["http/1.1"]}
+  ],
+  "upstreams": [
+    {"name": "echo", "addresses": ["127.0.0.1:9100"]},
+    {"name": "source", "addresses": ["127.0.0.1:9102"]},
+    {"name": "ws", "addresses": ["127.0.0.1:9101"]},
+    {"name": "wssource", "addresses": ["127.0.0.1:9103"]}
+  ],
+  "services": [
+    {"name": "echo", "listeners": ["tcp"], "upstream": "echo"},
+    {"name": "source", "listeners": ["tcpsrc"], "upstream": "source"}
+  ],
+  "routes": [
+    {"match": {"path": ["/ws"]}, "handler": {"module": "proxy", "params": {"upstream": "ws"}}},
+    {"match": {"path": ["/wssource"]}, "handler": {"module": "proxy", "params": {"upstream": "wssource"}}}
+  ]
+}

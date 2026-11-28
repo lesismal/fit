@@ -54,6 +54,12 @@ fit 的结果只来自压测机，即使用 `-network host` 的 Linux 机器（[
   p99 以及服务器的常驻内存；fit 分两种情形：缓存装得下所有分片（`fit-hot`），以及只装得下少数分片（`fit-cold`，
   每个分片都重新读取和封装）。它在本机构建 fit，在压测机上以 `flock /root/bench.lock` 运行 `bench/vod/host.sh`；
   媒体库在第一次运行时在压测机上用 ffmpeg 生成。约五分钟。
+- `bench/relay/host.sh DIR [ROUNDS] [SCENARIOS...]` 对比 fit 字节转发的两个构建，这是 fitbench 的场景测不到的：L4 TCP 代理和
+  WebSocket（HTTP/1.1 Upgrade）代理。[`relaybench`](cmd/relaybench) 既做后端（echo、在 101 之后的 echo、一直写的数据源），也做
+  负载（`echo`：64 B 或 16 KiB 的往返，ops/s 和 p50/p99/p999；`download`：尽快读，或 200 个每秒 2 MB 的慢读者），并从 `/proc`
+  读取 fit 的 CPU 和 RSS 峰值。DIR 里放 `fit-A`、`fit-B`（linux/amd64）、`relaybench` 和 [`relay/fit.json`](relay/fit.json)；
+  每次运行单独启动一个 fit，fit 绑 CPU 0,1,8,9，后端 2,3,10,11，负载 4-7,12-15，每轮交换 A、B 的顺序。在
+  `/root/akio-bench/quiet.sh run flock -x /root/fitbench.lock` 下运行。8 个场景跑 5 轮约 20 分钟。
 
 ## 各进程跑在哪里
 

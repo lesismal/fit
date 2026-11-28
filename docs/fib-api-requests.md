@@ -2889,3 +2889,26 @@ bytes and 1.75% of the CPU a request for a copy nothing used.
 handler's map as it is; on every other path (HTTP/2 and 3, a file read a piece at a time, HEAD,
 an empty range) it copies it as before. TestSendFileHeaderAfter changes the header once SendFile
 returns. With fit I234 [bench/results/static-open-stat-2026-11-22](../bench/results/static-open-stat-2026-11-22/README.md).
+
+## A104: A relay helper, and a read hold of its own for relays
+
+**Status.** Requested and done on 2026-11-29 on fib branch `claude/relay-helper-dfabb3` (not on
+`main` yet), for fit's L4, Upgrade and websockify relays. Design: fib `docs/relay.md`.
+
+**Problem.** fit paired `Send`, `NotifyOutput` and `HoldReads` by hand in `l4/l4.go`,
+`handler/proxy/upgrade.go` and `handler/websockify/bridge.go`, each with its own held flag and lock,
+and fib did the same in `socks` and `http/connect_proxy.go`. `HoldReads` is one flag, so a relay's
+release could lift a hold the application set for its own reason, and every copy re-derived how a
+release that comes before its hold is ordered. The L4 relay called `NotifyOutput`, which takes the
+target's lock, on every read, and the upgrade relay `Tunnel.Unsent`; HTTP/2 and HTTP/3 tunnels were
+paced by a goroutine waiting in `WaitSendable`.
+
+**Change.** `Connection.HoldReadsFor(reason, hold)` with `fib.HoldApp` (what `HoldReads` sets) and
+`fib.HoldRelay`: reads stop while any reason's hold is set. `fib.Relay` (`NewRelay`, `Attach`,
+`Forward`, `Closed`, `Fail`, `Bytes`) carries two `fib.RelaySide`s, each paced by the other's backlog
+with a `HoldRelay` hold, a flag and lock per direction, a lock-free look at a connection's backlog
+first; side A's bytes are kept up to the watermark until B is attached; a close closes the other
+side after its queue; `RelayConfig.Splice` splices where both sides allow it. `http.Tunnel` and
+`websocket.Connection` gain `HoldReadsFor`, `Tunnel` gains `NotifyOutput`, so a tunnel over
+HTTP/1.1, HTTP/2 or HTTP/3 is a `RelaySide`. Benchmarked with fit:
+[bench/results/relay-2026-11-29.md](../bench/results/relay-2026-11-29.md).

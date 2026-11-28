@@ -2222,3 +2222,20 @@ HTTP/1 上用 SendFile 发文件，响应头在 SendFile 返回前就已构造�
 
 **改动。** 没有新接口：HTTP/1 上排队发送文件、且响应没有钩子时，SendFile 直接发送处理器的 map；其他路径（HTTP/2 与 3、逐段读取的
 文件、HEAD、空范围）照旧复制。TestSendFileHeaderAfter 在 SendFile 返回后修改响应头来验证。配合 fit I234（[bench/results/static-open-stat-2026-11-22](../bench/results/static-open-stat-2026-11-22/README.md)）。
+
+## A104：转发辅助，以及转发专用的读暂停
+
+**状态。** 2026-11-29 提出并在 fib 分支 `claude/relay-helper-dfabb3` 上完成（尚未合入 `main`），用于 fit 的 L4、Upgrade
+与 websockify 转发。设计见 fib 的 `docs/relay.zh-CN.md`。
+
+**问题。** fit 在 `l4/l4.go`、`handler/proxy/upgrade.go`、`handler/websockify/bridge.go` 里手写了 `Send`、`NotifyOutput` 与
+`HoldReads` 的配对，每处有自己的暂停标志和锁；fib 的 `socks` 与 `http/connect_proxy.go` 也一样。`HoldReads` 只有一个标志，转发
+解除暂停时可能把应用因别的原因设置的暂停一起解除；每份代码都要自己处理"释放早于暂停"的顺序。L4 转发每次读都调用要拿目标锁的
+`NotifyOutput`，Upgrade 转发每次读调用 `Tunnel.Unsent`；HTTP/2、HTTP/3 隧道靠一个在 `WaitSendable` 里等待的 goroutine 节流。
+
+**改动。** `Connection.HoldReadsFor(reason, hold)`，原因有 `fib.HoldApp`（即 `HoldReads`）与 `fib.HoldRelay`：任何一个原因
+的暂停置位时都不读。`fib.Relay`（`NewRelay`、`Attach`、`Forward`、`Closed`、`Fail`、`Bytes`）在两个 `fib.RelaySide` 之间转发，
+每一侧按另一侧的积压用 `HoldRelay` 暂停，每个方向一个标志和一把锁，先不加锁地看连接的积压；B 接上之前 A 的数据缓存到水位为止；
+一侧关闭后在另一侧发完已排队数据时关闭它；`RelayConfig.Splice` 在两侧都允许时使用 splice。`http.Tunnel` 与
+`websocket.Connection` 增加 `HoldReadsFor`，`Tunnel` 增加 `NotifyOutput`，所以 HTTP/1.1、HTTP/2、HTTP/3 上的隧道都是
+`RelaySide`。与 fit 一起做了基准测试：[bench/results/relay-2026-11-29.md](../bench/results/relay-2026-11-29.md)。

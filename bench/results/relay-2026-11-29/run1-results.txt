@@ -1,0 +1,80 @@
+round=1 build=A scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=300375 p50_us=637 p99_us=1277 p999_us=3623 mb_per_sec=38.4 failed=0 cpu_cores=3.982 peak_rss_mb=33.3 end_rss_mb=33.3 cpu_us_per_op=13.258
+round=1 build=B scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=299777 p50_us=639 p99_us=1276 p999_us=3668 mb_per_sec=38.4 failed=0 cpu_cores=3.987 peak_rss_mb=33.6 end_rss_mb=33.6 cpu_us_per_op=13.302
+round=1 build=A scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174947 p50_us=550 p99_us=1081 p999_us=1297 mb_per_sec=5732.7 failed=0 cpu_cores=3.997 peak_rss_mb=33.1 end_rss_mb=33.1 cpu_us_per_op=22.850
+round=1 build=B scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174734 p50_us=550 p99_us=1082 p999_us=1340 mb_per_sec=5725.7 failed=0 cpu_cores=3.995 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_op=22.863
+round=1 build=A scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11701.0 failed=0 cpu_cores=3.987 peak_rss_mb=35.3 end_rss_mb=35.3 cpu_us_per_mb=340.8
+round=1 build=B scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11728.5 failed=0 cpu_cores=3.987 peak_rss_mb=34.4 end_rss_mb=34.4 cpu_us_per_mb=340.0
+round=1 build=A scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.196 peak_rss_mb=60.1 end_rss_mb=60.1 cpu_us_per_mb=490.6
+round=1 build=B scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.184 peak_rss_mb=61.2 end_rss_mb=61.2 cpu_us_per_mb=459.3
+round=1 build=A scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=295396 p50_us=645 p99_us=1337 p999_us=3818 mb_per_sec=37.8 failed=0 cpu_cores=3.977 peak_rss_mb=34.4 end_rss_mb=34.4 cpu_us_per_op=13.465
+round=1 build=B scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=297247 p50_us=643 p99_us=1299 p999_us=3772 mb_per_sec=38.0 failed=0 cpu_cores=3.984 peak_rss_mb=35.1 end_rss_mb=35.1 cpu_us_per_op=13.402
+round=1 build=A scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173745 p50_us=553 p99_us=1095 p999_us=1350 mb_per_sec=5693.3 failed=0 cpu_cores=3.994 peak_rss_mb=34.4 end_rss_mb=34.4 cpu_us_per_op=22.986
+round=1 build=B scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=172970 p50_us=556 p99_us=1095 p999_us=1334 mb_per_sec=5667.9 failed=0 cpu_cores=3.999 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_op=23.118
+round=1 build=A scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11577.2 failed=0 cpu_cores=3.937 peak_rss_mb=35.2 end_rss_mb=35.2 cpu_us_per_mb=340.1
+round=1 build=B scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11623.7 failed=0 cpu_cores=3.972 peak_rss_mb=35.8 end_rss_mb=35.8 cpu_us_per_mb=341.8
+round=1 build=A scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.190 peak_rss_mb=65.1 end_rss_mb=65.1 cpu_us_per_mb=475.0
+round=1 build=B scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.195 peak_rss_mb=61.5 end_rss_mb=61.5 cpu_us_per_mb=487.5
+round=2 build=B scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=297671 p50_us=643 p99_us=1286 p999_us=3788 mb_per_sec=38.1 failed=0 cpu_cores=3.985 peak_rss_mb=33.3 end_rss_mb=33.3 cpu_us_per_op=13.387
+round=2 build=A scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=299569 p50_us=639 p99_us=1282 p999_us=3807 mb_per_sec=38.3 failed=0 cpu_cores=3.986 peak_rss_mb=33.2 end_rss_mb=33.2 cpu_us_per_op=13.307
+round=2 build=B scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174666 p50_us=550 p99_us=1088 p999_us=1341 mb_per_sec=5723.5 failed=0 cpu_cores=3.997 peak_rss_mb=34.4 end_rss_mb=34.4 cpu_us_per_op=22.887
+round=2 build=A scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174636 p50_us=550 p99_us=1091 p999_us=1348 mb_per_sec=5722.5 failed=0 cpu_cores=3.996 peak_rss_mb=32.5 end_rss_mb=32.5 cpu_us_per_op=22.883
+round=2 build=B scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11770.0 failed=0 cpu_cores=3.992 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_mb=339.2
+round=2 build=A scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11666.9 failed=0 cpu_cores=3.972 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_mb=340.5
+round=2 build=B scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.1 failed=0 cpu_cores=0.187 peak_rss_mb=60.4 end_rss_mb=60.4 cpu_us_per_mb=468.6
+round=2 build=A scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.1 failed=0 cpu_cores=0.204 peak_rss_mb=60.0 end_rss_mb=60.0 cpu_us_per_mb=509.3
+round=2 build=B scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=297466 p50_us=643 p99_us=1292 p999_us=3688 mb_per_sec=38.1 failed=0 cpu_cores=3.987 peak_rss_mb=34.7 end_rss_mb=34.7 cpu_us_per_op=13.405
+round=2 build=A scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=296271 p50_us=647 p99_us=1292 p999_us=3614 mb_per_sec=37.9 failed=0 cpu_cores=3.992 peak_rss_mb=35.2 end_rss_mb=35.2 cpu_us_per_op=13.476
+round=2 build=B scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173075 p50_us=554 p99_us=1100 p999_us=1407 mb_per_sec=5671.3 failed=0 cpu_cores=3.996 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_op=23.090
+round=2 build=A scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173887 p50_us=553 p99_us=1088 p999_us=1296 mb_per_sec=5697.9 failed=0 cpu_cores=3.999 peak_rss_mb=34.5 end_rss_mb=34.5 cpu_us_per_op=22.996
+round=2 build=B scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11634.8 failed=0 cpu_cores=3.981 peak_rss_mb=35.4 end_rss_mb=35.4 cpu_us_per_mb=342.2
+round=2 build=A scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11629.6 failed=0 cpu_cores=3.954 peak_rss_mb=35.1 end_rss_mb=35.1 cpu_us_per_mb=340.0
+round=2 build=B scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.197 peak_rss_mb=61.7 end_rss_mb=61.7 cpu_us_per_mb=493.7
+round=2 build=A scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.196 peak_rss_mb=63.5 end_rss_mb=63.5 cpu_us_per_mb=490.7
+round=3 build=A scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=300907 p50_us=638 p99_us=1267 p999_us=1772 mb_per_sec=38.5 failed=0 cpu_cores=3.987 peak_rss_mb=32.8 end_rss_mb=32.8 cpu_us_per_op=13.252
+round=3 build=B scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=299786 p50_us=639 p99_us=1277 p999_us=1850 mb_per_sec=38.4 failed=0 cpu_cores=3.982 peak_rss_mb=33.2 end_rss_mb=33.2 cpu_us_per_op=13.284
+round=3 build=A scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174496 p50_us=550 p99_us=1090 p999_us=1369 mb_per_sec=5717.9 failed=0 cpu_cores=3.996 peak_rss_mb=32.9 end_rss_mb=32.9 cpu_us_per_op=22.902
+round=3 build=B scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174567 p50_us=550 p99_us=1088 p999_us=1332 mb_per_sec=5720.2 failed=0 cpu_cores=3.996 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_op=22.892
+round=3 build=A scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11727.2 failed=0 cpu_cores=3.991 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_mb=340.3
+round=3 build=B scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11730.7 failed=0 cpu_cores=3.990 peak_rss_mb=34.3 end_rss_mb=34.3 cpu_us_per_mb=340.1
+round=3 build=A scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.185 peak_rss_mb=59.4 end_rss_mb=59.4 cpu_us_per_mb=462.4
+round=3 build=B scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.187 peak_rss_mb=60.5 end_rss_mb=60.5 cpu_us_per_mb=468.7
+round=3 build=A scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=298475 p50_us=645 p99_us=1261 p999_us=1682 mb_per_sec=38.2 failed=0 cpu_cores=3.991 peak_rss_mb=34.5 end_rss_mb=34.5 cpu_us_per_op=13.372
+round=3 build=B scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=297285 p50_us=646 p99_us=1283 p999_us=3505 mb_per_sec=38.1 failed=0 cpu_cores=3.990 peak_rss_mb=35.0 end_rss_mb=35.0 cpu_us_per_op=13.421
+round=3 build=A scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173777 p50_us=554 p99_us=1090 p999_us=1315 mb_per_sec=5694.3 failed=0 cpu_cores=3.999 peak_rss_mb=33.9 end_rss_mb=33.9 cpu_us_per_op=23.011
+round=3 build=B scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=172777 p50_us=556 p99_us=1097 p999_us=1325 mb_per_sec=5661.6 failed=0 cpu_cores=3.996 peak_rss_mb=34.0 end_rss_mb=34.0 cpu_us_per_op=23.129
+round=3 build=A scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11683.8 failed=0 cpu_cores=3.986 peak_rss_mb=35.1 end_rss_mb=35.1 cpu_us_per_mb=341.2
+round=3 build=B scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11667.5 failed=0 cpu_cores=3.982 peak_rss_mb=35.0 end_rss_mb=35.0 cpu_us_per_mb=341.3
+round=3 build=A scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.200 peak_rss_mb=63.5 end_rss_mb=63.5 cpu_us_per_mb=500.1
+round=3 build=B scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.190 peak_rss_mb=62.7 end_rss_mb=62.7 cpu_us_per_mb=475.0
+round=4 build=B scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=301078 p50_us=637 p99_us=1260 p999_us=3473 mb_per_sec=38.5 failed=0 cpu_cores=3.989 peak_rss_mb=33.7 end_rss_mb=33.7 cpu_us_per_op=13.248
+round=4 build=A scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=301458 p50_us=638 p99_us=1258 p999_us=1741 mb_per_sec=38.6 failed=0 cpu_cores=3.987 peak_rss_mb=33.7 end_rss_mb=33.7 cpu_us_per_op=13.227
+round=4 build=B scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174539 p50_us=551 p99_us=1087 p999_us=1314 mb_per_sec=5719.3 failed=0 cpu_cores=3.999 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_op=22.910
+round=4 build=A scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174162 p50_us=552 p99_us=1088 p999_us=1328 mb_per_sec=5707.0 failed=0 cpu_cores=3.996 peak_rss_mb=32.9 end_rss_mb=32.9 cpu_us_per_op=22.946
+round=4 build=B scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11664.4 failed=0 cpu_cores=3.981 peak_rss_mb=35.5 end_rss_mb=35.5 cpu_us_per_mb=341.3
+round=4 build=A scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11715.4 failed=0 cpu_cores=3.989 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_mb=340.5
+round=4 build=B scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.181 peak_rss_mb=60.6 end_rss_mb=60.6 cpu_us_per_mb=453.1
+round=4 build=A scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.190 peak_rss_mb=60.0 end_rss_mb=60.0 cpu_us_per_mb=475.0
+round=4 build=B scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=296194 p50_us=648 p99_us=1292 p999_us=2117 mb_per_sec=37.9 failed=0 cpu_cores=3.984 peak_rss_mb=34.8 end_rss_mb=34.8 cpu_us_per_op=13.450
+round=4 build=A scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=297162 p50_us=645 p99_us=1288 p999_us=3646 mb_per_sec=38.0 failed=0 cpu_cores=3.989 peak_rss_mb=35.4 end_rss_mb=35.4 cpu_us_per_op=13.423
+round=4 build=B scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173114 p50_us=555 p99_us=1098 p999_us=1383 mb_per_sec=5672.6 failed=0 cpu_cores=3.992 peak_rss_mb=33.9 end_rss_mb=33.9 cpu_us_per_op=23.063
+round=4 build=A scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=172994 p50_us=555 p99_us=1095 p999_us=1348 mb_per_sec=5668.7 failed=0 cpu_cores=3.996 peak_rss_mb=33.9 end_rss_mb=33.9 cpu_us_per_op=23.101
+round=4 build=B scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11652.5 failed=0 cpu_cores=3.996 peak_rss_mb=35.3 end_rss_mb=35.3 cpu_us_per_mb=343.0
+round=4 build=A scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11615.5 failed=0 cpu_cores=3.979 peak_rss_mb=35.1 end_rss_mb=35.1 cpu_us_per_mb=342.5
+round=4 build=B scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.195 peak_rss_mb=61.7 end_rss_mb=61.7 cpu_us_per_mb=487.5
+round=4 build=A scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.201 peak_rss_mb=64.4 end_rss_mb=64.4 cpu_us_per_mb=503.1
+round=5 build=A scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=299484 p50_us=640 p99_us=1273 p999_us=3579 mb_per_sec=38.3 failed=0 cpu_cores=3.987 peak_rss_mb=32.9 end_rss_mb=32.9 cpu_us_per_op=13.315
+round=5 build=B scenario=l4-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=300071 p50_us=638 p99_us=1280 p999_us=3581 mb_per_sec=38.4 failed=0 cpu_cores=3.985 peak_rss_mb=33.2 end_rss_mb=33.2 cpu_us_per_op=13.280
+round=5 build=A scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174639 p50_us=550 p99_us=1087 p999_us=1386 mb_per_sec=5722.6 failed=0 cpu_cores=3.997 peak_rss_mb=32.5 end_rss_mb=32.5 cpu_us_per_op=22.890
+round=5 build=B scenario=l4-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=174538 p50_us=550 p99_us=1093 p999_us=1379 mb_per_sec=5719.3 failed=0 cpu_cores=3.994 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_op=22.882
+round=5 build=A scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11614.6 failed=0 cpu_cores=3.956 peak_rss_mb=34.1 end_rss_mb=34.1 cpu_us_per_mb=340.6
+round=5 build=B scenario=l4-download mode=download conns=16 size=64 rate=0 mb_per_sec=11720.7 failed=0 cpu_cores=3.986 peak_rss_mb=34.0 end_rss_mb=34.0 cpu_us_per_mb=340.1
+round=5 build=A scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.185 peak_rss_mb=60.4 end_rss_mb=60.4 cpu_us_per_mb=462.6
+round=5 build=B scenario=l4-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.1 failed=0 cpu_cores=0.192 peak_rss_mb=60.3 end_rss_mb=60.3 cpu_us_per_mb=481.2
+round=5 build=A scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=295093 p50_us=649 p99_us=1293 p999_us=3384 mb_per_sec=37.8 failed=0 cpu_cores=3.991 peak_rss_mb=34.1 end_rss_mb=34.1 cpu_us_per_op=13.525
+round=5 build=B scenario=ws-echo-64 mode=echo conns=200 size=64 rate=0 ops_per_sec=294862 p50_us=649 p99_us=1308 p999_us=3755 mb_per_sec=37.7 failed=0 cpu_cores=3.986 peak_rss_mb=34.6 end_rss_mb=34.6 cpu_us_per_op=13.519
+round=5 build=A scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=173265 p50_us=555 p99_us=1098 p999_us=1357 mb_per_sec=5677.5 failed=0 cpu_cores=3.994 peak_rss_mb=34.4 end_rss_mb=34.4 cpu_us_per_op=23.050
+round=5 build=B scenario=ws-echo-16k mode=echo conns=100 size=16384 rate=0 ops_per_sec=172546 p50_us=557 p99_us=1100 p999_us=1318 mb_per_sec=5654.0 failed=0 cpu_cores=3.996 peak_rss_mb=34.2 end_rss_mb=34.2 cpu_us_per_op=23.161
+round=5 build=A scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11694.7 failed=0 cpu_cores=3.987 peak_rss_mb=34.5 end_rss_mb=34.5 cpu_us_per_mb=341.0
+round=5 build=B scenario=ws-download mode=download conns=16 size=64 rate=0 mb_per_sec=11643.8 failed=0 cpu_cores=3.987 peak_rss_mb=35.9 end_rss_mb=35.9 cpu_us_per_mb=342.5
+round=5 build=A scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=400.0 failed=0 cpu_cores=0.191 peak_rss_mb=63.5 end_rss_mb=63.5 cpu_us_per_mb=478.1
+round=5 build=B scenario=ws-slow mode=download conns=200 size=64 rate=2000000 mb_per_sec=399.9 failed=0 cpu_cores=0.190 peak_rss_mb=61.7 end_rss_mb=61.7 cpu_us_per_mb=475.1
