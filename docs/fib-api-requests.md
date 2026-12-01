@@ -2912,3 +2912,28 @@ side after its queue; `RelayConfig.Splice` splices where both sides allow it. `h
 `websocket.Connection` gain `HoldReadsFor`, `Tunnel` gains `NotifyOutput`, so a tunnel over
 HTTP/1.1, HTTP/2 or HTTP/3 is a `RelaySide`. Benchmarked with fit:
 [bench/results/relay-2026-11-29.md](../bench/results/relay-2026-11-29.md).
+
+## A105: WebDAV's FileSystem work off fib's workers
+
+**Status.** Requested and done on 2026-12-02 in fib (`webdav`), for fit's `webdav` handler
+([design](webdav-design.zh-CN.md), I237–I240).
+
+**Problem.** fib's `webdav.Handler` called its `FileSystem` (Stat, Open, Readdir, Rename, writes) on
+the goroutine serving the request, which is a fib worker (rule 1); a streamed PUT wrote each piece
+from `OnBody`, on the worker; a PROPFIND waited in `Write` while the client was behind, holding
+whatever goroutine ran it (rule 4: a pool slot per slow reader); GET went through
+`http.ServeContent`, which also waits in `Write`; and `MemLS` held any number of locks (rule 11).
+
+**Change.** `Handler.Offload func(work func(error))`: every `FileSystem` and `File` call runs in
+`work`, on the caller's pool, the request retained meanwhile; `work(err)` answers 503 with
+`Retry-After`. A streamed PUT copies each piece and writes on the pool one piece of work at a time,
+holding the body (`HoldBody`) past 1 MiB waiting; PROPFIND walks an iterator and writes with
+`WriteNoWait`, giving the pool back and resuming on `OnWritable`; GET settles preconditions and
+range as `ServeContent` does without reading, then `SendFile`s a `Dir` file (sendfile on HTTP/1) or
+pumps another 32 KiB at a time paced by `OnWritable`. `Handler.MaxLocks` (10000 by default) bounds
+the `MemLS` the `Handler` makes, and `MemLS.MaxLocks` / `ErrTooManyLocks` bound one of your own.
+Unset, `Offload` changes nothing but PROPFIND's pacing. Design and decisions pending review: fib
+`docs/webdav.md`.
+
+fit's use: the `webdav` handler (I237) passes its disk pool's submit, with `disk_io_timeout`, as
+`Offload`.
