@@ -2239,3 +2239,23 @@ HTTP/1 上用 SendFile 发文件，响应头在 SendFile 返回前就已构造�
 一侧关闭后在另一侧发完已排队数据时关闭它；`RelayConfig.Splice` 在两侧都允许时使用 splice。`http.Tunnel` 与
 `websocket.Connection` 增加 `HoldReadsFor`，`Tunnel` 增加 `NotifyOutput`，所以 HTTP/1.1、HTTP/2、HTTP/3 上的隧道都是
 `RelaySide`。与 fit 一起做了基准测试：[bench/results/relay-2026-11-29.md](../bench/results/relay-2026-11-29.md)。
+
+## A105：WebDAV 的 FileSystem 工作移出 fib 的 worker
+
+**状态。** 2026-12-02 提出并在 fib（`webdav`）中完成，供 fit 的 `webdav` handler 使用
+（[设计](webdav-design.zh-CN.md)，I237–I240）。
+
+**问题。** fib 的 `webdav.Handler` 在处理请求的 goroutine（即 fib 的 worker，规则 1）上调用 `FileSystem`
+（Stat、Open、Readdir、Rename、写入）；流式 PUT 在 `OnBody` 里、也就是 worker 上写每一块；PROPFIND 在客户端跟不上时
+阻塞在 `Write` 里，占住运行它的 goroutine（规则 4：每个慢读者占一个池槽）；GET 经 `http.ServeContent`，同样阻塞在
+`Write`；`MemLS` 持有的锁数没有上限（规则 11）。
+
+**改动。** `Handler.Offload func(work func(error))`：所有 `FileSystem` 与 `File` 调用都在 `work` 中、在调用方的池上执行，
+期间请求被 retain；`work(err)` 答 503 并带 `Retry-After`。流式 PUT 复制每块数据，由池上每次一个 work 写盘，等待写盘
+超过 1 MiB 时暂停请求体（`HoldBody`）；PROPFIND 遍历改为迭代器，用 `WriteNoWait` 写，客户端跟不上时交还池、在
+`OnWritable` 时继续；GET 像 `ServeContent` 一样判定前置条件和范围但不读文件，然后对 `Dir` 的文件用 `SendFile`
+（HTTP/1 上走 sendfile），其他文件每次 32 KiB 由 `OnWritable` 控制节奏地发送。`Handler.MaxLocks`（默认 10000）
+限制 `Handler` 自建的 `MemLS`，`MemLS.MaxLocks` / `ErrTooManyLocks` 限制自己建的。不设 `Offload` 时只有 PROPFIND
+的节奏方式变化。设计与待审决定：fib `docs/webdav.md`。
+
+fit 的用法：`webdav` handler（I237）把它的磁盘池提交函数（带 `disk_io_timeout`）作为 `Offload`。
