@@ -92,6 +92,14 @@ html:not(.fit-ai-on) .ai-side:not(.ai-side--off) { display: none; }
 .ai-bubble { background: var(--ai-soft); border: 1px solid color-mix(in srgb, var(--ai) 22%, transparent); color: var(--text); padding: 8px 12px; border-radius: 12px 12px 4px 12px; white-space: pre-wrap; word-break: break-word; max-width: 88%; }
 .ai-msg--bot { align-items: stretch; }
 .ai-text { min-width: 0; }
+/* The live status line while an answer is under way. / 回答进行中的动态状态行。 */
+.ai-status { display: flex; align-items: center; gap: 8px; align-self: flex-start; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ai) 22%, transparent); background: var(--ai-soft); color: var(--text-2); font-size: 12.5px; animation: fade .2s ease; }
+.ai-status .typing i { background: var(--ai); }
+.ai-status__label { font-weight: 550; background: linear-gradient(90deg, var(--text-2) 30%, var(--ai) 50%, var(--text-2) 70%); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.6s linear infinite; }
+.ai-status__time { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .ai-status .typing i, .ai-status__label { animation: none; } .ai-status__label { color: var(--text-2); background: none; } }
 .ai-md { line-height: 1.55; word-break: break-word; }
 .ai-md > :first-child { margin-top: 0; }
 .ai-md > :last-child { margin-bottom: 0; }
