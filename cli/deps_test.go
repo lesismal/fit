@@ -30,11 +30,6 @@ func optional(t *testing.T) []string {
 // of docs/decisions/038 that moves its code out of cli and admin removes
 // it here.
 var pendingDeps = []string{
-	// Step 1, bittorrent.
-	"github.com/lesismal/fit/bittorrent",
-	"github.com/lesismal/fit/bittorrent/tracker",
-	"github.com/lesismal/fit/bittorrent/tracker/sharedstore",
-	"github.com/lesismal/fit/sync/redis/wire",
 	// Step 3, media.
 	"github.com/lesismal/fit/handler/mediatokens",
 	"github.com/lesismal/fit/handler/vod",

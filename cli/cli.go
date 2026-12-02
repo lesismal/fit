@@ -38,9 +38,6 @@ Commands:
 	           and the other media handlers and roles
 	token      issue, list, change and revoke the link tokens a running fit's
 	           tunnel hub and LLM listeners take, through its Admin API
-	bt         a running fit's BitTorrent client, through its Admin API: list,
-	           add, inspect, pause, resume and remove torrents, set their
-	           limits and switch the alternative rates
 	store     export or import the config kept encrypted in admin.store
 	cluster    a manager's members, groups, diffs, metrics, certificates and
 	           logs, and its rollouts started, followed and aborted, through
@@ -92,8 +89,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runStore(args[1:], stdout, stderr)
 	case "cluster":
 		return runCluster(args[1:], stdout, stderr)
-	case "bt":
-		return runBT(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "fit: unknown command %q\n\n%s", args[0], usageText())
 		return 2

@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"bufio"
@@ -26,8 +26,8 @@ import (
 	"github.com/lesismal/fib/bittorrent/metainfo"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/lesismal/fit/admin"
 	"github.com/lesismal/fit/app"
-	"github.com/lesismal/fit/bittorrent"
 	"github.com/lesismal/fit/bittorrent/tracker"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/observe"
@@ -74,14 +74,14 @@ func btTorrentFile(t *testing.T, dir, name string, n int, announce ...string) []
 type btFixture struct {
 	*fixture
 	engine  *fib.Engine
-	role    *bittorrent.Role
+	role    *Role
 	tracker *tracker.Role
 	dl      string
 }
 
 // startBTRoles starts the roles on e, the client's member extra more of
 // its fields.
-func startBTRoles(t *testing.T, e *fib.Engine, extra string) (*bittorrent.Role, *tracker.Role, string) {
+func startBTRoles(t *testing.T, e *fib.Engine, extra string) (*Role, *tracker.Role, string) {
 	t.Helper()
 	dl := t.TempDir()
 	js := `{"listen": "127.0.0.1:0", "data_dir": ` + strconv.Quote(t.TempDir()) + `, "download_dir": ` + strconv.Quote(dl) +
@@ -90,7 +90,7 @@ func startBTRoles(t *testing.T, e *fib.Engine, extra string) (*bittorrent.Role, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := bittorrent.New(&app.Host{ID: bittorrent.ID, Engine: e, Upstream: e})
+	r := New(&app.Host{ID: ID, Engine: e, Upstream: e})
 	if err := r.Apply(c.BitTorrent.Client); err != nil {
 		r.Stop(context.Background())
 		t.Fatal(err)
@@ -168,7 +168,7 @@ func TestBitTorrentWithoutRoles(t *testing.T) {
 			t.Errorf("%s %s: %v", r.method, r.path, v)
 		}
 	}
-	if _, body := f.get(t, "/node"); !strings.Contains(body, `"`+CapBitTorrent+`"`) {
+	if _, body := f.get(t, "/node"); !strings.Contains(body, `"`+AdminCapability+`"`) {
 		t.Errorf("/node: %s", body)
 	}
 }
@@ -521,10 +521,10 @@ func TestBitTorrentAltSpeedPublishTracker(t *testing.T) {
 // TestBTErrorStatus maps each of the role's errors to its status.
 func TestBTErrorStatus(t *testing.T) {
 	for err, want := range map[error]int{
-		bittorrent.ErrNotFound: 404, bittorrent.ErrExists: 409, bittorrent.ErrBroken: 409, bittorrent.ErrCannotCheck: 409, bittorrent.ErrTooMany: 429,
-		bittorrent.ErrTooManyTemporary: 429, bittorrent.ErrBusy: 503, bittorrent.ErrTooManySubscribers: 503,
-		bittorrent.ErrNotRunning: 503, tracker.ErrNotRunning: 503, bittorrent.ErrBadRequest: 400,
-		fmt.Errorf("%w: x", bittorrent.ErrFetch): 502, errors.New("disk"): 500,
+		ErrNotFound: 404, ErrExists: 409, ErrBroken: 409, ErrCannotCheck: 409, ErrTooMany: 429,
+		ErrTooManyTemporary: 429, ErrBusy: 503, ErrTooManySubscribers: 503,
+		ErrNotRunning: 503, ErrBadRequest: 400,
+		fmt.Errorf("%w: x", ErrFetch): 502, errors.New("disk"): 500,
 	} {
 		w := httptest.NewRecorder()
 		btError(w, err)
@@ -667,14 +667,14 @@ func TestBitTorrentEvents(t *testing.T) {
 	}
 	const hash = "0123456789abcdef0123456789abcdef01234567"
 	f.json(t, "POST", "/bittorrent/torrents", `{"magnet": "magnet:?xt=urn:btih:`+hash+`&dn=film", "paused": true}`, http.StatusCreated)
-	added := s.next("added", func(e sseEvent) bool { return e.event == bittorrent.EventAdded })
-	var ev bittorrent.Event
+	added := s.next("added", func(e sseEvent) bool { return e.event == EventAdded })
+	var ev Event
 	if err := json.Unmarshal([]byte(added.data), &ev); err != nil || ev.Torrent != hash || ev.Name != "film" || strconv.FormatUint(ev.ID, 10) != added.id {
 		t.Fatalf("added %+v %v", added, err)
 	}
 	s.next("a heartbeat", func(e sseEvent) bool { return strings.Contains(e.comment, "heartbeat") })
 	f.json(t, "DELETE", "/bittorrent/torrents/"+hash, "", http.StatusOK)
-	removed := s.next("removed", func(e sseEvent) bool { return e.event == bittorrent.EventRemoved })
+	removed := s.next("removed", func(e sseEvent) bool { return e.event == EventRemoved })
 
 	// Back after the add: the removal again, then what comes.
 	again := f.openEvents(t, http.StatusOK, "Last-Event-ID", added.id)
@@ -694,7 +694,7 @@ func TestBitTorrentEvents(t *testing.T) {
 
 	// The bound: the subscribers the test holds, and the HTTP streams.
 	s.close()
-	var held []*bittorrent.Subscription
+	var held []*Subscription
 	waitSubscribe := func() {
 		t.Helper()
 		for deadline := time.Now().Add(btHang); ; time.Sleep(10 * time.Millisecond) {
@@ -711,7 +711,7 @@ func TestBitTorrentEvents(t *testing.T) {
 	// The streams closed above free their slots once their handlers see
 	// it: every slot is taken here, which waits for them, then one is
 	// given back for the stream.
-	for range bittorrent.MaxSubscribers {
+	for range MaxSubscribers {
 		waitSubscribe()
 	}
 	held[len(held)-1].Close()
@@ -791,11 +791,11 @@ func (r *rawStream) drain(t *testing.T) string {
 // stream refused.
 func TestBitTorrentConsole(t *testing.T) {
 	e := testEngine(t)
-	f := &consoleFixture{fixture: startEnv(t, doc("one"), &config.Admin{}, runtime.Env{Metrics: observe.NewMetrics(), Engine: e}), now: time.Now()}
+	f := &consoleFixture{fixture: startEnv(t, doc("one"), &config.Admin{}, runtime.Env{Metrics: observe.NewMetrics(), Engine: e})}
 	hash, _ := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
 	c := &config.Console{Address: "127.0.0.1:0", Users: []config.ConsoleUser{{Username: "ada", PasswordHash: string(hash)}}}
 	var err error
-	f.console, err = StartConsole(testEngine(t), c, &config.Admin{}, f.configs, nil, nil, func(format string, args ...any) {
+	f.console, err = admin.StartConsole(testEngine(t), c, &config.Admin{}, f.configs, nil, nil, func(format string, args ...any) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.logs = append(f.logs, strings.TrimSpace(fmt.Sprintf(format, args...)))
@@ -835,11 +835,11 @@ func TestBitTorrentConsoleEvents(t *testing.T) {
 	defer func(d time.Duration) { btHeartbeat = d }(btHeartbeat)
 	btHeartbeat = 20 * time.Millisecond
 	e := testEngine(t)
-	f := &consoleFixture{fixture: startEnv(t, doc("one"), &config.Admin{}, runtime.Env{Metrics: observe.NewMetrics(), Engine: e}), now: time.Now()}
+	f := &consoleFixture{fixture: startEnv(t, doc("one"), &config.Admin{}, runtime.Env{Metrics: observe.NewMetrics(), Engine: e})}
 	hash, _ := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)
 	c := &config.Console{Address: "127.0.0.1:0", Users: []config.ConsoleUser{{Username: "ada", PasswordHash: string(hash)}}, MaxConns: 128}
 	var err error
-	f.console, err = StartConsole(testEngine(t), c, &config.Admin{}, f.configs, nil, nil, nil)
+	f.console, err = admin.StartConsole(testEngine(t), c, &config.Admin{}, f.configs, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -871,8 +871,8 @@ func TestBitTorrentConsoleEvents(t *testing.T) {
 	if code, body, _ := b.do("POST", "/api/m/admin/bittorrent/torrents", `{"magnet": "magnet:?xt=urn:btih:`+h+`&dn=film", "paused": true}`); code != http.StatusCreated {
 		t.Fatalf("add: %d %s", code, body)
 	}
-	added := s.next("added", func(e sseEvent) bool { return e.event == bittorrent.EventAdded })
-	var ev bittorrent.Event
+	added := s.next("added", func(e sseEvent) bool { return e.event == EventAdded })
+	var ev Event
 	if err := json.Unmarshal([]byte(added.data), &ev); err != nil || ev.Torrent != h || ev.Name != "film" || strconv.FormatUint(ev.ID, 10) != added.id {
 		t.Fatalf("added %+v %v", added, err)
 	}
@@ -880,7 +880,7 @@ func TestBitTorrentConsoleEvents(t *testing.T) {
 	if code, body, _ := b.do("DELETE", "/api/m/admin/bittorrent/torrents/"+h, ""); code != http.StatusOK {
 		t.Fatalf("remove: %d %s", code, body)
 	}
-	removed := s.next("removed", func(e sseEvent) bool { return e.event == bittorrent.EventRemoved })
+	removed := s.next("removed", func(e sseEvent) bool { return e.event == EventRemoved })
 	again := open(http.StatusOK, "Last-Event-ID", added.id)
 	if e := again.next("the removal replayed", func(e sseEvent) bool { return e.id != "" }); e.id != removed.id {
 		t.Fatalf("replayed %+v, want %s", e, removed.id)
@@ -896,7 +896,7 @@ func TestBitTorrentConsoleEvents(t *testing.T) {
 	s.close()
 
 	// The bound: the role's subscribers, the console's streams among them.
-	var held []*bittorrent.Subscription
+	var held []*Subscription
 	waitSubscribe := func() {
 		t.Helper()
 		for deadline := time.Now().Add(btHang); ; time.Sleep(10 * time.Millisecond) {
@@ -913,7 +913,7 @@ func TestBitTorrentConsoleEvents(t *testing.T) {
 	// Every slot taken once the streams closed above have let theirs go,
 	// which they do on their own goroutines; then one given back for the
 	// console's stream.
-	for range bittorrent.MaxSubscribers {
+	for range MaxSubscribers {
 		waitSubscribe()
 	}
 	held[0].Close()
@@ -991,7 +991,7 @@ func TestBitTorrentPublishedTorrent(t *testing.T) {
 
 // waitEventsQuiet returns once a subscriber of role's events has seen none
 // for 200ms, subscribing again whenever it is dropped as lagged.
-func waitEventsQuiet(t *testing.T, role *bittorrent.Role) {
+func waitEventsQuiet(t *testing.T, role *Role) {
 	t.Helper()
 	for start := time.Now(); ; {
 		sub, _, _, err := role.Subscribe(0)
