@@ -30,6 +30,10 @@ still linked all of them: 39 MB against 56 MB with everything.
    - `module.RegisterConfigCheck`: a check `fit validate` runs.
    - `module.RegisterDriftCheck`: differences `GET /config/check` lists between a module's state
      and the running config, as the cache zones a route uses and none holds.
+   - `module.AdminEndpoint.Console` and `module.RegisterConsole`: what a module serves on the
+     console's own connection (a stream, an upload) and the origins its pages need.
+   - `module.RegisterAssistant`: the console's assistant, registered by `assistant/attach`, which
+     `app/standard` imports.
 3. **What endpoints and commands share is in packages that link nothing optional**:
    `module/adminapi` (JSON answers and errors, bodies within `max_config_bytes`, the console's
    user) and `cli/adminclient` (the `-c`, `-timeout`, TLS and `-json` flags, the config the Admin

@@ -416,6 +416,8 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
 | **Workbench** | | | |
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
+| **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
+| I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
 ## Benchmark and optimization status
 
@@ -10771,3 +10773,70 @@ phase 2 I241-I242.
   8. **The assistant's own Settings and the Account page are fillable too**: a fill there still
      needs the person's Save and review, and a user's level is only what `admin.assistant` or the
      saved settings give.
+
+## Module structure
+
+### I244 A module's code links only with the module — done
+
+- **Why**: the person asked (2026-12-02) whether a `main.go` can pick fit's modules, and then that
+  the code be split so that it can, changing only the structure and not the performance. A `main`
+  with only `handler/static` and `handler/proxy` linked 39.2 MB: `cli` and `admin` imported the
+  BitTorrent roles, sync, the media library, media_auth, the streaming channels, vod, websockify,
+  mediatokens, the cache middleware and the assistant directly
+  ([decision 038](decisions/038-optional-modules-link-alone.md)).
+- **Done**:
+  - Registries in `module`: `AdminEndpoint.Serve` with `AdminHost` (engine, body limit, running
+    config, shutdown, audit) and `AdminEndpoint.Console` (an endpoint served on the console's
+    connection itself); `RegisterCommand`; `RegisterConfigCheck`; `RegisterDriftCheck`
+    (`/config/check` differences); `RegisterConsole` (console routes, streamed bodies, CSP
+    origins); `RegisterAssistant`. Shared helpers in `module/adminapi` and `cli/adminclient`.
+  - Moved, with their tests: BitTorrent's endpoints, console stream and `fit bt` to `bittorrent`,
+    `bittorrent/tracker` and the new `bittorrent/btadmin` (`/bittorrent/summary`); sync's
+    endpoints and `fit sync` to `sync`; the media, media_auth and streaming endpoints and the
+    console's media pieces to the new `streaming/mediaadmin`; `fit media-token` and its validate
+    check to `mediaauth`; vod's and websockify's metrics to their packages; `/cache`,
+    `/cache/purge` and the cache drift to `middleware/cache`; the assistant behind
+    `assistant/attach`, which `app/standard` imports.
+  - `cli`'s `TestNoOptionalDeps` fails when `cli` links an optional package again.
+- **Result**: the static+proxy `main` is 31.3 MB (was 39.2); the standard fit 55.4 MB. What it
+  still links is core: fib's protocols, the config adapters, the workbench's pages, cluster, l4.
+- **Tests**: the moved tests, unchanged in what they assert; `TestNoOptionalDeps`;
+  `module/console_test.go`, `assistant/attach`, `medialib/served_test.go`,
+  `middleware/cache/admin_test.go`, `bittorrent/tracker/admin_test.go`.
+- **Benchmark**: not benchmarked. No data-path code changed; registries are read when the Admin
+  API, the console or the command line start and when `/metrics` is scraped. What should be
+  measured: HttpArena HTTP/1 against 3e244e9b, since moving code changes where functions sit in
+  the binary.
+- **Behaviour changes (the modules built in)**: `fit help` lists `bt`, `sync` and `media-token`
+  after `cluster`, before `help`, with the same wording; `GET /node` capabilities gain `vod`,
+  `websockify` and `bittorrent.tracker_api`; `/metrics` writes vod, webdav, websockify in that
+  order (was vod, websockify, webdav). Without a module, its Admin API paths answer 404 and its
+  command is unknown.
+- **Decisions pending review**:
+  1. **Code in the module's own package**, registered in `init`, so it links iff the module does;
+     a shared piece in a subpackage both roles import (`bittorrent/btadmin`, `streaming/mediaadmin`).
+     Alternative: glue packages the standard bundles import, which a custom `main` could forget.
+  2. **`/bittorrent/summary`** is served by `btadmin`, which each role feeds from its `init`; with
+     one role built in, the other's part is `null`. Alternative: only with both roles.
+  3. **Capability names kept** (`bittorrent`, `bittorrent.summary`, `sync`, `media`, `cache`,
+     `cache.prefix`); new ones: `bittorrent.tracker_api` (not the role ID `bittorrent.tracker`),
+     `vod`, `websockify`. The workbench's `built` list skips a capability already listed as a role.
+  4. **The media endpoints come with the streaming role** (`streaming` imports `mediaadmin`), as
+     preview, stats and usage span medialib, media_auth and channels. A `main` with `handler/vod`
+     but no streaming role has no `/media/...` endpoints. `mediaadmin` reads the vod and
+     media_tokens params as JSON and vod's counts through `medialib.ServedStats`, so the
+     streaming role does not link those handlers.
+  5. **Two console hooks**: `AdminEndpoint.Console` (BitTorrent's event stream) and
+     `RegisterConsole` (media: routes, the streamed upload, CSP origins). They could become one;
+     left as they are, both small.
+  6. **The assistant** registers through `module.RegisterAssistant` from `assistant/attach`, which
+     `app/standard` imports; `admin.ConsoleExtras.Cluster` is `any`, checked against
+     `assistant.Cluster` in a test. A console whose config sets `admin.assistant` in a build without
+     it logs one line.
+  7. **Drift checks** return a module-level difference whose only fix is reapply; a module needing
+     patch fixes would extend it.
+  8. **Tests where their harness is**: Admin API tests of sync and media stay in `admin` with blank
+     imports; BitTorrent's and the cache's moved to their packages with a small harness or a fake
+     `AdminHost`.
+  9. **`cli/adminclient` reads `admin` with encoding/json** rather than admin's decoder, so that it
+     does not link `admin`; the errors are worded as before.
