@@ -4,6 +4,16 @@ import (
 	"github.com/lesismal/fit/app"
 )
 
+// builtRoles returns the IDs of the roles this binary was built with,
+// never nil, for the workbench to hide the pages of the others.
+func builtRoles() []string {
+	ids := []string{}
+	for _, r := range app.Roles() {
+		ids = append(ids, r.ID)
+	}
+	return ids
+}
+
 // UseApps has every config applied from here on move apps' roles to it,
 // after its listeners: a role that fails to keeps running as it did, and
 // its error is one of the config's warnings.

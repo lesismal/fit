@@ -224,7 +224,7 @@
   });
 
   WB.module({
-    id: ID, server: 'admin', group: 'gateway', order: 14, icon: 'download', label: 'm.bt', tag: 'tag.bt', words: WORDS,
+    id: ID, server: 'admin', roles: ['bittorrent.client', 'bittorrent.tracker'], group: 'gateway', order: 14, icon: 'download', label: 'm.bt', tag: 'tag.bt', words: WORDS,
     nav: [{ id: 'torrents', icon: 'download', label: 'n.torrents' }, { id: 'tracker', icon: 'radio', label: 'n.tracker' },
       { id: 'rss', icon: 'activity', label: 'n.rss' }, { id: 'publish', icon: 'upload', label: 'n.publish' }, { id: 'config', icon: 'settings', label: 'n.config' }],
     setup: function (ui, sh) {

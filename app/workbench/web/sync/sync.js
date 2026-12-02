@@ -186,7 +186,7 @@
   });
 
   WB.module({
-    id: ID, server: 'admin', group: 'gateway', order: 13, icon: 'swap', label: 'm.sync', tag: 'tag.sync', words: WORDS,
+    id: ID, server: 'admin', roles: ['sync'], group: 'gateway', order: 13, icon: 'swap', label: 'm.sync', tag: 'tag.sync', words: WORDS,
     nav: [{ id: 'pipelines', icon: 'swap', label: 'n.pipelines' }, { id: 'config', icon: 'settings', label: 'n.config' }],
     setup: function (ui, sh) {
       var h = ui.h, t = ui.t;

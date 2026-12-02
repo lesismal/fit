@@ -27,6 +27,9 @@
 //   topbar(UI, shell) optional: called each time the shell is built; what it returns goes in the top bar beside the
 //           preferences, on every page, and shell is the shell's root, for a panel beside the pages (the assistant's).
 //   managerOnly  optional: a module of the manager's own (the account pages), never drawn against a member.
+//   roles    optional: the roles (fit's app roles, as llm.hub or sync) the module's pages need; the module is shown
+//           only when the binary was built with one of them, as GET /api/workbench's built lists (a server that
+//           sends no list shows it), so a fit built -without app/standard shows no LLM, tunnel or sync page.
 //   badge()   optional: {text, kind ('danger', 'warn' or ''), title} or null, drawn on the module's menu row; called
 //           again on every rebuild (WB.refreshMenu), as the Cluster menu's count of alerts firing (I147).
 //
@@ -55,6 +58,8 @@
 // shell 为外框根元素，供页面旁的面板（助手）使用。WB.page() 返回当前页面（面板作为上下文发送），WB.select(value) 记录页面的
 // 选中项，切换页面时清除。编辑配置的页面用 WB.editor({describe, call}) 登记其编辑器（切换页面时清除），WB.page() 的 editable
 // 即其声明；WB.pageTool(name, args) 把助手页面工具的调用（page_get、page_edit、page_revert）交给它：只在页面上起草，从不提交或保存。
+// roles：可选，模块页面所需的角色（fit 的 app 角色，如 llm.hub、sync），只有二进制编译了其中之一（GET /api/workbench 的
+// built 列出；服务端未给出列表时照常显示）才显示该模块，例如用 -without app/standard 构建的 fit 不显示 LLM、隧道或同步页面。
 // managerOnly：管理端自己的模块（账户页面），从不针对成员绘制。badge()：可选，返回 {text, kind, title} 或 null，绘制在模块的
 // 菜单行上，每次重建时再次调用（如集群菜单上正在触发的告警数，I147）。节点切换器（I143）：URL 带 ?node=<成员> 的页面针对管理端的该
 // 成员绘制，模块的请求由管理端转发（UI.target()）；菜单为管理端可打开的成员模块（GET /api/n/<成员>/workbench），不含管理端
@@ -691,7 +696,10 @@
     var served = {};
     (wb.modules || []).forEach(function (id) { served[id] = true; });
     var member = !!UI.target();
-    mods = defs.filter(function (d) { return served[d.server] && !(member && (d.managerOnly || MANAGER_ONLY.indexOf(d.id) >= 0)); }).map(function (d) {
+    // A module whose roles this build lacks is not shown. / 本构建缺少其所需角色的模块不显示。
+    var built = Array.isArray(wb.built) ? wb.built : null;
+    function isBuilt(d) { return !built || !d.roles || d.roles.some(function (r) { return built.indexOf(r) >= 0; }); }
+    mods = defs.filter(function (d) { return served[d.server] && isBuilt(d) && !(member && (d.managerOnly || MANAGER_ONLY.indexOf(d.id) >= 0)); }).map(function (d) {
       var m = Object.create(d);
       m.ui = UI.scope(d.server, d.id);
       m.def = d;

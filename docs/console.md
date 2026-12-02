@@ -416,8 +416,11 @@ page says so: discard the changes to read it again, or copy them from the JSON p
 For scripts, the console's own endpoints are `POST /api/login` (a JSON body
 `{"username", "password"}`, answered with `{"user", "csrf"}` and the session's cookie; a program
 keeps the cookie and sends `csrf` in `X-Fit-Csrf` on every request but a GET or a HEAD), `POST /api/logout`,
-`GET /api/session` (the same `{"user", "csrf"}`), `GET /api/workbench` (the user and the IDs of the
-modules served) and `GET /api/node` (the Admin API's `GET /node`, also at `/api/m/admin/node`). Each
+`GET /api/session` (the same `{"user", "csrf"}`), `GET /api/workbench` (`{"user", "modules",
+"built"}`: the user, the IDs of the modules served, and the roles this binary was built with, as
+`llm.hub`, `sync` or `streaming`; the workbench hides the pages of a feature built without, so a fit
+made with `fit build -without github.com/lesismal/fit/app/standard` shows no LLM, tunnel, WebRTC or
+streaming page, and a role console sends `null`, which hides nothing) and `GET /api/node` (the Admin API's `GET /node`, also at `/api/m/admin/node`). Each
 module's endpoints are under `/api/m/<module>/`: the config's module, `admin`, serves
 `GET /api/m/admin/schema`, the Admin API's endpoints under `/api/m/admin/`, behind a session instead
 of the token, as `GET /api/m/admin/config`, and the pages' own: `GET /api/m/admin/users` (the

@@ -336,7 +336,10 @@ func TestConsoleModules(t *testing.T) {
 	if code := b.login("ada", "pw"); code != http.StatusOK {
 		t.Fatalf("login: %d", code)
 	}
-	if code, body, _ := b.do("GET", "/api/workbench", ""); code != http.StatusOK || body != `{"user":"ada","modules":["admin","llm.hub"]}` {
+	// built lists the roles this binary has, for the workbench to hide the
+	// pages of the others: here, the roles this test binary registered.
+	built, _ := json.Marshal(builtRoles())
+	if code, body, _ := b.do("GET", "/api/workbench", ""); code != http.StatusOK || body != `{"user":"ada","modules":["admin","llm.hub"],"built":`+string(built)+`}` || string(built) == "null" {
 		t.Fatalf("workbench: %d %s", code, body)
 	}
 	if code, body, _ := b.do("GET", "/api/m/llm.hub/me", ""); code != http.StatusOK || body != `{"role":"hub"}` {

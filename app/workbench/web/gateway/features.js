@@ -37,11 +37,11 @@
   // MODS are the pages: the module, its page of the config, the label and the menu icon. / 各页：模块、所编辑的配置成员、
   // 标签与菜单图标。
   var MODS = [
-    { id: 'gw.streaming', icon: 'play', order: 8, page: 'streaming', member: 'streaming', label: 's.streaming' },
-    { id: 'gw.mediaauth', icon: 'key', order: 9, page: 'media_auth', member: 'media_auth', label: 's.mediaauth' },
-    { id: 'gw.webrtc', icon: 'radio', order: 10, page: 'webrtc', member: 'webrtc', label: 's.webrtc' },
-    { id: 'gw.tunnel', icon: 'tunnel', order: 11, page: 'tunnel', member: 'tunnel', label: 's.tunnel' },
-    { id: 'gw.llm', icon: 'cpu', order: 12, page: 'llm', member: 'llm', label: 's.llm' }
+    { id: 'gw.streaming', icon: 'play', order: 8, page: 'streaming', member: 'streaming', label: 's.streaming', roles: ['streaming'] },
+    { id: 'gw.mediaauth', icon: 'key', order: 9, page: 'media_auth', member: 'media_auth', label: 's.mediaauth', roles: ['media_auth'] },
+    { id: 'gw.webrtc', icon: 'radio', order: 10, page: 'webrtc', member: 'webrtc', label: 's.webrtc', roles: ['webrtc.media', 'webrtc.proxy', 'webrtc.turn'] },
+    { id: 'gw.tunnel', icon: 'tunnel', order: 11, page: 'tunnel', member: 'tunnel', label: 's.tunnel', roles: ['tunnel.hub', 'tunnel.node', 'tunnel.proxy'] },
+    { id: 'gw.llm', icon: 'cpu', order: 12, page: 'llm', member: 'llm', label: 's.llm', roles: ['llm.hub', 'llm.node', 'llm.proxy'] }
   ];
 
   // drawPage draws a feature page: the note that belongs to the member, then its form (and raw tabs, from C.page).
@@ -63,7 +63,7 @@
 
   MODS.forEach(function (def) {
     WB.module({
-      id: def.id, server: 'admin', group: 'gateway', order: def.order, icon: def.icon, label: def.label, words: WORDS,
+      id: def.id, server: 'admin', roles: def.roles, group: 'gateway', order: def.order, icon: def.icon, label: def.label, words: WORDS,
       nav: [{ id: def.page, icon: def.icon, label: def.label }],
       setup: function (UI, sh) {
         var routes = {};
