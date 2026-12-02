@@ -79,11 +79,6 @@ type checkApplied struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// checkError is the Admin API's answer when it refuses a request.
-type checkError struct {
-	Error string `json:"error"`
-}
-
 // checkTLS, checkAPI and the helpers are the Admin API client's: package
 // adminclient, shared with the commands modules add.
 type (
