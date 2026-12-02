@@ -22,6 +22,7 @@ vod/websockify/mediatokens handler、cache 中间件和 AI 助手。只 import `
      请求体上限、运行中的配置、API 关闭信号、审计日志），无需 `admin` 包。
    - `module.RegisterCommand`：`fit` 的子命令，列在 `fit help` 里。
    - `module.RegisterConfigCheck`：`fit validate` 运行的检查。
+   - `module.RegisterDriftCheck`：`GET /config/check` 列出的模块状态与运行中配置的差异，如路由用到却无人持有的缓存 zone。
 3. **端点和命令共用的东西放在不链接可选包的包里**：`module/adminapi`（JSON 应答和错误、
    `max_config_bytes` 内读请求体、控制台用户）和 `cli/adminclient`（`-c`、`-timeout`、TLS、`-json`
    参数，读取 Admin API 地址和 token 的配置，客户端）。
