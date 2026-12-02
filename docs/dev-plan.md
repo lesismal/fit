@@ -10967,7 +10967,7 @@ decisions pending review. The design's own text, in Chinese, is in git history (
 - **Tests**: `go test ./schema ./config ./app/workbench ./admin`, and the WebDAV and Engine pages
   driven in a browser against a local fit (5 of 15 webdav params shown, 10 folded; Engine 2 shown).
 - **Benchmark**: none needed; schema annotation and console pages only.
-- **Decisions pending review**:
+- **Decisions** (approved by the person, 2026-12-03):
   1. **Which fields are common**: picked per type from the field docs, 2–6 each: what to connect
      to and with (addresses, credentials, database/table/topic), names, the main mode; tuning knobs
      (timeouts, buffers, batches, retries, TLS details) folded. The lists are in the struct tags.
