@@ -30,9 +30,9 @@ const (
 
 // Source is the source redis.
 type Source struct {
-	Address     string          `json:"address,omitempty" default:"\"127.0.0.1:6379\"" doc:"The server's host and port, a standalone server or a primary (not Redis Cluster). 127.0.0.1:6379 when left out."`
+	Address     string          `json:"address,omitempty" fit:"common" default:"\"127.0.0.1:6379\"" doc:"The server's host and port, a standalone server or a primary (not Redis Cluster). 127.0.0.1:6379 when left out."`
 	Username    string          `json:"username,omitempty" doc:"The ACL user to authenticate as, with password_env; the default user when left out."`
-	PasswordEnv string          `json:"password_env,omitempty" doc:"The environment variable holding the password, read when the pipeline loads; no authentication when left out."`
+	PasswordEnv string          `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding the password, read when the pipeline loads; no authentication when left out."`
 	DB          int             `json:"db,omitempty" min:"0" doc:"The database selected. 0 when left out."`
 	Protocol    int             `json:"protocol,omitempty" min:"0" max:"3" doc:"The RESP version spoken, 2 or 3. When left out, 3 if the server knows HELLO (Redis 6 and later, Valkey), 2 otherwise."`
 	TLS         bool            `json:"tls,omitempty" doc:"Connect over TLS, the server's certificate checked against the system's roots or ca_file's; the check cannot be turned off."`

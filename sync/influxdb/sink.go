@@ -40,12 +40,12 @@ const (
 // Sink is the sink influxdb.
 type Sink struct {
 	URL             string          `json:"url" fit:"required" doc:"The server's HTTP endpoint, as http://influxdb:8086 (InfluxDB 2), http://influxdb3:8181 (InfluxDB 3). fib's client does not follow redirects."`
-	API             string          `json:"api,omitempty" enum:"v2,v3,v1" default:"\"v2\"" doc:"The write API: v2, /api/v2/write with org and bucket (InfluxDB 2, and 3's compatibility); v3, /api/v3/write_lp with database (InfluxDB 3); v1, /write with database and retention_policy (InfluxDB 1, and 2's compatibility). v2 when left out."`
-	Org             string          `json:"org,omitempty" doc:"The organization of api v2, its name or ID."`
-	Bucket          string          `json:"bucket,omitempty" doc:"The bucket api v2 writes to; required with it."`
-	Database        string          `json:"database,omitempty" doc:"The database api v3 and v1 write to; required with them."`
+	API             string          `json:"api,omitempty" fit:"common" enum:"v2,v3,v1" default:"\"v2\"" doc:"The write API: v2, /api/v2/write with org and bucket (InfluxDB 2, and 3's compatibility); v3, /api/v3/write_lp with database (InfluxDB 3); v1, /write with database and retention_policy (InfluxDB 1, and 2's compatibility). v2 when left out."`
+	Org             string          `json:"org,omitempty" fit:"common" doc:"The organization of api v2, its name or ID."`
+	Bucket          string          `json:"bucket,omitempty" fit:"common" doc:"The bucket api v2 writes to; required with it."`
+	Database        string          `json:"database,omitempty" fit:"common" doc:"The database api v3 and v1 write to; required with them."`
 	RetentionPolicy string          `json:"retention_policy,omitempty" doc:"api v1's retention policy; the database's default when left out."`
-	TokenEnv        string          `json:"token_env,omitempty" doc:"The environment variable holding an API token, read when the pipeline loads: sent as Authorization: Token (v2, v1) or Bearer (v3). Not with username."`
+	TokenEnv        string          `json:"token_env,omitempty" fit:"common" doc:"The environment variable holding an API token, read when the pipeline loads: sent as Authorization: Token (v2, v1) or Bearer (v3). Not with username."`
 	Username        string          `json:"username,omitempty" doc:"The user of api v1's basic authentication, with password_env."`
 	PasswordEnv     string          `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads."`
 	CAFile          string          `json:"ca_file,omitempty" doc:"A PEM file of the certificates the server's is checked against, in place of the system's roots. The check cannot be turned off."`
@@ -53,7 +53,7 @@ type Sink struct {
 	KeyFile         string          `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName      string          `json:"server_name,omitempty" doc:"The name the server's certificate must have, and the TLS server name sent; the URL's host when left out."`
 	Timeout         config.Duration `json:"timeout,omitempty" default:"\"30s\"" doc:"How long one request may take, from connecting to the end of its answer. 30s when left out or 0."`
-	Measurement     string          `json:"measurement,omitempty" default:"\"{namespace}\"" doc:"The measurement a record's point goes to: text with placeholders, {namespace} (or {$namespace}, as record templates write it) the record's namespace and {name} the row's field name (which the point still has as a field or tag); {{ is a brace. {namespace} when left out."`
+	Measurement     string          `json:"measurement,omitempty" fit:"common" default:"\"{namespace}\"" doc:"The measurement a record's point goes to: text with placeholders, {namespace} (or {$namespace}, as record templates write it) the record's namespace and {name} the row's field name (which the point still has as a field or tag); {{ is a brace. {namespace} when left out."`
 	Tags            []string        `json:"tags,omitempty" doc:"The row's fields that are the point's tags, as text; a field missing, null or empty is left out of them. Tags and the measurement are the series, which with the time is the point: keep them to fields that do not change, or bounded ones. None when left out."`
 	Fields          []string        `json:"fields,omitempty" doc:"The row's fields written as the point's fields; every field of the row but the tags and time_field when left out. Ints, uints, floats, decimals (as floats) and bools are written as such, any other value as a string of its text (bytes in base64, maps and arrays as JSON). Null fields are left out; a point with no field fails its record."`
 	TimeField       string          `json:"time_field,omitempty" doc:"The row's field the point's time is read from: a time, a date, an int of Unix nanoseconds, or a string in RFC 3339. The record's commit time when left out, or the time it is written when the source gives none, which a replay does not repeat."`

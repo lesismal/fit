@@ -23,10 +23,10 @@ const defaultRoutingKey = "{namespace}"
 // Sink is the sink rabbitmq.
 type Sink struct {
 	Addresses       []string          `json:"addresses" fit:"required" doc:"The nodes, host:port each (5672, or 5671 for TLS), tried in order until one answers."`
-	Vhost           string            `json:"vhost,omitempty" default:"\"/\"" doc:"The virtual host. / when left out."`
+	Vhost           string            `json:"vhost,omitempty" fit:"common" default:"\"/\"" doc:"The virtual host. / when left out."`
 	Auth            string            `json:"auth,omitempty" enum:"PLAIN,EXTERNAL" default:"\"PLAIN\"" doc:"How to authenticate: PLAIN, with username and password_env (over TLS, or the password goes in clear); EXTERNAL, with the TLS client certificate of cert_file, as the rabbitmq_auth_mechanism_ssl plugin takes it. PLAIN when left out."`
-	Username        string            `json:"username,omitempty" doc:"The user, for PLAIN."`
-	PasswordEnv     string            `json:"password_env,omitempty" doc:"The environment variable holding the password, read when the pipeline loads."`
+	Username        string            `json:"username,omitempty" fit:"common" doc:"The user, for PLAIN."`
+	PasswordEnv     string            `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding the password, read when the pipeline loads."`
 	TLS             bool              `json:"tls,omitempty" doc:"Connect over TLS, the nodes' certificates checked against the system's roots or ca_file's; the check cannot be turned off."`
 	CAFile          string            `json:"ca_file,omitempty" doc:"A PEM file of the certificates the nodes' are checked against, in place of the system's roots; needs tls."`
 	CertFile        string            `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, for nodes that ask for one or for EXTERNAL; needs tls and key_file."`
@@ -36,8 +36,8 @@ type Sink struct {
 	Heartbeat       config.Duration   `json:"heartbeat,omitempty" default:"\"30s\"" doc:"The heartbeat interval asked for, the broker's when lower: a connection silent for two of them is lost. 30s when left out or 0."`
 	FrameMax        int               `json:"frame_max,omitempty" min:"0" default:"131072" doc:"The largest frame asked for, the broker's when lower; larger messages go in several frames. 131072 when left out or 0."`
 	MaxMessageBytes int               `json:"max_message_bytes,omitempty" min:"0" default:"16777216" doc:"The largest message body published: a record that makes a larger one fails, and on_error takes it. Keep it at or below the broker's max_message_size. 16 MiB when left out or 0."`
-	Exchange        string            `json:"exchange,omitempty" doc:"The exchange published to, which must exist; the default exchange when left out, which routes a message to the queue its routing key names."`
-	RoutingKey      string            `json:"routing_key,omitempty" default:"\"{namespace}\"" doc:"The routing key of a record's message: text with {namespace}, the record's namespace, and {key}, its key (a string as it is, anything else as JSON). At most 255 bytes once made. {namespace} when left out."`
+	Exchange        string            `json:"exchange,omitempty" fit:"common" doc:"The exchange published to, which must exist; the default exchange when left out, which routes a message to the queue its routing key names."`
+	RoutingKey      string            `json:"routing_key,omitempty" fit:"common" default:"\"{namespace}\"" doc:"The routing key of a record's message: text with {namespace}, the record's namespace, and {key}, its key (a string as it is, anything else as JSON). At most 255 bytes once made. {namespace} when left out."`
 	Codec           *config.ModuleRef `json:"codec,omitempty" module:"sync.codecs" doc:"What makes a message's body of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record)."`
 	ContentType     string            `json:"content_type,omitempty" doc:"The content_type property of every message, as application/json; none when left out."`
 	Transient       bool              `json:"transient,omitempty" doc:"Publish messages as transient (delivery mode 1), which a classic queue keeps in memory alone; persistent when left out. Quorum and stream queues keep every message on disk."`

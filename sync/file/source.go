@@ -64,7 +64,7 @@ type Source struct {
 	MaxOpenFiles     int               `json:"max_open_files,omitempty" min:"0" max:"65536" default:"256" doc:"The most files open at once: past it, a file read to its end is closed to open another. 256 when left out or 0."`
 	MaxFiles         int               `json:"max_files,omitempty" min:"0" max:"10000000" default:"100000" doc:"The most files known at once, each in the checkpoint; files found past it are not read, and a warning says so. 100000 when left out or 0."`
 	FingerprintBytes int               `json:"fingerprint_bytes,omitempty" min:"0" max:"65536" default:"1024" doc:"How many bytes of a file's head its fingerprint covers: a file whose device and inode are known but whose head differs is a new one, and a new file whose head matches a file just truncated is its copy, read on from where the original was. 1024 when left out or 0."`
-	Codec            *config.ModuleRef `json:"codec,omitempty" module:"sync.codecs" doc:"What makes records of a line or an event: line when left out, a message record holding it as after's line."`
+	Codec            *config.ModuleRef `json:"codec,omitempty" fit:"common" module:"sync.codecs" doc:"What makes records of a line or an event: line when left out, a message record holding it as after's line."`
 
 	codec fitsync.Codec
 	start *regexp.Regexp

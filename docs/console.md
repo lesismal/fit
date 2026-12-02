@@ -329,6 +329,11 @@ features, and are removed in a later release.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
+- **Common settings first** (I246): a form of an object with many fields shows its common ones
+  (tagged `fit:"common"`, schema keyword `x-fit-common`), its required ones and those the config
+  sets, and folds the rest under **More settings**, closed until opened. A field with a problem or
+  that the assistant changed is shown too, and a problem's link opens the fold; a field set or
+  cleared while editing stays where it was until the config is read again.
 - **A module's routes are edited in its module** (I245): a module whose handlers are set on routes
   has a page that edits those routes in place, as the routes page does, with a tab per handler,
   **Add route** making one of the tab's handler, and the raw tabs holding every route: **Streaming

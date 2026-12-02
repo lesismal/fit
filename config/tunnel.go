@@ -67,11 +67,11 @@ var (
 
 // TunnelHub is the tunnel's hub role.
 type TunnelHub struct {
-	Name                 string               `json:"name,omitempty" doc:"The name the hub tells the nodes and proxies that register. The host's name when left out."`
+	Name                 string               `json:"name,omitempty" fit:"common" doc:"The name the hub tells the nodes and proxies that register. The host's name when left out."`
 	Password             string               `json:"password,omitempty" doc:"The password every node and proxy may register with, which they prove they know without sending it: deprecated for tokens, which give each member a credential of its own. Still taken in this release, with a warning on the pages while a member uses it; refused in the next. Without it, only tokens register."`
-	Tokens               []LinkToken          `json:"tokens,omitempty" doc:"The tokens the hub issued, which nodes and proxies register with in place of the password: each its own credential, kept as a hash, with an optional expiry. The hub's pages, its Admin API module and fit token make, list, change and revoke them; not written by hand."`
+	Tokens               []LinkToken          `json:"tokens,omitempty" fit:"common" doc:"The tokens the hub issued, which nodes and proxies register with in place of the password: each its own credential, kept as a hash, with an optional expiry. The hub's pages, its Admin API module and fit token make, list, change and revoke them; not written by hand."`
 	BodyPassword         string               `json:"body_password,omitempty" doc:"When set, the body of every frame on the links is encrypted with AES-256-GCM, and nodes and proxies need the same one: each frame is authenticated, so a tcp or ws listener on an address that is not a loopback one is allowed only with it. A link registered with a token derives its keys from the token and this, by HKDF; one with the password, from the password's PBKDF2. It applies to the links that open after it changes."`
-	Listeners            []TunnelListener     `json:"listeners,omitempty" doc:"Where nodes and proxies link to the hub, each over its protocol. A tcp or ws listener on an address that is not a loopback one needs body_password: use tls, wss or quic there. None when left out: the console's pages add them."`
+	Listeners            []TunnelListener     `json:"listeners,omitempty" fit:"common" doc:"Where nodes and proxies link to the hub, each over its protocol. A tcp or ws listener on an address that is not a loopback one needs body_password: use tls, wss or quic there. None when left out: the console's pages add them."`
 	Access               *Access              `json:"access,omitempty" doc:"The client addresses the hub's listeners and its console_socket take, deciding before the global access: a connection it refuses is closed as soon as it is accepted, and the datagrams a quic listener gets from an address it refuses are dropped. A change applies to the connections that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
 	ConsoleSocket        *TunnelConsoleSocket `json:"console_socket,omitempty" doc:"An encrypted WebSocket that carries the hub's console pages to the web_proxies of proxies that cannot reach them otherwise. Needs console. None when left out."`
 	QUIC                 *TunnelHubQUIC       `json:"quic,omitempty" doc:"The hub's certificate, which its tls, wss and quic listeners present unless they have cert_file, and the connections of the quic listeners. The hub makes a self-signed certificate and writes it here when a listener needs one and none is set."`
@@ -84,7 +84,7 @@ type TunnelHub struct {
 	MaxPeers             int                  `json:"max_peers,omitempty" min:"0" default:"1024" doc:"The most nodes and proxies registered at once. 1024 when left out or 0."`
 	MaxTunnels           int                  `json:"max_tunnels,omitempty" min:"0" default:"16384" doc:"The most tunnels the hub passes at once; a proxy's request for one more is refused. 16384 when left out or 0."`
 	AllowProxyServices   bool                 `json:"allow_proxy_services,omitempty" doc:"Let registered proxies set nodes' services through the hub, as a proxy's pages do; a node takes them only with its allow_hub_services. Every proxy that has the password could then do it. Off when left out: only the hub's own pages ask nodes to change their services."`
-	Console              *RoleConsole         `json:"console,omitempty" doc:"The hub's web pages; none when left out."`
+	Console              *RoleConsole         `json:"console,omitempty" fit:"common" doc:"The hub's web pages; none when left out."`
 
 	At Value `json:"-" fit:"self"`
 }
@@ -124,15 +124,15 @@ type TunnelHubQUIC struct {
 
 // TunnelNode is the tunnel's node role, beside the services it exposes.
 type TunnelNode struct {
-	Name             string            `json:"name,omitempty" doc:"The node's name, which proxies name to reach its services. The host's name when left out."`
+	Name             string            `json:"name,omitempty" fit:"common" doc:"The node's name, which proxies name to reach its services. The host's name when left out."`
 	Meta             map[string]string `json:"meta,omitempty" doc:"Anything else the node tells the hubs, which their pages show."`
-	Hubs             []TunnelUplink    `json:"hubs,omitempty" doc:"The hubs the node links to and registers with. None when left out: the console's pages add them."`
-	Services         []TunnelService   `json:"services,omitempty" doc:"The services the node reaches, and the only addresses it opens tunnels to."`
+	Hubs             []TunnelUplink    `json:"hubs,omitempty" fit:"common" doc:"The hubs the node links to and registers with. None when left out: the console's pages add them."`
+	Services         []TunnelService   `json:"services,omitempty" fit:"common" doc:"The services the node reaches, and the only addresses it opens tunnels to."`
 	AllowHubServices bool              `json:"allow_hub_services,omitempty" doc:"Let the hubs the node registers with set its services, which are the addresses it opens tunnels to, and write them into this member. Off when left out: only this member and the node's own pages set them."`
 	DialTimeout      Duration          `json:"dial_timeout,omitempty" default:"\"5s\"" doc:"How long a connect to a service may take; shorter than a hub's call_timeout, so that the hub hears either way. 5s when left out."`
 	IdleTimeout      Duration          `json:"idle_timeout,omitempty" default:"\"2h\"" doc:"How long a tunnel may carry nothing either way before it is closed. 2h when left out."`
 	MaxTunnels       int               `json:"max_tunnels,omitempty" min:"0" default:"4096" doc:"The most tunnels open at once, over every hub; a hub's request for one more is refused. 4096 when left out or 0."`
-	Console          *RoleConsole      `json:"console,omitempty" doc:"The node's web pages; none when left out."`
+	Console          *RoleConsole      `json:"console,omitempty" fit:"common" doc:"The node's web pages; none when left out."`
 
 	At Value `json:"-" fit:"self"`
 }
@@ -148,16 +148,16 @@ type TunnelService struct {
 
 // TunnelProxy is the tunnel's proxy role.
 type TunnelProxy struct {
-	Name        string            `json:"name,omitempty" doc:"The proxy's name, which the hubs and nodes show. The host's name when left out."`
+	Name        string            `json:"name,omitempty" fit:"common" doc:"The proxy's name, which the hubs and nodes show. The host's name when left out."`
 	Meta        map[string]string `json:"meta,omitempty" doc:"Anything else the proxy tells the hubs, which their pages show."`
-	Hubs        []TunnelUplink    `json:"hubs,omitempty" doc:"The hubs the proxy links to and registers with. None when left out: the console's pages add them."`
-	Forwards    []TunnelForward   `json:"forwards,omitempty" doc:"Local addresses whose connections are tunneled to a node's service."`
-	WebProxies  []TunnelWebProxy  `json:"web_proxies,omitempty" doc:"Local addresses that serve a hub's console pages through its encrypted console_socket."`
+	Hubs        []TunnelUplink    `json:"hubs,omitempty" fit:"common" doc:"The hubs the proxy links to and registers with. None when left out: the console's pages add them."`
+	Forwards    []TunnelForward   `json:"forwards,omitempty" fit:"common" doc:"Local addresses whose connections are tunneled to a node's service."`
+	WebProxies  []TunnelWebProxy  `json:"web_proxies,omitempty" fit:"common" doc:"Local addresses that serve a hub's console pages through its encrypted console_socket."`
 	Access      *Access           `json:"access,omitempty" doc:"The client addresses the proxy's forwards and web_proxies take, deciding before the global access: a connection it refuses is closed as soon as it is accepted. A change applies to the connections that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
 	OpenTimeout Duration          `json:"open_timeout,omitempty" default:"\"20s\"" doc:"How long the opening of a tunnel may take, through the hub to the node and on to the service. 20s when left out."`
 	IdleTimeout Duration          `json:"idle_timeout,omitempty" default:"\"2h\"" doc:"How long a tunnel may carry nothing either way before it is closed. 2h when left out."`
 	MaxTunnels  int               `json:"max_tunnels,omitempty" min:"0" default:"4096" doc:"The most tunnels open at once, over every forward; a connection past it is closed as soon as it is accepted. 4096 when left out or 0."`
-	Console     *RoleConsole      `json:"console,omitempty" doc:"The proxy's web pages; none when left out."`
+	Console     *RoleConsole      `json:"console,omitempty" fit:"common" doc:"The proxy's web pages; none when left out."`
 
 	At Value `json:"-" fit:"self"`
 }
@@ -187,12 +187,12 @@ type TunnelWebProxy struct {
 
 // TunnelUplink is a hub a node or proxy links to.
 type TunnelUplink struct {
-	Name          string           `json:"name,omitempty" doc:"The hub's name here, which forwards and the pages name it by. The first endpoint's address when left out."`
+	Name          string           `json:"name,omitempty" fit:"common" doc:"The hub's name here, which forwards and the pages name it by. The first endpoint's address when left out."`
 	Endpoints     []TunnelEndpoint `json:"endpoints" fit:"required" doc:"The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails."`
-	Token         string           `json:"token,omitempty" doc:"The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both."`
+	Token         string           `json:"token,omitempty" fit:"common" doc:"The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both."`
 	Password      string           `json:"password,omitempty" doc:"The hub's shared password: deprecated for token, taken by hubs of this release with a warning, and refused by the next."`
 	BodyPassword  string           `json:"body_password,omitempty" doc:"The hub's body_password, when it has one. A tcp:// or ws:// endpoint whose host is not a loopback one needs it."`
-	Pin           string           `json:"pin,omitempty" renamed:"quic_pin" doc:"The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots."`
+	Pin           string           `json:"pin,omitempty" fit:"common" renamed:"quic_pin" doc:"The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots."`
 	CAFile        string           `json:"ca_file,omitempty" doc:"A PEM file of the CAs that sign the hub's certificate, which tls://, wss:// and quic:// endpoints check it against, its name too, in place of the system's roots. Read at each dial. Not with pin."`
 	QUICInsecure  bool             `json:"quic_insecure,omitempty" doc:"Take any QUIC certificate, which lets anyone on the path read and change what the quic links carry: for tests only. Refused for a quic:// endpoint whose host is not a loopback one, unless body_password is set; pin and ca_file override it."`
 	PoolSize      int              `json:"pool_size,omitempty" min:"0" max:"100" default:"10" doc:"How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left out or 0."`

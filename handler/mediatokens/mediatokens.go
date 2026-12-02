@@ -62,9 +62,9 @@ const (
 
 // Tokens is the media_tokens handler.
 type Tokens struct {
-	Prefix        string          `json:"prefix,omitempty" default:"\"/media-tokens\"" doc:"The path the route serves under: the route must match it and what is below it, as /media-tokens and /media-tokens/*; a request outside it gets 404. /media-tokens when left out."`
-	Auth          string          `json:"auth,omitempty" doc:"The media_auth policy that signs the tokens, as whip's auth names one: it must set secret_file, or a keyring whose keys each set secret_file, so that a revoke can rotate a secret file and outlive a restart."`
-	Prefixes      []string        `json:"prefixes,omitempty" doc:"The stream-name prefixes this route may sign for: every publish and play pattern of a request must start with one of them, so that a token cannot be signed for a stream outside them, as mtg- for mtg-42-*. Any valid pattern when left out."`
+	Prefix        string          `json:"prefix,omitempty" fit:"common" default:"\"/media-tokens\"" doc:"The path the route serves under: the route must match it and what is below it, as /media-tokens and /media-tokens/*; a request outside it gets 404. /media-tokens when left out."`
+	Auth          string          `json:"auth,omitempty" fit:"common" doc:"The media_auth policy that signs the tokens, as whip's auth names one: it must set secret_file, or a keyring whose keys each set secret_file, so that a revoke can rotate a secret file and outlive a restart."`
+	Prefixes      []string        `json:"prefixes,omitempty" fit:"common" doc:"The stream-name prefixes this route may sign for: every publish and play pattern of a request must start with one of them, so that a token cannot be signed for a stream outside them, as mtg- for mtg-42-*. Any valid pattern when left out."`
 	MaxTTL        config.Duration `json:"max_ttl,omitempty" default:"\"24h\"" doc:"The longest a request may ask a token to be good for; a longer ttl is answered 400. 24h when left out."`
 	MaxTokens     int             `json:"max_tokens,omitempty" min:"1" max:"1000" default:"100" doc:"The most tokens one request may ask for; more is answered 400. 100 when left out."`
 	MaxBodyBytes  int             `json:"max_body_bytes,omitempty" min:"256" max:"1048576" default:"65536" doc:"The largest request body the route takes; a larger one is answered 413. 64 KiB when left out."`

@@ -49,12 +49,12 @@ const (
 
 // Embed is the transform embed.
 type Embed struct {
-	URL          string          `json:"url,omitempty" doc:"The API's base URL, to which /embeddings is added, as https://api.openai.com/v1 or http://ollama:11434/v1. This config's llm.proxy's api, on loopback, when left out; one or the other is needed."`
+	URL          string          `json:"url,omitempty" fit:"common" doc:"The API's base URL, to which /embeddings is added, as https://api.openai.com/v1 or http://ollama:11434/v1. This config's llm.proxy's api, on loopback, when left out; one or the other is needed."`
 	Model        string          `json:"model" fit:"required" doc:"The model the vectors are computed by, as text-embedding-3-small."`
-	APIKeyEnv    string          `json:"api_key_env,omitempty" doc:"The environment variable holding the API's key, sent as Authorization: Bearer, read when the pipeline loads: one of llm.proxy's api_keys for it. None when left out."`
+	APIKeyEnv    string          `json:"api_key_env,omitempty" fit:"common" doc:"The environment variable holding the API's key, sent as Authorization: Bearer, read when the pipeline loads: one of llm.proxy's api_keys for it. None when left out."`
 	Fields       []string        `json:"fields" fit:"required" doc:"The row's fields whose text is embedded, joined by separator in this order; a field missing or null is left out. A record with none of them passes without a vector."`
 	Separator    string          `json:"separator,omitempty" doc:"What joins the fields' texts. A line break when left out."`
-	Into         string          `json:"into,omitempty" default:"\"embedding\"" doc:"The row's field the vector is set in, an array of floats, replacing what is there. embedding when left out."`
+	Into         string          `json:"into,omitempty" fit:"common" default:"\"embedding\"" doc:"The row's field the vector is set in, an array of floats, replacing what is there. embedding when left out."`
 	Dimensions   int             `json:"dimensions,omitempty" min:"0" doc:"The vectors' size asked of a model that can shorten them (OpenAI's text-embedding-3 models); the model's own when left out or 0."`
 	BatchRecords int             `json:"batch_records,omitempty" min:"0" max:"2048" default:"64" doc:"The most texts one request carries. 64 when left out or 0."`
 	MaxParallel  int             `json:"max_parallel,omitempty" min:"0" max:"16" default:"4" doc:"The most requests a batch sends at once. 4 when left out or 0."`

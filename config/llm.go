@@ -61,7 +61,7 @@ var (
 // holds it link as any of them.
 type LLMListen struct {
 	Address       string `json:"address" fit:"required" doc:"The host and port the role takes links on, as a binding of its own on the listeners' engine; the WebSocket path is /ws. An empty host listens on every address."`
-	Password      string `json:"password,omitempty" doc:"The password of every role the listener links with that has no password of its own: peers prove they know it when they link, and it never crosses the network. Whoever holds it may link as any of those roles, so give each role its own instead. None when left out."`
+	Password      string `json:"password,omitempty" fit:"common" doc:"The password of every role the listener links with that has no password of its own: peers prove they know it when they link, and it never crosses the network. Whoever holds it may link as any of those roles, so give each role its own instead. None when left out."`
 	NodePassword  string `json:"node_password,omitempty" doc:"The password nodes prove to link as a node, on a hub's or a proxy's listener; password when left out."`
 	ProxyPassword string `json:"proxy_password,omitempty" doc:"The password proxies prove to link as a proxy, on a hub's or a node's listener; password when left out."`
 	HubPassword   string `json:"hub_password,omitempty" doc:"The password hubs prove to link as a hub, on a node's or a proxy's listener; password when left out."`
@@ -147,12 +147,12 @@ func orDuration[T any](p *T, get func() Duration, def Duration) time.Duration {
 // calls to the least loaded node that serves the model.
 type LLMHub struct {
 	ID       string       `json:"id,omitempty" doc:"The hub's stable ID, which its peers know it by. Made when left out, and written back here."`
-	Name     string       `json:"name,omitempty" doc:"The name the hub shows its peers; the host's name when left out. Its pages change it."`
-	Console  *RoleConsole `json:"console,omitempty" doc:"The hub's web pages; none when left out."`
-	Listen   *LLMListen   `json:"listen,omitempty" doc:"Where the hub takes links from nodes and proxies; none when left out. Its pages change it."`
+	Name     string       `json:"name,omitempty" fit:"common" doc:"The name the hub shows its peers; the host's name when left out. Its pages change it."`
+	Console  *RoleConsole `json:"console,omitempty" fit:"common" doc:"The hub's web pages; none when left out."`
+	Listen   *LLMListen   `json:"listen,omitempty" fit:"common" doc:"Where the hub takes links from nodes and proxies; none when left out. Its pages change it."`
 	Access   *Access      `json:"access,omitempty" doc:"The client addresses the hub's listen takes links from, deciding before the global access: a connection it refuses is closed as soon as it is accepted. A change applies to the links that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
 	Tokens   []LinkToken  `json:"tokens,omitempty" doc:"The tokens the hub's listener issued, which nodes and proxies link with in place of a password: each its own credential, of no role, kept as a hash, with an optional expiry. The pages, the Admin API module and fit token make, list, change and revoke them; not written by hand."`
-	Peers    []LLMPeer    `json:"peers,omitempty" doc:"The nodes and proxies the hub dials. Its pages change them."`
+	Peers    []LLMPeer    `json:"peers,omitempty" fit:"common" doc:"The nodes and proxies the hub dials. Its pages change them."`
 	Limits   *LLMLimits   `json:"limits,omitempty" doc:"Bounds on the hub's links; the defaults when left out."`
 	MaxNodes int          `json:"max_nodes,omitempty" min:"0" default:"1024" doc:"The most nodes the hub keeps in its table, offline ones included; past it the offline node seen longest ago is forgotten; online nodes are bounded by limits.max_conns and the hub's peers. 1024 when left out or 0."`
 
@@ -172,15 +172,15 @@ func (h *LLMHub) Nodes() int {
 // actions as jobs.
 type LLMNode struct {
 	ID          string           `json:"id,omitempty" doc:"The node's stable ID, which its peers know it by. Made when left out, and written back here."`
-	Name        string           `json:"name,omitempty" doc:"The name the node shows its peers; the host's name when left out. Its pages, and a hub that settings.allow_hub_manage lets, change it."`
+	Name        string           `json:"name,omitempty" fit:"common" doc:"The name the node shows its peers; the host's name when left out. Its pages, and a hub that settings.allow_hub_manage lets, change it."`
 	Description string           `json:"description,omitempty" doc:"A note about the node its peers show. Its pages, and a hub that settings.allow_hub_manage lets, change it."`
-	Console     *RoleConsole     `json:"console,omitempty" doc:"The node's web pages; none when left out."`
-	Listen      *LLMListen       `json:"listen,omitempty" doc:"Where the node takes links from hubs and proxies; none when left out. Its pages change it."`
+	Console     *RoleConsole     `json:"console,omitempty" fit:"common" doc:"The node's web pages; none when left out."`
+	Listen      *LLMListen       `json:"listen,omitempty" fit:"common" doc:"Where the node takes links from hubs and proxies; none when left out. Its pages change it."`
 	Access      *Access          `json:"access,omitempty" doc:"The client addresses the node's listen takes links from, deciding before the global access: a connection it refuses is closed as soon as it is accepted. A change applies to the links that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
 	Tokens      []LinkToken      `json:"tokens,omitempty" doc:"The tokens the node's listener issued, which hubs and proxies link with in place of a password: each its own credential, of no role, kept as a hash, with an optional expiry. The pages, the Admin API module and fit token make, list, change and revoke them; not written by hand."`
-	Peers       []LLMPeer        `json:"peers,omitempty" doc:"The hubs and proxies the node dials. Its pages change them."`
+	Peers       []LLMPeer        `json:"peers,omitempty" fit:"common" doc:"The hubs and proxies the node dials. Its pages change them."`
 	Limits      *LLMLimits       `json:"limits,omitempty" doc:"Bounds on the node's links; the defaults when left out."`
-	Models      []LLMModel       `json:"models,omitempty" doc:"The models the node serves: each an upstream API endpoint. Its pages, and a hub that settings.allow_hub_manage lets, change them."`
+	Models      []LLMModel       `json:"models,omitempty" fit:"common" doc:"The models the node serves: each an upstream API endpoint. Its pages, and a hub that settings.allow_hub_manage lets, change them."`
 	Settings    *LLMNodeSettings `json:"settings,omitempty" doc:"The node's own settings; the defaults when left out. Only its own pages change them."`
 	Proxy       *LLMNodeProxy    `json:"proxy,omitempty" doc:"Bounds on the calls the node forwards to its models' upstreams; the defaults when left out."`
 
@@ -194,8 +194,8 @@ type LLMModel struct {
 	Name        string `json:"name" fit:"required" doc:"The name agents ask for the model by: 1 to 128 characters, no spaces. A name is unique among a node's models of one agent API: an azure_openai model shares openai's."`
 	API         string `json:"api" fit:"required" enum:"openai,anthropic,gemini,azure_openai,ollama,cohere" doc:"The API the upstream speaks: openai (OpenAI and every OpenAI-compatible server, as DeepSeek, Qwen, Mistral, Groq, xAI, OpenRouter, vLLM, llama.cpp), anthropic, gemini (Google's Gemini API), azure_openai (Azure OpenAI deployments, which agents call as openai), ollama (Ollama's own API) or cohere (Cohere's v2 API). It sets the agent endpoints the model is reached through, the upstream URL and the auth header."`
 	BaseURL     string `json:"base_url" fit:"required" doc:"The upstream's base URL, http or https, without a query or a trailing slash. openai, anthropic and cohere calls go to it with their path appended, as base_url/chat/completions with http://127.0.0.1:8000/v1; gemini's to base_url/models/{upstream}:{method}, with https://generativelanguage.googleapis.com/v1beta; azure_openai's to base_url/openai/deployments/{upstream}/{path}, with https://{resource}.openai.azure.com; ollama's to base_url/api/chat, with http://127.0.0.1:11434."`
-	Upstream    string `json:"upstream,omitempty" doc:"The model ID sent upstream in place of name: in the body's model, a form's model field, Gemini's path, or as an azure_openai model's deployment. name when left out."`
-	APIKey      string `json:"api_key,omitempty" doc:"The key sent upstream: as Authorization: Bearer for openai, ollama and cohere, as x-api-key for anthropic, x-goog-api-key for gemini, api-key for azure_openai. None when left out. The pages never show it whole."`
+	Upstream    string `json:"upstream,omitempty" fit:"common" doc:"The model ID sent upstream in place of name: in the body's model, a form's model field, Gemini's path, or as an azure_openai model's deployment. name when left out."`
+	APIKey      string `json:"api_key,omitempty" fit:"common" doc:"The key sent upstream: as Authorization: Bearer for openai, ollama and cohere, as x-api-key for anthropic, x-goog-api-key for gemini, api-key for azure_openai. None when left out. The pages never show it whole."`
 	APIVersion  string `json:"api_version,omitempty" doc:"The api-version query every call of an azure_openai model carries, as 2024-10-21: required for azure_openai, and only taken there."`
 	Disabled    bool   `json:"disabled,omitempty" doc:"Keep the model without serving it."`
 	Description string `json:"description,omitempty" doc:"A note about the model its peers show."`
@@ -282,15 +282,15 @@ func (p *LLMNodeProxy) Body() int64 {
 // models of those hubs and nodes.
 type LLMProxy struct {
 	ID      string        `json:"id,omitempty" doc:"The proxy's stable ID, which its peers know it by. Made when left out, and written back here."`
-	Name    string        `json:"name,omitempty" doc:"The name the proxy shows its peers; the host's name when left out. Its pages change it."`
-	Console *RoleConsole  `json:"console,omitempty" doc:"The proxy's web pages; none when left out."`
+	Name    string        `json:"name,omitempty" fit:"common" doc:"The name the proxy shows its peers; the host's name when left out. Its pages change it."`
+	Console *RoleConsole  `json:"console,omitempty" fit:"common" doc:"The proxy's web pages; none when left out."`
 	Listen  *LLMListen    `json:"listen,omitempty" doc:"Where the proxy takes links from hubs and nodes; none when left out. Its pages change it."`
 	Tokens  []LinkToken   `json:"tokens,omitempty" doc:"The tokens the proxy's listener issued, which hubs and nodes link with in place of a password: each its own credential, of no role, kept as a hash, with an optional expiry. The pages, the Admin API module and fit token make, list, change and revoke them; not written by hand."`
-	Peers   []LLMPeer     `json:"peers,omitempty" doc:"The hubs and nodes the proxy dials. Its pages change them."`
+	Peers   []LLMPeer     `json:"peers,omitempty" fit:"common" doc:"The hubs and nodes the proxy dials. Its pages change them."`
 	Limits  *LLMLimits    `json:"limits,omitempty" doc:"Bounds on the proxy's links; the defaults when left out."`
-	API     *LLMProxyAPI  `json:"api,omitempty" doc:"The API agents on this machine or the LAN call, /v1/chat/completions, /v1/messages, /v1beta/models/{model}:generateContent, /api/chat, /v2/chat and the rest; none when left out."`
+	API     *LLMProxyAPI  `json:"api,omitempty" fit:"common" doc:"The API agents on this machine or the LAN call, /v1/chat/completions, /v1/messages, /v1beta/models/{model}:generateContent, /api/chat, /v2/chat and the rest; none when left out."`
 	Access  *Access       `json:"access,omitempty" doc:"The client addresses the proxy's listen takes links from and its api serves, deciding before the global access: a connection it refuses is closed as soon as it is accepted. A change applies to the connections that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
-	APIKeys []LLMProxyKey `json:"api_keys,omitempty" doc:"The keys agents call the API with, each kept as its SHA-256 alone. Its pages make and delete them."`
+	APIKeys []LLMProxyKey `json:"api_keys,omitempty" fit:"common" doc:"The keys agents call the API with, each kept as its SHA-256 alone. Its pages make and delete them."`
 
 	At Value `json:"-" fit:"self"`
 }

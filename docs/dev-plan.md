@@ -417,6 +417,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | **Workbench** | | | |
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
 | I245 | A module's routes edited in its module (`FitConfig.routes`): WebDAV, streaming, WebRTC, media tokens, library, sync ingest, BitTorrent; cached routes on the cache page, listener `tls` on the certificates page | — | done |
+| I246 | Common settings first: `fit:"common"` tag, schema `x-fit-common`, forms fold the rest under More settings | — | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -10950,3 +10951,27 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      `cache` in zone `default`.
   4. **A problem at a `listeners[i].tls` path links to the certificates page**, the rest of a
      listener's to the Listeners page.
+
+### I246 Common settings first — done
+
+- **Why**: the person asked (2026-12-02): the console's module forms show too many settings; show
+  the common ones and fold the rest by default.
+- **Done**: a `fit:"common"` tag option (`config.Field.Common`), emitted in the schema as
+  `x-fit-common`, an annotation validators ignore. In `config.js`, an object with a common field
+  shows its common, required and set fields, and those with a problem or an assistant change, and
+  folds the rest under **More settings** (`cf-more`, closed until opened, its state kept per path).
+  Whether a field was set is taken when it is first drawn and kept until the config is read again,
+  so editing never moves a field. 318 fields tagged, in the 90 objects of 9 fields or more and a few smaller ones: config
+  types, HTTP handlers and middleware, sync sources, sinks and transforms. `TestCommonFields` fails
+  on a new object of 9 fields or more with no common or required field, and on one marking all.
+- **Tests**: `go test ./schema ./config ./app/workbench ./admin`, and the WebDAV and Engine pages
+  driven in a browser against a local fit (5 of 15 webdav params shown, 10 folded; Engine 2 shown).
+- **Benchmark**: none needed; schema annotation and console pages only.
+- **Decisions pending review**:
+  1. **Which fields are common**: picked per type from the field docs, 2–6 each: what to connect
+     to and with (addresses, credentials, database/table/topic), names, the main mode; tuning knobs
+     (timeouts, buffers, batches, retries, TLS details) folded. The lists are in the struct tags.
+  2. **A set field is shown even when not common**, so nothing configured hides; an object with
+     no common field (fewer than 9 fields) folds nothing.
+  3. **A tag in Go rather than a list in the console**, so the schema, the docs and other editors
+     share it.

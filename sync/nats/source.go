@@ -43,16 +43,16 @@ type Source struct {
 	KeyFile        string            `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName     string            `json:"server_name,omitempty" doc:"The name the servers' certificates must have; each server's host when left out."`
 	TokenEnv       string            `json:"token_env,omitempty" doc:"The environment variable holding a token to authenticate with, read when the pipeline loads."`
-	Username       string            `json:"username,omitempty" doc:"The user to authenticate as, with password_env."`
-	PasswordEnv    string            `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads."`
+	Username       string            `json:"username,omitempty" fit:"common" doc:"The user to authenticate as, with password_env."`
+	PasswordEnv    string            `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding username's password, read when the pipeline loads."`
 	NKeyFile       string            `json:"nkey_file,omitempty" doc:"A file holding a user's NKey seed (SU...), whose key signs the server's nonce."`
 	CredsFile      string            `json:"creds_file,omitempty" doc:"A creds file, as nsc writes it, holding a user's JWT and NKey seed, for servers in operator mode."`
 	Timeout        config.Duration   `json:"timeout,omitempty" default:"\"10s\"" doc:"How long connecting, and each answer of JetStream's API beyond a pull's wait, may take. 10s when left out or 0."`
-	Mode           string            `json:"mode,omitempty" enum:"jetstream,core" default:"\"jetstream\"" doc:"jetstream, a stream read through a durable consumer, at least once; core, subjects subscribed to, at most once. jetstream when left out."`
-	Stream         string            `json:"stream,omitempty" doc:"The stream read; needed with mode jetstream."`
-	Consumer       string            `json:"consumer,omitempty" doc:"The durable pull consumer the stream is read through; needed with mode jetstream. One pipeline a consumer. A consumer fit does not make is read from its acknowledgement floor, and needs ack policy explicit (none reads at most once)."`
+	Mode           string            `json:"mode,omitempty" fit:"common" enum:"jetstream,core" default:"\"jetstream\"" doc:"jetstream, a stream read through a durable consumer, at least once; core, subjects subscribed to, at most once. jetstream when left out."`
+	Stream         string            `json:"stream,omitempty" fit:"common" doc:"The stream read; needed with mode jetstream."`
+	Consumer       string            `json:"consumer,omitempty" fit:"common" doc:"The durable pull consumer the stream is read through; needed with mode jetstream. One pipeline a consumer. A consumer fit does not make is read from its acknowledgement floor, and needs ack policy explicit (none reads at most once)."`
 	CreateConsumer bool              `json:"create_consumer,omitempty" doc:"Make the consumer when it does not exist, and make it again when it is lost or a run finds it holding messages delivered and not acknowledged: from after the checkpoint's sequence (or its acknowledgement floor, when later), its ack policy all, its filter subjects, start, ack_wait and max_ack_pending these params'. A consumer that does not exist is an error when left out."`
-	Subjects       []string          `json:"subjects,omitempty" doc:"With mode jetstream, the filter subjects of a consumer made (the whole stream when left out); with mode core, the subjects subscribed to, which are needed; * and > are wildcards."`
+	Subjects       []string          `json:"subjects,omitempty" fit:"common" doc:"With mode jetstream, the filter subjects of a consumer made (the whole stream when left out); with mode core, the subjects subscribed to, which are needed; * and > are wildcards."`
 	Queue          string            `json:"queue,omitempty" doc:"With mode core, the queue group the subscriptions join, so that several fits share the messages."`
 	Start          string            `json:"start,omitempty" enum:"all,new" default:"\"all\"" doc:"Where a consumer made without a checkpoint starts: all, the stream's first message; new, after its last, reading only what comes after. all when left out."`
 	AckWait        config.Duration   `json:"ack_wait,omitempty" default:"\"1m\"" doc:"A consumer made's ack_wait: how long the server waits for a message's acknowledgement before it delivers it again. Keep it above the time the sinks take. 1m when left out or 0."`

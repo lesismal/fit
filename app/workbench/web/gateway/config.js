@@ -84,6 +84,7 @@
     ['cf.raw.format', 'Format', '格式化'], ['cf.raw.download', 'Download', '下载'],
     ['cf.inc', 'Set {name} in the config', '在配置中设置 {name}'],
     ['cf.unset', 'not set', '未设置'], ['cf.set', 'Set', '设置'], ['cf.leaveout', 'Leave out', '移除'],
+    ['cf.more', 'More settings', '更多设置'], ['cf.more.n', '{n} less common fields, folded', '{n} 个不常用字段，已折叠'],
     ['cf.add', 'Add', '添加'], ['cf.remove', 'Remove', '删除'], ['cf.up', 'Move up', '上移'], ['cf.down', 'Move down', '下移'],
     ['cf.items', '{n} items', '{n} 项'], ['cf.item', '1 item', '1 项'], ['cf.fields', '{n} fields', '{n} 个字段'], ['cf.field', '1 field', '1 个字段'],
     ['cf.default', 'default: {v}', '默认：{v}'], ['cf.leftout', '(left out)', '（不设置）'], ['cf.leftout.d', '(left out: {v})', '（不设置：{v}）'],
@@ -159,6 +160,7 @@
     lastRaw: null,   // {key, fmt} of the last save of a raw tab, for its problems' links / 上次原始文本保存的页面与格式
     rawSel: null,    // {key, line, column} to select in a raw text after a problem link / 问题链接要定位的文本位置
     open: {},        // path → whether its node is open / 路径 → 节点是否展开
+    seen: {},        // path → whether its field had a value when first drawn (I246) / 路径 → 字段首次绘制时是否已有值
     focus: '',       // the path to show after the next draw / 下次绘制后要定位的路径
     places: [], current: null, loading: null,
     ai: null         // the assistant's drafts: {before, after, paths, summaries} (I154) / 助手的草稿
@@ -185,6 +187,7 @@
         S.version = r.headers.get('Fit-Config-Version') || '';
         S.draft = body && typeof body === 'object' ? body : {};
         S.baseDraft = JSON.parse(JSON.stringify(S.draft));
+        S.seen = {};
         S.errors = []; S.rawText = null; S.rawError = '';
         S.ai = null;
         clearRaw();
@@ -1303,6 +1306,7 @@
       Object.keys(def).forEach(function (k) { o[k] = def[k]; });
       o.description = s.description || def.description;
       o.default = s.default !== undefined ? s.default : def.default;
+      if (s[COMMON] || def[COMMON]) o[COMMON] = true;
       s = o;
     }
     return s || {};
@@ -1444,6 +1448,22 @@
     changed(); redraw();
   }
 
+  // COMMON marks, in a property's schema, a field most configs set (fit:"common" in Go). / 标记常用字段的 schema 关键字。
+  var COMMON = 'x-fit-common';
+  // shownAtOnce tells whether a field of an object with common fields is drawn at once rather than folded under More
+  // settings (I246): a common or required field, one with a problem or that the assistant changed, or one that had a
+  // value when the draft was read or the field was first drawn. That last is kept per path until the next read, so a
+  // field set or cleared while editing stays where it is.
+  // shownAtOnce 判断有常用字段的对象中某字段是否直接显示而不折叠到“更多设置”（I246）：常用或必填字段、有问题或被助手
+  // 修改的字段、读取草稿时或首次绘制时已有值的字段。最后一项按路径记住直到下次读取，编辑中设置或清除的字段不会挪位。
+  function shownAtOnce(p, slot, required) {
+    var path = slot.path;
+    if (p[COMMON] || required || hasError(path)) return true;
+    if (S.ai && S.ai.paths.some(function (x) { return x === path || x.indexOf(path + '.') === 0 || x.indexOf(path + '[') === 0; })) return true;
+    if (!(path in S.seen)) S.seen[path] = slot.get() !== undefined;
+    return S.seen[path];
+  }
+
   function objectControl(s, slot, top) {
     var v = slot.get();
     if (v === undefined && !top) {
@@ -1452,11 +1472,28 @@
     var box = h('div.cf-form');
     var required = {};
     (s.required || []).forEach(function (r) { required[r] = true; });
-    Object.keys(s.properties).forEach(function (name) {
-      var p = resolve(s.properties[name]);
+    var names = Object.keys(s.properties), props = {};
+    names.forEach(function (name) { props[name] = resolve(s.properties[name]); });
+    var fold = names.some(function (name) { return props[name][COMMON]; });
+    var more = [];
+    names.forEach(function (name) {
+      var p = props[name];
       if (p.deprecated && !(v && name in v)) return;
-      box.appendChild(field(name, p, child(slot, name, join(slot.path, name)), required[name]));
+      var cs = child(slot, name, join(slot.path, name));
+      var el = field(name, p, cs, required[name]);
+      if (!fold || shownAtOnce(p, cs, required[name])) box.appendChild(el); else more.push(el);
     });
+    if (more.length) {
+      // The other fields, folded until opened; a focus inside (showFocus) opens it.
+      // 其余字段，折叠直到展开；定位到其中时（showFocus）会展开。
+      var key = slot.path + '#more';
+      var d = h('details.cf-node.cf-more');
+      d.open = !!S.open[key];
+      d.addEventListener('toggle', function () { S.open[key] = d.open; });
+      d.appendChild(h('summary', h('span.cf-chev', UI.icon('chev')), h('span.cf-label', t('cf.more')), h('span.muted.small', t('cf.more.n', { n: more.length }))));
+      d.appendChild(h('div.cf-body', h('div.cf-form', more)));
+      box.appendChild(d);
+    }
     if (!top && v !== undefined) {
       box.appendChild(h('div.btn-row', { style: { marginTop: '8px' } },
         smallBtn(t('cf.leaveout'), 'x', function () { slot.set(undefined); changed(); redraw(); }, 'ghost')));

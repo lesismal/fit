@@ -34,14 +34,14 @@ type Sink struct {
 	CertFile    string            `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, for servers that verify clients; needs tls and key_file."`
 	KeyFile     string            `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName  string            `json:"server_name,omitempty" doc:"The name the servers' certificates must have; each server's host when left out."`
-	TokenEnv    string            `json:"token_env,omitempty" doc:"The environment variable holding a token to authenticate with, read when the pipeline loads."`
-	Username    string            `json:"username,omitempty" doc:"The user to authenticate as, with password_env."`
-	PasswordEnv string            `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads."`
+	TokenEnv    string            `json:"token_env,omitempty" fit:"common" doc:"The environment variable holding a token to authenticate with, read when the pipeline loads."`
+	Username    string            `json:"username,omitempty" fit:"common" doc:"The user to authenticate as, with password_env."`
+	PasswordEnv string            `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding username's password, read when the pipeline loads."`
 	NKeyFile    string            `json:"nkey_file,omitempty" doc:"A file holding a user's NKey seed (SU...), whose key signs the server's nonce."`
 	CredsFile   string            `json:"creds_file,omitempty" doc:"A creds file, as nsc writes it, holding a user's JWT and NKey seed, for servers in operator mode."`
 	Timeout     config.Duration   `json:"timeout,omitempty" default:"\"10s\"" doc:"How long connecting, and each publish's acknowledgement, may take. 10s when left out or 0."`
-	Mode        string            `json:"mode,omitempty" enum:"jetstream,core" default:"\"jetstream\"" doc:"jetstream, each message acknowledged by the stream that takes its subject, deduplicated by its Nats-Msg-Id; core, published to core NATS, at most once. jetstream when left out."`
-	Subject     string            `json:"subject,omitempty" default:"\"{namespace}\"" doc:"The subject a record goes to: text with {namespace}, the record's namespace (a route transform can map namespaces to subjects first). A record whose subject is empty or holds a wildcard fails. {namespace} when left out."`
+	Mode        string            `json:"mode,omitempty" fit:"common" enum:"jetstream,core" default:"\"jetstream\"" doc:"jetstream, each message acknowledged by the stream that takes its subject, deduplicated by its Nats-Msg-Id; core, published to core NATS, at most once. jetstream when left out."`
+	Subject     string            `json:"subject,omitempty" fit:"common" default:"\"{namespace}\"" doc:"The subject a record goes to: text with {namespace}, the record's namespace (a route transform can map namespaces to subjects first). A record whose subject is empty or holds a wildcard fails. {namespace} when left out."`
 	Codec       *config.ModuleRef `json:"codec,omitempty" module:"sync.codecs" doc:"What makes a message's data of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record)."`
 	MaxInFlight int               `json:"max_in_flight,omitempty" min:"0" max:"100000" default:"256" doc:"With mode jetstream, the most publishes waiting for the stream's acknowledgement at once. 256 when left out or 0."`
 
