@@ -7062,6 +7062,10 @@
           ],
           "type": "string"
         },
+        "library": {
+          "description": "Serve a media_library read-only, in root's place: the files of its items that can be served, their renditions, audio, subtitles and posters, at their paths under their roots, the roots merged into one tree, for Infuse, Kodi, VLC and the like to browse and play. Listings come from the library's catalog, not the disk, and change as each scan ends; files are read on the library's file pool, as the vod handler reads them, and one changed since the scan is answered 404. With it, only prefix, read_only, dotfiles, browse and the PROPFIND and XML bounds apply.",
+          "type": "string"
+        },
         "max_lock_timeout": {
           "default": "1h",
           "description": "The longest a lock is granted for without a refresh, whatever the client asks. 1h when left out.",
@@ -7109,8 +7113,9 @@
           "type": "array"
         },
         "root": {
-          "description": "The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist.",
-          "type": "string"
+          "description": "The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist. Set root or library.",
+          "type": "string",
+          "x-fit-common": true
         },
         "shared_locks": {
           "$ref": "#/$defs/webdav.SharedLocks",
@@ -7129,9 +7134,6 @@
           "type": "array"
         }
       },
-      "required": [
-        "root"
-      ],
       "type": "object"
     },
     "http.handlers.webrtc_proxy": {

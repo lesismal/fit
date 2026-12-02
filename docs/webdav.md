@@ -55,6 +55,34 @@ is loaded with a warning (`fit validate`, `fit run`, the Admin API).
 - **`browse: false`** answers a browser's GET of a directory 403; WebDAV clients list with PROPFIND,
   which it leaves alone.
 
+## A media library
+
+`library` serves a `media_library` read-only, in `root`'s place, for Infuse, Kodi, VLC and the like
+to browse and play over WebDAV:
+
+```json
+{"match": {"path": ["/media", "/media/*"]},
+ "middleware": [{"module": "basic_auth", "params": {"users": [{"username": "tv", "password_hash": "$2a$14$..."}]}}],
+ "handler": {"module": "webdav", "params": {"library": "films"}}}
+```
+
+- **What is there**: the files of the items that can be served, their renditions, audio, subtitles
+  and posters, at their paths under their roots, the roots merged into one tree (a path two roots
+  hold is the first root's). Sidecars, files the library does not list and items that failed to probe
+  are not there.
+- **Listings come from the catalog**, not the disk: a PROPFIND or a directory's listing touches no
+  disk, and the tree changes as each scan ends. A file is read on the library's file pool, opened as
+  the vod handler opens one: one changed since the scan is answered 404 until the next scan, one whose
+  path now leads out of its root 403. When the pool cannot take the read up within `file_timeout`,
+  its queue full or its workers held by a disk that hangs, the request is answered 503 with
+  `Retry-After`, as it is before the library's first scan ends.
+- **Read-only**: OPTIONS, GET, HEAD and PROPFIND, and `DAV: 1`, so clients mount it read-only. Only
+  `prefix`, `read_only`, `dotfiles`, `browse` and the PROPFIND and XML bounds apply; `root`,
+  `user_dirs`, the user lists, `shared_locks`, the lock and upload bounds and `disk_io_timeout` are
+  refused with it.
+- A route serving a library needs no authentication to load without a warning, as it changes
+  nothing; whether anyone may read the library is the route's to say, as for any share.
+
 ## Clients
 
 | Client | Address | Notes |
@@ -149,5 +177,7 @@ locks still held once it is back. Through a running fit
 (`test/e2e/webdav_test.go`): 12 MiB uploads, by length and chunked, over HTTP/1.1 and h2c; uploads
 past the limit answered 413, the target left as it was; a slow uploader and a slow downloader while
 others are served; uploads, downloads and a PROPFIND of 3000 entries cut midway, with no temporary
-file left. CI's `webdav-clients` job runs litmus (every suite), rclone and cadaver against the fit
+file left. A media library's view (`library_test.go`): the tree of the catalog with two roots merged,
+reads with Range and the ETag PROPFIND gives, every change 405, a changed file 404 until the next
+scan, a removed one gone with it, and a held pool answered 503 within `file_timeout`. CI's `webdav-clients` job runs litmus (every suite), rclone and cadaver against the fit
 binary (`FIT_WEBDAV_CLIENTS=1 go test -run TestWebDAVClients ./test/e2e`, with them on the PATH).

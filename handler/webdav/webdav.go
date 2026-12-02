@@ -74,7 +74,8 @@ const (
 
 // WebDAV is the handler webdav.
 type WebDAV struct {
-	Root                  string           `json:"root" fit:"required" doc:"The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist."`
+	Root                  string           `json:"root,omitempty" fit:"common" doc:"The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist. Set root or library."`
+	Library               string           `json:"library,omitempty" doc:"Serve a media_library read-only, in root's place: the files of its items that can be served, their renditions, audio, subtitles and posters, at their paths under their roots, the roots merged into one tree, for Infuse, Kodi, VLC and the like to browse and play. Listings come from the library's catalog, not the disk, and change as each scan ends; files are read on the library's file pool, as the vod handler reads them, and one changed since the scan is answered 404. With it, only prefix, read_only, dotfiles, browse and the PROPFIND and XML bounds apply."`
 	Prefix                string           `json:"prefix,omitempty" fit:"common" doc:"The URL path the directory is served under, taken off each request's path and put in front of every href the handler answers with, as /dav. When left out, the route's own: the part before * of its match.path, when its paths all share it, as /dav for [\"/dav\", \"/dav/*\"]; / for a route matched otherwise, by path_regexp, expr or nothing."`
 	ReadOnly              bool             `json:"read_only,omitempty" fit:"common" doc:"Serve the directory without changing it: OPTIONS, GET, HEAD and PROPFIND are served, and every other method, LOCK included, is answered 405. OPTIONS then reports WebDAV class 1 alone, with which macOS and Windows mount the share read-only."`
 	Dotfiles              string           `json:"dotfiles,omitempty" enum:"allow,deny" default:"\"allow\"" doc:"Whether files and directories whose names start with a dot are served: allow serves them as other names, as macOS Finder needs for the ._ and .DS_Store files it writes beside those it copies; deny answers a request for one, or for anything under a dot directory, 404, refuses one as the destination of a COPY or MOVE with 403, and leaves such names out of PROPFIND and listings, though a DELETE, COPY or MOVE of their directory takes them along. On Windows deny also hides a name shaped as an 8.3 short name, as GIT~1 for .git. Names starting with .davprops or .fib-webdav-, the handler's own, are refused 403 either way. allow when left out."`
@@ -91,8 +92,10 @@ type WebDAV struct {
 	SharedLocks           *SharedLocks     `json:"shared_locks,omitempty" doc:"Keep the locks in Redis rather than in this instance's memory, so that the instances of fit serving one directory, on NFS say, through a load balancer, see each other's: a file one client locked through one instance cannot be changed by another through another. max_locks then bounds all of theirs together. A lock operation that cannot reach Redis is answered 503 with Retry-After."`
 	WriteUsers            []string         `json:"write_users,omitempty" doc:"When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users."`
 
-	dir  *fibwebdav.Dir
-	pool *filepool.Pool
+	dir *fibwebdav.Dir
+	// libfs is the library's tree, with library.
+	libfs *libraryFS
+	pool  *filepool.Pool
 	// rw and ro serve a request without user_dirs: rw who may write, ro who
 	// may not. They share the root and the locks.
 	rw, ro *fibwebdav.Handler
@@ -121,6 +124,16 @@ var log = logs.Named(config.LoggerWebDAV)
 
 // Provision opens the root and sets the fib Handler up.
 func (w *WebDAV) Provision(ctx *module.Context) error {
+	if w.Library != "" {
+		prefix, err := w.prefix(ctx)
+		if err != nil {
+			return err
+		}
+		return w.provisionLibrary(ctx, prefix)
+	}
+	if w.Root == "" {
+		return ctx.Errorf("root", "set root, the directory served, or library")
+	}
 	root, err := filepath.Abs(w.Root)
 	if err != nil {
 		return ctx.Errorf("root", "%v", err)
@@ -132,11 +145,9 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 	if !info.IsDir() {
 		return ctx.Errorf("root", "%s is not a directory", root)
 	}
-	prefix := w.Prefix
-	if prefix == "" {
-		prefix = routePrefix(ctx.RoutePaths())
-	} else if !strings.HasPrefix(prefix, "/") {
-		return ctx.Errorf("prefix", "%q does not start with /", prefix)
+	prefix, err := w.prefix(ctx)
+	if err != nil {
+		return err
 	}
 	dir, err := fibwebdav.NewDir(root)
 	if err != nil {
@@ -213,6 +224,17 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 	return nil
 }
 
+// prefix is the URL path served under: prefix, or the route's.
+func (w *WebDAV) prefix(ctx *module.Context) (string, error) {
+	if w.Prefix == "" {
+		return routePrefix(ctx.RoutePaths()), nil
+	}
+	if !strings.HasPrefix(w.Prefix, "/") {
+		return "", ctx.Errorf("prefix", "%q does not start with /", w.Prefix)
+	}
+	return w.Prefix, nil
+}
+
 // handler returns a fib Handler with the webdav's settings, serving fs with
 // the locks ls.
 func (w *WebDAV) handler(fs fibwebdav.FileSystem, ls fibwebdav.LockSystem, readOnly bool) *fibwebdav.Handler {
@@ -240,6 +262,8 @@ func (w *WebDAV) handler(fs fibwebdav.FileSystem, ls fibwebdav.LockSystem, readO
 // read-only wants a middleware that authenticates.
 func (w *WebDAV) AuthenticationAdvised() string {
 	switch {
+	case w.Library != "":
+		return ""
 	case w.UserDirs:
 		return "has user_dirs, which answers 403 every request no middleware authenticated as a user"
 	case w.ReadOnly:
@@ -266,6 +290,12 @@ func (w *WebDAV) Cleanup() {
 // ServeHTTP serves a WebDAV request.
 func (w *WebDAV) ServeHTTP(c *fibhttp.Context) {
 	w.share.count(c)
+	if w.libfs != nil && !w.libfs.ready() {
+		_ = c.WriteResponse(fibhttp.Response{StatusCode: stdhttp.StatusServiceUnavailable,
+			Header: stdhttp.Header{"Retry-After": {"1"}, "Content-Type": {"text/plain; charset=utf-8"}},
+			Body:   []byte("the media library is not loaded, or its first scan has not ended\n")})
+		return
+	}
 	user := userOf(c)
 	if !w.UserDirs {
 		if w.mayWrite(user) {

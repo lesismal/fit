@@ -413,7 +413,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | done |
 | I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | done |
 | I241 | Phase 2: locks shared across instances (`shared_locks`, Redis) | I240 | done |
-| I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
+| I242 | Phase 2: a media library served read-only over WebDAV | I240 | done |
 | **Workbench** | | | |
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
 | I245 | A module's routes edited in its module (`FitConfig.routes`): WebDAV, streaming, WebRTC, media tokens, library, sync ingest, BitTorrent; cached routes on the cache page, listener `tls` on the certificates page | — | done |
@@ -10835,6 +10835,54 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      instance found it, so a scrape makes no round trip.
   10. **UNLOCK runs on the disk pool whenever the handler is given a `LockSystem`**, which fit always
       does now (the share's), not only for Redis: one rule, and an UNLOCK is rare.
+
+### I242 A media library served read-only over WebDAV — done
+
+- **Why**: Infuse, Kodi and VLC browse network shares over WebDAV; a `media_library` already knows
+  which files are media, from several roots, with their subtitles and posters, and which probed
+  right; serving it as it is spares a second share of the same directories.
+- **Done**: `webdav`'s `library` (`handler/webdav/library.go`), in `root`'s place: a fib
+  `FileSystem` of the library's catalog, the files of items that can be served (renditions, audio,
+  subtitles, posters; not sidecars) at their paths under their roots, roots merged, a path two
+  roots hold the first root's; the tree built once per catalog and kept until a scan makes another;
+  Stat, listings and PROPFIND from memory; a file opened with `Library.OpenFile` (its checks:
+  changed since the scan → 404, out of its root → 403) and sent with SendFile through the new
+  `medialib.Handle.OSFile`, described as the catalog has it so its ETag matches PROPFIND's; fib's
+  `ReadOnly` handler (`DAV: 1`, every change 405); `Offload` on the library's own file pool; 503
+  with `Retry-After` before the library is loaded or scanned. The workbench's WebDAV page shows a
+  library route as read-only, its library in the directory's place. Found on the way: the media
+  library's pool, as `filepool` before I240, expired a queued job only when a worker took it, so a
+  hung disk held vod's requests and the view's for as long as it hung; it now looks at a stuck
+  queue in its timeout and expires what waited past it (`medialib.Pool.reap`).
+- **Tests**: `TestLibraryView` (two roots merged; no sidecar, non-media file or broken item; GET,
+  Range, ETag equal to PROPFIND's, 304; every change 405 and `DAV: 1`; a changed poster 404 until a
+  rescan, then its new bytes; a removed directory gone after the next scan); `TestLibraryNotReady`;
+  `TestLibraryPoolBusy` (a held pool: 503 within `file_timeout`, a full queue 503, served once free);
+  `TestLibraryParams`; `medialib` `TestPoolExpiresWhileStuck` (also closed while stuck).
+- **Benchmark**: not benchmarked (rule 26). `medialib.Pool.Submit` gained an atomic load, and a
+  timer once per timeout while every worker is busy; vod's segment and file rows would show it.
+  What should be measured: GET of a library file through `library` against the vod handler's
+  file route, and a PROPFIND of a large library.
+- **Decisions pending review**:
+  1. **A `library` param of `webdav`**, as the design named it, not a handler of its own: the
+     prefix, browse and PROPFIND bounds, the Admin API's counters and the workbench page come with
+     it. The params that would write or lock are refused with it, rather than ignored.
+  2. **The tree is the files as stored**, at their paths under their roots, not a tree per item named
+     by title: Infuse and Kodi match by file and folder names, which the library leaves as they are.
+     Alternative: `<Title>/<file>` from sidecars' titles.
+  3. **Sidecars are left out** (fit's own metadata); subtitles and posters stay, beside their videos,
+     as Kodi and Infuse look for them there.
+  4. **Listings from the catalog**: no disk work for a PROPFIND, and only what the library would
+     serve; files added since the last scan show with the next one (`scan_interval`, or the Admin
+     API's rescan), not at once.
+  5. **A file changed since the scan is 404**, as vod answers it, and triggers no scan, so a file
+     still being written does not set off scans of the whole library.
+  6. **The library's own pool and `file_timeout`**, as vod, not the webdav disk pool;
+     `disk_io_timeout` is refused with `library`.
+  7. **No authentication warning** for a library route, being read-only; reading it is the route's
+     middleware's to allow, as for any share; `media_auth` is not used, as WebDAV clients send Basic.
+  8. **The media library pool's reaper is ported from `filepool`** rather than the pool replaced by
+     it: the pool's fixed workers, stats and test hook stay; expires run once its lock is let go.
 
 ## Workbench
 

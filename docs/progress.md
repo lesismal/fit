@@ -8284,3 +8284,13 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   in-memory locks.
 - **Next**: I242 (a media library served read-only over WebDAV). Decisions pending review in the
   plan section.
+
+### I242 A media library served read-only over WebDAV — done
+
+- **Change**: `webdav`'s `library` serves a `media_library` read-only, in `root`'s place: its
+  servable files at their paths, roots merged, listed from the catalog without disk work and read on
+  the library's pool, for Infuse, Kodi and VLC. The media library's pool now expires jobs on time
+  while a hung disk holds every worker, which vod gains too.
+- **Benchmark**: not run (rule 26); measure library GETs against vod's file route and a large
+  library's PROPFIND.
+- **Next**: WebDAV phase 2 is done. Decisions pending review in the plan sections I237-I242.

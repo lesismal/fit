@@ -5820,3 +5820,10 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   `ErrLockSystemUnavailable`、UNLOCK 在 `Offload` 的 work 中执行），固定为 `eee2f72`。
 - **基准**：未跑（规则 26）；应测 `shared_locks` 与内存锁下的 PUT 与 LOCK/UNLOCK。
 - **下一步**：I242（以 WebDAV 只读提供媒体库）。待审的决定见计划章节。
+
+### I242 媒体库以只读 WebDAV 提供 — done
+
+- **改动**：`webdav` 的 `library` 代替 `root`，以只读方式提供 `media_library`：可服务的文件位于原路径，多个根目录合并，列表来自 catalog 不访问磁盘，
+  文件在媒体库的池上读取，供 Infuse、Kodi、VLC 使用。媒体库文件池在磁盘卡住、所有工作者被占时也按时让任务过期，vod 同样受益。
+- **基准**：未跑（规则 26）；应测经 library 的 GET 与 vod 文件路由对比，以及大媒体库的 PROPFIND。
+- **下一步**：WebDAV 第二阶段完成。待审的决定见计划章节 I237–I242。

@@ -25,6 +25,9 @@ type Pool struct {
 
 	busy             atomic.Int64
 	refused, expired atomic.Uint64
+	// reaping says a look again in the timeout is set, for jobs waiting
+	// while every worker is held, as by a disk that hangs: see reap.
+	reaping atomic.Bool
 
 	hook atomic.Pointer[func()] // run before each job, as a slow disk would; for tests
 }
@@ -69,8 +72,10 @@ func (p *Pool) work() {
 
 // Submit queues run, and reports false, queuing nothing, when the queue is
 // full or the pool is closed. It never waits. expire, if not nil, runs in
-// place of run for a job that waited past the pool's timeout. A job queued
-// runs, or expires, even when the pool is closed after it is queued.
+// place of run for a job that waited past the pool's timeout: when a worker
+// takes it up, or, while every worker is held, about the timeout after it
+// was queued (reap); it must not block. A job queued runs, or expires, even
+// when the pool is closed after it is queued.
 func (p *Pool) Submit(run, expire func()) bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
@@ -80,10 +85,73 @@ func (p *Pool) Submit(run, expire func()) bool {
 	}
 	select {
 	case p.jobs <- job{run: run, expire: expire, queued: time.Now()}:
-		return true
 	default:
 		p.refused.Add(1)
 		return false
+	}
+	if p.busy.Load() >= int64(p.workers) {
+		p.watch()
+	}
+	return true
+}
+
+// watch sets a look at the queue in the pool's timeout, unless one is set.
+func (p *Pool) watch() {
+	if p.timeout > 0 && !p.reaping.Load() && p.reaping.CompareAndSwap(false, true) {
+		time.AfterFunc(p.timeout, p.reap)
+	}
+}
+
+// reap expires the jobs that waited past the timeout while every worker is
+// held, which would otherwise wait for a worker to take them before they
+// are expired: with a disk that hangs, for as long as it does. It goes once
+// through the queue, expiring those past the timeout and putting the others
+// back, behind any queued meanwhile; one that finds the queue full, or the
+// pool closed, is expired. It looks again when the oldest left would expire,
+// or in the timeout while jobs wait and every worker is held. It is
+// internal/filepool's reap, for a pool of fixed workers.
+func (p *Pool) reap() {
+	next := time.Duration(-1)
+	var gone []func()
+	p.mu.RLock()
+	if !p.closed && p.busy.Load() >= int64(p.workers) {
+		for n := len(p.jobs); n > 0; n-- {
+			var j job
+			select {
+			case j = <-p.jobs:
+			default:
+				n = 1
+				continue
+			}
+			waited := time.Since(j.queued)
+			if waited <= p.timeout {
+				select {
+				case p.jobs <- j:
+					if left := p.timeout - waited; next < 0 || left < next {
+						next = left
+					}
+					continue
+				default:
+				}
+			}
+			p.expired.Add(1)
+			if j.expire != nil {
+				gone = append(gone, j.expire)
+			}
+		}
+	}
+	p.mu.RUnlock()
+	// Called with the lock let go, as an expire may Submit.
+	for _, expire := range gone {
+		expire()
+	}
+	if next >= 0 {
+		time.AfterFunc(next+time.Millisecond, p.reap)
+		return
+	}
+	p.reaping.Store(false)
+	if len(p.jobs) > 0 && p.busy.Load() >= int64(p.workers) {
+		p.watch()
 	}
 }
 

@@ -26,6 +26,7 @@
     ['w.anyRead', 'Anyone, read-only', '任何人，只读'],
     ['w.users', '{n} users', '{n} 个用户'], ['w.auth', 'signed in by {m}', '由 {m} 认证'],
     ['w.readonly', 'read-only', '只读'], ['w.userdirs', 'a directory per user', '每用户一个目录'],
+    ['w.library', 'media library {n}', '媒体库 {n}'],
     ['w.addresses', 'Mount addresses', '挂载地址'],
     ['w.addr.note', 'Built from the route and its listener; behind a proxy or another name, use the address clients reach. Windows takes Basic sign-in over HTTPS only.',
       '由路由及其监听推算；若经过代理或使用其他域名，请改用客户端实际访问的地址。Windows 只在 HTTPS 下接受 Basic 认证。'],
@@ -153,17 +154,18 @@
       // accessOf says who may use a route: its auth middleware and users, or a warning. / 说明谁可以使用一条路由。
       function accessOf(r) {
         var p = r.handler.params || {};
+        var ro = p.read_only || !!p.library;
         var mws = (r.middleware || []).filter(function (m) { return AUTH.indexOf(m.module) >= 0; });
         var out = [];
         if (!mws.length) {
-          out.push(p.read_only ? UI.badge(t('w.anyRead'), 'warn') : UI.badge(t('w.open'), 'danger'));
+          out.push(ro ? UI.badge(t('w.anyRead'), 'warn') : UI.badge(t('w.open'), 'danger'));
         } else {
           mws.forEach(function (m) {
             var users = m.module === 'basic_auth' ? ((m.params || {}).users || []).length : 0;
             out.push(UI.badge(users ? t('w.users', { n: users }) : t('w.auth', { m: m.module }), 'ok'));
           });
         }
-        if (p.read_only) out.push(' ', UI.badge(t('w.readonly')));
+        if (ro) out.push(' ', UI.badge(t('w.readonly')));
         if (p.user_dirs) out.push(' ', UI.badge(t('w.userdirs'), 'info'));
         return h('span', out);
       }
@@ -346,7 +348,10 @@
               return h('span', h('b', prefixOf(x.r)), x.r.name ? h('div.muted.small', x.r.name) : null,
                 x.r.match && x.r.match.host ? h('div.muted.small', x.r.match.host.join(', ')) : null);
             } },
-            { label: t('w.root'), render: function (x) { return h('code.small', (x.r.handler.params || {}).root || ''); } },
+            { label: t('w.root'), render: function (x) {
+              var p = x.r.handler.params || {};
+              return p.library ? UI.badge(t('w.library', { n: p.library }), 'info') : h('code.small', p.root || '');
+            } },
             { label: t('w.access'), render: function (x) { return accessOf(x.r); } },
             { label: '', cls: 'num', render: function (x) {
               return h('span', UI.btn(t('w.mount'), 'link', function () { showAddresses(draft, x.r); }, 'ghost sm'), ' ',
