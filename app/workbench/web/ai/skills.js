@@ -26,7 +26,7 @@
     ['sk.notKept', 'Without admin.store, skills you add last until fit restarts; at most {max}.', '未配置 admin.store：你添加的技能只保留到 fit 重启；最多 {max} 个。'],
     ['sk.skill', 'Skill', '技能'], ['sk.what', 'What it is for', '用途'], ['sk.tools', 'Tools', '工具'], ['sk.on', 'Enabled', '启用'],
     ['sk.builtin', 'built in', '内置'], ['sk.added', 'added', '已添加'], ['sk.by', 'by {user}', '由 {user}'],
-    ['sk.add', 'Add skill', '添加技能'], ['sk.import', 'Import', '导入'], ['sk.export', 'Export', '导出'], ['sk.view', 'View', '查看'],
+    ['sk.add', 'Add skill', '添加技能'], ['sk.import', 'Import', '导入'], ['sk.drop', 'Drop .md files to import them as skills', '放下 .md 文件以导入为技能'], ['sk.export', 'Export', '导出'], ['sk.view', 'View', '查看'],
     ['sk.edit', 'Edit', '编辑'], ['sk.delete', 'Delete', '删除'], ['sk.deleteQ', 'Delete the skill {name}? Conversations running it go on without it.', '删除技能 {name}？正在运行它的对话将不再使用它。'],
     ['sk.use', 'Use in chat', '在对话中使用'], ['sk.try', 'Try', '试用'], ['sk.save', 'Save', '保存'],
     ['sk.newTitle', 'Add a skill', '添加技能'], ['sk.editTitle', 'Edit {name}', '编辑 {name}'],
@@ -86,6 +86,8 @@
   function skillsPage(UI, sh) {
     var h = UI.h, t = UI.t;
     var el = sh.page('skills', t('n.skills'));
+    // .md files dropped anywhere on the page are imported as skills. / 拖到页面任意处的 .md 文件导入为技能。
+    UI.dropOn(el, '.md,.markdown,text/markdown', function (fl) { importFiles(fl); }, t('sk.drop'));
     var info = null;
     var file = h('input', { type: 'file', accept: '.md,.markdown,text/markdown', multiple: true, hidden: true, onchange: function () { importFiles(file.files); file.value = ''; } });
     var addBtn = UI.btn(t('sk.add'), 'plus', function () { editor(null); }, 'sm');

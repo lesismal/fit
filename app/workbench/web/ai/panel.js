@@ -52,7 +52,33 @@
       'p.clearSkill': 'Stop using this skill', 'p.skillLoaded': 'The assistant loaded the skill {skill}.', 'p.noMatch': 'No enabled skill matches.',
       'p.onPage': 'on the page…', 'p.drafted': 'Drafted on the page, not saved: review it there, then Save and apply — or revert it.',
       'p.reverted': 'The assistant\'s draft was taken off the page.',
-      'p.skillOff': 'The skill {skill} is not enabled: the assistant answers without it.'
+      'p.skillOff': 'The skill {skill} is not enabled: the assistant answers without it.',
+      'p.launch': 'Ask AI', 'p.title': 'AI Assistant', 'p.shortcut': 'Open or close the assistant ({key})',
+      'p.expand': 'Widen the panel', 'p.shrink': 'Narrow the panel', 'p.resize': 'Drag to resize the panel',
+      'p.hello': 'How can I help with this fit?',
+      'p.can.read': 'I read the running config, status, metrics and logs through read-only tools, and explain what I find.',
+      'p.can.edit': 'I can also draft changes on the page you have open; you review them and save.',
+      'p.can.propose': 'I can also propose config changes as a reviewable diff; nothing applies until you approve.',
+      'p.can.apply': 'I can also apply proposals you approve.',
+      'p.tips': 'Enter sends · Shift+Enter new line · /name picks a skill · {key} toggles this panel',
+      'p.try': 'Try', 'p.ctxPage': 'Page: {title}', 'p.ctxPageOff': 'Page not sent', 'p.ctxSel': 'Selection · {n} chars', 'p.ctxSelX': 'Do not send the selection',
+      'p.ctxTitle': 'What goes with your message', 'p.askSel': 'Ask AI about the selection',
+      'sg.page': 'Explain what this page shows and anything that looks wrong.',
+      'sg.health': 'Is everything healthy right now? Check listeners, upstreams and recent errors.',
+      'sg.errors': 'Summarize the errors in the logs from the last hour and their likely causes.',
+      'sg.route': 'Walk me through how a request to / is routed and which handler serves it.',
+      'sg.tls': 'Which certificates expire soon, and how are they renewed?',
+      'sg.config': 'Review this config for mistakes, risky settings and missing limits.',
+      'sg.engine': 'Which ports does fit listen on and what does each serve?',
+      'sg.cluster': 'Which members are drifting or unhealthy, and why?',
+      'sg.media': 'Check the media library: failed probes, missing posters or subtitles.',
+      'sg.bt': 'Which torrents are stalled, and what is limiting them?',
+      'sg.sync': 'Which sync pipelines lag or have dead letters, and why?',
+      'sg.sel': 'Explain the selected text.',
+      'off.title': 'AI assistant — not turned on', 'off.side': 'AI assistant', 'off.badge': 'off',
+      'off.what': 'The assistant answers questions about this fit — routes, upstreams, certificates, metrics, log errors — by reading the running config and status through read-only tools. It can draft changes on a page or propose them as a diff for you to approve; it never saves anything itself.',
+      'off.how': 'To turn it on, add admin.assistant (beside admin.console) to the bootstrap config with at least one model provider, then restart fit. Keys can be kept in the store from the assistant\'s Settings page later.',
+      'off.docs': 'Read the docs', 'off.copy': 'Copy the example'
     },
     'zh-CN': {
       'p.open': '助手', 'p.close': '关闭助手', 'p.new': '新对话', 'p.delete': '删除此对话',
@@ -73,7 +99,33 @@
       'p.clearSkill': '停止使用此技能', 'p.skillLoaded': '助手加载了技能 {skill}。', 'p.noMatch': '没有匹配的已启用技能。',
       'p.onPage': '在页面上执行…', 'p.drafted': '已起草到页面上，尚未保存：请在页面上检查，然后“保存并应用”，或撤回。',
       'p.reverted': '已从页面上撤回助手的草稿。',
-      'p.skillOff': '技能 {skill} 未启用：助手将不使用它来回答。'
+      'p.skillOff': '技能 {skill} 未启用：助手将不使用它来回答。',
+      'p.launch': '问 AI', 'p.title': 'AI 助手', 'p.shortcut': '打开或关闭助手（{key}）',
+      'p.expand': '加宽面板', 'p.shrink': '收窄面板', 'p.resize': '拖动调整面板宽度',
+      'p.hello': '关于这个 fit，有什么可以帮你？',
+      'p.can.read': '我通过只读工具读取运行中的配置、状态、指标与日志，并解释发现的问题。',
+      'p.can.edit': '我还可以在你打开的页面上起草修改，由你检查后保存。',
+      'p.can.propose': '我还可以把配置修改整理成可审阅的差异提案；你批准之前不会生效。',
+      'p.can.apply': '我还可以应用你批准的提案。',
+      'p.tips': 'Enter 发送 · Shift+Enter 换行 · /名称 选择技能 · {key} 开关面板',
+      'p.try': '试试', 'p.ctxPage': '页面：{title}', 'p.ctxPageOff': '不发送页面', 'p.ctxSel': '选中内容 · {n} 字', 'p.ctxSelX': '不发送选中内容',
+      'p.ctxTitle': '随消息发送的上下文', 'p.askSel': '就选中内容问 AI',
+      'sg.page': '解释这个页面显示的内容，以及看起来不对的地方。',
+      'sg.health': '现在一切正常吗？检查监听端口、上游和最近的错误。',
+      'sg.errors': '总结最近一小时日志中的错误及其可能原因。',
+      'sg.route': '带我看一下到 / 的请求如何路由、由哪个处理器响应。',
+      'sg.tls': '哪些证书快到期了？它们如何续期？',
+      'sg.config': '检查这份配置：有没有错误、有风险的设置或缺少的限制。',
+      'sg.engine': 'fit 监听了哪些端口？每个端口提供什么？',
+      'sg.cluster': '哪些成员出现漂移或不健康？原因是什么？',
+      'sg.media': '检查媒体库：探测失败、缺少海报或字幕的条目。',
+      'sg.bt': '哪些种子停滞了？是什么在限制它们？',
+      'sg.sync': '哪些同步管道有延迟或死信？原因是什么？',
+      'sg.sel': '解释选中的内容。',
+      'off.title': 'AI 助手 —— 尚未开启', 'off.side': 'AI 助手', 'off.badge': '未开启',
+      'off.what': '助手回答关于本 fit 的问题——路由、上游、证书、指标、日志错误——它通过只读工具读取运行中的配置与状态。它可以在页面上起草修改，或把修改整理成差异提案供你批准；它自己从不保存任何内容。',
+      'off.how': '开启方法：在启动配置中（admin.console 旁）加入 admin.assistant，至少配置一个模型提供方，然后重启 fit。之后可在助手的“设置”页把密钥保存到 store。',
+      'off.docs': '阅读文档', 'off.copy': '复制示例'
     }
   }, 'ai');
 
@@ -196,15 +248,36 @@
       skill: '', convSkill: '', inputs: null, skills: null, pickAt: 0, matches: [] };
     var pick = h('select.select.select--sm.ai-pick', { 'aria-label': t('p.pick'), onchange: function () { open(pick.value); if (!pick.value) setSkill(''); } });
     var del = h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('p.delete'), 'aria-label': t('p.delete'), onclick: remove }, UI.icon('trash'));
-    var head = h('div.ai-head', UI.icon('chat'), h('b', t('p.open')), pick,
-      h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('p.new'), 'aria-label': t('p.new'), onclick: function () { open(''); setSkill(''); } }, UI.icon('plus')),
-      del, h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('p.close'), 'aria-label': t('p.close'), onclick: toggle }, UI.icon('x')));
+    var modelLine = h('span.ai-head__model');
+    var expandBtn = h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('p.expand'), 'aria-label': t('p.expand'), onclick: function () { setWidth(width() > 600 ? 440 : 760); } }, UI.icon('expand'));
+    var head = h('div.ai-head', h('span.ai-avatar', UI.icon('sparkle')), h('div.ai-head__text', h('b', t('p.title')), modelLine), expandBtn,
+      h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('p.close') + ' (' + KEY + ')', 'aria-label': t('p.close'), onclick: toggle }, UI.icon('x')));
+    var convBar = h('div.ai-convbar', pick,
+      h('button.btn.btn--sm', { type: 'button', title: t('p.new'), 'aria-label': t('p.new'), onclick: function () { open(''); setSkill(''); input.focus(); } }, UI.icon('plus'), t('p.new')), del);
     var note = h('div.callout.callout--warn.ai-note', { hidden: true });
     var log = h('div.ai-log', { role: 'log', 'aria-live': 'polite' });
     // The conversation's pending proposal, above the composer (ai/proposals.js draws it). / 对话的待处理提案，显示在输入框上方。
     var propBox = h('div.ai-propbox', { hidden: true });
-    var pageBox = h('input', { type: 'checkbox', checked: true, onchange: function () { st.sendPage = pageBox.checked; } });
+    // The context that goes with a message: the page shown (a chip that turns it off and on), and the text last selected
+    // on the page, kept when the composer takes the focus away from it. / 随消息发送的上下文：当前页面（可开关的标签），以及
+    // 页面上最后选中的文字（输入框获得焦点后仍保留）。
+    var pageBox = { checked: true };
     var pageLabel = h('span.ellipsis');
+    var pageChip = h('button.ai-chip.is-on', { type: 'button', 'aria-pressed': 'true', onclick: function () { setSendPage(!st.sendPage); } }, UI.icon('file'), pageLabel);
+    var selChip = h('span.ai-chip.ai-chip--sel', { hidden: true });
+    var ctxBar = h('div.ai-ctx', { title: t('p.ctxTitle') }, pageChip, selChip);
+    function setSendPage(on) {
+      st.sendPage = pageBox.checked = !!on;
+      pageChip.classList.toggle('is-on', st.sendPage);
+      pageChip.setAttribute('aria-pressed', st.sendPage ? 'true' : 'false');
+      context();
+    }
+    function setPicked(text) {
+      st.picked = text ? String(text).slice(0, 4000) : '';
+      selChip.hidden = !st.picked;
+      if (st.picked) UI.mount(selChip, UI.icon('quote'), h('span.ellipsis', { title: st.picked }, t('p.ctxSel', { n: st.picked.length })),
+        h('button.ai-chip__x', { type: 'button', title: t('p.ctxSelX'), 'aria-label': t('p.ctxSelX'), onclick: function () { setPicked(''); input.focus(); } }, UI.icon('x')));
+    }
     var input = h('textarea.textarea.ai-input', {
       rows: 3, placeholder: t('p.placeholder'), 'aria-label': t('p.placeholder'),
       onkeydown: function (e) {
@@ -227,9 +300,30 @@
       if (!picker.hidden) { hidePicker(); return; }
       toggle();
     } },
-      head, note, log, propBox, h('label.check.ai-ctx.small', pageBox, pageLabel), skillBar, h('div.ai-composewrap', picker, h('div.ai-compose', input, sendBtn)), foot);
+      h('div.ai-resize', { title: t('p.resize'), onpointerdown: resizeStart }), head, convBar, note, log, propBox,
+      h('div.ai-composer', ctxBar, h('div.ai-composewrap', picker, h('div.ai-compose', input, sendBtn)), h('div.ai-composer__bar', skillBar, foot)));
     shell.appendChild(box);
-    var button = h('button.btn.btn--ghost.btn--icon.ai-toggle', { type: 'button', title: t('p.open'), 'aria-label': t('p.open'), onclick: toggle }, UI.icon('chat'));
+    var button = h('button.btn.ai-launch', { type: 'button', title: t('p.shortcut', { key: KEY }), 'aria-label': t('p.launch'), onclick: toggle },
+      UI.icon('sparkle'), h('span.ai-launch__label', t('p.launch')), h('kbd', KEY));
+    setWidth(width());
+    // The panel's width, dragged on its left edge and kept in this browser. / 面板宽度：拖动左边缘调整，保存在本浏览器中。
+    function width() { var w = parseInt(loadLocal(WIDTH_KEY), 10); return w >= 340 ? w : 440; }
+    function setWidth(w) {
+      w = Math.round(Math.max(340, Math.min(w, Math.max(340, Math.min(1000, window.innerWidth - 320)))));
+      shell.style.setProperty('--ai-w', w + 'px');
+      saveLocal(WIDTH_KEY, String(w));
+      var wide = w > 600;
+      UI.mount(expandBtn, UI.icon(wide ? 'shrink' : 'expand'));
+      expandBtn.title = t(wide ? 'p.shrink' : 'p.expand');
+    }
+    function resizeStart(e) {
+      e.preventDefault();
+      shell.classList.add('ai-resizing');
+      function move(ev) { setWidth(window.innerWidth - ev.clientX); }
+      function up() { shell.classList.remove('ai-resizing'); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    }
     setBusy(false);
 
     // The button is hidden for a user whose level is off, and so are the pages' Ask AI buttons (ai/ask.js).
@@ -248,17 +342,20 @@
       if (!i) return;
       var msg = i.level === 'off' ? t('p.off') : !i.model ? t('p.noModel') : !i.use_tools ? t('p.noTools') : '';
       if (msg) { note.textContent = msg; note.hidden = false; }
+      modelLine.textContent = i.model ? i.provider + ' / ' + i.model + (i.level ? ' · ' + i.level : '') : '';
+      if (!st.conv && log.querySelector('.ai-welcome')) welcome();
     }
     function footer(tokens) {
       var i = st.info || {};
-      UI.mount(foot, i.model ? t('p.model', { model: i.provider + ' / ' + i.model }) : '', tokens != null ? ' · ' + t('p.today', { n: tokens }) : '',
-        ' · ', i.store ? t('p.kept') : t('p.notKept'));
+      UI.mount(foot, tokens != null ? t('p.today', { n: tokens }) + ' · ' : '', i.store ? t('p.kept') : t('p.notKept'));
+      foot.title = i.model ? t('p.model', { model: i.provider + ' / ' + i.model }) : '';
     }
     function toggle() {
       st.open = !st.open;
       box.hidden = !st.open;
       button.classList.toggle('is-active', st.open);
-      if (!st.open) return;
+      shell.classList.toggle('ai-open', st.open);
+      if (!st.open) { hideAsk(); return; }
       context();
       loadSkills();
       if (!st.loaded) { st.loaded = true; list().then(function () { open(st.conv); }); }
@@ -344,7 +441,7 @@
       if (o.message != null) input.value = o.message;
       setTimeout(function () { input.focus(); }, 30);
       if (o.send && input.value.trim()) {
-        st.sendPage = pageBox.checked = true;
+        setSendPage(true);
         (st.skills ? Promise.resolve() : loadSkills()).then(function () {
           if (st.streaming || st.skill !== name) return;
           var off = !skillOf(name);
@@ -359,7 +456,9 @@
     // context shows which page goes as context. / 显示作为上下文发送的页面。
     function context() {
       var p = window.WB && WB.page ? WB.page() : {};
-      pageLabel.textContent = p.title ? t('p.page', { title: p.title }) : t('p.pageNone');
+      pageLabel.textContent = !st.sendPage ? t('p.ctxPageOff') : t('p.ctxPage', { title: p.title || p.crumb || '—' });
+      pageChip.title = p.title ? t('p.page', { title: p.title }) : t('p.pageNone');
+      if (!st.conv && log.querySelector('.ai-welcome')) welcome();
     }
     window.addEventListener('hashchange', function () { if (st.open) context(); });
 
@@ -387,7 +486,7 @@
       drawPick();
       UI.clear(log);
       drawProposal(null);
-      if (!st.conv) { log.appendChild(UI.empty(t('p.empty'), 'chat')); return; }
+      if (!st.conv) { welcome(); return; }
       UI.api('GET', '/api/conversations/' + encodeURIComponent(st.conv)).then(function (c) { drawConversation(c); if (c.proposal) refreshProposal(); }, function (e) {
         if (e && e.status === 404) { open(''); return; }
         UI.fail(e);
@@ -552,6 +651,7 @@
         var s = window.getSelection();
         if (s && s.rangeCount && !box.contains(s.anchorNode)) sel = String(s).slice(0, 4000);
       } catch (e) { /* none / 无 */ }
+      if (!sel && st.picked) sel = st.picked;
       return { module: p.module, page: p.page, title: p.title, selection: p.selection || undefined, text: sel || undefined,
         editable: p.editable || undefined };
     }
@@ -588,12 +688,14 @@
       log.querySelectorAll('.ai-retry').forEach(function (r) { r.remove(); });
       userMsg(msg);
       scrollDown(true);
+      var sentPicked = st.picked;
       var body = { conversation: st.conv || undefined, message: msg };
       if (st.skill !== st.convSkill || st.inputs) {
         body.skill = st.skill;
         if (st.skill && st.inputs) body.inputs = st.inputs;
       }
       run(body);
+      if (sentPicked) setPicked('');
     }
     function answer(id, choice) {
       if (st.streaming) return;
@@ -654,8 +756,102 @@
         scrollDown();
       });
     }
+    // welcome is a new conversation's first screen: what the assistant may do at the user's level, a few questions
+    // about the page shown, and the keys. / 新对话的首屏：按用户级别说明助手能做什么，给出几个与当前页面相关的问题，以及快捷键。
+    function welcome() {
+      var lv = (st.info && st.info.level) || 'read', order = ['read', 'edit', 'propose', 'apply'], n = Math.max(0, order.indexOf(lv));
+      var can = order.slice(0, n + 1).map(function (k) { return h('li', UI.icon(k === 'read' ? 'search' : k === 'edit' ? 'edit' : k === 'propose' ? 'layers' : 'check'), h('span', t('p.can.' + k))); });
+      var mod = (window.WB && WB.page ? WB.page().module : '') || '';
+      var picks = suggestions(mod);
+      if (st.picked) picks.unshift('sg.sel');
+      UI.mount(log, h('div.ai-welcome',
+        h('div.ai-welcome__icon', UI.icon('sparkle')), h('h3', t('p.hello')), h('ul.ai-can', can),
+        h('div.ai-try', h('div.ai-try__label', t('p.try')), picks.slice(0, 4).map(function (k) {
+          return h('button.ai-suggest', { type: 'button', onclick: function () { input.value = t(k); submit(); } }, UI.icon('chev'), h('span', t(k)));
+        })),
+        h('div.ai-tips', t('p.tips', { key: KEY }))));
+    }
+    function suggestions(mod) {
+      var by = [['gw.overview', ['sg.health']], ['engine', ['sg.engine']], ['gw.listeners', ['sg.engine']], ['gw.reverse', ['sg.route']], ['gw.tls', ['sg.tls']],
+        ['sys.config', ['sg.config']], ['sys.json', ['sg.config']], ['sys.check', ['sg.config']], ['sys.logs', ['sg.errors']], ['cluster', ['sg.cluster']],
+        ['gw.medialib', ['sg.media']], ['bittorrent', ['sg.bt']], ['sync', ['sg.sync']]];
+      var out = [];
+      by.forEach(function (x) { if (mod === x[0]) out = out.concat(x[1]); });
+      ['sg.page', 'sg.health', 'sg.errors', 'sg.config'].forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+      return out;
+    }
+
+    // The text selected on the page: kept for the next message, and a small Ask AI button beside it.
+    // 页面上选中的文字：保留给下一条消息，并在其旁显示一个小的“问 AI”按钮。
+    var askBtn = h('button.ai-selask', { type: 'button', hidden: true, onmousedown: function (e) { e.preventDefault(); }, onclick: function () {
+      var text = String(window.getSelection() || '').trim() || st.pickedNow || '';
+      hideAsk();
+      if (!st.open) toggle();
+      setPicked(text);
+      if (!input.value.trim()) input.value = t('sg.sel');
+      input.focus(); input.select();
+    } }, UI.icon('sparkle'), t('p.askSel'));
+    document.body.appendChild(askBtn);
+    function hideAsk() { askBtn.hidden = true; }
+    function onSelect() {
+      var sel = window.getSelection(), text = sel ? String(sel).trim() : '';
+      if (!text || text.length < 2 || !sel.rangeCount || box.contains(sel.anchorNode) || !shell.contains(sel.anchorNode) || !document.body.contains(shell)) { hideAsk(); return; }
+      var a = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+      if (!a || !a.closest('.content') || a.closest('input, textarea, select, [contenteditable]')) { hideAsk(); return; }
+      st.pickedNow = text.slice(0, 4000);
+      if (st.open) setPicked(st.pickedNow);
+      var r = sel.getRangeAt(0).getBoundingClientRect();
+      askBtn.hidden = false;
+      askBtn.style.top = Math.min(window.innerHeight - 40, r.bottom + 8) + 'px';
+      askBtn.style.left = Math.max(8, Math.min(window.innerWidth - askBtn.offsetWidth - 8, r.right - askBtn.offsetWidth)) + 'px';
+    }
+    document.addEventListener('mouseup', function (e) { if (askBtn.contains(e.target)) return; setTimeout(onSelect, 0); });
+    document.addEventListener('keyup', function (e) { if (e.shiftKey) setTimeout(onSelect, 0); });
+    window.addEventListener('scroll', hideAsk, true);
+    window.addEventListener('hashchange', hideAsk);
+
+    window.FitAI.toggle = function () { if (document.body.contains(box)) toggle(); };
+    window.FitAI.ask = function (text, send) {
+      if (!document.body.contains(box)) return;
+      if (!st.open) toggle();
+      if (text) input.value = text;
+      if (send && text) submit(); else input.focus();
+    };
     return button;
   }
+
+  // KEY opens and closes the panel from any page: Ctrl+J, ⌘J on a Mac. / KEY 在任何页面开关面板：Ctrl+J，Mac 上为 ⌘J。
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  var KEY = MAC ? '⌘J' : 'Ctrl J';
+  var WIDTH_KEY = 'fit_ai_w';
+  function loadLocal(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function saveLocal(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore / 忽略 */ } }
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'j' || e.key === 'J') && window.FitAI && FitAI.toggle) {
+      e.preventDefault();
+      FitAI.toggle();
+    }
+  });
+
+  // The assistant's entry above the menu: Ask AI where the console serves it, and, where it does not, what the assistant
+  // is and how to turn it on, so that it is never out of sight. / 菜单上方的助手入口：控制台提供助手时为“问 AI”；未提供时说明
+  // 助手是什么、如何开启，使它始终可见。
+  var OFF_EXAMPLE = '"admin": {\n  "console": { ... },\n  "assistant": {\n    "providers": [\n      {"name": "claude", "kind": "anthropic", "api_key_env": "ANTHROPIC_API_KEY",\n       "models": [{"name": "claude-sonnet-5-5"}]},\n      {"name": "local", "kind": "ollama", "base_url": "http://127.0.0.1:11434", "models": [{"name": "qwen3:8b"}]}\n    ],\n    "default_model": {"provider": "claude", "model": "claude-sonnet-5-5"}\n  }\n}';
+  if (window.WB && WB.frame) WB.frame(function (o) {
+    var ui = UI.scope('', 'ai'), t = ui.t;
+    var served = (o.wb && o.wb.modules || []).indexOf('ai') >= 0;
+    if (served) {
+      return { side: h('button.ai-side', { type: 'button', title: t('p.shortcut', { key: KEY }), onclick: function () { if (FitAI.toggle) FitAI.toggle(); } },
+        h('span.ai-side__icon', UI.icon('sparkle')), h('span.ai-side__label', t('p.launch')), h('kbd', KEY)) };
+    }
+    if (o.target) return null;
+    return { side: h('button.ai-side.ai-side--off', { type: 'button', onclick: function () {
+      UI.modal({ title: t('off.title'), wide: true, body: h('div.stack',
+        h('p', t('off.what')), h('p', t('off.how')), h('pre.cf-pre', OFF_EXAMPLE)),
+        actions: [{ label: t('off.copy'), onclick: function () { UI.copy(OFF_EXAMPLE); return false; } },
+          { label: t('off.docs'), kind: 'primary', onclick: function () { window.open('https://github.com/lesismal/fit/blob/main/docs/console.md#the-assistant', '_blank', 'noopener'); } }] });
+    } }, h('span.ai-side__icon', UI.icon('sparkle')), h('span.ai-side__label', t('off.side')), h('span.badge', t('off.badge'))) };
+  });
 
   window.FitAI = window.FitAI || {};
   window.FitAI.panel = panel;

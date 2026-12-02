@@ -44,6 +44,8 @@
     'en': {
       'theme': 'Theme', 'lang': 'Language', 'theme.system': 'Follow system', 'theme.light': 'Light', 'theme.dark': 'Dark',
       'theme.ocean': 'Ocean', 'theme.sunset': 'Sunset', 'theme.graphite': 'Graphite',
+      'dz.title': 'Drop a file here, or', 'dz.titleMany': 'Drop files here, or', 'dz.browse': 'browse', 'dz.accept': 'Accepted: {types}',
+      'dz.refused': 'None of the dropped files is of an accepted type ({types}).', 'dz.skipped': '{n} dropped file(s) of another type were left out.',
       'ok': 'OK', 'cancel': 'Cancel', 'save': 'Save', 'saved': 'Saved', 'delete': 'Delete', 'edit': 'Edit', 'close': 'Close',
       'stream.broken': 'The connection closed before the answer finished.',
       'refresh': 'Refresh', 'loading': 'Loading…', 'confirm': 'Confirm', 'add': 'Add', 'create': 'Create', 'back': 'Back',
@@ -57,6 +59,8 @@
     'zh-CN': {
       'theme': '主题', 'lang': '语言', 'theme.system': '跟随系统', 'theme.light': '浅色', 'theme.dark': '深色',
       'theme.ocean': '深海', 'theme.sunset': '日落', 'theme.graphite': '石墨',
+      'dz.title': '把文件拖到这里，或', 'dz.titleMany': '把文件拖到这里，或', 'dz.browse': '点击选择', 'dz.accept': '接受：{types}',
+      'dz.refused': '拖入的文件都不是可接受的类型（{types}）。', 'dz.skipped': '已忽略 {n} 个其他类型的文件。',
       'ok': '确定', 'cancel': '取消', 'save': '保存', 'saved': '已保存', 'delete': '删除', 'edit': '编辑', 'close': '关闭',
       'stream.broken': '连接在回复结束前断开。',
       'refresh': '刷新', 'loading': '加载中…', 'confirm': '确认', 'add': '添加', 'create': '创建', 'back': '返回',
@@ -119,6 +123,12 @@
 
   // ---- Icons (24×24 stroke paths) / 图标 ----
   var ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    sparkle: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/>',
+    expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+    shrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+    file: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6"/>',
+    quote: '<path d="M7 7h4v4c0 3-1.5 5-4 6M15 7h4v4c0 3-1.5 5-4 6"/>',
     logo: '<path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="m3 7 9 5 9-5M12 12v10"/>',
     dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
     server: '<rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/>',
@@ -179,7 +189,7 @@
   };
   function icon(name, cls) {
     var span = document.createElement('span');
-    span.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>';
+    span.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>';
     var svg = span.firstChild;
     if (cls) svg.setAttribute('class', cls);
     return svg;
@@ -572,13 +582,156 @@
     ta.remove();
   }
 
-  // Preference pickers (theme + language). / 偏好选择器（主题 + 语言）。
+  // Preference pickers: the theme, in a menu of swatches, and the language. / 偏好选择器：主题（带色块的菜单）与语言。
+  var SWATCH = {
+    system: ['#ffffff', '#0b0d10', '#6366f1'], light: ['#ffffff', '#f5f6f8', '#4f46e5'], dark: ['#13161b', '#0b0d10', '#818cf8'],
+    ocean: ['#121d29', '#0c141d', '#38bdf8'], sunset: ['#fffdf9', '#f7f4ef', '#c2410c'], graphite: ['#111111', '#080808', '#fafafa']
+  };
+  function themeChip(id) {
+    var c = SWATCH[id] || SWATCH.light;
+    return h('span.theme-chip', { 'aria-hidden': 'true' }, h('i', { style: { background: c[1] } }), h('i', { style: { background: c[0] } }),
+      h('i', { style: { background: c[0] } }), h('b', { style: { background: c[2] } }));
+  }
   function prefs() {
-    var th = h('select.select.select--sm', { 'aria-label': t('theme'), style: { width: 'auto' }, onchange: function () { save(THEME_KEY, th.value); applyTheme(th.value); } },
-      THEMES.map(function (x) { return h('option', { value: x[0], selected: x[0] === theme }, t('theme.' + x[0])); }));
-    var lg = h('select.select.select--sm', { 'aria-label': t('lang'), style: { width: 'auto' }, onchange: function () { save(LANG_KEY, lg.value); location.reload(); } },
+    var pop = null, wrap;
+    var label = h('span', t('theme.' + theme));
+    var chip = h('span', themeChip(theme));
+    function close() { if (pop) { pop.remove(); pop = null; document.removeEventListener('mousedown', outside, true); btn.setAttribute('aria-expanded', 'false'); } }
+    function outside(e) { if (pop && !wrap.contains(e.target)) close(); }
+    function openMenu() {
+      if (pop) { close(); return; }
+      pop = h('div.menu-pop', { role: 'menu', onkeydown: function (e) { if (e.key === 'Escape') { close(); btn.focus(); } } },
+        h('div.menu-pop__title', t('theme')),
+        THEMES.map(function (x) {
+          return h('button.menu-pop__item' + (x[0] === theme ? '.is-active' : ''), { type: 'button', role: 'menuitemradio', 'aria-checked': x[0] === theme ? 'true' : 'false',
+            onclick: function () { save(THEME_KEY, x[0]); applyTheme(x[0]); mount(label, t('theme.' + x[0])); mount(chip, themeChip(x[0])); close(); } },
+          themeChip(x[0]), h('span', t('theme.' + x[0])), x[0] === theme ? icon('check', 'menu-pop__check') : null);
+        }));
+      wrap.appendChild(pop);
+      btn.setAttribute('aria-expanded', 'true');
+      document.addEventListener('mousedown', outside, true);
+      var first = pop.querySelector('.is-active') || pop.querySelector('button');
+      if (first) first.focus();
+    }
+    var btn = h('button.btn.btn--ghost.btn--sm', { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', title: t('theme'), onclick: openMenu }, chip, label);
+    var lg = h('select.select.select--sm', { 'aria-label': t('lang'), onchange: function () { save(LANG_KEY, lg.value); location.reload(); } },
       LANGS.map(function (x) { return h('option', { value: x[0], selected: x[0] === lang }, x[1]); }));
-    return h('div.prefs', icon('sun', 'muted'), th, lg);
+    wrap = h('div.prefs', btn, lg);
+    return wrap;
+  }
+
+  // dropzone(input, {title, hint, small, onFiles(files)}) wraps a file input in a target that takes files dragged onto
+  // it, or picked by a click, Enter or Space, and lists their names; the input keeps its files (a drop sets them, where
+  // the browser lets it), so a form reads input.files as before, and onFiles, when given, is called with the files
+  // either way. While files are dragged anywhere over the page, html.is-dragging-files marks every drop zone.
+  // dropzone(input, {title, hint, small, onFiles(files)}) 把文件选择框包装为拖放区：可拖入文件，或单击、Enter、空格选择，并列出
+  // 文件名；文件仍保存在 input 中（浏览器允许时拖放也写入 input.files），表单照旧读取 input.files；给出 onFiles 时两种方式都会
+  // 调用它。文件拖过页面任意位置时，html.is-dragging-files 标出所有拖放区。
+  var dragDepth = 0;
+  document.addEventListener('dragenter', function (e) {
+    if (!hasFiles(e)) return;
+    dragDepth++; document.documentElement.classList.add('is-dragging-files');
+  });
+  document.addEventListener('dragleave', function (e) {
+    if (!hasFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) document.documentElement.classList.remove('is-dragging-files');
+  });
+  // A file dropped outside a drop zone is not opened by the browser in place of the workbench. / 拖放区之外放下的文件不会
+  // 被浏览器打开而替换工作台。
+  document.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  document.addEventListener('drop', function (e) {
+    dragDepth = 0; document.documentElement.classList.remove('is-dragging-files');
+    if (hasFiles(e) && !(e.target && e.target.closest && e.target.closest('.dropzone'))) e.preventDefault();
+  });
+  function hasFiles(e) {
+    var ty = e.dataTransfer && e.dataTransfer.types;
+    return !!ty && Array.prototype.indexOf.call(ty, 'Files') >= 0;
+  }
+  function dropzone(input, o) {
+    o = o || {};
+    var multi = !!input.multiple;
+    var names = h('div.dropzone__files');
+    var title = h('div.dropzone__title', o.title || h('span', t(multi ? 'dz.titleMany' : 'dz.title'), ' ', h('u', t('dz.browse'))));
+    var hint = h('div.dropzone__hint', o.hint || (input.accept ? t('dz.accept', { types: input.accept.split(',').join(', ') }) : ''));
+    var zone = h('label.dropzone' + (o.small ? '.dropzone--sm' : ''), { tabindex: '0', role: 'button', 'aria-label': t(multi ? 'dz.titleMany' : 'dz.title'),
+      onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } } },
+      input, h('span.dropzone__icon', icon('upload')), h('div.dropzone__text', title, hint, names));
+    if (input.hidden) input.hidden = false;
+    function show(files) {
+      var list = Array.prototype.slice.call(files || []);
+      mount(names, list.slice(0, 8).map(function (f) { return h('span.badge', { title: f.name }, icon('file'), f.name, ' · ', fmtSize(f.size)); }),
+        list.length > 8 ? h('span.badge', '+' + (list.length - 8)) : null);
+    }
+    function accepted(f) { return matchAccept(input.accept, f); }
+    input.addEventListener('change', function () { show(input.files); });
+    zone.addEventListener('dragover', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; zone.classList.add('is-over'); });
+    zone.addEventListener('dragleave', function (e) { if (!zone.contains(e.relatedTarget)) zone.classList.remove('is-over'); });
+    zone.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      zone.classList.remove('is-over');
+      var all = Array.prototype.slice.call(e.dataTransfer.files || []);
+      var files = all.filter(accepted);
+      if (!multi) files = files.slice(0, 1);
+      if (!files.length) { toast(t('dz.refused', { types: input.accept }), 'error'); return; }
+      if (files.length < all.length && multi) toast(t('dz.skipped', { n: all.length - files.length }), 'info');
+      var set = false;
+      try {
+        var dt = new DataTransfer();
+        files.forEach(function (f) { dt.items.add(f); });
+        input.files = dt.files;
+        set = input.files.length === files.length;
+      } catch (err) { /* an old browser: onFiles still gets them / 旧浏览器：onFiles 仍会收到 */ }
+      show(files);
+      // The input's change event hands the files to onFiles, and the form; where the input could not take them,
+      // onFiles gets them here. / input 的 change 事件把文件交给 onFiles 与表单；input 无法接收时，在此交给 onFiles。
+      if (set) input.dispatchEvent(new Event('change', { bubbles: true }));
+      else if (o.onFiles) o.onFiles(files);
+    });
+    if (o.onFiles) input.addEventListener('change', function () { if (input.files && input.files.length) o.onFiles(Array.prototype.slice.call(input.files)); });
+    zone.reset = function () { try { input.value = ''; } catch (e) { /* ignore / 忽略 */ } show([]); };
+    zone.setDisabled = function (on) { zone.classList.toggle('is-disabled', !!on); input.disabled = !!on; };
+    return zone;
+  }
+  // dropOn(el, accept, onFiles(files), hint) makes an element of a page (a list, an editor) a target for files of the
+  // accepted types (".md,.json", as a file input's accept): while files are dragged over it, it is framed with the hint;
+  // files of other types are left out with a note. / dropOn 使页面元素（列表、编辑器）可接收拖入的可接受类型文件：拖动经过时
+  // 以提示加框；其他类型的文件被忽略并提示。
+  function dropOn(el, accept, onFiles, hint) {
+    var probe = { accept: accept || '' };
+    el.classList.add('drop-target');
+    if (hint) el.setAttribute('data-drop', hint);
+    el.addEventListener('dragover', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; el.classList.add('is-over'); });
+    el.addEventListener('dragleave', function (e) { if (!el.contains(e.relatedTarget)) el.classList.remove('is-over'); });
+    el.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      el.classList.remove('is-over');
+      dragDepth = 0; document.documentElement.classList.remove('is-dragging-files');
+      var all = Array.prototype.slice.call(e.dataTransfer.files || []), files = all.filter(function (f) { return matchAccept(probe.accept, f); });
+      if (!files.length) { toast(t('dz.refused', { types: accept }), 'error'); return; }
+      if (files.length < all.length) toast(t('dz.skipped', { n: all.length - files.length }), 'info');
+      onFiles(files);
+    });
+    return el;
+  }
+  function matchAccept(accept, f) {
+    if (!accept) return true;
+    var name = f.name.toLowerCase(), type = (f.type || '').toLowerCase();
+    return accept.split(',').some(function (a) {
+      a = a.trim().toLowerCase();
+      if (!a) return false;
+      if (a.charAt(0) === '.') return name.slice(-a.length) === a;
+      if (a.slice(-2) === '/*') return type.indexOf(a.slice(0, -1)) === 0;
+      return type === a;
+    });
+  }
+  function fmtSize(n) {
+    if (!(n >= 0)) return '';
+    var u = ['B', 'KiB', 'MiB', 'GiB', 'TiB'], i = 0;
+    while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+    return (i ? n.toFixed(n < 10 ? 1 : 0) : String(n)) + ' ' + u[i];
   }
 
   // every(ms, fn): setInterval until the page changes. / 定时执行，直到切换页面。
@@ -633,6 +786,6 @@
     toast: toast, fail: fail, modal: modal, closeModals: closeModals, confirm: confirmBox, busy: busy, copy: copyText,
     fmtMB: fmtMB, fmtNum: fmtNum, fmtDur: fmtDur, ago: ago, fmtTime: fmtTime,
     badge: badge, onlineBadge: onlineBadge, meter: meter, stat: stat, kv: kv, empty: empty, card: card, table: table,
-    tabs: tabs, field: field, fillable: fillable, btn: btn, prefs: prefs, every: every, stopTimers: stopTimers, loginPage: loginPage
+    tabs: tabs, field: field, fillable: fillable, btn: btn, prefs: prefs, dropzone: dropzone, dropOn: dropOn, fmtSize: fmtSize, every: every, stopTimers: stopTimers, loginPage: loginPage
   };
 })();

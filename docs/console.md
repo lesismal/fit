@@ -288,17 +288,28 @@ change a user made with the config version it applied.
 
 ## The pages
 
-After logging in, the workbench. Its menu is one flat list of the modules the console serves: the
-config's global pages first (overview, listeners, the engine, the global settings, the whole config as
-JSON, the versions, the consistency check, the logs and the account pages), then the protocol and feature pages,
-then a module for each role running. A module's pages open under it; a module with one page is a link.
+After logging in, the workbench. Its menu lists the modules the console serves under small section
+headings: **Gateway** (overview, listeners, the engine), **Configuration** (the global settings, the
+whole config as JSON, the versions, the consistency check, the logs), **Cluster**, **Features** (the
+protocol and feature pages), **Data & transfer** (sync, BitTorrent), **Roles** (a module for each role
+running) and **Administration** (the assistant's pages and the account pages). A module's pages open
+under it, hanging from a guide rail under its icon, and a port's features from one under the port, so
+each level reads at a glance; a module with one page is a link.
 The **Engine** entry is the running listeners seen from their ports: each port opens to the features it
 serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
 that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The menu can
-be filtered, folded to icons, and its modules opened and closed; the theme (light, dark and three more)
-and the language (English or Chinese) are picked at the top right. Each page has its own URL,
-`#/<module>/<page>`.
+be filtered (**Ctrl+K**, **⌘K** or **/** from any page; **Enter** opens the first match, **Esc**
+clears it), folded to icons, and its modules opened and closed; the theme (Light, Dark, Ocean, Sunset
+and Graphite, or the system's) and the language (English or Chinese) are picked at the top right. Each
+page has its own URL, `#/<module>/<page>`. Every file input is also a drop zone: files dragged onto it
+(media uploads, a `.torrent`, a config to import) are taken as if picked, those of other types left out
+with a note, and the media library's uploads start as soon as they are dropped; `.md` skills dropped on
+the Skills page are imported, and a `.json` dropped on the JSON editor is loaded into it.
+
+*(Redesigned 2026-12.)* The pages as they were before, with their earlier themes, are kept at
+`/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
+features, and are removed in a later release.
 
 - **Global**: an overview of the running config (status, routes, services, upstreams and their
   health, certificates, the version); the listeners; the rest of the config, part by part (log,
@@ -533,10 +544,17 @@ them `429`; a browser that leaves cancels the test's call).
 
 ### The chat panel
 
-Every page's top bar has the assistant's button, unless the user's level is `off`: it opens the
-chat panel beside the page. A message goes to the default model with the page shown as context (its
-module, page and title, what the page has selected, and the text selected on it, unless **Send this
-page as context** is unticked), and the answer streams in: Markdown drawn as it comes, each tool
+Every page's top bar has the assistant's **Ask AI** button, and the menu has it at its top, unless
+the user's level is `off`; **Ctrl+J** (**⌘J**) opens and closes it from any page. Without
+`admin.assistant` the menu's entry says the assistant is off and how to turn it on. The chat panel
+docks beside the page on a wide screen, the page making room for it (its width is dragged on its left
+edge, or widened with its button), and floats over it on a narrow one. A new conversation opens with
+what the assistant may do at the user's level and a few questions about the page shown, each sent with
+a click. Text selected on a page gets a small **Ask AI** button beside it, which opens the panel with
+the selection kept for the message. A message goes to the default model with the page shown as context
+(its module, page and title, what the page has selected, and the text selected on it; the chips above
+the composer show both, the page's chip turns it off, the selection's × leaves it out), and the answer
+streams in: Markdown drawn as it comes, each tool
 call a folded row with its arguments and its result, an `ask_user` question a row of buttons whose
 choice goes back to the model. **Stop** ends an answer, keeping what it came to; **Retry** answers
 the last message again; the head picks a conversation, starts a new one or deletes one.

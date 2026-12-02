@@ -585,7 +585,7 @@
       body: h('div.stack',
         h('div.callout.callout--warn', UI.icon('alert'), ' ', members.length ? t('cf.ie.warn.part', { m: members.join(', ') }) : t('cf.ie.warn.whole')),
         isDirty() ? h('div.callout.callout--warn', UI.icon('alert'), ' ', t('cf.ie.dirty')) : null,
-        UI.field(t('cf.ie.file'), file), UI.field(t('cf.ie.format'), sel), pwField, err),
+        UI.field(t('cf.ie.file'), UI.dropzone(file)), UI.field(t('cf.ie.format'), sel), pwField, err),
       actions: [{ label: t('cancel') }, { label: t('cf.ie.apply'), kind: 'danger', onclick: go }]
     });
   }

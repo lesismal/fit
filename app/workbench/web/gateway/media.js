@@ -176,6 +176,7 @@
     // uploads (I139) / 上传（I139）
     ['up.title', 'Upload', '上传'], ['up.files', 'Files', '文件'], ['up.dir', 'Into the folder', '上传到文件夹'],
     ['up.dir.ph', 'the upload folder itself', '上传文件夹本身'], ['up.start', 'Upload', '上传'],
+    ['up.drop', 'Sent as soon as dropped, resumable. Accepted: {types}', '放下即开始上传，可断点续传。接受：{types}'],
     ['up.note', 'Into {dir} of {root}: at most {max} a file, {n} under way at once. A cut connection picks up where it stopped; the scan that follows probes each file once whole.',
       '上传到 {root} 的 {dir}：每个文件最大 {max}，同时进行最多 {n} 个。连接中断后从停止处继续；文件完整后由随后的扫描探测。'],
     ['up.off', 'This library takes no uploads: set its upload_dir on the library config page.', '此媒体库不接受上传：请在“媒体库配置”页设置 upload_dir。'],
@@ -555,14 +556,16 @@
         var files = h('input.input.input--sm', { type: 'file', multiple: true, accept: '.mp4,.m4v,.m4a,.mov,.vtt,.srt,.jpg,.jpeg,.png,.webp,.json', 'aria-label': t('up.files') });
         var dir = h('input.input.input--sm', { placeholder: t('up.dir.ph'), 'aria-label': t('up.dir') });
         var list = h('div.stack.md-uploads'), under = h('div');
-        var go = UI.btn(t('up.start'), 'upload', function () {
-          Array.prototype.forEach.call(files.files || [], function (f) {
+        // Files dropped on the zone, or picked from it, are queued into the folder above and sent at once; each can be
+        // paused or given up below. / 拖入或选择的文件排入上方文件夹的队列并立即发送；每个都可在下方暂停或放弃。
+        var zone = UI.dropzone(files, { hint: t('up.drop', { types: files.accept.split(',').join(' ') }), onFiles: function (fl) {
+          fl.forEach(function (f) {
             uploads.tasks.push({ lib: l.name, file: f, path: joinPath(dir.value, f.name), size: f.size, offset: 0, state: 'queued' });
           });
-          files.value = '';
+          zone.reset();
           draw();
           run();
-        }, 'primary sm');
+        } });
         function draw() {
           var mine = uploads.tasks.filter(function (k) { return k.lib === l.name; });
           UI.mount(list, mine.map(taskRow));
@@ -617,7 +620,7 @@
         loadUnder();
         return UI.card(t('up.title'), h('div.stack',
           h('div.small.muted', t('up.note', { dir: u.dir || '/', root: u.root, max: fmtBytes(u.max_bytes), n: u.max_uploads })),
-          h('div.row.md-filters', UI.field(t('up.files'), files), UI.field(t('up.dir'), dir), go), list, under));
+          h('div.md-upform', UI.field(t('up.dir'), dir), UI.field(t('up.files'), zone)), list, under));
       }
       // run sends the queued uploads, one at a time. / 依次发送排队的上传。
       function run() {

@@ -499,6 +499,7 @@
         var how = 'magnet';
         var magnet = h('textarea.input.bt-magnet', { rows: 3, placeholder: t('a.magnetHint') });
         var file = h('input', { type: 'file', accept: '.torrent,application/x-bittorrent' });
+        var fileZone = UI.dropzone(file);
         var url = h('input.input', { type: 'url', placeholder: 'https://example.com/file.torrent' });
         var cat = h('select.select', [h('option', { value: '' }, t('l.noCat'))].concat(cats.map(function (c) { return h('option', { value: c }, c); })));
         var paused = h('input', { type: 'checkbox' }), seq = h('input', { type: 'checkbox' });
@@ -506,7 +507,7 @@
         var src = h('div');
         function drawSrc() {
           UI.mount(src, UI.tabs([['magnet', t('a.magnet')], ['file', t('a.file')], ['url', t('a.url')]], how, function (k) { how = k; drawSrc(); }),
-            how === 'magnet' ? UI.field(t('a.magnet'), magnet) : how === 'file' ? UI.field(t('a.file'), file, t('a.fileHint')) : UI.field(t('a.url'), url, t('a.urlHint')));
+            how === 'magnet' ? UI.field(t('a.magnet'), magnet) : how === 'file' ? UI.field(t('a.file'), fileZone, t('a.fileHint')) : UI.field(t('a.url'), url, t('a.urlHint')));
         }
         drawSrc();
         UI.modal({

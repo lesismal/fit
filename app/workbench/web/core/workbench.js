@@ -33,8 +33,12 @@
 // The node switcher (I143): a page whose URL has ?node=<member> is drawn against that member of the manager, its
 // modules' requests passed on by the manager (UI.target()). The menu is then the member's modules the manager opens
 // (GET /api/n/<member>/workbench), without the manager's own, and WB.frame(fn) adds to the shell, whatever modules
-// are served: fn({wb, target}) → {title, top, band, cls, color} or null, title before the page's title, top in the top
-// bar, band between the top bar and the page, cls a class of the shell and color its --member colour.
+// are served: fn({wb, target}) → {title, top, side, band, cls, color} or null, title before the page's title, top in the
+// top bar, side in the sidebar's tools above the menu's filter (the assistant's entry), band between the top bar and the
+// page, cls a class of the shell and color its --member colour.
+//
+// The menu groups the modules under small section headings (SECTIONS); its filter (Ctrl+K, ⌘K or /) keeps the entries
+// that match, and Enter in it opens the first. The sidebar's foot links the deprecated design kept at legacy/.
 //
 // WB.page() is the page shown, as a panel sends it for context: {module, page, title, crumb, hash, selection, editable},
 // where selection is what the page last gave WB.select(value) (a port, a route, a difference), cleared when the page
@@ -54,7 +58,9 @@
 // managerOnly：管理端自己的模块（账户页面），从不针对成员绘制。badge()：可选，返回 {text, kind, title} 或 null，绘制在模块的
 // 菜单行上，每次重建时再次调用（如集群菜单上正在触发的告警数，I147）。节点切换器（I143）：URL 带 ?node=<成员> 的页面针对管理端的该
 // 成员绘制，模块的请求由管理端转发（UI.target()）；菜单为管理端可打开的成员模块（GET /api/n/<成员>/workbench），不含管理端
-// 自己的模块；WB.frame(fn) 不论提供哪些模块都向外框添加内容：fn({wb, target}) → {title, top, band, cls, color} 或 null。
+// 自己的模块；WB.frame(fn) 不论提供哪些模块都向外框添加内容：fn({wb, target}) → {title, top, side, band, cls, color} 或 null，side 放在
+// 侧栏菜单筛选框之上（助手入口）。菜单以小标题分组（SECTIONS）；筛选框（Ctrl+K、⌘K 或 /）保留匹配项，按 Enter 打开第一项。
+// 侧栏底部链接到保留在 legacy/ 的旧版设计。
 (function () {
   'use strict';
   var h = UI.h, t = UI.t;
@@ -63,7 +69,10 @@
     'en': {
       'wb.sub': 'Workbench', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
-      'wb.global': 'Global',
+      'wb.global': 'Global', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
+      'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
+      'sec.gateway': 'Gateway', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Features',
+      'sec.data': 'Data & transfer', 'sec.roles': 'Roles', 'sec.admin': 'Administration',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': 'media tokens', 'tag.webrtc': 'WebRTC',
       'tag.tunnel': 'Tunnel', 'tag.llm': 'LLM',
@@ -82,7 +91,10 @@
     'zh-CN': {
       'wb.sub': '工作台', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
-      'wb.global': '全局配置',
+      'wb.global': '全局配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
+      'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
+      'sec.gateway': '网关', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能',
+      'sec.data': '数据与传输', 'sec.roles': '角色', 'sec.admin': '管理',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': '媒体令牌', 'tag.webrtc': 'WebRTC',
       'tag.tunnel': '隧道', 'tag.llm': 'LLM',
@@ -114,6 +126,21 @@
   // MANAGER_ONLY are the modules of the manager's own, beside those with managerOnly, never drawn against a member.
   // MANAGER_ONLY 为管理端自己的模块（另有带 managerOnly 的模块），从不针对成员绘制。
   var MANAGER_ONLY = ['account'];
+  // SECTIONS group the menu under small headings, in this order; a module none names is a feature, or a role's when it
+  // has a group. / SECTIONS 以小标题对菜单分组（按此顺序）；未列出的模块归入“功能”，有 group 的归入“角色”。
+  var SECTIONS = [
+    ['sec.gateway', ['gw.overview', 'gw.listeners', 'engine']],
+    ['sec.config', ['sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs']],
+    ['sec.cluster', ['cluster']],
+    ['sec.features', null],
+    ['sec.data', ['sync', 'bittorrent']],
+    ['sec.roles', 'group'],
+    ['sec.admin', ['ai', 'account']]
+  ];
+  function sectionOf(m) {
+    for (var i = 0; i < SECTIONS.length; i++) if (Array.isArray(SECTIONS[i][1]) && SECTIONS[i][1].indexOf(m.id) >= 0) return i;
+    return m.group === 'tunnel' || m.group === 'llm' ? 5 : 3;
+  }
   var defs = [], frames = [];
   var OPEN_KEY = 'fit_wb_open', MINI_KEY = 'fit_wb_mini';
 
@@ -231,7 +258,16 @@
   // third level. / 构建菜单：一级为模块，多页模块的页面在其下（缩进）；只有一页或一个外链的模块直接链接；
   // 带 kids 的条目为可折叠节点，其子项为第三级。
   function tree() {
-    return mods.map(function (m) {
+    var out = [], sec = -1;
+    mods.forEach(function (m) {
+      var s2 = sectionOf(m);
+      if (s2 !== sec) { sec = s2; out.push(h('div.nav__label', { 'data-sec': String(s2) }, t(SECTIONS[s2][0]))); }
+      out.push(entry(m));
+    });
+    return out;
+  }
+  // entry is a module's menu entry. / 模块的菜单条目。
+  function entry(m) {
       var label = labelOf(m), tag = tagOf(m);
       var one = m.nav.length === 1 ? m.nav[0] : null;
       // A module of one external link is itself that link. It is not marked active: the page it opens belongs to
@@ -258,7 +294,6 @@
         }, UI.icon(m.icon), text(m, label, tag), badgeOf(m), h('span.tree__chev', UI.icon('chev'))), kids);
       nodes[m.id] = node;
       return node;
-    });
   }
   // item is a module's child in the menu: a page, an external link, a collapsible node (a port), or a muted row.
   // item 是模块在菜单中的子项：页面、外链、可折叠节点（端口）或无链接的灰色行。
@@ -356,10 +391,30 @@
       n.hidden = on && !vis;
       return vis;
     }
+    var label = null, shown = false;
+    function closeLabel() { if (label) label.hidden = on && !shown; }
     Array.prototype.forEach.call(navEl.children, function (c) {
-      if (c.classList.contains('tree__node')) filterNode(c, false);
-      else c.hidden = on && !matches(c);
+      if (c.classList.contains('nav__label')) { closeLabel(); label = c; shown = false; return; }
+      if (c.classList.contains('nav__none')) return;
+      var vis = c.classList.contains('tree__node') ? filterNode(c, false) : !(c.hidden = on && !matches(c));
+      if (vis) shown = true;
     });
+    closeLabel();
+    var none = navEl.querySelector(':scope > .nav__none');
+    var any = !on || Array.prototype.some.call(navEl.querySelectorAll('.nav__item'), function (a) { return !a.closest('[hidden]'); });
+    if (on && !any && !none) navEl.appendChild(h('div.nav__none.small.muted', t('wb.noMatch')));
+    if ((!on || any) && none) none.remove();
+  }
+  // firstMatch is the first page link the filter leaves shown, which Enter in the filter opens. / 筛选后第一个可见的页面链接，
+  // 在筛选框中按 Enter 打开它。
+  function firstMatch() {
+    var links = navEl.querySelectorAll('a.nav__item[href]');
+    for (var i = 0; i < links.length; i++) {
+      var a = links[i], href = a.getAttribute('href');
+      if (a.closest('[hidden]') || a.classList.contains('tree__head') || !href || href === '#') continue;
+      return a;
+    }
+    return null;
   }
 
   // markActive marks the menu item of the page shown, its module, and every link whose target is the page shown.
@@ -493,6 +548,18 @@
     }).catch(UI.fail);
   }
 
+  // Ctrl+K or ⌘K (or / outside a field) goes to the menu's filter, from any page. / 在任何页面按 Ctrl+K、⌘K（或在输入框外按 /）
+  // 跳到菜单筛选框。
+  document.addEventListener('keydown', function (e) {
+    if (!filterEl || !document.body.contains(filterEl)) return;
+    var inField = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable);
+    if (((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) || (e.key === '/' && !inField && !e.metaKey && !e.ctrlKey)) {
+      e.preventDefault();
+      if (root) { root.classList.remove('is-mini'); if (window.innerWidth <= 900) root.classList.add('nav-open'); }
+      filterEl.focus(); filterEl.select();
+    }
+  });
+
   function build(wb, logout) {
     var served = {};
     (wb.modules || []).forEach(function (id) { served[id] = true; });
@@ -506,28 +573,37 @@
       m.nav = navOf(d);
       return m;
     });
-    mods.sort(function (a, b) { return rank(a) - rank(b); });
+    mods.sort(function (a, b) { return sectionOf(a) - sectionOf(b) || rank(a) - rank(b); });
     byId = {}; items = {}; nodes = {}; ports = {};
     shownPage = { module: '', navId: '' };
     mods.forEach(function (m) { byId[m.id] = m; });
 
     titleEl = h('div.topbar__title'); crumbEl = h('div.topbar__crumb'); toolsEl = h('div.row'); content = h('main.content');
-    filterEl = h('input.input.input--sm.tree__filter', { type: 'search', placeholder: t('wb.filter'), 'aria-label': t('wb.filter'), oninput: function () { filter(filterEl.value); } });
+    filterEl = h('input.input.input--sm.tree__filter', { type: 'search', placeholder: t('wb.filter'), 'aria-label': t('wb.filter'), title: t('wb.jump'),
+      oninput: function () { filter(filterEl.value); },
+      onkeydown: function (e) {
+        if (e.key === 'Escape') { filterEl.value = ''; filter(''); filterEl.blur(); }
+        else if (e.key === 'Enter') { var a = firstMatch(); if (a) { e.preventDefault(); a.click(); if (a.getAttribute('href').charAt(0) === '#') location.hash = a.getAttribute('href'); filterEl.blur(); } }
+      } });
     navEl = h('nav.nav.tree', tree());
     var fold = h('button.btn.btn--ghost.btn--icon.btn--sm.wb-fold', { type: 'button', title: t('wb.fold'), 'aria-label': t('wb.fold'), onclick: function () {
       root.classList.toggle('is-mini'); save(MINI_KEY, root.classList.contains('is-mini') ? '1' : '0');
     } }, UI.icon('fold'));
-    var foot = h('div.sidebar__foot', h('div.row', UI.icon('users'), h('span.ellipsis', wb.user || '')),
-      h('a.nav__item', { href: '#', onclick: function (e) { e.preventDefault(); logout(); } }, UI.icon('logout'), h('span', t('logout'))));
-    var side = h('aside.sidebar', h('div.brand', h('div.brand__logo', UI.icon('logo')), h('div.brand__text', h('div.brand__name', 'fit'), h('div.brand__sub', t('wb.sub'))), fold),
-      filterEl, navEl, foot);
-    var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
-    var extra = h('div.row.topbar__extra');
-    // What the frames add: before the title, in the top bar, and a band above the page. / 外框附加内容。
+    var user = wb.user || '';
+    var foot = h('div.sidebar__foot',
+      h('div.sidebar__user', { title: user }, h('span.sidebar__avatar', user.charAt(0) || '?'), h('span.ellipsis', user)),
+      h('a.btn.btn--ghost.btn--sm.wb-legacy', { href: 'legacy/' + location.search + location.hash, title: t('wb.legacyT') }, t('wb.legacy')),
+      h('button.btn.btn--ghost.btn--icon.btn--sm', { type: 'button', title: t('logout'), 'aria-label': t('logout'), onclick: function () { logout(); } }, UI.icon('logout')));
+    // What the frames add: before the title, in the top bar, in the sidebar's tools and a band above the page. / 外框附加内容。
     var fr = [];
     frames.forEach(function (fn) { try { var x = fn({ wb: wb, target: UI.target() }); if (x) fr.push(x); } catch (e) { UI.fail(e); } });
-    var top = h('header.topbar', menu, fr.map(function (x) { return x.title || null; }), h('div', titleEl, crumbEl), h('div.topbar__spacer'), toolsEl,
-      fr.map(function (x) { return x.top || null; }), extra, UI.prefs());
+    var search = h('div.tree__search', UI.icon('search'), filterEl, h('kbd', /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘K' : 'Ctrl K'));
+    var side = h('aside.sidebar', h('div.brand', h('div.brand__logo', UI.icon('logo')), h('div.brand__text', h('div.brand__name', 'fit'), h('div.brand__sub', t('wb.sub'))), fold),
+      h('div.sidebar__tools', fr.map(function (x) { return x.side || null; }), search), navEl, foot);
+    var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
+    var extra = h('div.row.topbar__extra');
+    var top = h('header.topbar', menu, fr.map(function (x) { return x.title || null; }), h('div.topbar__head', titleEl, crumbEl), h('div.topbar__spacer'), toolsEl,
+      fr.map(function (x) { return x.top || null; }), extra, h('div.topbar__sep'), UI.prefs());
     root = h('div.shell' + (load(MINI_KEY) === '1' ? '.is-mini' : ''), side, h('div.main', top, fr.map(function (x) { return x.band || null; }), content));
     fr.forEach(function (x) {
       if (x.cls) x.cls.split(' ').forEach(function (c) { if (c) root.classList.add(c); });
