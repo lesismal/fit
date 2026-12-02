@@ -7,7 +7,7 @@
 
 ## 1. 目标与场景
 
-fib 已有完整的 [`webdav`](../../fib/webdav) 包（RFC 4918 class 1+2，litmus 104 项全过，rclone /
+fib 已有完整的 [`webdav`](https://github.com/lesismal/fib/tree/main/webdav) 包（RFC 4918 class 1+2，litmus 104 项全过，rclone /
 cadaver / macOS `mount_webdav` 实测）。fit 要做的是把它变成一个**可配置、带认证、遵守 fit 规则、能在
 工作台管理**的功能：
 
