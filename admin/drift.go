@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net"
 	"net/http"
 	"reflect"
@@ -19,7 +18,7 @@ import (
 	"github.com/lesismal/fit/app"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/listener"
-	"github.com/lesismal/fit/middleware/cache"
+	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/provider"
 	"github.com/lesismal/fit/runtime"
 	"github.com/lesismal/fit/upstream"
@@ -175,7 +174,7 @@ func (cs *Configs) checkLocked(st checkState) []Difference {
 		diffs = append(diffs, checkTLS(st.cfg, servedCertificates(g.Listeners), base)...)
 		diffs = append(diffs, checkUpstreams(st.cfg, g.Upstreams(), base)...)
 	}
-	diffs = append(diffs, checkCache(st.cfg, cache.Zones())...)
+	diffs = append(diffs, moduleDifferences(st.cfg, module.DriftChecks())...)
 	if diffs == nil {
 		diffs = []Difference{}
 	}
@@ -621,63 +620,20 @@ type backendState struct {
 	InFlight int64  `json:"in_flight"`
 }
 
-// checkCache compares the cache zones the routes use with the zones the
-// cache middleware keeps at runtime.
-func checkCache(cfg *config.Config, zones []cache.ZoneStats) []Difference {
-	inUse := map[string]bool{}
-	for _, r := range cfg.Routes {
-		for _, m := range r.Middleware {
-			if m.Module == "cache" {
-				inUse[cacheZone(m)] = true
-			}
-		}
-	}
-	live := make(map[string]cache.ZoneStats, len(zones))
-	for _, z := range zones {
-		live[z.Zone] = z
-	}
+// moduleDifferences returns the differences the checks module packages
+// registered (module.RegisterDriftCheck) find between their state and cfg.
+func moduleDifferences(cfg *config.Config, checks []module.DriftCheck) []Difference {
 	var diffs []Difference
-	for _, name := range slices.Sorted(maps.Keys(inUse)) {
-		if _, ok := live[name]; ok {
-			continue
+	for _, check := range checks {
+		for _, d := range check(cfg) {
+			diff := Difference{ID: d.ID, Category: d.Category, Kind: d.Kind, Name: d.Name, Detail: d.Detail, Config: d.Config, Running: d.Running}
+			if d.Reapply != "" {
+				diff.Fixes = []Fix{{Action: fixReapply, Label: d.Reapply}}
+			}
+			diffs = append(diffs, diff)
 		}
-		diffs = append(diffs, Difference{ID: "cache:zone:" + name + ":missing", Category: "cache", Kind: kindDrift, Name: name,
-			Detail: fmt.Sprintf("a route uses cache zone %s, but no zone of that name is running", name),
-			Config: name,
-			Fixes:  []Fix{{Action: fixReapply, Label: "apply the config again to open the zone"}}})
-	}
-	for _, z := range zones {
-		if inUse[z.Zone] {
-			continue
-		}
-		diffs = append(diffs, Difference{ID: "cache:zone:" + z.Zone + ":kept", Category: "cache", Kind: kindInfo, Name: z.Zone,
-			Detail:  fmt.Sprintf("cache zone %s is kept, though no route uses it now: a config applied before still holds it", z.Zone),
-			Running: zoneState{Keys: z.Keys, Bytes: z.Bytes, DiskEntries: z.DiskEntries, DiskBytes: z.DiskBytes}})
 	}
 	return diffs
-}
-
-// cacheZone returns the zone a route's cache middleware uses: its zone
-// param, or "default".
-func cacheZone(m config.ModuleRef) string {
-	var name string
-	if v := m.Params.Field("zone"); !v.IsZero() {
-		if err := v.Decode(&name); err != nil {
-			return "default"
-		}
-	}
-	if name == "" {
-		return "default"
-	}
-	return name
-}
-
-// zoneState is a cache zone as a check reports it.
-type zoneState struct {
-	Keys        int   `json:"keys"`
-	Bytes       int64 `json:"bytes"`
-	DiskEntries int   `json:"disk_entries"`
-	DiskBytes   int64 `json:"disk_bytes"`
 }
 
 // baseIndex returns the index of the element of the array member in the base

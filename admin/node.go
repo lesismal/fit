@@ -84,10 +84,6 @@ const (
 	CapReload = "config.reload"
 	// CapHashPassword: POST /hash-password.
 	CapHashPassword = "hash_password"
-	// CapCache: GET /cache and POST /cache/purge.
-	CapCache = "cache"
-	// CapCachePrefix: POST /cache/purge takes "prefixes".
-	CapCachePrefix = "cache.prefix"
 	// CapLogs: GET /logs, POST /logs/rotate and /logs/cleanup.
 	CapLogs = "logs"
 	// CapTokens: the link tokens, /tokens.
@@ -319,7 +315,7 @@ type nodeBody struct {
 // capabilities lists what this fit's Admin API offers, sorted.
 func (cs *Configs) capabilities() []string {
 	caps := []string{CapNode, CapIfMatch, CapDryRun, CapText, CapEffective, CapDrift, CapVersions, CapTransfer,
-		CapReload, CapStatus, CapMetrics, CapCache, CapCachePrefix, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapSync, CapBitTorrent, CapBTSummary, CapHashPassword}
+		CapReload, CapStatus, CapMetrics, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapSync, CapBitTorrent, CapBTSummary, CapHashPassword}
 	if cs.Sealer() != nil {
 		caps = append(caps, CapStore)
 	}

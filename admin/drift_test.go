@@ -15,7 +15,8 @@ import (
 	"github.com/lesismal/fit/app"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/listener"
-	"github.com/lesismal/fit/middleware/cache"
+	_ "github.com/lesismal/fit/middleware/cache"
+	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/runtime"
 	"github.com/lesismal/fit/upstream"
 )
@@ -556,31 +557,13 @@ func TestCheckUpstreams(t *testing.T) {
 	}
 }
 
-// TestCheckCache checks the cache rule: a zone a route uses and no pool
-// holds is drift, and a zone kept with no use is info.
+// TestCheckCache checks the cache rule through GET /config/check: a zone a
+// config applied before still holds is kept, and info. The rule itself is
+// middleware/cache's (TestCheckZones there).
 func TestCheckCache(t *testing.T) {
 	withCache := `{"listeners": [{"name": "web", "address": "127.0.0.1:0"}],
   "routes": [{"middleware": [{"module": "cache", "params": {"zone": "i121-kept"}}],
     "handler": {"module": "respond", "params": {"body": "x"}}}]}`
-	c, _ := driftLoad(t, withCache)
-	if diffs := checkCache(c, nil); findDifference(diffs, "cache:zone:i121-kept:missing") == nil {
-		t.Errorf("a zone no route has: %+v", diffs)
-	}
-	diffs := checkCache(c, []cache.ZoneStats{{Zone: "i121-kept", Keys: 2, Bytes: 100}})
-	for _, d := range diffs {
-		if d.Kind == "drift" {
-			t.Errorf("a zone that is open drifts: %+v", d)
-		}
-	}
-	c, _ = driftLoad(t, `{"listeners": [{"name": "web", "address": "127.0.0.1:0"}]}`)
-	diffs = checkCache(c, []cache.ZoneStats{{Zone: "kept", Keys: 2, Bytes: 100, DiskEntries: 3, DiskBytes: 400}})
-	d := findDifference(diffs, "cache:zone:kept:kept")
-	if d == nil || d.Kind != "info" || len(d.Fixes) != 0 {
-		t.Fatalf("a kept zone: %+v", d)
-	}
-	if states, ok := d.Running.(zoneState); !ok || states.Keys != 2 || states.Bytes != 100 || states.DiskEntries != 3 || states.DiskBytes != 400 {
-		t.Errorf("what the zone keeps: %+v", d.Running)
-	}
 	// A zone a config applied before still holds is kept, and info.
 	f := start(t, withCache, &config.Admin{})
 	// Hold the graph the cache is provisioned in, as a request under way
@@ -794,4 +777,23 @@ func differenceIDs(r CheckResult) []string {
 		ids[i] = d.ID
 	}
 	return ids
+}
+
+// TestModuleDifferences: what a module's check finds is a difference, with
+// the reapply fix when it names one.
+func TestModuleDifferences(t *testing.T) {
+	check := func(*config.Config) []module.DriftDifference {
+		return []module.DriftDifference{
+			{ID: "m:a", Category: "cache", Kind: module.DriftKind, Name: "a", Detail: "d", Config: "c", Reapply: "again"},
+			{ID: "m:b", Category: "cache", Kind: module.InfoKind, Name: "b", Detail: "e", Running: 1},
+		}
+	}
+	diffs := moduleDifferences(nil, []module.DriftCheck{check})
+	want := []Difference{
+		{ID: "m:a", Category: "cache", Kind: kindDrift, Name: "a", Detail: "d", Config: "c", Fixes: []Fix{{Action: fixReapply, Label: "again"}}},
+		{ID: "m:b", Category: "cache", Kind: kindInfo, Name: "b", Detail: "e", Running: 1},
+	}
+	if !reflect.DeepEqual(diffs, want) {
+		t.Errorf("the differences: %+v", diffs)
+	}
 }

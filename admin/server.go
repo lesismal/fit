@@ -95,7 +95,8 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            health, certificates
 //	POST   /hash-password       the bcrypt hash of {"password"}, as fit
 //	                            hash-password makes it: {"hash"}
-//	GET    /cache               what each cache zone keeps
+//	GET    /cache               what each cache zone keeps (these two are
+//	                            middleware/cache's, when it is built in)
 //	POST   /cache/purge         remove responses a cache zone keeps, by
 //	                            URL, by URL prefix, by tag (Cache-Tag,
 //	                            Surrogate-Key) or all: {"zone", "urls",
@@ -343,8 +344,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("DELETE /node/managed", s.deleteManaged)
 	mux.HandleFunc("GET /schema", s.schemaHandler)
 	mux.HandleFunc("POST /hash-password", s.hashPassword)
-	mux.HandleFunc("GET /cache", s.cacheZones)
-	mux.HandleFunc("POST /cache/purge", s.purge)
 	mux.HandleFunc("GET /logs", s.logs)
 	mux.HandleFunc("GET /logs/recent", s.recentLogs)
 	mux.HandleFunc("POST /logs/rotate", s.logsRotate)
