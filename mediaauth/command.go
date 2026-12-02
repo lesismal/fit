@@ -1,15 +1,46 @@
-package cli
+package mediaauth
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"strings"
 	"time"
 
+	"github.com/lesismal/fit/cli/adminclient"
 	"github.com/lesismal/fit/config"
-	"github.com/lesismal/fit/mediaauth"
+	"github.com/lesismal/fit/module"
 )
+
+// fit media-token and fit validate's check of the policies, registered
+// here so that fit's command line links the policies only with the role
+// (docs/decisions/038).
+func init() {
+	module.RegisterCommand(module.Command{Name: "media-token",
+		Help: "print a token a media_auth policy's secret signs, for whip, whep\nand the other media handlers and roles", Run: runMediaToken})
+	module.RegisterConfigCheck(module.ConfigCheck{Name: ID, Check: checkPolicies})
+}
+
+// configFlagUsage is fit's -c flag's usage, as the command line's other
+// commands have it.
+const configFlagUsage = "a config file, or a directory of them, to %s; give -c again for more, which are merged (fit.json when none is given). " +
+	"A file is fit's .conf format, YAML (.yaml, .yml) or JSON (comments and trailing commas allowed); " +
+	"a directory's are those, in its subdirectories too; an nginx config or a Caddyfile is converted with fit adapt -from first"
+
+// checkPolicies compiles every media_auth policy as the role does when the
+// config is applied, reading its secret files: a policy only a streaming
+// listener names is not provisioned by any module, so compiling the graph
+// alone would not find a missing or short secret_file.
+func checkPolicies(c *config.Config) error {
+	var errs []error
+	for i := range c.MediaAuth {
+		if _, err := New(&c.MediaAuth[i]); err != nil {
+			errs = append(errs, fmt.Errorf("media_auth %q: %w", c.MediaAuth[i].Name, err))
+		}
+	}
+	return errors.Join(errs...)
+}
 
 // patternList is a flag given again for more patterns, each of which may
 // list several, separated by commas.
@@ -32,7 +63,7 @@ func (p *patternList) Set(v string) error {
 func runMediaToken(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("media-token", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	var cfgPaths configPaths
+	var cfgPaths adminclient.ConfigPaths
 	var publish, play patternList
 	fs.Var(&cfgPaths, "c", fmt.Sprintf(configFlagUsage, "read the policy from"))
 	policy := fs.String("policy", "", "the media_auth policy whose secret signs the token (required)")
@@ -60,14 +91,14 @@ func runMediaToken(args []string, stdout, stderr io.Writer) int {
 	}
 	paths := cfgPaths.OrDefault()
 	name := strings.Join(paths, ", ")
-	set, _, err := loadSet(paths)
+	set, _, err := adminclient.LoadSet(paths)
 	var c *config.Config
 	if err == nil {
 		c, err = config.Load(set.JSON)
 		err = set.MapErrors(err)
 	}
 	if err != nil {
-		printConfigError(stderr, "fit media-token", name, err)
+		adminclient.PrintConfigError(stderr, "fit media-token", name, err)
 		return 1
 	}
 	cfg := c.MediaAuthPolicy(*policy)
@@ -79,14 +110,14 @@ func runMediaToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fit media-token: media_auth %q has neither secret, secret_file nor keys: tokens it would sign could not be checked by a running fit, which signs with a key of its own without one\n", *policy)
 		return 1
 	}
-	p, err := mediaauth.New(cfg)
+	p, err := New(cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "fit media-token: media_auth %q: %v\n", *policy, err)
 		return 1
 	}
 	var tok string
 	var expiry time.Time
-	grant := mediaauth.Grant{Publish: publish, Play: play}
+	grant := Grant{Publish: publish, Play: play}
 	if *key != "" {
 		if len(p.Keys()) == 0 {
 			fmt.Fprintf(stderr, "fit media-token: media_auth %q has no keyring, so no key %q\n", *policy, *key)

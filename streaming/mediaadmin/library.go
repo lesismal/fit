@@ -1,4 +1,4 @@
-package admin
+package mediaadmin
 
 import (
 	"net/http"
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lesismal/fit/medialib"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
 // The Admin API's endpoints for the media libraries (I132):
@@ -28,10 +29,10 @@ const (
 
 // library is the library the request names, or nil once it has answered
 // 404.
-func (s *Server) library(w http.ResponseWriter, r *http.Request) *medialib.Library {
-	l := medialib.Lookup(s.configs.env.Engine, r.PathValue("name"))
+func (s *server) library(w http.ResponseWriter, r *http.Request) *medialib.Library {
+	l := medialib.Lookup(s.host.Engine(), r.PathValue("name"))
 	if l == nil {
-		writeError(w, http.StatusNotFound, "no media library named "+strconv.Quote(r.PathValue("name"))+" runs here")
+		adminapi.WriteError(w, http.StatusNotFound, "no media library named "+strconv.Quote(r.PathValue("name"))+" runs here")
 	}
 	return l
 }
@@ -70,13 +71,13 @@ func summarize(l *medialib.Library) librarySummary {
 }
 
 // libraries answers GET /media/library.
-func (s *Server) libraries(w http.ResponseWriter, _ *http.Request) {
-	libs := medialib.Libraries(s.configs.env.Engine)
+func (s *server) libraries(w http.ResponseWriter, _ *http.Request) {
+	libs := medialib.Libraries(s.host.Engine())
 	out := make([]librarySummary, len(libs))
 	for i, l := range libs {
 		out[i] = summarize(l)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"libraries": out})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"libraries": out})
 }
 
 // itemSummary is an item as a page of GET /media/library/{name} lists it.
@@ -137,7 +138,7 @@ func itemCodecs(it *medialib.Item) []string {
 
 // libraryPage answers GET /media/library/{name}: the library's status and
 // problems, and a page of its items.
-func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
+func (s *server) libraryPage(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -155,7 +156,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 		}
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 || p.max >= 0 && (n < 1 || n > p.max) {
-			writeError(w, http.StatusBadRequest, p.name+" is not a number in range")
+			adminapi.WriteError(w, http.StatusBadRequest, p.name+" is not a number in range")
 			return
 		}
 		*p.to = n
@@ -168,7 +169,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 		if v := q.Get(p.name); v != "" {
 			n, err := strconv.Atoi(v)
 			if err != nil || n < 0 {
-				writeError(w, http.StatusBadRequest, p.name+" is not a number of 0 or more")
+				adminapi.WriteError(w, http.StatusBadRequest, p.name+" is not a number of 0 or more")
 				return
 			}
 			*p.to = n
@@ -179,7 +180,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("error"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "error is true or false")
+			adminapi.WriteError(w, http.StatusBadRequest, "error is true or false")
 			return
 		}
 		wantErr = &b
@@ -204,7 +205,7 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 		}
 		matched++
 	}
-	writeJSON(w, http.StatusOK, struct {
+	adminapi.WriteJSON(w, http.StatusOK, struct {
 		librarySummary
 		ProblemsList []medialib.Problem `json:"problem_list"`
 		Matched      int                `json:"matched"`
@@ -216,26 +217,26 @@ func (s *Server) libraryPage(w http.ResponseWriter, r *http.Request) {
 
 // libraryItem answers GET /media/library/{name}/items/{id...}: the item,
 // whole.
-func (s *Server) libraryItem(w http.ResponseWriter, r *http.Request) {
+func (s *server) libraryItem(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
 	}
 	it := l.Item(r.PathValue("id"))
 	if it == nil {
-		writeError(w, http.StatusNotFound, "no item "+strconv.Quote(r.PathValue("id"))+" in the library")
+		adminapi.WriteError(w, http.StatusNotFound, "no item "+strconv.Quote(r.PathValue("id"))+" in the library")
 		return
 	}
-	writeJSON(w, http.StatusOK, it)
+	adminapi.WriteJSON(w, http.StatusOK, it)
 }
 
 // rescan answers POST /media/library/{name}/rescan: a scan of the library,
 // asked for at once; queued is false when one was waiting already.
-func (s *Server) rescan(w http.ResponseWriter, r *http.Request) {
+func (s *server) rescan(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
 	}
 	queued := l.Rescan()
-	writeJSON(w, http.StatusAccepted, map[string]any{"queued": queued, "status": l.Status()})
+	adminapi.WriteJSON(w, http.StatusAccepted, map[string]any{"queued": queued, "status": l.Status()})
 }

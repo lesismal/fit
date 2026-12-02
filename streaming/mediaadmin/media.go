@@ -1,4 +1,4 @@
-package admin
+package mediaadmin
 
 import (
 	"cmp"
@@ -18,12 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lesismal/fit/assistant"
 	"github.com/lesismal/fit/config"
-	"github.com/lesismal/fit/handler/mediatokens"
-	"github.com/lesismal/fit/handler/vod"
 	"github.com/lesismal/fit/mediaauth"
 	"github.com/lesismal/fit/medialib"
+	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/module/adminapi"
 	"github.com/lesismal/fit/streaming/channels"
 )
 
@@ -53,15 +52,6 @@ import (
 
 // PreviewTTL is how long a preview's URL is good for.
 const PreviewTTL = 2 * time.Minute
-
-// The header fields the console's proxy sets on the requests it passes to
-// the Admin API: the user logged in, and the host the browser addressed,
-// for a preview's subject and the host of its URL. A caller with the
-// Admin API's token may set them itself.
-const (
-	ConsoleUserHeader = assistant.ConsoleUserHeader
-	ConsoleHostHeader = "Fit-Console-Host"
-)
 
 // The bounds of the media pages' answers.
 const (
@@ -173,74 +163,74 @@ func routeName(r *config.Route, i int) string {
 	return "#" + strconv.Itoa(i+1)
 }
 
-// running returns the running config, an empty one when fit runs none.
-func (cs *Configs) running() *config.Config {
-	if c := cs.CurrentConfig(); c != nil {
-		return c
-	}
-	return &config.Config{}
-}
-
 // mediaView reads the running config, its listeners and the addresses they
 // are bound to. It waits for a config being applied: call it off fib's
 // workers.
-func (cs *Configs) mediaView() *mediaView {
-	v := &mediaView{cfg: cs.running()}
-	ports := map[string]string{}
-	for _, a := range cs.server.Addrs() {
-		if _, port, err := net.SplitHostPort(a.Addr.String()); err == nil {
-			ports[a.Name] = port
-		}
+func (s *server) mediaView() *mediaView {
+	return viewOf(s.host)
+}
+
+// viewOf reads what mediaView does of host.
+func viewOf(host module.AdminHost) *mediaView {
+	v := &mediaView{cfg: host.Config()}
+	var listeners []module.AdminListener
+	if lh, ok := host.(module.AdminListeners); ok {
+		listeners = lh.Listeners()
 	}
-	if g := cs.rt.Current(); g != nil {
-		for _, l := range g.Listeners {
-			if l.RedirectHTTPS != 0 || len(l.Protocols) > 0 && !slices.ContainsFunc(l.Protocols, func(p string) bool {
-				return p == "http/1.1" || p == "h2" || p == "h2c"
-			}) {
-				continue
-			}
-			// The config checked the address: it splits.
-			host, port, _ := net.SplitHostPort(l.Address)
-			if p := ports[l.Name]; p != "" {
+	for _, l := range listeners {
+		if l.Redirect || len(l.Protocols) > 0 && !slices.ContainsFunc(l.Protocols, func(p string) bool {
+			return p == "http/1.1" || p == "h2" || p == "h2c"
+		}) {
+			continue
+		}
+		// The config checked the address: it splits.
+		h, port, _ := net.SplitHostPort(l.Address)
+		if l.Bound != nil {
+			if _, p, err := net.SplitHostPort(l.Bound.String()); err == nil && p != "" {
 				port = p
 			}
-			ml := &mediaListener{name: l.Name, scheme: "http", host: hostOf(host), port: port}
-			if l.Certificates != nil {
-				ml.scheme = "https"
-			}
-			v.listeners = append(v.listeners, ml)
 		}
-		g.Release()
+		ml := &mediaListener{name: l.Name, scheme: "http", host: hostOf(h), port: port}
+		if l.TLS {
+			ml.scheme = "https"
+		}
+		v.listeners = append(v.listeners, ml)
 	}
 	for i := range v.cfg.Routes {
 		r := &v.cfg.Routes[i]
 		// The params were checked when the config was compiled: they
-		// decode.
+		// decode. They are read as JSON, not as the handlers' own types,
+		// so that the media pages link neither handler.
 		var mr mediaRoute
 		switch r.Handler.Module {
 		case "vod":
-			p := new(vod.VOD)
-			_ = r.Handler.Params.Decode(p)
+			var p struct{ Library, Prefix, Auth, CORS string }
+			decodeParams(r, &p)
 			mr = mediaRoute{library: p.Library, prefix: p.Prefix, auth: p.Auth, cors: p.CORS}
 			if mr.prefix == "" {
 				mr.prefix = "/vod/" + p.Library + "/"
 			}
 		case "hls":
-			// Not streaming.HLS: package streaming's tests use this one.
 			var p struct{ Prefix, Auth, CORS string }
-			data, _ := r.Handler.Params.MarshalJSON()
-			_ = json.Unmarshal(data, &p)
+			decodeParams(r, &p)
 			mr = mediaRoute{prefix: cmp.Or(p.Prefix, "/"), auth: p.Auth, cors: p.CORS}
 		case "media_tokens":
-			p := new(mediatokens.Tokens)
-			_ = r.Handler.Params.Decode(p)
+			var p struct {
+				Auth        string   `json:"auth"`
+				MaxTTL      string   `json:"max_ttl"`
+				URLBase     string   `json:"url_base"`
+				URLPrefixes []string `json:"url_prefixes"`
+			}
+			decodeParams(r, &p)
+			// A duration the config checked: it parses.
+			maxTTL, _ := time.ParseDuration(p.MaxTTL)
 			tr := tokenRoute{name: routeName(r, i), auth: p.Auth, urlBase: strings.TrimRight(p.URLBase, "/"),
-				urlPrefixes: p.URLPrefixes, maxTTL: p.MaxTTL.Std()}
+				urlPrefixes: p.URLPrefixes, maxTTL: maxTTL}
 			if tr.urlPrefixes == nil {
 				tr.urlPrefixes = []string{}
 			}
 			if tr.maxTTL <= 0 {
-				tr.maxTTL = mediatokens.DefaultMaxTTL
+				tr.maxTTL = defaultMaxTTL
 			}
 			v.tokens = append(v.tokens, tr)
 			continue
@@ -255,6 +245,17 @@ func (cs *Configs) mediaView() *mediaView {
 		v.routes = append(v.routes, mr)
 	}
 	return v
+}
+
+// defaultMaxTTL is media_tokens' max_ttl when left out
+// (mediatokens.DefaultMaxTTL).
+const defaultMaxTTL = 24 * time.Hour
+
+// decodeParams decodes r's handler's params into p, as JSON: what p does
+// not name is left out.
+func decodeParams(r *config.Route, p any) {
+	data, _ := r.Handler.Params.MarshalJSON()
+	_ = json.Unmarshal(data, p)
 }
 
 // listenerFor returns the listener a route of names serves URLs on: the
@@ -300,50 +301,16 @@ type mediaOrigins struct {
 	listeners []*mediaListener
 }
 
-// graphVersion returns the running graph's version, 0 for none, without
-// waiting.
-func (cs *Configs) graphVersion() uint64 {
-	g := cs.rt.Current()
-	if g == nil {
-		return 0
-	}
-	v := g.Version
-	g.Release()
-	return v
-}
-
-// loadOrigins reads the media routes' listeners of the running config. It
-// waits for a config being applied.
-func (cs *Configs) loadOrigins() *mediaOrigins {
-	o := &mediaOrigins{version: cs.graphVersion()}
-	for _, r := range cs.mediaView().routes {
+// loadOrigins reads the media routes' listeners of the running config,
+// as of version. It waits for a config being applied.
+func loadOrigins(host module.AdminHost, version uint64) *mediaOrigins {
+	o := &mediaOrigins{version: version}
+	for _, r := range viewOf(host).routes {
 		if r.listener != nil && !slices.Contains(o.listeners, r.listener) {
 			o.listeners = append(o.listeners, r.listener)
 		}
 	}
 	return o
-}
-
-// sources is the console's Options.Sources: the origins of the listeners
-// serving vod and hls routes, for the console's Host. It runs on a fib
-// worker and never waits: the listeners are read when the console starts,
-// and again on a goroutine of their own, one at a time, once the running
-// graph is found changed; the responses until then have those read before.
-func (cs *Console) sources(r *http.Request) []string {
-	cur := cs.origins.Load()
-	if cur.version != cs.configs.graphVersion() && cs.reading.CompareAndSwap(false, true) {
-		go func() {
-			defer cs.reading.Store(false)
-			cs.origins.Store(cs.configs.loadOrigins())
-		}()
-	}
-	out := make([]string, 0, len(cur.listeners))
-	for _, l := range cur.listeners {
-		if o := l.origin(r.Host); !slices.Contains(out, o) {
-			out = append(out, o)
-		}
-	}
-	return out
 }
 
 // newSession returns a new playback session's ID, as media_tokens makes
@@ -362,8 +329,8 @@ func validSubject(s string) bool {
 
 // readJSON reads a request's JSON body into v; an empty body leaves v as
 // it is. It answers the request itself when it cannot.
-func (s *Server) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	data, ok := s.readBody(w, r, "application/json")
+func (s *server) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	data, ok := adminapi.ReadBody(w, r, s.host.MaxBody(), "application/json")
 	if !ok {
 		return false
 	}
@@ -371,7 +338,7 @@ func (s *Server) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		return true
 	}
 	if err := json.Unmarshal(data, v); err != nil {
-		writeError(w, http.StatusBadRequest, "the body: "+err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, "the body: "+err.Error())
 		return false
 	}
 	return true
@@ -380,7 +347,7 @@ func (s *Server) readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 // writeNoStore answers v, which holds a URL to play, kept by no cache.
 func writeNoStore(w http.ResponseWriter, v any) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, v)
+	adminapi.WriteJSON(w, http.StatusOK, v)
 }
 
 // previewRequest is a preview's body.
@@ -407,51 +374,51 @@ type previewAnswer struct {
 // preview answers POST /media/preview: a URL of an item's playlist, or a
 // channel's, absolute, on the listener of the first vod (hls) route that
 // serves it, good for PreviewTTL for the console's user.
-func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
+func (s *server) preview(w http.ResponseWriter, r *http.Request) {
 	var in previewRequest
 	if !s.readJSON(w, r, &in) {
 		return
 	}
-	user := r.Header.Get(ConsoleUserHeader)
+	user := r.Header.Get(adminapi.ConsoleUserHeader)
 	if user == "" {
 		user = "admin-api"
 	}
 	out := previewAnswer{Subject: "workbench:" + user}
 	if !validSubject(out.Subject) {
-		writeError(w, http.StatusBadRequest, "the console user's name does not make a subject: 1 to 118 bytes with no control characters")
+		adminapi.WriteError(w, http.StatusBadRequest, "the console user's name does not make a subject: 1 to 118 bytes with no control characters")
 		return
 	}
-	engine := s.configs.env.Engine
-	v := s.configs.mediaView()
+	engine := s.host.Engine()
+	v := s.mediaView()
 	var rt *mediaRoute
 	var target, stream, poster string
 	switch {
 	case in.Channel != "" && in.Library == "" && in.Item == "":
 		rt = v.route("hls", "")
 		if rt == nil {
-			writeError(w, http.StatusNotFound, "no hls route serves the channels")
+			adminapi.WriteError(w, http.StatusNotFound, "no hls route serves the channels")
 			return
 		}
 		if m := channels.Lookup(engine); m == nil || m.Channel(in.Channel) == nil {
-			writeError(w, http.StatusNotFound, "no channel named "+strconv.Quote(in.Channel)+" runs here")
+			adminapi.WriteError(w, http.StatusNotFound, "no channel named "+strconv.Quote(in.Channel)+" runs here")
 			return
 		}
 		target, stream = rt.prefix+in.Channel+"/index.m3u8", in.Channel
 	case in.Channel == "" && in.Library != "" && in.Item != "":
 		rt = v.route("vod", in.Library)
 		if rt == nil {
-			writeError(w, http.StatusNotFound, "no vod route serves the library "+in.Library)
+			adminapi.WriteError(w, http.StatusNotFound, "no vod route serves the library "+in.Library)
 			return
 		}
 		l := medialib.Lookup(engine, in.Library)
 		if l == nil || l.Catalog().Scanned.IsZero() {
 			w.Header().Set("Retry-After", "1")
-			writeError(w, http.StatusServiceUnavailable, "the media library "+strconv.Quote(in.Library)+" is not loaded, or not scanned yet")
+			adminapi.WriteError(w, http.StatusServiceUnavailable, "the media library "+strconv.Quote(in.Library)+" is not loaded, or not scanned yet")
 			return
 		}
 		it := l.Item(in.Item)
 		if it == nil || it.Error != "" {
-			writeError(w, http.StatusNotFound, "no item "+strconv.Quote(in.Item)+" the library serves")
+			adminapi.WriteError(w, http.StatusNotFound, "no item "+strconv.Quote(in.Item)+" the library serves")
 			return
 		}
 		target, stream = rt.prefix+it.ID+"/index.m3u8", "vod/"+in.Library+"/"+it.ID
@@ -459,14 +426,14 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 			poster = rt.prefix + it.ID + "/poster." + strings.ToLower(strings.TrimPrefix(path.Ext(it.Poster.Path), "."))
 		}
 	default:
-		writeError(w, http.StatusBadRequest, `the body names an item, {"library", "item"}, or a channel, {"channel"}`)
+		adminapi.WriteError(w, http.StatusBadRequest, `the body names an item, {"library", "item"}, or a channel, {"channel"}`)
 		return
 	}
 	if rt.listener == nil {
-		writeError(w, http.StatusNotFound, "no listener serves HTTP for the route "+rt.name)
+		adminapi.WriteError(w, http.StatusNotFound, "no listener serves HTTP for the route "+rt.name)
 		return
 	}
-	origin := rt.listener.origin(r.Header.Get(ConsoleHostHeader))
+	origin := rt.listener.origin(r.Header.Get(adminapi.ConsoleHostHeader))
 	out.Route, out.CORS = rt.name, rt.cors
 	expiry := time.Now().Add(PreviewTTL)
 	query := ""
@@ -475,27 +442,27 @@ func (s *Server) preview(w http.ResponseWriter, r *http.Request) {
 		out.Signed = "public"
 	case p == nil:
 		w.Header().Set("Retry-After", "1")
-		writeError(w, http.StatusServiceUnavailable, "the media_auth policy "+strconv.Quote(rt.auth)+" is not loaded")
+		adminapi.WriteError(w, http.StatusServiceUnavailable, "the media_auth policy "+strconv.Quote(rt.auth)+" is not loaded")
 		return
 	case p.Public(mediaauth.Play):
 		out.Signed = "public"
 	case p.URLSigning():
 		res, ok := mediaauth.ResourceOf(target)
 		if !ok {
-			writeError(w, http.StatusBadRequest, strconv.Quote(target)+" is not a path a URL is signed for")
+			adminapi.WriteError(w, http.StatusBadRequest, strconv.Quote(target)+" is not a path a URL is signed for")
 			return
 		}
 		out.Session = newSession()
 		q, err := p.SignURL(res, mediaauth.Viewer{Subject: out.Subject, Session: out.Session}, expiry, "")
 		if err != nil {
-			writeError(w, http.StatusServiceUnavailable, "the URL cannot be signed: the policy changed")
+			adminapi.WriteError(w, http.StatusServiceUnavailable, "the URL cannot be signed: the policy changed")
 			return
 		}
 		query, out.Signed = q, "url"
 	default:
 		tok, exp, err := p.Issue(out.Subject, mediaauth.Grant{Play: []string{stream}}, PreviewTTL)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "no token can be issued for "+strconv.Quote(stream))
+			adminapi.WriteError(w, http.StatusBadRequest, "no token can be issued for "+strconv.Quote(stream))
 			return
 		}
 		query, out.Signed, expiry = "token="+url.QueryEscape(tok), "token", exp
@@ -606,12 +573,12 @@ func playing(ss []mediaauth.Session) []mediaauth.Session {
 }
 
 // mediaAuth answers GET /media/auth.
-func (s *Server) mediaAuth(w http.ResponseWriter, _ *http.Request) {
-	v := s.configs.mediaView()
+func (s *server) mediaAuth(w http.ResponseWriter, _ *http.Request) {
+	v := s.mediaView()
 	out := []authPolicy{}
 	for i := range v.cfg.MediaAuth {
 		c := &v.cfg.MediaAuth[i]
-		p := mediaauth.Lookup(s.configs.env.Engine, c.Name)
+		p := mediaauth.Lookup(s.host.Engine(), c.Name)
 		if p == nil {
 			continue
 		}
@@ -632,14 +599,14 @@ func (s *Server) mediaAuth(w http.ResponseWriter, _ *http.Request) {
 		}
 		out = append(out, ap)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"policies": out})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"policies": out})
 }
 
 // policy is the policy the request names, or nil once it has answered 404.
-func (s *Server) policy(w http.ResponseWriter, r *http.Request) *mediaauth.Policy {
-	p := mediaauth.Lookup(s.configs.env.Engine, r.PathValue("policy"))
+func (s *server) policy(w http.ResponseWriter, r *http.Request) *mediaauth.Policy {
+	p := mediaauth.Lookup(s.host.Engine(), r.PathValue("policy"))
 	if p == nil {
-		writeError(w, http.StatusNotFound, "no media_auth policy named "+strconv.Quote(r.PathValue("policy"))+" runs here")
+		adminapi.WriteError(w, http.StatusNotFound, "no media_auth policy named "+strconv.Quote(r.PathValue("policy"))+" runs here")
 	}
 	return p
 }
@@ -659,7 +626,7 @@ func pageOf(w http.ResponseWriter, q url.Values, def, max int) (offset, limit in
 		}
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 || p.max >= 0 && (n < 1 || n > p.max) {
-			writeError(w, http.StatusBadRequest, p.name+" is not a number in range")
+			adminapi.WriteError(w, http.StatusBadRequest, p.name+" is not a number in range")
 			return 0, 0, false
 		}
 		*p.to = n
@@ -677,7 +644,7 @@ type subjectCount struct {
 // policy's sessions, those of subject alone or of resources under
 // resource when asked, by subject and start, and the sessions playing of
 // each subject on the page, to set against max_sessions.
-func (s *Server) authSessions(w http.ResponseWriter, r *http.Request) {
+func (s *server) authSessions(w http.ResponseWriter, r *http.Request) {
 	p := s.policy(w, r)
 	if p == nil {
 		return
@@ -713,15 +680,15 @@ func (s *Server) authSessions(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	maxSessions := 0
-	if c := s.configs.running().MediaAuthPolicy(p.Name()); c != nil && c.URLSigning != nil {
+	if c := s.host.Config().MediaAuthPolicy(p.Name()); c != nil && c.URLSigning != nil {
 		maxSessions = c.URLSigning.MaxSessions
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"total": len(all), "matched": matched, "offset": offset, "limit": limit,
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"total": len(all), "matched": matched, "offset": offset, "limit": limit,
 		"max_sessions": maxSessions, "page": page, "subjects": counts})
 }
 
 // endSession answers POST /media/auth/{policy}/sessions/end.
-func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
+func (s *server) endSession(w http.ResponseWriter, r *http.Request) {
 	p := s.policy(w, r)
 	if p == nil {
 		return
@@ -734,21 +701,21 @@ func (s *Server) endSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Subject == "" || in.ID == "" {
-		writeError(w, http.StatusBadRequest, `the body names a session: {"subject", "id"}`)
+		adminapi.WriteError(w, http.StatusBadRequest, `the body names a session: {"subject", "id"}`)
 		return
 	}
 	if !p.EndSession(in.Subject, in.ID) {
-		writeError(w, http.StatusNotFound, "the policy has no such session playing")
+		adminapi.WriteError(w, http.StatusNotFound, "the policy has no such session playing")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ended": true})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]bool{"ended": true})
 }
 
 // rotateKeys answers POST /media/auth/{policy}/rotate: {"key": "k1"} one
 // key of the keyring, {"all": true} every key, {} the single secret, each
 // written anew to its secret_file and used at once. It answers the keys
 // rotated, [""] for the single secret, and when.
-func (s *Server) rotateKeys(w http.ResponseWriter, r *http.Request) {
+func (s *server) rotateKeys(w http.ResponseWriter, r *http.Request) {
 	p := s.policy(w, r)
 	if p == nil {
 		return
@@ -763,16 +730,16 @@ func (s *Server) rotateKeys(w http.ResponseWriter, r *http.Request) {
 	rotated, err := p.RotateFile(in.Key, in.All)
 	switch {
 	case errors.Is(err, mediaauth.ErrKeyChoice):
-		writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "mediaauth: "))
+		adminapi.WriteError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "mediaauth: "))
 	case errors.Is(err, mediaauth.ErrNoKey):
-		writeError(w, http.StatusNotFound, "no key named "+strconv.Quote(in.Key))
+		adminapi.WriteError(w, http.StatusNotFound, "no key named "+strconv.Quote(in.Key))
 	case errors.Is(err, mediaauth.ErrInlineSecret):
-		writeError(w, http.StatusConflict, strings.TrimPrefix(err.Error(), "mediaauth: "))
+		adminapi.WriteError(w, http.StatusConflict, strings.TrimPrefix(err.Error(), "mediaauth: "))
 	case err != nil:
 		// Neither the error nor the answer names the file.
-		writeError(w, http.StatusInternalServerError, fmt.Sprintf("the new secret was not written; keys rotated before: %q", rotated))
+		adminapi.WriteError(w, http.StatusInternalServerError, fmt.Sprintf("the new secret was not written; keys rotated before: %q", rotated))
 	default:
-		writeJSON(w, http.StatusOK, map[string]any{"rotated": rotated, "since": time.Now().Unix()})
+		adminapi.WriteJSON(w, http.StatusOK, map[string]any{"rotated": rotated, "since": time.Now().Unix()})
 	}
 }
 
@@ -789,20 +756,20 @@ type testURLRequest struct {
 // viewer, as media_tokens' /urls signs one, through the media_tokens route
 // named, whose url_prefixes, max_ttl and url_base apply, or else made
 // absolute on the listener of the vod or hls route that serves the path.
-func (s *Server) testURL(w http.ResponseWriter, r *http.Request) {
+func (s *server) testURL(w http.ResponseWriter, r *http.Request) {
 	p := s.policy(w, r)
 	if p == nil {
 		return
 	}
 	if !p.URLSigning() {
-		writeError(w, http.StatusNotFound, "the media_auth policy has no url_signing")
+		adminapi.WriteError(w, http.StatusNotFound, "the media_auth policy has no url_signing")
 		return
 	}
 	var in testURLRequest
 	if !s.readJSON(w, r, &in) {
 		return
 	}
-	bad := func(msg string) { writeError(w, http.StatusBadRequest, msg) }
+	bad := func(msg string) { adminapi.WriteError(w, http.StatusBadRequest, msg) }
 	if !validSubject(in.Subject) {
 		bad(fmt.Sprintf("%q is not a subject: 1 to 128 bytes with no control characters", in.Subject))
 		return
@@ -821,13 +788,13 @@ func (s *Server) testURL(w http.ResponseWriter, r *http.Request) {
 		bad(fmt.Sprintf("%q is not a path a URL is signed for, as /vod/films/films/bbb/index.m3u8 or /live/cam.flv", in.Path))
 		return
 	}
-	v := s.configs.mediaView()
+	v := s.mediaView()
 	maxTTL, base := maxTestTTL, ""
 	ttl := min(p.URLTTL(), maxTTL)
 	if in.Route != "" {
 		i := slices.IndexFunc(v.tokens, func(t tokenRoute) bool { return t.name == in.Route && t.auth == p.Name() })
 		if i < 0 {
-			writeError(w, http.StatusNotFound, "no media_tokens route "+strconv.Quote(in.Route)+" signs for the policy")
+			adminapi.WriteError(w, http.StatusNotFound, "no media_tokens route "+strconv.Quote(in.Route)+" signs for the policy")
 			return
 		}
 		t := v.tokens[i]
@@ -838,7 +805,7 @@ func (s *Server) testURL(w http.ResponseWriter, r *http.Request) {
 		maxTTL, base = t.maxTTL, t.urlBase
 		ttl = min(p.URLTTL(), maxTTL)
 	} else if rt := v.routeOf(in.Path); rt != nil && rt.listener != nil {
-		base = rt.listener.origin(r.Header.Get(ConsoleHostHeader))
+		base = rt.listener.origin(r.Header.Get(adminapi.ConsoleHostHeader))
 	}
 	if in.TTL != "" {
 		d, err := time.ParseDuration(in.TTL)
@@ -855,7 +822,7 @@ func (s *Server) testURL(w http.ResponseWriter, r *http.Request) {
 	expiry := time.Now().Add(ttl)
 	q, err := p.SignURL(res, viewer, expiry, "")
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "the URL cannot be signed: the policy changed")
+		adminapi.WriteError(w, http.StatusServiceUnavailable, "the URL cannot be signed: the policy changed")
 		return
 	}
 	writeNoStore(w, map[string]any{"url": base + in.Path + "?" + q, "expires": expiry.Unix(), "subject": in.Subject, "session": viewer.Session})
@@ -898,8 +865,8 @@ type (
 
 // mediaStats answers GET /media/stats: what the media pages chart, read
 // at once, which the pages ask for again to make rates of.
-func (s *Server) mediaStats(w http.ResponseWriter, _ *http.Request) {
-	engine := s.configs.env.Engine
+func (s *server) mediaStats(w http.ResponseWriter, _ *http.Request) {
+	engine := s.host.Engine()
 	libs := []statsLibrary{}
 	for _, l := range medialib.Libraries(engine) {
 		sum := summarize(l)
@@ -933,6 +900,6 @@ func (s *Server) mediaStats(w http.ResponseWriter, _ *http.Request) {
 			chs = append(chs, sc)
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"time": time.Now().UnixMilli(), "libraries": libs, "vod": vod.Stats(engine),
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"time": time.Now().UnixMilli(), "libraries": libs, "vod": medialib.ServedStats(engine),
 		"policies": pols, "channels": chs})
 }

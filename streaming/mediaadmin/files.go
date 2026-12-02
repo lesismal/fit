@@ -1,4 +1,4 @@
-package admin
+package mediaadmin
 
 import (
 	"encoding/json"
@@ -12,6 +12,7 @@ import (
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/mediaauth"
 	"github.com/lesismal/fit/medialib"
+	"github.com/lesismal/fit/module/adminapi"
 	"github.com/lesismal/fit/streaming/channels"
 )
 
@@ -41,7 +42,7 @@ import (
 // upload begun, given up or finished included, is written to the
 // assistant's audit log when the console runs one, as the console's user's.
 // On the console, PATCH streams the body to the file pool as it arrives
-// (console.go); here, the Admin API's own server reads it, within its
+// (console.go); on the Admin API, the API's own server reads it, within its
 // read timeout, a minute.
 
 // The headers of a resumable upload, as tus names them.
@@ -50,24 +51,9 @@ const (
 	uploadLengthHeader = "Upload-Length"
 )
 
-// auditFunc writes a change of a media library's files to the assistant's
-// audit log: who, the operation (media.rename and the like), its
-// arguments, and how it ended.
-type auditFunc func(user, op string, args any, err error)
-
-// fileUser is who asks: the console's user, or admin-api.
-func fileUser(r *http.Request) string {
-	if u := r.Header.Get(ConsoleUserHeader); u != "" {
-		return u
-	}
-	return "admin-api"
-}
-
-// auditFile writes a change to the audit log, when there is one.
-func (s *Server) auditFile(r *http.Request, op string, args any, err error) {
-	if s.audit != nil {
-		s.audit(fileUser(r), op, args, err)
-	}
+// audit writes a change to the assistant's audit log, when there is one.
+func (s *server) audit(r *http.Request, op string, args any, err error) {
+	s.host.Audit(adminapi.User(r), op, args, err)
 }
 
 // fileStatus is the status a change of files answers err with.
@@ -102,7 +88,7 @@ func writeFileError(w http.ResponseWriter, err error) {
 	if status == http.StatusServiceUnavailable || status == http.StatusConflict && errors.Is(err, medialib.ErrUploadBusy) {
 		w.Header().Set("Retry-After", "1")
 	}
-	writeError(w, status, err.Error())
+	adminapi.WriteError(w, status, err.Error())
 }
 
 // await calls a method that calls back, and returns what it gave: the
@@ -127,17 +113,17 @@ func uploadHeaders(w http.ResponseWriter, info medialib.UploadInfo) {
 }
 
 // listUploads answers GET /media/library/{name}/uploads.
-func (s *Server) listUploads(w http.ResponseWriter, r *http.Request) {
+func (s *server) listUploads(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"uploads": l.Uploads()})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"uploads": l.Uploads()})
 }
 
 // createUpload answers POST /media/library/{name}/uploads: 201 with the
 // upload and its Location.
-func (s *Server) createUpload(w http.ResponseWriter, r *http.Request) {
+func (s *server) createUpload(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -150,23 +136,23 @@ func (s *Server) createUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	info, err := await(func(fn func(medialib.UploadInfo, error)) {
-		l.CreateUpload(medialib.UploadSpec{Path: in.Path, Size: in.Size, User: fileUser(r)}, fn)
+		l.CreateUpload(medialib.UploadSpec{Path: in.Path, Size: in.Size, User: adminapi.User(r)}, fn)
 	})
 	args := map[string]any{"library": l.Name(), "path": in.Path, "size": in.Size}
 	if err != nil {
-		s.auditFile(r, "media.upload.begin", args, err)
+		s.audit(r, "media.upload.begin", args, err)
 		writeFileError(w, err)
 		return
 	}
 	args["id"], args["to"] = info.ID, info.Path
-	s.auditFile(r, "media.upload.begin", args, nil)
+	s.audit(r, "media.upload.begin", args, nil)
 	uploadHeaders(w, info)
 	w.Header().Set("Location", "/media/library/"+l.Name()+"/uploads/"+info.ID)
-	writeJSON(w, http.StatusCreated, info)
+	adminapi.WriteJSON(w, http.StatusCreated, info)
 }
 
 // getUpload answers GET and HEAD /media/library/{name}/uploads/{id}.
-func (s *Server) getUpload(w http.ResponseWriter, r *http.Request) {
+func (s *server) getUpload(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -177,11 +163,11 @@ func (s *Server) getUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uploadHeaders(w, info)
-	writeJSON(w, http.StatusOK, info)
+	adminapi.WriteJSON(w, http.StatusOK, info)
 }
 
 // cancelUpload answers DELETE /media/library/{name}/uploads/{id}.
-func (s *Server) cancelUpload(w http.ResponseWriter, r *http.Request) {
+func (s *server) cancelUpload(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -189,12 +175,12 @@ func (s *Server) cancelUpload(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	info, _ := l.Upload(id)
 	_, err := await(func(fn func(struct{}, error)) { l.CancelUpload(id, func(err error) { fn(struct{}{}, err) }) })
-	s.auditFile(r, "media.upload.cancel", map[string]any{"library": l.Name(), "id": id, "path": info.Path}, err)
+	s.audit(r, "media.upload.cancel", map[string]any{"library": l.Name(), "id": id, "path": info.Path}, err)
 	if err != nil {
 		writeFileError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]bool{"cancelled": true})
 }
 
 // uploadOffset reads Upload-Offset, answering 400 when it is not a number.
@@ -206,14 +192,14 @@ func uploadOffset(h http.Header) (int64, bool) {
 // patchUpload answers PATCH /media/library/{name}/uploads/{id}: the body
 // written at Upload-Offset, read as it arrives, each piece written on the
 // library's pool before the next is read.
-func (s *Server) patchUpload(w http.ResponseWriter, r *http.Request) {
+func (s *server) patchUpload(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
 	}
 	off, ok := uploadOffset(r.Header)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "the request needs Upload-Offset, where the body goes in the file")
+		adminapi.WriteError(w, http.StatusBadRequest, "the request needs Upload-Offset, where the body goes in the file")
 		return
 	}
 	c, err := l.WriteUpload(r.PathValue("id"), off)
@@ -246,7 +232,7 @@ func (s *Server) patchUpload(w http.ResponseWriter, r *http.Request) {
 
 // readUpload reads body into c, waiting while c holds it, and returns how
 // c ended.
-func (s *Server) readUpload(body io.Reader, c *medialib.Chunk, hold func(bool), held chan struct{}, done func(medialib.UploadInfo, error), res chan error) error {
+func (s *server) readUpload(body io.Reader, c *medialib.Chunk, hold func(bool), held chan struct{}, done func(medialib.UploadInfo, error), res chan error) error {
 	buf := make([]byte, 64<<10)
 	for {
 		n, rerr := body.Read(buf)
@@ -271,13 +257,13 @@ func (s *Server) readUpload(body io.Reader, c *medialib.Chunk, hold func(bool), 
 
 // finishUpload answers the end of a write, and writes an upload finished,
 // or given up, to the audit log.
-func (s *Server) finishUpload(w http.ResponseWriter, r *http.Request, library string, info medialib.UploadInfo, err error) {
+func (s *server) finishUpload(w http.ResponseWriter, r *http.Request, library string, info medialib.UploadInfo, err error) {
 	args := map[string]any{"library": library, "id": info.ID, "path": info.Path, "size": info.Size}
 	switch {
 	case info.Complete && err == nil:
-		s.auditFile(r, "media.upload", args, nil)
+		s.audit(r, "media.upload", args, nil)
 	case errors.Is(err, medialib.ErrTooLarge), errors.Is(err, medialib.ErrNoSpace), errors.Is(err, medialib.ErrExists):
-		s.auditFile(r, "media.upload", args, err)
+		s.audit(r, "media.upload", args, err)
 	}
 	if err != nil {
 		if info.ID != "" && !errors.Is(err, medialib.ErrTooLarge) {
@@ -287,12 +273,12 @@ func (s *Server) finishUpload(w http.ResponseWriter, r *http.Request, library st
 		return
 	}
 	uploadHeaders(w, info)
-	writeJSON(w, http.StatusOK, info)
+	adminapi.WriteJSON(w, http.StatusOK, info)
 }
 
 // libraryDirs answers GET /media/library/{name}/dirs?root=: the root's
 // directories, the first root's without root.
-func (s *Server) libraryDirs(w http.ResponseWriter, r *http.Request) {
+func (s *server) libraryDirs(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -306,7 +292,7 @@ func (s *Server) libraryDirs(w http.ResponseWriter, r *http.Request) {
 		writeFileError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"root": root, "roots": l.Roots(), "dirs": dirs, "max": medialib.MaxDirs})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"root": root, "roots": l.Roots(), "dirs": dirs, "max": medialib.MaxDirs})
 }
 
 // itemUsage is what uses an item: the channels whose list or schedule names
@@ -329,9 +315,9 @@ type itemUsage struct {
 
 // usage finds what uses the item id of library. It reads the running
 // config: call it off fib's workers.
-func (s *Server) usage(library, id string) itemUsage {
+func (s *server) usage(library, id string) itemUsage {
 	u := itemUsage{Library: library, Item: id, Channels: []string{}, Playing: []string{}}
-	v := s.configs.mediaView()
+	v := s.mediaView()
 	if st := v.cfg.Streaming; st != nil {
 		for _, ch := range st.Channels {
 			if ch.Library != library {
@@ -343,7 +329,7 @@ func (s *Server) usage(library, id string) itemUsage {
 			}
 		}
 	}
-	engine := s.configs.env.Engine
+	engine := s.host.Engine()
 	if m := channels.Lookup(engine); m != nil {
 		for _, ch := range m.Channels() {
 			if ch.Library == library && (ch.Now != nil && ch.Now.Item == id || ch.Next != nil && ch.Next.Item == id) {
@@ -372,7 +358,7 @@ func (s *Server) usage(library, id string) itemUsage {
 }
 
 // itemUsage answers GET /media/library/{name}/usage?item=.
-func (s *Server) itemUsage(w http.ResponseWriter, r *http.Request) {
+func (s *server) itemUsage(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -382,7 +368,7 @@ func (s *Server) itemUsage(w http.ResponseWriter, r *http.Request) {
 		writeFileError(w, medialib.ErrNoItem)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.usage(l.Name(), id))
+	adminapi.WriteJSON(w, http.StatusOK, s.usage(l.Name(), id))
 }
 
 // fileRequest is the body of a change of an item's files.
@@ -395,7 +381,7 @@ type fileRequest struct {
 
 // inUse answers 409 with what uses the item, and reports true, when it is
 // used and force is not set.
-func (s *Server) inUse(w http.ResponseWriter, library, id string, force bool) bool {
+func (s *server) inUse(w http.ResponseWriter, library, id string, force bool) bool {
 	if force {
 		return false
 	}
@@ -403,13 +389,13 @@ func (s *Server) inUse(w http.ResponseWriter, library, id string, force bool) bo
 	if !u.InUse {
 		return false
 	}
-	writeJSON(w, http.StatusConflict, map[string]any{"error": "the item is in use: a channel names or plays it, or a viewer plays it; send force to change it all the same", "usage": u})
+	adminapi.WriteJSON(w, http.StatusConflict, map[string]any{"error": "the item is in use: a channel names or plays it, or a viewer plays it; send force to change it all the same", "usage": u})
 	return true
 }
 
 // changeItem answers POST /media/library/{name}/{rename,move,delete}.
-func (s *Server) changeItem(op string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func changeItem(op string) func(s *server, w http.ResponseWriter, r *http.Request) {
+	return func(s *server, w http.ResponseWriter, r *http.Request) {
 		l := s.library(w, r)
 		if l == nil {
 			return
@@ -445,22 +431,22 @@ func (s *Server) changeItem(op string) http.HandlerFunc {
 		if in.Force {
 			args["force"] = true
 		}
-		s.auditFile(r, "media."+op, args, err)
+		s.audit(r, "media."+op, args, err)
 		if err != nil {
 			if c != nil {
 				// A delete that stopped part way: what it removed.
-				writeJSON(w, fileStatus(err), map[string]any{"error": err.Error(), "change": c})
+				adminapi.WriteJSON(w, fileStatus(err), map[string]any{"error": err.Error(), "change": c})
 				return
 			}
 			writeFileError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, c)
+		adminapi.WriteJSON(w, http.StatusOK, c)
 	}
 }
 
 // getSidecar answers GET /media/library/{name}/sidecar?item=.
-func (s *Server) getSidecar(w http.ResponseWriter, r *http.Request) {
+func (s *server) getSidecar(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -470,11 +456,11 @@ func (s *Server) getSidecar(w http.ResponseWriter, r *http.Request) {
 		writeFileError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, v)
+	adminapi.WriteJSON(w, http.StatusOK, v)
 }
 
 // putSidecar answers PUT /media/library/{name}/sidecar.
-func (s *Server) putSidecar(w http.ResponseWriter, r *http.Request) {
+func (s *server) putSidecar(w http.ResponseWriter, r *http.Request) {
 	l := s.library(w, r)
 	if l == nil {
 		return
@@ -494,7 +480,7 @@ func (s *Server) putSidecar(w http.ResponseWriter, r *http.Request) {
 		writeFileError(w, medialib.ErrNoItem)
 		return
 	case in.Sidecar == nil:
-		writeError(w, http.StatusBadRequest, `the body names the item and its sidecar: {"item", "sidecar"}`)
+		adminapi.WriteError(w, http.StatusBadRequest, `the body names the item and its sidecar: {"item", "sidecar"}`)
 		return
 	}
 	// A new ID is a new item to what names the old one.
@@ -503,12 +489,12 @@ func (s *Server) putSidecar(w http.ResponseWriter, r *http.Request) {
 	}
 	c, err := await(func(fn func(*medialib.Change, error)) { l.WriteSidecar(in.Item, in.Sidecar, in.Modified, fn) })
 	data, _ := json.Marshal(in.Sidecar)
-	s.auditFile(r, "media.sidecar", map[string]any{"library": l.Name(), "item": in.Item, "sidecar": string(data)}, err)
+	s.audit(r, "media.sidecar", map[string]any{"library": l.Name(), "item": in.Item, "sidecar": string(data)}, err)
 	if err != nil {
 		writeFileError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, c)
+	adminapi.WriteJSON(w, http.StatusOK, c)
 }
 
 func cmpOr(a, b string) string {
