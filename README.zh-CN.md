@@ -41,6 +41,8 @@ TURN 服务器，提供 WebRTC 的 WHIP 和 WHEP（作为媒体服务器，或�
   WHIP 和 WHEP；以及放在 fit 一个 HTTP 端点和一个 UDP 端口后面的其他媒体服务器。
 - [流媒体](docs/streaming.zh-CN.md)：基于 fib 媒体 hub，一路流经 RTMP、RTSP、SRT 或 WHIP 推送一次，即可经这些协议以及
   HTTP-FLV、HLS 和 WHEP 播放，每种协议都可受 `media_auth` 策略保护。
+- [WebDAV](docs/webdav.zh-CN.md)：以 WebDAV 共享目录，供 Finder、Windows 资源管理器、Linux 文件管理器、rclone 与同步类应用使用，
+  由路由的认证保护，支持每用户一个目录、只读用户、跨重载保留的锁，所有磁盘调用都不在 fib 的 worker 上。
 - [媒体库](docs/media-library.zh-CN.md)：为电影和剧集文件所在的目录编目，不转码，按版本、音轨、字幕和海报分组，
   扫描不占用 fib 的 worker；并以 HLS 点播提供，fMP4 或 MPEG-TS 分片按文件原样切出，提供给网站 API 为其签发了
   [会过期的播放地址](docs/media-library.zh-CN.md#会过期的播放地址)的观众。

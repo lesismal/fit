@@ -39,6 +39,9 @@ type Pool struct {
 	// checking says a look again in BlockAfter is set, for jobs waiting
 	// while no Submit comes to add a worker for them.
 	checking atomic.Bool
+	// reaping says a look again in the timeout is set, for jobs waiting
+	// while every worker is held, as by a disk that hangs: see reap.
+	reaping atomic.Bool
 }
 
 // BlockAfter is how long a worker runs one job before the pool takes it to
@@ -127,7 +130,9 @@ func (p *Pool) work(slot int, kept bool) {
 
 // Submit queues run, and reports false, queuing nothing, when the queue is
 // full. It never waits. expire, if not nil, runs in place of run for a job
-// that waited past the pool's timeout. With jobs waiting, it adds a worker
+// that waited past the pool's timeout: when a worker takes it up, or, while
+// every worker is held, about the timeout after it was queued (reap); it
+// must not block. With jobs waiting, it adds a worker
 // for a worker held in a job past BlockAfter.
 func (p *Pool) Submit(run, expire func()) bool {
 	select {
@@ -135,10 +140,81 @@ func (p *Pool) Submit(run, expire func()) bool {
 	default:
 		return false
 	}
-	if len(p.jobs) > 0 && int(p.live.Load()) < len(p.started) {
-		p.grow()
+	if len(p.jobs) > 0 {
+		if int(p.live.Load()) < len(p.started) {
+			p.grow()
+		}
+		p.watch()
 	}
 	return true
+}
+
+// watch sets a look at the queue in the pool's timeout, unless one is set.
+func (p *Pool) watch() {
+	if p.timeout > 0 && !p.reaping.Load() && p.reaping.CompareAndSwap(false, true) {
+		time.AfterFunc(p.timeout, p.reap)
+	}
+}
+
+// stuck reports whether every worker the pool may have is in a job, so
+// that a waiting job is taken up only once one of them ends.
+func (p *Pool) stuck() bool {
+	if int(p.live.Load()) < len(p.started) {
+		return false
+	}
+	for i := range p.started {
+		if p.started[i].Load() == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// reap expires the jobs that waited past the timeout while every worker is
+// held, which would otherwise wait for a worker to take them before they
+// are expired: with a disk that hangs, for as long as it does. It goes once
+// through the queue, expiring those past the timeout and putting the others
+// back, behind any queued meanwhile; one that finds the queue full is
+// expired, as a Submit then is refused. It looks again when the oldest left
+// would expire, or, with workers free, in the timeout while jobs wait.
+func (p *Pool) reap() {
+	next := time.Duration(-1)
+	if p.stuck() {
+		for n := len(p.jobs); n > 0; n-- {
+			var j job
+			select {
+			case j = <-p.jobs:
+			default:
+				n = 1
+				continue
+			}
+			waited := time.Since(j.queued)
+			if waited > p.timeout {
+				if j.expire != nil {
+					j.expire()
+				}
+				continue
+			}
+			select {
+			case p.jobs <- j:
+				if left := p.timeout - waited; next < 0 || left < next {
+					next = left
+				}
+			default:
+				if j.expire != nil {
+					j.expire()
+				}
+			}
+		}
+	}
+	if next >= 0 {
+		time.AfterFunc(next+time.Millisecond, p.reap)
+		return
+	}
+	p.reaping.Store(false)
+	if len(p.jobs) > 0 {
+		p.watch()
+	}
 }
 
 // grow adds workers while fewer than core of the live ones are free to run

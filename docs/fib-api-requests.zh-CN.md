@@ -2243,7 +2243,7 @@ HTTP/1 上用 SendFile 发文件，响应头在 SendFile 返回前就已构造�
 ## A105：WebDAV 的 FileSystem 工作移出 fib 的 worker
 
 **状态。** 2026-12-02 提出并在 fib（`webdav`）中完成，供 fit 的 `webdav` handler 使用
-（[设计](webdav-design.zh-CN.md)，I237–I240）。
+（[WebDAV](webdav.zh-CN.md)，I237–I240）。
 
 **问题。** fib 的 `webdav.Handler` 在处理请求的 goroutine（即 fib 的 worker，规则 1）上调用 `FileSystem`
 （Stat、Open、Readdir、Rename、写入）；流式 PUT 在 `OnBody` 里、也就是 worker 上写每一块；PROPFIND 在客户端跟不上时
