@@ -54,6 +54,13 @@
       'ago.s': '{n}s ago', 'ago.m': '{n}m ago', 'ago.h': '{n}h ago', 'ago.d': '{n}d ago', 'never': 'never',
       'copy': 'Copy', 'copied': 'Copied', 'search': 'Search…', 'menu': 'Menu', 'actions': 'Actions',
       'fill.hint': 'Tab fills in {v}',
+      'rv.title': 'Review the changes before saving', 'rv.what': 'What will be saved: {what}', 'rv.count': '{n} change(s). Check each one; nothing is saved until you confirm.',
+      'rv.none': 'No difference from what is saved was found. Save anyway only if you know what changed.', 'rv.more': '…and {n} more',
+      'rv.added': 'Added', 'rv.removed': 'Removed', 'rv.changed': 'Changed', 'rv.hidden': 'secret, hidden', 'rv.unset': 'not set',
+      'rv.text': 'Text differences', 'rv.back': 'Back to editing', 'rv.ok': 'Confirm and save', 'rv.okAnyway': 'Save anyway',
+      'rv.ask': 'Ask AI to review', 'rv.ask.msg': 'Review these changes before I save them ({what}): what each does, the risks, and anything that looks wrong or missing.',
+      'rv.aiNote': 'Some of these changes were drafted by the assistant.',
+      'ff.filled': 'The assistant filled in the form: {summary}. Check the marked fields; nothing is saved until you save and confirm.',
       'config.note': 'This role\'s settings live in fit\'s config, as the llm.{role} member: what these pages change is written back into it, and kept encrypted when fit keeps its config in admin.store.'
     },
     'zh-CN': {
@@ -69,6 +76,13 @@
       'ago.s': '{n} 秒前', 'ago.m': '{n} 分钟前', 'ago.h': '{n} 小时前', 'ago.d': '{n} 天前', 'never': '从未',
       'copy': '复制', 'copied': '已复制', 'search': '搜索…', 'menu': '菜单', 'actions': '操作',
       'fill.hint': '按 Tab 填入 {v}',
+      'rv.title': '保存前审核变更', 'rv.what': '将要保存：{what}', 'rv.count': '共 {n} 处变更。请逐项核对；确认之前不会保存任何内容。',
+      'rv.none': '与已保存的内容相比未发现差异。只有清楚改了什么时才继续保存。', 'rv.more': '……另有 {n} 处',
+      'rv.added': '新增', 'rv.removed': '删除', 'rv.changed': '修改', 'rv.hidden': '机密，已隐藏', 'rv.unset': '未设置',
+      'rv.text': '文本差异', 'rv.back': '返回编辑', 'rv.ok': '确认并保存', 'rv.okAnyway': '仍然保存',
+      'rv.ask': '让 AI 审核', 'rv.ask.msg': '在我保存之前审核这些变更（{what}）：每一项的作用、风险，以及看起来有误或遗漏的地方。',
+      'rv.aiNote': '其中部分变更由助手起草。',
+      'ff.filled': '助手已填写表单：{summary}。请核对标出的字段；在你保存并确认之前不会保存任何内容。',
       'config.note': '本角色的配置保存在 fit 配置的 llm.{role} 成员中：在这些页面上的修改会写回该配置；当 fit 把配置保存在 admin.store 中时，配置以加密方式保存。'
     }
   };
@@ -439,7 +453,7 @@
       wrap.remove(); document.removeEventListener('keydown', onKey); if (o.onclose) o.onclose();
     }
     modals.push(close);
-    function onKey(e) { if (e.key === 'Escape') close(); }
+    function onKey(e) { if (e.key === 'Escape' && modals[modals.length - 1] === close) close(); }
     var foot = (o.actions || [{ label: t('close') }]).map(function (a) {
       var b = h('button.btn' + (a.kind ? '.btn--' + a.kind : ''), {
         type: 'button', onclick: function () {
@@ -776,6 +790,157 @@
     return s;
   }
 
+  // ---- Reviewing a save / 保存前审核 ----
+  // Every save of what a person edited on a page goes through review: the points it changes are listed, the person
+  // checks them (and may ask the assistant to), and only a confirmation lets the page send it. changes(before, after, o)
+  // lists the points where after differs from before: {path, kind: added|removed|changed, before, after, secret};
+  // arrays of objects with a name (or id, key, username) are matched by it, secrets (by their names, or o.secret(path))
+  // are listed without their values. review(o) shows them and answers a Promise of whether to save:
+  //   o = {what, before, after | changes, text: {before, after}, secret(path), label(path), ai (the assistant drafted)}
+  // 页面上编辑内容的每一次保存都要先经过审核：列出本次变更的要点，用户逐项核对（也可让助手审核），确认后页面才提交。
+  // changes(before, after, o) 列出 after 与 before 的不同之处：{path, kind: added|removed|changed, before, after, secret}；
+  // 对象数组按 name（或 id、key、username）对应，机密（按名称或 o.secret(path)）只列出不显示值。review(o) 显示它们，
+  // 返回是否保存的 Promise。
+  var SECRET_RE = /(^|_|-)(password|passwd|secret|token|api_?key|private_?key|password_hash|hash|credentials?|psk)($|_|-)|^(key|pass)$/i;
+  var MAX_POINTS = 400;
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function same(a, b) { return a === b || JSON.stringify(a) === JSON.stringify(b); }
+  function keyField(a, b) {
+    var all = a.concat(b);
+    if (!all.length || !all.every(isObj)) return '';
+    var ks = ['name', 'id', 'key', 'username', 'address'];
+    for (var i = 0; i < ks.length; i++) {
+      var k = ks[i], seen = {}, ok = true;
+      [a, b].forEach(function (arr) {
+        var mine = {};
+        arr.forEach(function (x) { var v = x[k]; if (typeof v !== 'string' && typeof v !== 'number' || mine[v]) ok = false; else mine[v] = true; });
+      });
+      if (ok) return k;
+    }
+    return '';
+  }
+  function changes(before, after, o) {
+    o = o || {};
+    var out = [];
+    function secret(path, name) { return SECRET_RE.test(String(name || '')) || !!(o.secret && o.secret(path)); }
+    function push(p) { if (out.length < MAX_POINTS) out.push(p); }
+    function walk(x, y, path, name) {
+      if (out.length >= MAX_POINTS || same(x, y)) return;
+      var sec = secret(path, name);
+      if (!sec && isObj(x) && isObj(y)) {
+        var keys = Object.keys(y).concat(Object.keys(x).filter(function (k) { return !(k in y); }));
+        keys.forEach(function (k) { walk(x[k], y[k], path ? path + '.' + k : k, k); });
+        return;
+      }
+      if (!sec && Array.isArray(x) && Array.isArray(y)) {
+        var k = keyField(x, y);
+        if (k) {
+          var old = {};
+          x.forEach(function (v) { old[v[k]] = v; });
+          y.forEach(function (v) {
+            var at = path + '[' + v[k] + ']';
+            if (v[k] in old) { walk(old[v[k]], v, at, name); delete old[v[k]]; } else push({ path: at, kind: 'added', after: v, secret: false });
+          });
+          Object.keys(old).forEach(function (id) { push({ path: path + '[' + id + ']', kind: 'removed', before: old[id], secret: false }); });
+          return;
+        }
+        if (x.length === y.length) { for (var i = 0; i < y.length; i++) walk(x[i], y[i], path + '[' + i + ']', name); return; }
+        if (x.concat(y).every(function (v) { return !isObj(v) && !Array.isArray(v); })) {
+          var xs = x.map(String), ys = y.map(String);
+          y.forEach(function (v) { if (xs.indexOf(String(v)) < 0) push({ path: path, kind: 'added', after: v, secret: false }); });
+          x.forEach(function (v) { if (ys.indexOf(String(v)) < 0) push({ path: path, kind: 'removed', before: v, secret: false }); });
+          return;
+        }
+      }
+      push({ path: path || '(all)', kind: x === undefined ? 'added' : y === undefined ? 'removed' : 'changed', before: x, after: y, secret: sec });
+    }
+    walk(before, after, '', '');
+    return out;
+  }
+  function shown(v, secretOne) {
+    if (secretOne) return t('rv.hidden');
+    if (v === undefined || v === null || v === '') return t('rv.unset');
+    var s = typeof v === 'string' ? v : JSON.stringify(v);
+    return s.length > 240 ? s.slice(0, 240) + '…' : s;
+  }
+  // lineDiff is a line diff of two texts (LCS), as rows {op: ' ', '+', '-', text}; null when they are too long to diff here.
+  // lineDiff 以 LCS 比较两段文本的行，返回 {op, text} 行；过长时返回 null。
+  function lineDiff(a, b) {
+    var x = String(a || '').split('\n'), y = String(b || '').split('\n');
+    if (x.length * y.length > 4e6) return null;
+    var n = x.length, m = y.length, L = [], i, j;
+    for (i = 0; i <= n; i++) L.push(new Uint32Array(m + 1));
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var out = [];
+    for (i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m && x[i] === y[j]) { out.push({ op: ' ', text: x[i] }); i++; j++; }
+      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { out.push({ op: '+', text: y[j] }); j++; }
+      else { out.push({ op: '-', text: x[i] }); i++; }
+    }
+    return out;
+  }
+  // diffRows keeps the changed lines with 2 lines around them. / 保留变化的行及其前后各 2 行。
+  function diffRows(rows) {
+    var keep = rows.map(function () { return false; });
+    rows.forEach(function (r, i) { if (r.op !== ' ') for (var k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) keep[k] = true; });
+    var out = [], gap = false;
+    rows.forEach(function (r, i) { if (keep[i]) { out.push(r); gap = false; } else if (!gap) { out.push({ op: '…', text: '' }); gap = true; } });
+    return out;
+  }
+  function review(o) {
+    o = o || {};
+    var pts = o.changes || changes(o.before, o.after, o);
+    var rows = o.text && o.text.before !== o.text.after ? lineDiff(o.text.before, o.text.after) : null;
+    var what = o.what || '';
+    var list = h('ul.rv-list', pts.slice(0, 200).map(function (p) {
+      var label = o.label ? o.label(p.path) : '';
+      return h('li.rv-item.rv-item--' + p.kind,
+        h('div.rv-item__head', badge(t('rv.' + p.kind), p.kind === 'added' ? 'ok' : p.kind === 'removed' ? 'danger' : 'warn'),
+          h('code.rv-path', p.path), label && label !== p.path ? h('span.muted.small', label) : null),
+        p.kind === 'added' ? h('div.rv-val.rv-val--new', shown(p.after, p.secret))
+          : p.kind === 'removed' ? h('div.rv-val.rv-val--old', shown(p.before, p.secret))
+          : h('div.rv-vals', h('div.rv-val.rv-val--old', shown(p.before, p.secret)), icon('chev'), h('div.rv-val.rv-val--new', shown(p.after, p.secret))));
+    }));
+    var textBox = null;
+    if (rows) {
+      textBox = h('details.rv-text', h('summary', t('rv.text')), h('pre.rv-diff', diffRows(rows).slice(0, 600).map(function (r) {
+        return h('div.rv-line' + (r.op === '+' ? '.is-add' : r.op === '-' ? '.is-del' : ''), (r.op === '…' ? '…' : r.op + ' ') + r.text);
+      })));
+      if (!pts.length) textBox.open = true;
+    }
+    var ask = null;
+    if (window.FitAI && FitAI.askButton) {
+      ask = FitAI.askButton(function () {
+        var sel = { what: what, changes: pts.slice(0, 40).map(function (p) {
+          var x = { path: p.path, kind: p.kind };
+          if (!p.secret) { if (p.before !== undefined) x.before = p.before; if (p.after !== undefined) x.after = p.after; } else x.secret = true;
+          return x;
+        }) };
+        if (pts.length > 40) sel.more = pts.length - 40;
+        if (rows) sel.text_diff = diffRows(rows).filter(function (r) { return r.op !== ' '; }).slice(0, 120).map(function (r) { return r.op + ' ' + r.text; }).join('\n');
+        return { skill: 'change-review', message: t('rv.ask.msg', { what: what || t('rv.title') }), selection: sel };
+      }, { label: t('rv.ask'), cls: 'btn--sm' });
+    }
+    var empty = !pts.length && !rows && !o.note;
+    var body = h('div.rv',
+      what ? h('div.rv-what', icon('save'), ' ', t('rv.what', { what: what })) : null,
+      o.ai ? h('div.callout.callout--warn.small', icon('sparkle'), ' ', t('rv.aiNote')) : null,
+      o.note ? h('div.callout.small', icon('info'), ' ', o.note) : null,
+      h('div.rv-sum', h('span', empty ? t('rv.none') : t('rv.count', { n: pts.length || (rows ? rows.filter(function (r) { return r.op !== ' '; }).length : 0) })), ask),
+      pts.length ? list : null,
+      pts.length > 200 ? h('div.muted.small', t('rv.more', { n: pts.length - 200 })) : null,
+      textBox);
+    return new Promise(function (resolve) {
+      var done = false;
+      modal({ title: t('rv.title'), body: body, wide: true,
+        onclose: function () { if (!done) resolve(false); },
+        actions: [{ label: t('rv.back') }, { label: t(empty ? 'rv.okAnyway' : 'rv.ok'), kind: empty ? 'danger' : 'primary', onclick: function () { done = true; resolve(true); } }] });
+    });
+  }
+  // reviewed runs save() once the person confirms review(o): a Promise of save's result, or of undefined when they go
+  // back. / 用户在 review(o) 中确认后才执行 save()；返回 save 结果的 Promise，返回编辑时为 undefined。
+  function reviewed(o, save) { return review(o).then(function (ok) { return ok ? save() : undefined; }); }
+
   var UI = window.UI = {
     t: t, addI18n: addI18n, lang: function () { return lang; }, zh: function () { return lang === 'zh-CN'; },
     h: h, mount: mount, clear: clear, icon: icon, base: '',
@@ -786,6 +951,6 @@
     toast: toast, fail: fail, modal: modal, closeModals: closeModals, confirm: confirmBox, busy: busy, copy: copyText,
     fmtMB: fmtMB, fmtNum: fmtNum, fmtDur: fmtDur, ago: ago, fmtTime: fmtTime,
     badge: badge, onlineBadge: onlineBadge, meter: meter, stat: stat, kv: kv, empty: empty, card: card, table: table,
-    tabs: tabs, field: field, fillable: fillable, btn: btn, prefs: prefs, dropzone: dropzone, dropOn: dropOn, fmtSize: fmtSize, every: every, stopTimers: stopTimers, loginPage: loginPage
+    tabs: tabs, field: field, changes: changes, review: review, reviewed: reviewed, lineDiff: lineDiff, fillable: fillable, btn: btn, prefs: prefs, dropzone: dropzone, dropOn: dropOn, fmtSize: fmtSize, every: every, stopTimers: stopTimers, loginPage: loginPage
   };
 })();

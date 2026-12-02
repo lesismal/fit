@@ -414,6 +414,8 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | |
 | I241 | Phase 2: locks shared across cluster members | I240 | |
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
+| **Workbench** | | | |
+| I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
 
 ## Benchmark and optimization status
 
@@ -10615,3 +10617,49 @@ phase 2 I241-I242.
      would need a fib API that lets a handler allow a larger streamed body; not requested yet.
   8. **On Windows, names Windows opens another file or a device for** (`x::$DATA`, `nul.txt`,
      trailing dots) are 404 whatever `dotfiles` says, as in the static handler.
+
+## Workbench
+
+### I243 Every save reviewed first; the assistant fills forms, never saves — done
+
+- **Why**: the person asked (2026-12-02) that the assistant may help edit on any page (change the
+  config, tick options) but never save, and that every save, with the assistant or without it, list
+  the points it changes for the person to approve before anything is sent, with the assistant able
+  to analyse that list.
+- **Done**: `core/ui.js` `UI.changes(before, after)` (points added, removed or changed at a path;
+  lists of named things matched by name; secrets without values), `UI.review(o)` (the dialog
+  **Review the changes before saving**, with a text's line diff and **Ask AI to review**) and
+  `UI.reviewed(o, save)`. Wired: the config's **Save and apply**, config import, version rollback,
+  the assistant's Settings, and the saves of the LLM, tunnel, cluster, BitTorrent, sync, account,
+  token and media pages' forms and dialogs. The built-in skill `change-review`. The page tool
+  `page_fill` (level `edit`): the open dialog's form, or a page's when the page edits no config,
+  declared as `editable.fields`, filled as the person types, marked, never submitted, never a
+  secret; `page_revert` takes fills back; `page_get` adds the form. A dialog leaves the docked panel
+  beside it; Escape closes only the topmost dialog. On the way: the fit logo and name at the top of
+  the menu go to the home page; and the panel no longer replaces `FitAI.ask` (the redesign,
+  4ba5bc0f, had made every Ask AI button type its function's source into the box; the panel's
+  own is `FitAI.askText`).
+- **Tests**: `assistant`: `TestPageFillChecked`, `TestPageToolsOffered` (a form page offers
+  `page_fill`, not `page_edit`), `TestBuiltinSkillsRun/change-review`; `app/workbench` loads every
+  page. Checked by hand in a browser against a fake model.
+- **Benchmark**: none needed (no hot path).
+- **Decisions pending review**:
+  1. **The review is in the pages, not in fit's API**: an Admin API or `fit` CLI save is not
+     reviewed; the API stays scriptable, and the person's approval is a step of the workbench.
+  2. **What is a save**: a Save, Apply or Set that persists what the person typed or ticked in a
+     form or dialog, an import and a rollback. Actions (delete, pause, run, test, kick, purge, add a
+     torrent) keep their own confirmations, unchanged.
+  3. **A proposal's Apply keeps its own dialog** with the whole diff in `.conf`, `.yaml` and
+     `.json`, which already lists what it changes and needs a confirm; it is not shown twice.
+  4. **Nothing found is not a silent save**: when no difference is found the dialog says so and
+     offers **Save anyway**, in red, rather than saving without a dialog.
+  5. **A store file imported is not listed**: it is encrypted; the dialog says so.
+  6. **`page_fill` works on what the page shows**, by ids the page gives its fields at the time, not
+     on a declared model of each form: every form of every page is covered without a per-page
+     editor. Its cost is that a field is known by its label; it fills nothing the person could not
+     type, and the review lists the result.
+  7. **Secrets are never filled**, by type (password) or by label or name (password, secret, token,
+     key, 密码, 密钥, 令牌), in fit and again in the page.
+  8. **The assistant's own Settings and the Account page are fillable too**: a fill there still
+     needs the person's Save and review, and a user's level is only what `admin.assistant` or the
+     saved settings give.

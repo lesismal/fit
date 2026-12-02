@@ -151,14 +151,18 @@
 
       // ---- Services: edited in place; a poll does not overwrite them once changed. / 服务：原地编辑；修改后轮询不覆盖。
       function servicesPage(el) {
-        var box = h('div'), ed = null, dirtyNote = h('span.small.muted');
+        var box = h('div'), ed = null, dirtyNote = h('span.small.muted'), svcBefore = [];
         function fill() {
+          svcBefore = K.svcList(state.services);
           ed = K.services(state.services, function (sv) { return sv.name ? K.rtt(serviceRTT(sv.name)) : ''; }, function () { dirtyNote.textContent = t('services.dirty'); });
           dirtyNote.textContent = '';
           UI.mount(box, ed.el);
         }
         var save = UI.btn(t('services.save'), 'save', function () {
-          UI.busy(save, K.call('/api/services', ed.read(), t('tk.services_saved'))).then(function (ok) {
+          var list = ed.read();
+          UI.busy(save, UI.reviewed({ what: t('services.title'), before: { services: svcBefore }, after: { services: list } }, function () {
+            return K.call('/api/services', list, t('tk.services_saved'));
+          })).then(function (ok) {
             if (ok) setTimeout(function () { load().then(fill); }, 300);
           });
         }, 'primary');

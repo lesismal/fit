@@ -345,7 +345,13 @@
             title: t('c.key_new'), body: h('div.form', UI.field(t('c.key_name'), name, t('c.key_name_hint'))),
             actions: [{ label: t('cancel') }, {
               label: t('create'), kind: 'primary', onclick: function () {
-                return UI.rpc('/proxy/keys/create', { name: name.value.trim() }).then(function (k) { load(); showKey(k); });
+                var req = { name: name.value.trim() };
+                // The key is shown once after creation, never in the review; Back keeps this dialog open.
+                // 密钥仅在创建后显示一次，不在审核中显示；返回时保持本对话框打开。
+                return UI.review({ what: t('c.key_new'), before: {}, after: req }).then(function (ok) {
+                  if (!ok) return false;
+                  return UI.rpc('/proxy/keys/create', req).then(function (k) { load(); showKey(k); });
+                });
               }
             }]
           });
@@ -387,10 +393,13 @@
         var form = h('form.form', {
           onsubmit: function (e) {
             e.preventDefault();
-            UI.busy(b, UI.rpc('/proxy/profile/set', { name: name.value.trim() })).then(function () {
-              if (me.identity) me.identity.name = name.value.trim();
-              UI.toast(t('saved'));
-            }).catch(UI.fail);
+            var req = { name: name.value.trim() };
+            UI.busy(b, UI.reviewed({ what: t('c.profile'), before: { name: ((me.identity && me.identity.name) || '').trim() }, after: req }, function () {
+              return UI.rpc('/proxy/profile/set', req).then(function () {
+                if (me.identity) me.identity.name = req.name;
+                UI.toast(t('saved'));
+              });
+            })).catch(UI.fail);
           }
         }, UI.field(t('c.name'), name, t('c.name_hint')), h('div.btn-row', b));
         var api = Settings.card({

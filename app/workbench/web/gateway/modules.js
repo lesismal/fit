@@ -66,7 +66,7 @@
     ['j.precedence', 'Precedence', '优先级'], ['j.sources', 'Sources', '来源'], ['j.path', 'Path', '路径'], ['j.source', 'Source', '来源'],
     ['v.version', 'Version', '版本'], ['v.applied', 'Applied', '应用时间'], ['v.source', 'Source', '来源'], ['v.size', 'Size', '大小'],
     ['v.etag', 'ETag', 'ETag'], ['v.running', 'running', '运行中'], ['v.view', 'View', '查看'], ['v.rollback', 'Roll back', '回滚'],
-    ['v.title', 'Version {n}', '版本 {n}'], ['v.rollback.q', 'Apply version {n} again, as a new version?', '将版本 {n} 重新应用为一个新版本？'],
+    ['v.title', 'Version {n}', '版本 {n}'], ['v.review', 'rolling back to version {n}, as a new version', '回滚到版本 {n}（作为新版本）'], ['v.rollback.q', 'Apply version {n} again, as a new version?', '将版本 {n} 重新应用为一个新版本？'],
     ['v.dirty.q', 'Rolling back discards the changes not saved. Go on?', '回滚会放弃尚未保存的修改。继续？'],
     ['v.done', 'Version {n} applied again as version {v}.', '版本 {n} 已重新应用为版本 {v}。'],
     ['v.note', 'The configs applied, newest first, as many as fit keeps. Rolling back applies an old one again as a new version.',
@@ -564,7 +564,11 @@
       function rollback(n, after) {
         var C = FitConfig.with(UI);
         return (C.dirty ? UI.confirm(t('v.dirty.q'), t('v.rollback'), true) : Promise.resolve(true)).then(function (ok) {
-          return ok && UI.confirm(t('v.rollback.q', { n: n }), t('v.rollback'), true);
+          if (!ok) return false;
+          // The person confirms what the rollback changes, listed against the running config. / 用户确认回滚相对运行中配置的变更。
+          return Promise.all([UI.api('GET', '/api/versions/' + encodeURIComponent(n)), UI.api('GET', '/api/config')]).then(function (r) {
+            return UI.review({ what: t('v.review', { n: n }), before: r[1], after: r[0] });
+          });
         }).then(function (ok) {
           if (!ok) return false;
           return C.rollback(n).then(function (res) { UI.toast(t('v.done', { n: n, v: res.version })); if (after) after(); });

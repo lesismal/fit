@@ -669,6 +669,10 @@
           });
           var seedTime = h('input.input', { placeholder: '72h', value: durText(l.seed_time), disabled: ro });
           var lerr = h('div.callout.callout--danger', { hidden: true });
+          // The limits as the form shows them when drawn, compared with what Save sends. / 绘制时表单所示的限制，与保存提交的内容比较。
+          var limBefore = {};
+          fields.forEach(function (f) { if (l[f.key]) limBefore[f.key] = l[f.key]; });
+          if (l.seed_time) limBefore.seed_time = durText(l.seed_time);
           var save = UI.btn(t('t.saveLimits'), 'save', function () {
             var lim = {}, bad = null;
             fields.forEach(function (f) {
@@ -679,7 +683,9 @@
             if (bad) { lerr.textContent = t('t.badNumber', { field: bad }); lerr.hidden = false; return; }
             if (seedTime.value.trim()) lim.seed_time = seedTime.value.trim();
             lerr.hidden = true;
-            UI.busy(save, patch({ limits: lim })).catch(function (e) { lerr.textContent = e.message; lerr.hidden = false; });
+            // The person reviews the changed limits first. / 先审核限制的变更。
+            UI.busy(save, UI.reviewed({ what: t('t.limits') + ' · ' + (s.name || s.id), before: limBefore, after: lim },
+              function () { return patch({ limits: lim }); })).catch(function (e) { lerr.textContent = e.message; lerr.hidden = false; });
           }, 'primary');
           var clear = UI.btn(t('t.clearLimits'), 'x', function () { UI.busy(clear, patch({ limits: null })).catch(UI.fail); });
           if (ro) { setPos.disabled = save.disabled = clear.disabled = true; }

@@ -121,7 +121,9 @@
               if (!req.listen) { listen.focus(); return false; }
               if (!req.node) { node.focus(); return false; }
               if (!req.service) { service.focus(); return false; }
-              return K.keepOpen(K.call('/api/forwards', req, t('forward_added')).then(function (ok) { if (ok && reload) setTimeout(reload, 300); return ok; }));
+              return K.reviewOpen({ what: t('add_forward'), before: {}, after: req }, function () {
+                return K.call('/api/forwards', req, t('forward_added')).then(function (ok) { if (ok && reload) setTimeout(reload, 300); return ok; });
+              });
             }
           }]
         });
@@ -348,7 +350,7 @@
 
       // ---- Proxy info: the meta told to the hubs, as key/value rows. / proxy 信息：告知 hub 的元信息，以键值行编辑。
       function infoPage(el) {
-        var body = h('tbody'), box = h('div');
+        var body = h('tbody'), box = h('div'), metaBefore = {};
         function row(k, v) {
           var tr = h('tr', h('td', h('input.input.input--sm.mono', { value: k || '', placeholder: 'key' })),
             h('td', h('input.input.input--sm', { value: v || '', placeholder: 'value' })),
@@ -361,12 +363,14 @@
             var i = tr.querySelectorAll('input'), k = i[0].value.trim();
             if (k) meta[k] = i[1].value.trim();
           });
-          UI.busy(save, K.call('/api/meta', meta, t('meta.saved'))).then(function (ok) { if (ok) setTimeout(load, 300); });
+          UI.busy(save, UI.reviewed({ what: t('meta.title'), before: metaBefore, after: meta }, function () { return K.call('/api/meta', meta, t('meta.saved')); }))
+            .then(function (ok) { if (ok) setTimeout(load, 300); });
         }, 'primary');
         UI.mount(el, h('div.stack', K.configNote('proxy'), UI.card(t('meta.title'), box)));
         function load() {
           return UI.api('GET', '/api/status').then(function (st) {
             var meta = st.meta || {};
+            metaBefore = JSON.parse(JSON.stringify(meta));
             UI.clear(body);
             Object.keys(meta).forEach(function (k) { row(k, meta[k]); });
             if (!Object.keys(meta).length) row('', '');

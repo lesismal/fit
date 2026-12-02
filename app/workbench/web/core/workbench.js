@@ -67,7 +67,7 @@
 
   UI.addI18n({
     'en': {
-      'wb.sub': 'Workbench', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
+      'wb.sub': 'Workbench', 'wb.home': 'Home', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
       'wb.global': 'Global', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
@@ -89,7 +89,7 @@
       'dp.expired': 'The default password has expired and no longer works. Restart fit with -admin to get a new one, then sign in and change it in time.'
     },
     'zh-CN': {
-      'wb.sub': '工作台', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
+      'wb.sub': '工作台', 'wb.home': '主页', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
       'wb.global': '全局配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
@@ -152,11 +152,121 @@
   var selection = null;
   // editor is the editor the page shown registered, for the assistant's page tools. / 当前页面登记的编辑器，供助手的页面工具使用。
   var editor = null;
+
+  // ---- The form the assistant may fill (page_fill) / 助手可以填写的表单（page_fill） ----
+  // form is the form shown: the open dialog's when there is one, else the page's own when the page registered no
+  // editor of the config (whose page_edit drafts it). Its fields get ids (data-ai-field) that page_fill names; a fill
+  // types, ticks and picks as the person would (input and change events, so the page's own handlers run), marks what
+  // it set, and never submits or clicks: the person's Save, and its review, do that. Secrets (password fields, fields
+  // named so) are listed without their values and never filled.
+  // form 是当前显示的表单：有打开的对话框时为对话框中的，否则（页面未登记配置编辑器时）为页面自身的。其字段获得 id
+  // （data-ai-field），page_fill 按 id 指定；填写方式与用户相同（触发 input 与 change 事件，页面自己的处理照常运行），标出所填内容，
+  // 从不提交或点击按钮：由用户点“保存”并经审核完成。机密字段（密码框、按名称判断）只列出不给值，也从不填写。
+  // secretWords is fit's secretName (assistant/redact.go) on a label or a name: a password, a key, a token or a hash,
+  // not a limit (max_, min_) or a file naming one. / 与 fit 的 secretName 相同的判断，作用于标签或名称。
+  function secretWords(s) {
+    var n = String(s || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+    if (!n || /^(max|min)_/.test(n) || /_(file|env|ttl)$/.test(n)) return false;
+    if (/password|secret|passphrase|密码|密钥|令牌/.test(n)) return true;
+    return /^(passwd|pass|token|tokens|key|keys|apikey|api_key|hash|psk|private_key|credentials?)$/.test(n) || /_(token|tokens|key|keys|hash)$/.test(n);
+  }
+  var fills = null; // {scope, before: {id: {value, checked}}} / 本表单已填字段的原值
+  function formScope() {
+    var ms = document.querySelectorAll('.modal');
+    if (ms.length) return { el: ms[ms.length - 1], kind: 'dialog', title: (ms[ms.length - 1].querySelector('.modal__head h3') || {}).textContent || '' };
+    if (editor || !content) return null;
+    return { el: content, kind: 'page', title: titleEl ? titleEl.textContent : '' };
+  }
+  function visible(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+  function fieldLabel(el) {
+    var f = el.closest('label.field, .field'), l = f && f.querySelector('.field__label');
+    var s = l ? l.textContent : '';
+    if (!s && el.id) { var lf = document.querySelector('label[for="' + el.id + '"]'); if (lf) s = lf.textContent; }
+    if (!s) { var lb = el.closest('label'); if (lb) s = lb.textContent; }
+    s = s || el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.name || el.title || '';
+    return s.replace(/\s+/g, ' ').trim().slice(0, 80);
+  }
+  function fieldEls(scope) {
+    var n = 0;
+    return Array.prototype.filter.call(scope.el.querySelectorAll('input, select, textarea'), function (el) {
+      var ty = (el.type || '').toLowerCase();
+      if (el.tagName === 'INPUT' && /^(hidden|file|submit|button|image|reset)$/.test(ty)) return false;
+      if (el.closest('.ai-panel') || !visible(el)) return false;
+      if (!el.getAttribute('data-ai-field')) { while (scope.el.querySelector('[data-ai-field="f' + (++n) + '"]')); el.setAttribute('data-ai-field', 'f' + n); }
+      return true;
+    }).slice(0, 120);
+  }
+  function typeOf(el) { return el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' ? 'textarea' : (el.type || 'text').toLowerCase(); }
+  function isSecret(el) { return typeOf(el) === 'password' || secretWords(fieldLabel(el)) || secretWords(el.name); }
+  function fieldOf(el, full) {
+    var ty = typeOf(el), d = { field: el.getAttribute('data-ai-field'), type: ty, label: fieldLabel(el) };
+    if (isSecret(el)) d.secret = true;
+    if (el.disabled || el.readOnly) d.disabled = true;
+    if (ty === 'checkbox' || ty === 'radio') { d.checked = el.checked; if (ty === 'radio') d.value = el.value; }
+    else if (!d.secret) { var v = String(el.value || ''); d.value = v.length > (full ? 4000 : 120) ? v.slice(0, full ? 4000 : 120) + '…' : v; }
+    if (ty === 'select') d.options = Array.prototype.slice.call(el.options, 0, full ? 100 : 12).map(function (o) { return o.value === o.textContent ? o.value : o.value + ' (' + o.textContent.trim().slice(0, 40) + ')'; });
+    return d;
+  }
+  function formFields(full) {
+    var sc = formScope();
+    return sc ? { scope: sc, fields: fieldEls(sc).map(function (el) { return fieldOf(el, full); }) } : null;
+  }
+  function fire(el) { ['input', 'change'].forEach(function (n) { el.dispatchEvent(new Event(n, { bubbles: true })); }); }
+  function fillForm(args) {
+    var f = formFields(false);
+    if (!f || !f.fields.length) return Promise.reject(new Error('the page shows no form to fill now'));
+    if (!fills || fills.scope !== f.scope.el) fills = { scope: f.scope.el, before: {} };
+    var filled = [], skipped = [];
+    (args.fields || []).forEach(function (x) {
+      var el = f.scope.el.querySelector('[data-ai-field="' + String(x.field).replace(/"/g, '') + '"]'), v = x.value;
+      if (!el) { skipped.push({ field: x.field, why: 'not on the page now' }); return; }
+      if (el.disabled || el.readOnly) { skipped.push({ field: x.field, why: 'disabled' }); return; }
+      if (isSecret(el)) { skipped.push({ field: x.field, why: 'a secret: the person types it' }); return; }
+      var id = el.getAttribute('data-ai-field'), ty = typeOf(el);
+      if (!(id in fills.before)) fills.before[id] = { value: el.value, checked: el.checked };
+      if (ty === 'checkbox') el.checked = v === true || v === 'true' || v === 1 || v === 'on';
+      else if (ty === 'radio') {
+        var on = v === true || v === 'true' || String(v) === el.value;
+        if (!on) { skipped.push({ field: x.field, why: 'set a radio by true or its value' }); return; }
+        el.checked = true;
+      } else if (ty === 'select') {
+        var want = String(v).toLowerCase(), opt = Array.prototype.filter.call(el.options, function (o) { return o.value.toLowerCase() === want || o.textContent.trim().toLowerCase() === want; })[0];
+        if (!opt) { skipped.push({ field: x.field, why: 'no such option' }); return; }
+        el.value = opt.value;
+      } else el.value = String(v);
+      fire(el);
+      el.classList.add('ai-filled');
+      filled.push({ field: id, label: fieldLabel(el), value: ty === 'checkbox' ? el.checked : el.value });
+    });
+    if (filled.length) UI.toast(UI.t('ff.filled', { summary: args.summary || '' }));
+    return Promise.resolve({ filled: filled, skipped: skipped, where: f.scope.kind,
+      note: 'typed into the form and marked, not submitted: the person checks it, clicks Save, reviews the listed changes and confirms' });
+  }
+  function revertFills() {
+    var sc = formScope();
+    if (!fills || !sc || fills.scope !== sc.el) return Promise.reject(new Error('there is nothing of yours to take back on the form shown'));
+    var n = 0;
+    Object.keys(fills.before).forEach(function (id) {
+      var el = sc.el.querySelector('[data-ai-field="' + id + '"]'), b = fills.before[id];
+      if (!el) return;
+      if (typeOf(el) === 'checkbox' || typeOf(el) === 'radio') el.checked = b.checked; else el.value = b.value;
+      fire(el); el.classList.remove('ai-filled'); n++;
+    });
+    fills = null;
+    return Promise.resolve({ reverted: true, fields: n });
+  }
   window.WB = {
     // page returns the page shown, for a panel's context. / 返回当前页面，供面板作为上下文。
     page: function () {
-      var editable;
+      var editable, form = null;
       try { editable = editor && editor.describe ? editor.describe() || undefined : undefined; } catch (e) { editable = undefined; }
+      try { form = formFields(false); } catch (e) { form = null; }
+      if (form && form.fields.length) {
+        editable = editable ? Object.assign({}, editable) : { members: [] };
+        editable.fields = form.fields.slice(0, 60);
+        editable.form = form.scope.kind;
+        if (form.scope.title) editable.form_title = form.scope.title;
+      }
       return {
         module: shownPage.module, page: shownPage.navId, title: titleEl ? titleEl.textContent : '',
         crumb: crumbEl ? crumbEl.textContent : '', hash: location.hash, selection: selection, editable: editable
@@ -167,9 +277,25 @@
     // editor registers the page's editor, or none. / 登记页面的编辑器（null 表示没有）。
     editor: function (ed) { editor = ed || null; },
     // pageTool runs a page tool's call on the page's editor: a Promise of its result. / 在页面编辑器上执行页面工具的调用。
+    // page_fill fills the form shown; page_get adds it to the editor's answer; page_revert takes the fills back first.
+    // page_fill 填写当前表单；page_get 在编辑器的应答中附上表单；page_revert 先撤回所填内容。
     pageTool: function (name, args) {
-      if (!editor || !editor.call) return Promise.reject(new Error('the page shown edits no config: it holds no draft'));
-      try { return Promise.resolve(editor.call(name, args || {})); } catch (e) { return Promise.reject(e); }
+      args = args || {};
+      try {
+        var sc = formScope();
+        if (name === 'page_fill') return fillForm(args);
+        if (name === 'page_revert' && fills && sc && fills.scope === sc.el) return revertFills();
+        if (name === 'page_get') {
+          var f = formFields(true), withForm = function (r) {
+            if (f && f.fields.length) { r = r && typeof r === 'object' ? r : {}; r.form = { where: f.scope.kind, title: f.scope.title || undefined, fields: f.fields }; }
+            return r;
+          };
+          if (editor && editor.call) return Promise.resolve(editor.call(name, args)).then(withForm);
+          if (f && f.fields.length) return Promise.resolve(withForm({}));
+        }
+        if (!editor || !editor.call) return Promise.reject(new Error('the page shown edits no config: it holds no draft'));
+        return Promise.resolve(editor.call(name, args));
+      } catch (e) { return Promise.reject(e); }
     },
     // refresh reads the modules served again and rebuilds the menu when they changed, as after a config that starts
     // or stops a role. / 重新读取所提供的模块，变化时重建菜单（如启动或停止角色的配置之后）。
@@ -523,6 +649,7 @@
     UI.closeModals();
     selection = null;
     editor = null;
+    fills = null;
     root.classList.remove('nav-open');
     markLinks();
     var path = location.hash.replace(/^#\/?/, '').split('?')[0];
@@ -598,7 +725,10 @@
     var fr = [];
     frames.forEach(function (fn) { try { var x = fn({ wb: wb, target: UI.target() }); if (x) fr.push(x); } catch (e) { UI.fail(e); } });
     var search = h('div.tree__search', UI.icon('search'), filterEl, h('kbd', /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘K' : 'Ctrl K'));
-    var side = h('aside.sidebar', h('div.brand', h('div.brand__logo', UI.icon('logo')), h('div.brand__text', h('div.brand__name', 'fit'), h('div.brand__sub', t('wb.sub'))), fold),
+    var side = h('aside.sidebar', h('div.brand',
+      // The logo and the name go to the home page, the one an empty URL opens. / 标志与名称回到主页（空 URL 打开的页面）。
+      h('a.brand__home', { href: '#/', title: t('wb.home'), 'aria-label': t('wb.home') },
+        h('div.brand__logo', UI.icon('logo')), h('div.brand__text', h('div.brand__name', 'fit'), h('div.brand__sub', t('wb.sub')))), fold),
       h('div.sidebar__tools', fr.map(function (x) { return x.side || null; }), search), navEl, foot);
     var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
     var extra = h('div.row.topbar__extra');

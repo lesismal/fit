@@ -43,6 +43,7 @@
     ['gr.var.name', 'Name', '名称'], ['gr.var.value', 'Value', '值'], ['gr.var.add', 'Add a variable', '添加变量'],
     ['gr.preview', 'Members it selects now', '当前选中的成员'], ['gr.preview.none', 'No member yet.', '还没有成员。'],
     ['gr.save', 'Save', '保存'], ['gr.added', 'The group {name} added.', '已添加分组 {name}。'], ['gr.saved', 'The group {name} saved.', '已保存分组 {name}。'],
+    ['gr.what', 'the group {name}', '分组 {name}'],
     ['gr.rm.ask', 'Remove the group {name}? Its members stay as they are; only the group goes.', '删除分组 {name}？其成员保持不变，只删除分组本身。'],
     ['gr.rm.done', 'The group {name} removed.', '已删除分组 {name}。'],
     ['gr.notfound', 'No group is named {name}.', '没有名为 {name} 的分组。'], ['gr.back', 'All groups', '全部分组'],
@@ -108,6 +109,9 @@
   function groupForm(UI, o) {
     var g = o.group, editing = !!g, h = UI.h, t = UI.t;
     g = g || { name: '', description: '', selector: '', members: [], variables: {} };
+    // before is the group as the form opened with it, in the shape of draft: nothing for a new one.
+    // before 为表单打开时的分组，形如 draft；新分组为空。
+    var before = editing ? FC.clone({ name: g.name, description: g.description || '', selector: g.selector || '', members: g.members || [], variables: g.variables || {} }) : undefined;
     var name = h('input.input', { name: 'group-name', value: g.name, autocomplete: 'off', spellcheck: 'false', placeholder: 'edge-eu' });
     var desc = h('input.input', { name: 'group-description', value: g.description || '', autocomplete: 'off' });
     var sel = h('input.input.cl-mono', { name: 'group-selector', value: g.selector || '', autocomplete: 'off', spellcheck: 'false', placeholder: 'env=prod, region=eu' });
@@ -188,14 +192,17 @@
       actions: [{ label: t('cancel') }, {
         label: t('gr.save'), kind: 'primary', onclick: function () {
           clearErrors();
-          var d = draft(), p = editing ? FC.call(UI, 'PUT', groupPath(g.name), d, o.etag) : FC.call(UI, 'POST', '/api/groups', d, o.etag);
-          return p.then(function (r) {
-            UI.toast(t(editing ? 'gr.saved' : 'gr.added', { name: (r.body && r.body.name) || d.name }));
-            if (o.then) o.then(r.body);
-          }, function (e) {
-            if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); if (o.reload) o.reload(); return false; }
-            showError(e);
-            return false;
+          var d = draft();
+          return FC.reviewSave(UI, { what: t('gr.what', { name: d.name || g.name }), before: before, after: d }, function () {
+            var p = editing ? FC.call(UI, 'PUT', groupPath(g.name), d, o.etag) : FC.call(UI, 'POST', '/api/groups', d, o.etag);
+            return p.then(function (r) {
+              UI.toast(t(editing ? 'gr.saved' : 'gr.added', { name: (r.body && r.body.name) || d.name }));
+              if (o.then) o.then(r.body);
+            }, function (e) {
+              if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); if (o.reload) o.reload(); return false; }
+              showError(e);
+              return false;
+            });
           });
         }
       }]

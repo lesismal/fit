@@ -699,6 +699,51 @@ The page tool's call reaches the panel as the stream's event `page_call` (`{"id"
 conversation does not wait for that call), whose result is redacted and bounded as any tool's. The
 chat waits for the answer at most 30 seconds, and no longer than the browser stays.
 
+### Filling a form
+
+On any other page with a form, and in any dialog open over a page (a model, a template, an alert
+rule, the settings of a role), a user whose level is `edit` or above has the assistant fill it in
+with the page tool `page_fill`: it types into fields, ticks or unticks checkboxes and picks a
+select's option, as the person would (the page's own input and change handlers run), marks each
+field it set, and says what it filled. It never submits, saves or clicks a button, and never sets a
+secret: a password field, or a field whose label or name says password, secret, token or key, is
+listed without its value and refused. The person checks the marked fields and saves; the save is
+reviewed as every save is (below). `page_revert` puts back what the fields held before the fills.
+
+The panel sends the form with the page as `editable.fields` (`{"field", "type", "label", "value",
+"checked", "options", "secret", "disabled"}`, at most 60, values cut to 120 characters;
+`editable.form` is `dialog` or `page`): the open dialog's form when one is open, else the page's own
+when the page edits no config (a config page's form is drafted with `page_edit`). Fields are named
+by ids the page gives them (`data-ai-field`, as `f3`). `page_fill` takes `{"summary", "fields":
+[{"field", "value"}]}`, a value a string, a number or a boolean, at most 100 fields and 64 KiB a
+value; fit refuses a field the page did not list, a secret field and any other value before the
+page gets the call, and the page refuses again a field that is gone, disabled or a password.
+`page_get` adds the whole form (`form`: its fields with full values and options). `page_fill` is
+offered only while the page shows a form, and `page_edit` only while it edits the config. With a
+dialog open, the docked panel stays beside it, so the person talks to the assistant about it.
+
+### Reviewing a save
+
+Every save of what a person edited in the workbench, with the assistant or without it, first lists
+what it changes, and sends nothing until the person confirms: **Save and apply** on the config's
+pages, importing a config, rolling back to a version, the assistant's Settings, and the Save of each
+role's and feature's forms and dialogs (models, profiles, settings, groups, templates, alert rules,
+webhooks, roles, limits, feeds, tokens, the password). The dialog **Review the changes before
+saving** lists each point: what was added, removed or changed, at its path, with the value before
+and after (a secret only as changed, never its value; lists of named things matched by name), and,
+for a text, its changed lines. **Back to editing** keeps the edits unsaved; **Confirm and save**
+sends the save as before. A change the assistant drafted or filled is marked so.
+
+**Ask AI to review** in the dialog opens the panel beside it on the skill `change-review`, with the
+points as the page's selection (values of secrets left out): the assistant reads what it needs and
+answers with a summary, each point, the risks, what looks wrong or missing, and whether it looks
+safe to save; it never saves. A proposal's Apply has its own confirmation, with the whole diff
+([Proposals](#proposals-levels-and-the-audit-log)). Actions that are not saves of an edit (delete,
+pause, run, test, kick, purge) keep their own confirmations.
+
+The workbench's pages use `UI.review(o)` (a Promise of whether to save), `UI.reviewed(o, save)` and
+`UI.changes(before, after)` from `core/ui.js` for it.
+
 ### Skills
 
 A skill is a named task: when to use it, a prompt that says how, the tools it may call, the inputs it

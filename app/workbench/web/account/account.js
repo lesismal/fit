@@ -94,10 +94,13 @@
             if (!store) return;
             if (!cur.value || !np.value) { showError(err, t('pw.need')); return; }
             if (np.value !== cf.value) { showError(err, t('pw.mismatch')); return; }
-            UI.busy(btn, UI.api('POST', '/api/account/password', { current_password: cur.value, password: np.value })).then(function (r) {
-              cur.value = ''; np.value = ''; cf.value = '';
-              UI.toast(t('pw.done', { user: (r && r.user) || me }));
-            }, function (e2) { showError(err, e2); });
+            // The review lists only that the password changes, never a value. / 审核只列出密码已修改，从不显示值。
+            UI.busy(btn, UI.reviewed({ what: t('n.password') + ' · ' + me, changes: [{ path: 'password', kind: 'changed', secret: true }] }, function () {
+              return UI.api('POST', '/api/account/password', { current_password: cur.value, password: np.value }).then(function (r) {
+                cur.value = ''; np.value = ''; cf.value = '';
+                UI.toast(t('pw.done', { user: (r && r.user) || me }));
+              }, function (e2) { showError(err, e2); });
+            }));
           }
         }, UI.field(t('pw.current'), cur), UI.field(t('pw.new'), np, t('pw.hint')), UI.field(t('pw.confirm'), cf), err,
           h('div.row', btn));
@@ -123,9 +126,14 @@
           err.hidden = true;
           if (!np.value) { showError(err, t('u.need')); return false; }
           if (np.value !== cf.value) { showError(err, t('pw.mismatch')); return false; }
-          return UI.api('POST', '/api/users/password', { username: username, password: np.value }).then(function () {
-            UI.toast(t('u.done', { user: username }));
-          }, function (e) { showError(err, e); return false; });
+          // Reviewed first, the password listed without its value; Back keeps this dialog open.
+          // 先审核，密码只列出不显示值；返回编辑时本弹窗保持打开。
+          return UI.reviewed({ what: t('u.reset.title', { user: username }), changes: [{ path: 'users[' + username + '].password', kind: 'changed', secret: true }] }, function () {
+            return UI.api('POST', '/api/users/password', { username: username, password: np.value }).then(function () {
+              UI.toast(t('u.done', { user: username }));
+              return true;
+            }, function (e) { showError(err, e); return false; });
+          }).then(function (r) { return r === undefined ? false : r; });
         }
         UI.modal({
           title: t('u.reset.title', { user: username }),

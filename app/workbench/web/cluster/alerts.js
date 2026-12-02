@@ -86,7 +86,8 @@
       '告警在失败后经过此时长结束；0 表示不会自行结束。'],
     ['ru.webhooks', 'Webhooks', 'Webhook'], ['ru.webhooks.hint', 'None picked: every webhook.', '未选择时：所有 Webhook。'],
     ['ru.allhooks', 'every webhook', '所有 Webhook'], ['ru.disabled', 'Turned off', '已关闭'], ['ru.off', 'off', '关闭'],
-    ['ru.saved', 'The rule {name} was saved.', '已保存规则 {name}。'], ['ru.removed', 'The rule {name} was removed.', '已删除规则 {name}。'],
+    ['ru.saved', 'The rule {name} was saved.', '已保存规则 {name}。'],
+    ['ru.what', 'the alert rule {name}', '告警规则 {name}'], ['wh.what', 'the webhook {name}', 'Webhook {name}'], ['ru.removed', 'The rule {name} was removed.', '已删除规则 {name}。'],
     ['ru.rm.ask', 'Remove the rule {name}? Its alerts resolve.', '删除规则 {name}？其告警将恢复。'],
     ['ru.never', 'never', '从不'],
     // Webhooks / Webhook
@@ -367,6 +368,7 @@
   function ruleForm(UI, ctx, x) {
     var h = UI.h, t = UI.t;
     x = x || { kind: 'member_down', for_ms: 60000, repeat_ms: 4 * 3600000, webhooks: [] };
+    var x0 = FC.clone(x);
     var name = h('input.input', { name: 'rule-name', value: x.name || '', autocomplete: 'off', maxlength: 64 });
     var kind = h('select.select', { name: 'rule-kind' }, ctx.cfg.kinds.map(function (k) { return h('option', { value: k, selected: k === x.kind }, kindWord(UI, k)); }));
     var kindHint = h('span.field__hint');
@@ -417,11 +419,15 @@
         if (k === 'backends_down') req.threshold = ms(threshold.value);
         if (k === 'drift') req.source = source.value;
         if (k === 'rollout_failed' || k === 'reload_failed') req.resolve_after_ms = ms(resolve.value) * 60000;
-        var p = x.name ? FC.call(UI, 'PUT', '/api/alerts/rules/' + encodeURIComponent(x.name), req, ctx.etag) : FC.call(UI, 'POST', '/api/alerts/rules', req, ctx.etag);
-        return p.then(function () { UI.toast(t('ru.saved', { name: req.name })); ctx.reload(); }, function (e) {
-          showError(err, e);
-          if (e.status === 412) ctx.reload();
-          return false;
+        // The rule as the form opened with it, cut to what this save sends. / 表单打开时的规则，截取为本次保存发送的内容。
+        var before = x0.name ? FC.pickLike(x0, req) : undefined;
+        return FC.reviewSave(UI, { what: t('ru.what', { name: req.name || x0.name }), before: before, after: req }, function () {
+          var p = x.name ? FC.call(UI, 'PUT', '/api/alerts/rules/' + encodeURIComponent(x.name), req, ctx.etag) : FC.call(UI, 'POST', '/api/alerts/rules', req, ctx.etag);
+          return p.then(function () { UI.toast(t('ru.saved', { name: req.name })); ctx.reload(); }, function (e) {
+            showError(err, e);
+            if (e.status === 412) ctx.reload();
+            return false;
+          });
         });
       } }]
     });
@@ -469,6 +475,7 @@
   function webhookForm(UI, ctx, w) {
     var h = UI.h, t = UI.t, editing = !!w;
     w = w || { format: 'json', timeout_ms: 10000, send_resolved: true };
+    var w0 = FC.clone(w);
     var name = h('input.input', { name: 'webhook-name', value: w.name || '', autocomplete: 'off', maxlength: 64 });
     var format = h('select.select', { name: 'webhook-format' }, ctx.cfg.formats.map(function (f) { return h('option', { value: f, selected: f === w.format }, t('wh.f.' + f)); }));
     var url = h('input.input', { name: 'webhook-url', type: 'password', autocomplete: 'off', placeholder: editing ? t('wh.kept') : 'https://hooks.example.com/…' });
@@ -499,11 +506,20 @@
         err.hidden = true;
         var req = { name: name.value.trim(), format: format.value, url: url.value.trim(), secret: secret.value, clear_secret: clear.checked,
           template: format.value === 'json' ? '' : tpl.value, timeout_ms: ms(timeout.value) * 1000, send_resolved: resolved.checked, disabled: off.checked };
-        var p = editing ? FC.call(UI, 'PUT', '/api/alerts/webhooks/' + encodeURIComponent(w.name), req, ctx.etag) : FC.call(UI, 'POST', '/api/alerts/webhooks', req, ctx.etag);
-        return p.then(function () { UI.toast(t('wh.saved', { name: req.name })); ctx.reload(); }, function (e) {
-          showError(err, e);
-          if (e.status === 412) ctx.reload();
-          return false;
+        // The URL and secret are written only, never shown: listed without their values, and only when typed (or cleared).
+        // URL 与密钥只写入、从不显示：只在输入（或清除）时列出，不显示其值。
+        var shown = { name: req.name, format: req.format, template: req.template, timeout_ms: req.timeout_ms, send_resolved: req.send_resolved, disabled: req.disabled };
+        var pts = UI.changes(editing ? FC.pickLike(w0, shown) : undefined, shown);
+        if (req.url) pts.push({ path: 'url', kind: editing ? 'changed' : 'added', secret: true });
+        if (req.secret) pts.push({ path: 'secret', kind: w0.secret_set ? 'changed' : 'added', secret: true });
+        else if (req.clear_secret) pts.push({ path: 'secret', kind: 'removed', secret: true });
+        return FC.reviewSave(UI, { what: t('wh.what', { name: req.name || w0.name }), changes: pts }, function () {
+          var p = editing ? FC.call(UI, 'PUT', '/api/alerts/webhooks/' + encodeURIComponent(w.name), req, ctx.etag) : FC.call(UI, 'POST', '/api/alerts/webhooks', req, ctx.etag);
+          return p.then(function () { UI.toast(t('wh.saved', { name: req.name })); ctx.reload(); }, function (e) {
+            showError(err, e);
+            if (e.status === 412) ctx.reload();
+            return false;
+          });
         });
       } }]
     });

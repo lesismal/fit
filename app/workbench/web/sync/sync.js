@@ -485,12 +485,15 @@
         var set = UI.btn(t('c.set'), 'save', function () {
           var pos;
           try { pos = JSON.parse(text.value); } catch (e) { UI.toast(t('c.badJSON', { e: e.message }), 'error'); return; }
-          UI.confirm(t('c.set.q', { name: name }), t('c.set'), true).then(function (ok) {
-            if (!ok) return;
-            UI.busy(set, api('PUT', pipePath(name) + '/checkpoint', { position: pos, confirm: true })).then(function () {
+          // The review lists the position's changes, with the question of what setting it does as its note.
+          // 审核列出位置的变更，并以设置它的后果作为说明。
+          var was = ck && ck.position !== undefined ? ck.position : undefined;
+          UI.busy(set, UI.reviewed({ what: t('n.checkpoint') + ' · ' + name, before: was === undefined ? undefined : { position: was }, after: { position: pos },
+            text: { before: was === undefined ? '' : pretty(was), after: pretty(pos) }, note: t('c.set.q', { name: name }) }, function () {
+            return api('PUT', pipePath(name) + '/checkpoint', { position: pos, confirm: true }).then(function () {
               UI.toast(t('c.done', { name: name })); UI.clear(body); reload();
-            }).catch(UI.fail);
-          });
+            });
+          })).catch(UI.fail);
         });
         var reset = UI.btn(t('c.reset'), 'trash', function () {
           UI.confirm(t('c.reset.q', { name: name }), t('c.reset'), true).then(function (ok) {

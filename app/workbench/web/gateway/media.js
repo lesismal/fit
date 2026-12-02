@@ -768,6 +768,7 @@
       }
       function sidecarForm(p, it, v) {
         var sd = JSON.parse(JSON.stringify(v.sidecar || {}));
+        var sidecarBefore = JSON.parse(JSON.stringify(v.sidecar || {}));
         var files = v.files || [];
         function pick(kind, value) {
           var opts = files.filter(function (f) { return kindOf(f) === kind; });
@@ -809,7 +810,8 @@
           h('div.small.muted', t('sc.note', { path: v.path })),
           h('div.md-settings', UI.field(t('sc.id'), id), UI.field(t('sc.ttl'), title), UI.field(t('sc.poster'), poster)),
           h('b', t('sc.renditions')), rend.el, h('b', t('sc.audio')), aud.el, h('b', t('sc.subs')), subs.el);
-        function save(force) {
+        // read is the sidecar the form holds, as Save sends it. / read 返回表单中的 sidecar，即保存提交的内容。
+        function read() {
           var out = {};
           if (id.value.trim()) out.id = id.value.trim();
           if (title.value.trim()) out.title = title.value.trim();
@@ -818,6 +820,9 @@
           if (r.length) out.renditions = r;
           if (a.length) out.audio = a;
           if (s.length) out.subtitles = s;
+          return out;
+        }
+        function save(out, force) {
           var req = { item: it.id, sidecar: out };
           if (v.exists) req.modified = v.modified;
           if (force) req.force = true;
@@ -826,7 +831,7 @@
             return arrive(p.lib, c.id).then(function () { goItem(p.lib, c.id); return true; });
           }, function (e) {
             if (e && e.status === 409 && !force && /in use/.test(e.message || '')) {
-              return UI.confirm(t('sc.inuse.q', { error: e.message }), t('mg.anyway'), true).then(function (ok) { return ok ? save(true) : false; });
+              return UI.confirm(t('sc.inuse.q', { error: e.message }), t('mg.anyway'), true).then(function (ok) { return ok ? save(out, true) : false; });
             }
             throw e;
           });
@@ -834,8 +839,13 @@
         UI.modal({ title: t('sc.title') + ' · ' + it.id, wide: true, body: body, actions: [{ label: t('cancel') }, { label: t('sc.save'), kind: 'primary', onclick: function () {
           var nid = id.value.trim() || '';
           var was = (v.sidecar && v.sidecar.id) || '';
-          var go = nid !== was && (nid || was) ? UI.confirm(t('sc.idchange.q', { from: it.id, to: nid || dirOf(it) + '/' + baseOf(it) }), t('sc.save'), true) : Promise.resolve(true);
-          return go.then(function (ok) { return ok ? save(false) : false; });
+          var out = read();
+          // The person reviews the sidecar's changes first (a new one: every field added), a changed ID's warning as the
+          // note; Back keeps the form open. / 先审核 sidecar 的变更（新建时每个字段都是新增），ID 变化的警告作为说明；
+          // 返回编辑时表单保持打开。
+          return UI.reviewed({ what: t('sc.title') + ' · ' + it.id, before: v.exists ? sidecarBefore : undefined, after: out,
+            note: nid !== was && (nid || was) ? t('sc.idchange.q', { from: it.id, to: nid || dirOf(it) + '/' + baseOf(it) }) : '' },
+          function () { return save(out, false); }).then(function (r) { return r === undefined ? false : r; });
         } }] });
       }
 

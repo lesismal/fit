@@ -198,11 +198,18 @@
       }
       function editModel(m, done) {
         var form = modelForm(m);
+        // The dialog's values as it opened, for the review (a new model: every field is added). / 打开时的值，供审核（新模型：全部为新增）。
+        var before = m ? JSON.parse(JSON.stringify(form.value())) : {};
         UI.modal({
           title: m ? t('m.edit') + ' · ' + m.name : t('m.add'), wide: true, body: form.el,
           actions: [{ label: t('cancel') }, {
             label: t('save'), kind: 'primary', onclick: function () {
-              return call('/node/model/save', form.value()).then(function () { UI.toast(t('saved')); done(); });
+              var req = form.value();
+              // Back from the review keeps this dialog open. / 从审核返回时保持本对话框打开。
+              return UI.review({ what: m ? t('m.edit') + ' · ' + m.name : t('m.add'), before: before, after: req }).then(function (ok) {
+                if (!ok) return false;
+                return call('/node/model/save', req).then(function () { UI.toast(t('saved')); done(); });
+              });
             }
           }]
         });
@@ -355,7 +362,8 @@
           sync();
           var apply = UI.btn(t('g.apply'), 'check', function () {
             var req = { vendor: vendorID, index: all.checked ? -1 : index, key: cur().key, value: input ? input.value : '' };
-            UI.busy(apply, call('/node/gpu/set', req)).then(function (j) { followJob(j, load); }).catch(UI.fail);
+            UI.busy(apply, UI.reviewed({ what: t('g.settings'), before: {}, after: req }, function () { return call('/node/gpu/set', req); }))
+              .then(function (j) { if (j !== undefined) followJob(j, load); }).catch(UI.fail);
           }, 'primary sm');
           return h('div.stack', { style: { gap: '8px', borderTop: '1px solid var(--border)', paddingTop: '12px' } },
             h('div.row', h('b.small', t('g.settings')), h('span.topbar__spacer'), h('label.check.small', all, t('g.all'))),
@@ -470,10 +478,14 @@
           var info = r[0], s = r[1];
           var name = h('input.input', { value: info.name || '' }), desc = h('textarea.textarea', { rows: 2 }, info.description || '');
           var saveProfile = h('button.btn.btn--primary', { type: 'submit' }, t('save'));
+          var profileBefore = { name: name.value, description: desc.value };
           var profile = h('form.form', {
             onsubmit: function (e) {
               e.preventDefault();
-              UI.busy(saveProfile, call('/node/profile/set', { name: name.value, description: desc.value })).then(function () { UI.toast(t('saved')); }).catch(UI.fail);
+              var req = { name: name.value, description: desc.value };
+              UI.busy(saveProfile, UI.reviewed({ what: t('s.profile'), before: profileBefore, after: req }, function () {
+                return call('/node/profile/set', req).then(function () { profileBefore = req; UI.toast(t('saved')); });
+              })).catch(UI.fail);
             }
           }, UI.field(t('ov.name'), name), UI.field(t('ov.desc'), desc), h('div.btn-row', saveProfile));
 
@@ -485,11 +497,15 @@
           var timeout = h('input.input.mono', { placeholder: '1h', 'data-fill': true, autocomplete: 'off', spellcheck: 'false', value: s.job_timeout || '' });
           var dataDir = h('input.input.mono', { autocomplete: 'off', spellcheck: 'false', value: s.gpu_data_dir || '' });
           var saveSettings = h('button.btn.btn--primary', { type: 'submit' }, t('save'));
+          function settingsReq() { return { allow_hub_manage: hub.checked, gpu_sudo: sudo.checked, refresh_interval: refresh.value.trim(), job_timeout: timeout.value.trim(), gpu_data_dir: dataDir.value.trim() }; }
+          var settingsBefore = settingsReq();
           var form = h('form.form', {
             onsubmit: function (e) {
               e.preventDefault();
-              var req = { allow_hub_manage: hub.checked, gpu_sudo: sudo.checked, refresh_interval: refresh.value.trim(), job_timeout: timeout.value.trim(), gpu_data_dir: dataDir.value.trim() };
-              UI.busy(saveSettings, call('/node/settings/set', req)).then(function () { UI.toast(t('saved')); }).catch(UI.fail);
+              var req = settingsReq();
+              UI.busy(saveSettings, UI.reviewed({ what: t('s.node'), before: settingsBefore, after: req }, function () {
+                return call('/node/settings/set', req).then(function () { settingsBefore = req; UI.toast(t('saved')); });
+              })).catch(UI.fail);
             }
           },
             h('label.check', hub, t('s.hub_manage')), h('div.field__hint', t('s.hub_manage_hint')),

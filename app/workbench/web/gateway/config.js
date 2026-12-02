@@ -49,7 +49,9 @@
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
     ['cf.version', 'Config version {v}', '配置版本 {v}'], ['cf.unsaved', 'Unsaved changes', '有未保存的修改'],
-    ['cf.save', 'Save and apply', '保存并应用'], ['cf.discard', 'Discard', '放弃修改'],
+    ['cf.save', 'Save and apply', '保存并应用'], ['cf.review.import', 'the config imported from {file}', '从 {file} 导入的配置'],
+    ['cf.review.store', 'An encrypted store file: its contents cannot be listed before it is imported. Import it only if you know what it holds.', '加密的 store 文件：导入前无法列出其内容。只有清楚其中内容时才导入。'],
+    ['cf.review.unparsed', 'The file could not be read to list its changes ({e}); the import will report its problems.', '无法读取该文件以列出变更（{e}）；导入时会报告其问题。'], ['cf.review.what', 'the config, over version {v}', '配置（基于版本 {v}）'], ['cf.discard', 'Discard', '放弃修改'],
     ['cf.discard.q', 'Discard the changes not saved?', '放弃尚未保存的修改？'],
     ['cf.leave', 'The changes not saved will be lost.', '尚未保存的修改将会丢失。'],
     ['cf.applied', 'Applied as config version {v}.', '已应用为配置版本 {v}。'],
@@ -556,6 +558,8 @@
       if (!f) { showErr(t('cf.ie.file.need')); return false; }
       if (fmt === 'store' && !asciiOK(pw.value)) { showErr(t('cf.ie.pw.ascii')); return false; }
       return (isDirty() ? UI.confirm(t('cf.ie.dirty.q'), t('cf.ie.apply'), true) : Promise.resolve(true)).then(function (ok) {
+        return ok && reviewImport(f, fmt, members);
+      }).then(function (ok) {
         if (!ok) return false;
         var q = '/config/import?format=' + encodeURIComponent(fmt) + (members.length ? '&members=' + encodeURIComponent(members.join(',')) : '');
         var hd = { 'Content-Type': fmt === 'store' ? 'application/octet-stream' : 'text/plain; charset=utf-8' };
@@ -646,6 +650,16 @@
       // unsaved changes, so that its problems carry the text's line and column; otherwise save the whole draft.
       // 原始文本保存只把本页成员合并进运行中的配置：仅当只有它们未保存时才用它（其问题带有文本的行列）；
       // 否则整体保存草稿，以免丢掉其他页面（或本页 UI 标签页）未保存的修改。
+      // A save lists what it changes for the person to confirm first (UI.review); a check needs no confirmation.
+      // 保存前列出变更要点供用户确认（UI.review）；检查不需要确认。
+      if (!dry) {
+        return UI.reviewed({ what: t('cf.review.what', { v: S.version || '?' }), before: S.baseDraft, after: S.draft, ai: !!S.ai,
+          secret: function (p) { try { return secretPath(p.replace(/\[[^\]]*\]/g, '')); } catch (e) { return false; } } },
+          function () { return send(); });
+      }
+      return send();
+    }).catch(UI.fail);
+    function send() {
       var done = dry ? handleCheck : handleSave;
       if (fmt && members.length && !otherChanges(members)) {
         S.lastRaw = { key: key, fmt: fmt };
@@ -653,7 +667,7 @@
         return call('PUT', q, rawOf(key, fmt).text, { 'Content-Type': 'text/plain; charset=utf-8', 'If-Match': S.etag }).then(done);
       }
       return call('PUT', '/config' + (dry ? '?dry_run=1' : ''), JSON.stringify(S.draft, null, 2), { 'If-Match': S.etag }).then(done);
-    }).catch(UI.fail);
+    }
   }
 
   // handleCheck shows a dry run's answer: what an apply would do, or the problems that would refuse it, linked as a
@@ -717,6 +731,29 @@
 
   // refreshMenu shows the modules of the roles a config started, hides those it stopped. / 刷新菜单：显示新启动角色的模块，隐藏已停止的。
   function refreshMenu() { if (window.WB && WB.refresh) WB.refresh().catch(UI.fail); }
+
+  // reviewImport lists what importing file f would change, for the person to confirm: a text file is parsed as the
+  // page's members (or the whole config) and compared with what is saved; a store file, which is encrypted, is only named.
+  // reviewImport 列出导入文件 f 将带来的变更供用户确认：文本文件解析为本页成员（或整个配置）并与已保存的内容比较；
+  // 加密的 store 文件无法列出内容，只说明这一点。
+  function reviewImport(f, fmt, members) {
+    var what = t('cf.review.import', { file: f.name || '?' });
+    if (fmt === 'store') return UI.review({ what: what, note: t('cf.review.store') });
+    return f.text().then(function (text) {
+      return call('POST', '/config/parse?format=' + encodeURIComponent(fmt), text, { 'Content-Type': 'text/plain; charset=utf-8' }).then(function (r) {
+        return readJSON(r).then(function (body) {
+          if (!r.ok || !body || typeof body !== 'object') return UI.review({ what: what, note: t('cf.review.unparsed', { e: (body && body.error) || r.status }) });
+          var after = body;
+          if (members.length) {
+            after = clone(S.baseDraft || {});
+            members.forEach(function (m) { if (m in body) after[m] = body[m]; else delete after[m]; });
+          }
+          return UI.review({ what: what, before: S.baseDraft, after: after,
+            secret: function (p) { try { return secretPath(p.replace(/\[[^\]]*\]/g, '')); } catch (e) { return false; } } });
+        });
+      });
+    });
+  }
 
   // rollback applies version n again, as a new version. / 重新应用版本 n，作为新版本。
   function rollback(n) {

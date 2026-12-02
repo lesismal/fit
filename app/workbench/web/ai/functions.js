@@ -44,6 +44,8 @@
     ['t.page_edit', 'Drafts the change you asked for into the open page\'s form or text tab, marked as the assistant\'s and unsaved. Never submits or saves: Save and apply stays your click.',
       '把你要求的修改起草到当前页面的表单或文本标签页中，标为助手所写且未保存。从不提交或保存：“保存并应用”始终由你点击。'],
     ['t.page_revert', 'Takes the assistant\'s drafts off the open page, back to what it held before them.', '从当前页面撤回助手的草稿，恢复到起草之前的内容。'],
+    ['t.page_fill', 'Fills in the form the open page or dialog shows, as you would: types into fields, ticks checkboxes, picks options, and marks them. Never a secret field, never submits: you click Save, review the changes and confirm.',
+      '像你一样填写当前页面或对话框中的表单：在字段中输入、勾选复选框、选择选项，并标出所填内容。从不填写机密字段，也从不提交：由你点“保存”、审核变更并确认。'],
     ['t.config_propose', 'Adds a config change to the conversation\'s proposal: top-level members, or operations at JSON pointers; checked as a whole, never applied by the assistant.',
       '向对话的提案加入一项配置变更：顶层成员，或按 JSON 指针的操作；整体检查，助手从不自行应用。'],
     ['t.reconcile_propose', 'Adds Consistency fixes to the proposal, by difference and action; applied together through the reconcile endpoint.', '向提案加入一致性修复（按差异与操作）；经 reconcile 接口一起应用。'],

@@ -30,7 +30,7 @@
       '查看者只读；操作员还可运行操作，以及已有模板的发布；管理员还可修改成员及其凭据、经节点切换器写入、在成员间复制配置，在集群范围内还可修改分组、模板以及这些角色。分组上的角色即其成员上的角色。'],
     ['us.default', 'Users not listed', '未列出的用户'], ['us.default.hint', 'The role of a console user these roles do not name.', '这些角色未指定的控制台用户的角色。'],
     ['us.addgroup', 'Add a group role', '添加分组角色'], ['us.adduser', 'Add a user', '添加用户'], ['us.adduser.ph', 'user name', '用户名'],
-    ['us.save', 'Save roles', '保存角色'], ['us.saved', 'Roles saved.', '角色已保存。'],
+    ['us.save', 'Save roles', '保存角色'], ['us.saved', 'Roles saved.', '角色已保存。'], ['us.what', 'the roles', '角色'],
     ['us.save.ask', 'Save these roles? They take effect at once, for every page and request of every user.', '保存这些角色？它们立即对每个用户的每个页面与请求生效。'],
     ['us.readonly', 'Only an admin of the whole cluster changes roles: you see them here as they are.', '只有集群范围的管理员才能修改角色：此处仅显示当前角色。'],
     ['us.cap', 'bounded to {level} by the roles', '受角色限制为 {level}'], ['us.you', 'you', '你'],
@@ -142,7 +142,13 @@
     var h = UI.h, t = UI.t;
     var body = h('div');
     UI.mount(el, body);
-    var data = null, etag = '', draft = null;
+    var data = null, etag = '', draft = null, loaded = null;
+    // byUser is the roles keyed by user, so a review lists each user's change by name. / 按用户名为键的角色，使审核按名称列出每个用户的修改。
+    function byUser(x) {
+      var users = {};
+      (x.users || []).forEach(function (u) { users[u.user] = { role: u.role || '', groups: u.groups || {} }; });
+      return { default_role: x.default_role || '', users: users };
+    }
     var editable = FC.canCluster('admin');
 
     function read() {
@@ -151,6 +157,7 @@
         draft = { default_role: data.default_role || '', users: (data.users || []).map(function (u) {
           return { user: u.user, role: u.role || '', groups: Object.assign({}, u.groups || {}) };
         }) };
+        loaded = FC.clone(byUser(draft));
         draw();
       }, function (e) { UI.mount(body, h('div.callout.callout--danger', e.message)); });
     }
@@ -225,14 +232,14 @@
           draw();
         }, 'ghost sm');
         var save = UI.btn(t('us.save'), 'save', function () {
-          UI.confirm(t('us.save.ask'), t('us.save')).then(function (yes) {
-            if (!yes) return;
-            var out = { default_role: draft.default_role, users: draft.users.map(function (u) { return { user: u.user, role: u.role, groups: u.groups }; }) };
-            UI.busy(save, FC.call(UI, 'PUT', '/api/access', out, etag)).then(function () {
+          var out = { default_role: draft.default_role, users: draft.users.map(function (u) { return { user: u.user, role: u.role, groups: u.groups }; }) };
+          // The review replaces the plain question, its warning kept as the note. / 审核取代原先的简单询问，其提醒保留为说明。
+          UI.busy(save, UI.reviewed({ what: t('us.what'), before: loaded, after: FC.clone(byUser(out)), note: t('us.save.ask') }, function () {
+            return FC.call(UI, 'PUT', '/api/access', out, etag).then(function () {
               UI.toast(t('us.saved'));
               FC.loadMe(UI).then(read);
             }, function (e) { UI.toast(e.status === 412 ? t('fm.stale') : e.message, 'error'); if (e.status === 412) read(); });
-          });
+          }));
         }, 'primary');
         save.disabled = !!data.read_only;
         parts.push(h('div.row.row--between', h('span.row', name, add), save));

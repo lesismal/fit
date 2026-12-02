@@ -49,7 +49,7 @@
       'p.notKept': 'Without admin.store, conversations last until fit restarts.', 'p.copy': 'Copy', 'p.you': 'You',
       'p.step': 'Added to the proposal — {tool}: {summary}',
       'p.st.wait': 'Thinking…', 'p.st.think': 'Thinking…', 'p.st.write': 'Writing the answer…', 'p.st.tool': 'Running {tool}…',
-      'p.st.page': 'Working on the page…', 'p.st.read': 'Reading the results…', 'p.st.time': '{n}s',
+      'p.st.page': 'Working on the page…', 'p.filled': 'Filled {n} field(s) on the page, marked and not saved: check them, then Save, review and confirm.', 'p.st.read': 'Reading the results…', 'p.st.time': '{n}s',
       'p.skills': 'Skills', 'p.skillsHint': 'Pick a skill, or type /name at the start of a message', 'p.noSkill': 'No skill: the assistant picks one when it fits',
       'p.clearSkill': 'Stop using this skill', 'p.skillLoaded': 'The assistant loaded the skill {skill}.', 'p.noMatch': 'No enabled skill matches.',
       'p.onPage': 'on the page…', 'p.drafted': 'Drafted on the page, not saved: review it there, then Save and apply — or revert it.',
@@ -98,7 +98,7 @@
       'p.notKept': '未配置 admin.store：对话只保留到 fit 重启。', 'p.copy': '复制', 'p.you': '你',
       'p.step': '已加入提案 — {tool}：{summary}',
       'p.st.wait': '思考中…', 'p.st.think': '思考中…', 'p.st.write': '正在回答…', 'p.st.tool': '正在调用 {tool}…',
-      'p.st.page': '正在页面上操作…', 'p.st.read': '正在分析结果…', 'p.st.time': '{n} 秒',
+      'p.st.page': '正在页面上操作…', 'p.filled': '已在页面上填写 {n} 个字段（已标出，未保存）：请核对后点“保存”，审核并确认。', 'p.st.read': '正在分析结果…', 'p.st.time': '{n} 秒',
       'p.skills': '技能', 'p.skillsHint': '选择一个技能，或在消息开头输入 /name', 'p.noSkill': '未选技能：合适时助手会自行选择',
       'p.clearSkill': '停止使用此技能', 'p.skillLoaded': '助手加载了技能 {skill}。', 'p.noMatch': '没有匹配的已启用技能。',
       'p.onPage': '在页面上执行…', 'p.drafted': '已起草到页面上，尚未保存：请在页面上检查，然后“保存并应用”，或撤回。',
@@ -315,6 +315,7 @@
     function setWidth(w) {
       w = Math.round(Math.max(340, Math.min(w, Math.max(340, Math.min(1000, window.innerWidth - 320)))));
       shell.style.setProperty('--ai-w', w + 'px');
+      document.documentElement.style.setProperty('--ai-w', w + 'px');
       saveLocal(WIDTH_KEY, String(w));
       var wide = w > 600;
       UI.mount(expandBtn, UI.icon(wide ? 'shrink' : 'expand'));
@@ -359,6 +360,7 @@
       box.hidden = !st.open;
       button.classList.toggle('is-active', st.open);
       shell.classList.toggle('ai-open', st.open);
+      document.documentElement.classList.toggle('ai-docked', st.open);
       if (!st.open) { hideAsk(); return; }
       context();
       loadSkills();
@@ -701,6 +703,7 @@
       run.then(function (res) {
         if (ev.name === 'page_edit' && res && res.drafted) T.note(t('p.drafted'), 'ok');
         if (ev.name === 'page_revert' && res && res.reverted) T.note(t('p.reverted'));
+        if (ev.name === 'page_fill' && res && res.filled && res.filled.length) T.note(t('p.filled', { n: res.filled.length }), 'ok');
         return { conversation: conv, id: ev.id, result: res == null ? {} : res };
       }, function (e) {
         return { conversation: conv, id: ev.id, error: (e && e.message) || String(e) };
@@ -851,7 +854,9 @@
     window.addEventListener('hashchange', hideAsk);
 
     window.FitAI.toggle = function () { if (document.body.contains(box)) toggle(); };
-    window.FitAI.ask = function (text, send) {
+    // askText opens the panel with text in its box, sent when send. It is not FitAI.ask (ai/ask.js), which every Ask AI
+    // button calls with a spec. / askText 打开面板并把 text 填入输入框（send 时发送）；不覆盖各“问 AI”按钮所用的 FitAI.ask。
+    window.FitAI.askText = function (text, send) {
       if (!document.body.contains(box)) return;
       if (!st.open) toggle();
       if (text) input.value = text;
