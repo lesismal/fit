@@ -41,7 +41,11 @@
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
     ['m.sync', 'Sync', '数据同步'], ['tag.sync', 'pipelines', '管道'],
-    ['n.pipelines', 'Pipelines', '管道'], ['n.config', 'Sync config', '同步配置'],
+    ['n.pipelines', 'Pipelines', '管道'], ['n.config', 'Sync config', '同步配置'], ['n.routes', 'Ingest routes', '接收路由'],
+    ['r.raw', 'This is the routes member of the config: every route, not only the ones this page shows.',
+      '这是配置的 routes 成员：全部路由，而不只是本页显示的那些。'],
+    ['r.note', 'Routes whose handler is sync_ingest: records POSTed to them go to the http source of the pipeline the route names, each request answered once every sink has its records.',
+      '处理器为 sync_ingest 的路由：POST 到这些路由的记录交给该路由所指管道的 http 源，每个请求在所有目标都拿到其记录后才应答。'],
     ['n.overview', 'Overview', '概览'], ['n.edit', 'Edit', '编辑'], ['n.checkpoint', 'Checkpoint', '检查点'], ['n.letters', 'Dead letters', '死信'],
     // the list / 列表
     ['p.new', 'New pipeline', '新建管道'], ['p.name', 'Pipeline', '管道'], ['p.state', 'State', '状态'],
@@ -185,9 +189,13 @@
     return p && p.name ? '#/' + ID + '/edit/' + enc(p.name) : '#/' + ID + '/config';
   });
 
+  // The sync_ingest routes are edited here (I245). / sync_ingest 路由在本模块编辑（I245）。
+  FitConfig.with(UI.scope('admin', ID)).routeHome(['sync_ingest'], '#/' + ID + '/routes');
+
   WB.module({
     id: ID, server: 'admin', roles: ['sync'], group: 'gateway', order: 13, icon: 'swap', label: 'm.sync', tag: 'tag.sync', words: WORDS,
-    nav: [{ id: 'pipelines', icon: 'swap', label: 'n.pipelines' }, { id: 'config', icon: 'settings', label: 'n.config' }],
+    nav: [{ id: 'pipelines', icon: 'swap', label: 'n.pipelines' }, { id: 'config', icon: 'settings', label: 'n.config' },
+      { id: 'routes', icon: 'route', label: 'n.routes' }],
     setup: function (ui, sh) {
       var h = ui.h, t = ui.t;
       var C = FitConfig.with(ui);
@@ -638,11 +646,26 @@
         var el = sh.page('config', t('n.config'));
         return C.page(el, sh, function (body) { body.appendChild(C.section('sync')); }, { members: ['sync'] });
       }
+      function routesPage() {
+        var el = sh.page('routes', t('n.routes'));
+        return C.page(el, sh, function (body) {
+          body.appendChild(h('div.callout', UI.icon('info'), ' ', t('r.note')));
+          body.appendChild(C.routes({
+            key: ID, modules: ['sync_ingest'],
+            make: function () {
+              // The first pipeline with an http source, if any. / 第一个以 http 为源的管道（若有）。
+              var p = draftPipelines().filter(function (x) { return x && x.name && x.source && x.source.module === 'http'; })[0];
+              return { match: { path: ['/ingest/' + (p ? p.name : 'events')] }, handler: { module: 'sync_ingest', params: { pipeline: p ? p.name : 'events' } } };
+            }
+          }));
+        }, { members: ['routes'], rawNote: t('r.raw') });
+      }
 
       return {
         routes: {
           'pipelines': listPage, 'pipeline/:name': pipelinePage, 'pipeline/:name/checkpoint': checkpointPage,
-          'pipeline/:name/dead_letters': lettersPage, 'edit/:name': editPage, 'config': configPage
+          'pipeline/:name/dead_letters': lettersPage, 'edit/:name': editPage, 'config': configPage,
+          'routes': routesPage
         },
         fallback: 'pipelines'
       };

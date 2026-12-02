@@ -47,7 +47,7 @@
   var WORDS = [
     ['m.media', 'Media library', '媒体库'], ['tag.media', 'VOD / channels', '点播 / 频道'],
     ['n.library', 'Libraries', '媒体库'], ['n.channels', 'Channels', '频道'], ['n.playback', 'Playback URLs', '播放 URL'],
-    ['n.metrics', 'Metrics', '指标'], ['n.config', 'Library config', '媒体库配置'], ['n.vod', 'VOD routes', '点播路由'],
+    ['n.metrics', 'Metrics', '指标'], ['n.config', 'Library config', '媒体库配置'], ['n.vod', 'Library routes', '媒体库路由'],
     ['n.chconfig', 'Channels config', '频道配置'], ['n.urlsign', 'URL signing', 'URL 签名'], ['n.item', 'Item', '条目'],
     // libraries / 媒体库
     ['l.none', 'No media library runs: add one on the library config page, then save and apply.', '没有运行中的媒体库：请在“媒体库配置”页添加，然后保存并应用。'],
@@ -162,10 +162,11 @@
       '策略 {name} 的播放 URL 被拒绝（403）：{list}。原因是什么？应该修复什么？'],
     ['x.failed', 'The counts could not be read: {e}', '无法读取统计：{e}'],
     // the config pages / 配置页
-    ['cf.lib.add', 'Add library', '添加媒体库'], ['cf.vod.add', 'Add VOD route', '添加点播路由'],
-    ['cf.vod.none', 'No vod route: a vod route serves a library\'s items as HLS.', '没有点播路由：点播路由以 HLS 提供媒体库的条目。'],
-    ['cf.vod.note', 'Routes whose handler is vod. The raw tabs hold the routes member: every route, not only these.',
-      '处理器为 vod 的路由。原始文本标签页为 routes 成员：全部路由，而不只是这些。'],
+    ['cf.lib.add', 'Add library', '添加媒体库'],
+    ['cf.vod.none', 'No vod or media_pages route: a vod route serves a library\'s items as HLS, a media_pages route fit\'s own media pages.',
+      '没有 vod 或 media_pages 路由：vod 路由以 HLS 提供媒体库的条目，media_pages 路由提供 fit 自带的媒体页面。'],
+    ['cf.vod.note', 'Routes whose handler is vod or media_pages. The raw tabs hold the routes member: every route, not only these.',
+      '处理器为 vod 或 media_pages 的路由。原始文本标签页为 routes 成员：全部路由，而不只是这些。'],
     ['cf.ch.add', 'Add channel', '添加频道'], ['cf.push.add', 'Add push target', '添加推流目标'],
     ['cf.ch.note', 'streaming.channels and streaming.push. The raw tabs hold the whole streaming member. The channels page edits the same lists as a timeline.',
       'streaming.channels 与 streaming.push。原始文本标签页为整个 streaming 成员。“频道”页以时间线编辑同样的列表。'],
@@ -382,7 +383,6 @@
     var m = /^([A-Za-z_]+)(?:\[(\d+)\])?(?:\.([A-Za-z_]+))?/.exec(path || '');
     if (!m) return null;
     if (m[1] === 'media_library') return '#/' + ID + '/config';
-    if (m[1] === 'routes' && m[2] != null && isVod((d.routes || [])[+m[2]])) return '#/' + ID + '/vod';
     if (m[1] === 'streaming' && m[2] == null) {
       var sub = /^streaming\.(channels|push)\b/.exec(path);
       if (sub) return '#/' + ID + '/channels_config';
@@ -390,6 +390,10 @@
     if (m[1] === 'media_auth' && m[3] === 'url_signing') return '#/' + ID + '/url_signing';
     return null;
   });
+
+  // The vod and media_pages routes are edited on the library routes page (I245). / vod 与 media_pages 路由在媒体库路由页
+  // 编辑（I245）。
+  FitConfig.with(UI.scope('admin', ID)).routeHome(['vod', 'media_pages'], '#/' + ID + '/vod');
 
   // ---- the module / 模块 ----
   WB.module({
@@ -1542,16 +1546,18 @@
         configPage('vod', t('n.vod'), ['routes'], function (body) {
           var libs = (C.draft.media_library || []).map(function (l) { return l && l.name; }).filter(Boolean);
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('cf.vod.note')));
-          body.appendChild(C.section('routes', {
-            noDoc: true, addLabel: t('cf.vod.add'), empty: t('cf.vod.none'),
-            filter: function (r) { return isVod(r); },
-            make: function () {
+          body.appendChild(C.routes({
+            key: ID, modules: ['vod', 'media_pages'], empty: t('cf.vod.none'),
+            make: function (mod) {
+              if (mod === 'media_pages') return { match: { path: ['/media', '/media/*'] }, handler: { module: 'media_pages' } };
               var l = libs[0] || 'films';
               return { match: { path: ['/vod/' + l + '/*'] }, handler: { module: 'vod', params: { library: l } } };
             },
             chips: function (r) {
               var p = (r && r.handler && r.handler.params) || {}, m = (r && r.match) || {};
-              return [UI.badge(p.library || '?', 'primary')].concat((m.path || []).slice(0, 2).map(function (x) { return h('code.small', x); }),
+              var paths = (m.path || []).slice(0, 2).map(function (x) { return h('code.small', x); });
+              if (!isVod(r)) return [UI.badge('media_pages', 'primary')].concat(paths, p.auth ? [h('span.muted.small', 'auth ' + p.auth)] : []);
+              return [UI.badge(p.library || '?', 'primary')].concat(paths,
                 p.auth ? [h('span.muted.small', 'auth ' + p.auth)] : [], p.cors ? [] : [h('span.muted.small', 'no cors')]);
             }
           }));

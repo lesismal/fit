@@ -1,12 +1,12 @@
 // The WebDAV page (I239): the config's webdav routes, each with the addresses Finder, Windows Explorer, Linux and rclone
 // mount it at; a wizard that shares a directory, writing a basic_auth + webdav route into the config's shared draft, for
-// the page's save bar (and its review) to save; and, from the Admin API, what each served root holds and did (GET
+// the page's save bar (and its review) to save; the webdav routes' own form, to edit a share in place (I245); and, from the Admin API, what each served root holds and did (GET
 // /api/webdav) and its locks (GET /api/webdav/locks), a lock that a crashed client left removed by hand (DELETE
 // /api/webdav/locks/{token}). Passwords are hashed by POST /api/hash-password: the config keeps bcrypt hashes only.
 // Shown when the binary was built with the webdav handler. Needs ui.js, workbench.js and config.js.
 //
 // WebDAV 页面（I239）：配置中的 webdav 路由，及其在 Finder、Windows 资源管理器、Linux 和 rclone 中的挂载地址；“共享目录”
-// 向导，把 basic_auth + webdav 路由写入配置的共享草稿，由页面的保存栏（及其审核）保存；以及来自 Admin API 的各服务根目录的
+// 向导，把 basic_auth + webdav 路由写入配置的共享草稿，由页面的保存栏（及其审核）保存；webdav 路由自己的表单，就地编辑共享（I245）；以及来自 Admin API 的各服务根目录的
 // 状态与计数（GET /api/webdav）和锁（GET /api/webdav/locks），崩溃客户端留下的锁可以手动移除（DELETE
 // /api/webdav/locks/{token}）。密码由 POST /api/hash-password 哈希：配置只保存 bcrypt 哈希。二进制带有 webdav 处理器时才显示。
 // 依赖 ui.js、workbench.js 与 config.js。
@@ -16,10 +16,11 @@
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
     ['m.webdav', 'WebDAV', 'WebDAV'],
-    ['w.note', 'Share a directory over WebDAV, for Finder, Windows Explorer, Linux file managers, rclone and sync apps to mount. Each share is a route with the webdav handler; its settings are on the routes page.',
-      '通过 WebDAV 共享目录，供 Finder、Windows 资源管理器、Linux 文件管理器、rclone 和同步类应用挂载。每个共享是一条使用 webdav 处理器的路由，其设置在路由页面。'],
+    ['w.note', 'Share a directory over WebDAV, for Finder, Windows Explorer, Linux file managers, rclone and sync apps to mount. Each share is a route with the webdav handler, edited on this page.',
+      '通过 WebDAV 共享目录，供 Finder、Windows 资源管理器、Linux 文件管理器、rclone 和同步类应用挂载。每个共享是一条使用 webdav 处理器的路由，就在本页编辑。'],
     ['w.shares', 'Shares in the config', '配置中的共享'], ['w.none', 'No route serves WebDAV yet.', '还没有提供 WebDAV 的路由。'],
-    ['w.add', 'Share a directory', '共享目录'], ['w.edit', 'Edit on the routes page', '在路由页面编辑'],
+    ['w.add', 'Share a directory', '共享目录'], ['w.edit', 'Edit', '编辑'],
+    ['w.form', 'Share settings', '共享设置'], ['w.form.add', 'Add share route', '添加共享路由'],
     ['w.route', 'Route', '路由'], ['w.root', 'Directory', '目录'], ['w.access', 'Access', '访问'], ['w.mount', 'Mount', '挂载'],
     ['w.open', 'Anyone who reaches it can change files', '任何能访问到的人都可以修改文件'],
     ['w.anyRead', 'Anyone, read-only', '任何人，只读'],
@@ -126,6 +127,10 @@
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
     return (i ? n.toFixed(1) : n) + ' ' + u[i];
   }
+
+  // The webdav routes are edited here: their problems link here, and so do the Engine menu's links. / webdav 路由在本页
+  // 编辑：其问题链接与引擎菜单的链接都指向这里。
+  FitConfig.with(UI.scope('admin', 'gw.webdav')).routeHome(['webdav'], '#/gw.webdav/webdav');
 
   WB.module({
     id: 'gw.webdav', server: 'admin', roles: ['webdav'], group: 'gateway', order: 7, icon: 'disk', label: 'm.webdav', words: WORDS,
@@ -341,13 +346,22 @@
             { label: t('w.access'), render: function (x) { return accessOf(x.r); } },
             { label: '', cls: 'num', render: function (x) {
               return h('span', UI.btn(t('w.mount'), 'link', function () { showAddresses(draft, x.r); }, 'ghost sm'), ' ',
-                h('a.btn.btn--ghost.btn--sm', { href: '#/gw.reverse/routes' }, t('w.edit')));
+                UI.btn(t('w.edit'), 'edit', function () { C.reveal('routes[' + x.i + ']'); }, 'ghost sm'));
             } }
           ], list, { empty: t('w.none') }), add, true));
+          body.appendChild(UI.card(t('w.form'), C.routes({
+            key: 'webdav', modules: ['webdav'], addLabel: t('w.form.add'), empty: t('w.none'),
+            make: function () {
+              // Read-only until a sign-in is added: a share open to anyone who reaches it never starts writable.
+              // 添加认证之前只读：任何人都能访问的共享不会一开始就可写。
+              return { match: { path: ['/dav', '/dav/*'] }, handler: { module: 'webdav', params: { root: '/srv/dav', read_only: true } } };
+            },
+            chips: function (r) { return [h('b', prefixOf(r)), ' ', accessOf(r)]; }
+          }), null, true));
           var box = h('div');
           body.appendChild(UI.card(t('r.title'), box, UI.btn('', 'refresh', function () { running(box); }, 'ghost sm icon'), true));
           running(box);
-        }, { members: ['routes'] });
+        }, { members: ['routes'], rawNote: t('cf.routes.raw') });
       }
 
       return { routes: { 'webdav': page } };

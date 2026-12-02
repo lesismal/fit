@@ -406,6 +406,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
 | **工作台** | | | |
 | I243 | 每次保存在发送前先审核（`UI.review`，可让 AI 用 `change-review` 审核）；助手填写表单与对话框（`page_fill`），从不保存 | I154 | done |
+| I245 | 模块的路由在模块内编辑（`FitConfig.routes`）：WebDAV、流媒体、WebRTC、媒体令牌、媒体库、同步接收、BitTorrent；缓存页编辑缓存的路由，证书页编辑监听的 `tls` | — | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7592,3 +7593,29 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
       配置和控制台；目前只有 cluster 一个。`fit help` 现在把 `cluster` 与其他注册命令一起按名字排列（在 `bt` 之后）。
   12. **`cli` 的 `standard_test.go` 改为外部测试包**（`cli_test`）：`app/standard` import `cluster/clustercli`，
       而后者 import `cli`。cluster 的命令测试连同所用辅助函数的副本搬到 `cluster/clustercli`。
+
+### I245 模块的路由在模块内编辑 — 已完成
+
+- **原因**：用户提出（2026-12-02）：设置 WebDAV 后，无法在 WebDAV 页面编辑共享，只能去路由页面；要求核对所有模块，
+  有类似问题的都改为在自己的模块内编辑配置。
+- **核对**：设置在路由上、却没有自己表单的模块：WebDAV（`webdav`）、流媒体（`hls`、`httpflv`、`stream_whip`、
+  `stream_whep`；其页面只指向路由页）、WebRTC（`whip`、`whep`、`webrtc_proxy`）、媒体认证（`media_tokens`）、媒体库
+  （`media_pages`；`vod` 已有页面）、同步（`sync_ingest`）、BitTorrent（`bt_stream`、`bt_publish`）、缓存（带 `cache`
+  中间件的路由）和 TLS（各监听的 `tls`，原来只在监听页编辑）。已在模块内的：监听、反向与正向代理、四层、ACME、默认 HTTPS、
+  各功能成员、同步管道、BitTorrent 配置、媒体库配置、频道与 URL 签名，以及隧道、LLM、集群、AI、账户页面（编辑的是其自身 API 的内容）。
+- **完成**：`config.js` 新增 `C.routes(opts)`：模块所属路由（按处理器或过滤函数）的表单，每个处理器一个标签页，`?handler=`
+  选中其一，“添加”生成当前标签页处理器的路由；`C.routeHome(modules, hash)`，使保存时这些路由上的问题与引擎菜单的链接打开模块
+  的页面；以及 `C.homeOf`、`C.reveal`、`C.uniqueName`。新页面：流媒体路由、WebRTC 路由、令牌路由（媒体认证）、接收路由（同步）、
+  路由（BitTorrent）；媒体库的点播路由页改为媒体库路由（`vod` 与 `media_pages`）；WebDAV 页面新增共享设置，共享的“编辑”打开其
+  表单；缓存页编辑缓存的路由，证书页编辑各监听的 `tls`。路由页面仍显示除正向代理外的全部路由。
+- **测试**：`go test ./app/workbench/... ./admin/...`（页面词条），并在浏览器中对本地 fit 操作：在 WebDAV 页面编辑并保存共享、
+  在流媒体路由页添加 `hls` 路由、监听 `tls` 表单、引擎菜单的 webdav 链接。
+- **基准测试**：不需要，只涉及控制台页面。
+- **待审核的决定**：
+  1. **每个模块一个路由页面**，作为模块菜单中的一项（流媒体、WebRTC、媒体认证、同步、BitTorrent），而不是把路由表单放在成员
+     表单所在的页面：页面的原始文本标签页对应其成员，而 routes 成员是全部路由。WebDAV 保持一个页面，其成员本来就是 routes。
+  2. **`media_tokens` 归媒体认证，`media_pages` 归媒体库**（它提供媒体库与频道的页面）。
+  3. **新路由的默认值**：处理器的常用路径（`/hls/*`、`/live/*`、`/whip/*`、`/whep/*`、`/rtc/*`、`/media-tokens/*`、`/media`、
+     `/torrents/*`、`/bt/*`、`/ingest/<管道>`，取第一个以 `http` 为源的管道）；新 WebDAV 共享在 `/dav` 上只读提供 `/srv/dav`，
+     直到添加认证；新的缓存路由代理到第一个上游，带 zone 为 `default` 的 `cache`。
+  4. **`listeners[i].tls` 路径上的问题链接到证书页**，监听的其他问题仍链接到监听页。

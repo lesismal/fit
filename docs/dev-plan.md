@@ -416,6 +416,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
 | **Workbench** | | | |
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
+| I245 | A module's routes edited in its module (`FitConfig.routes`): WebDAV, streaming, WebRTC, media tokens, library, sync ingest, BitTorrent; cached routes on the cache page, listener `tls` on the certificates page | — | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -10907,3 +10908,45 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   12. **`cli`'s `standard_test.go` is an external test package** (`cli_test`): `app/standard`
       imports `cluster/clustercli`, which imports `cli`. The cluster's command tests moved to
       `cluster/clustercli` with copies of the helpers they use.
+
+### I245 A module's routes edited in its module — done
+
+- **Why**: the person asked (2026-12-02): after setting up WebDAV, a share could not be edited on the
+  WebDAV page, only on the routes page; check every module for the same gap and let each edit its
+  own config in place.
+- **Audit**: modules whose settings live on routes and had no form of their own: WebDAV (`webdav`),
+  Streaming (`hls`, `httpflv`, `stream_whip`, `stream_whep`; its page only pointed at the routes
+  page), WebRTC (`whip`, `whep`, `webrtc_proxy`), Media auth (`media_tokens`), Media library
+  (`media_pages`; `vod` already had its page), Sync (`sync_ingest`), BitTorrent (`bt_stream`,
+  `bt_publish`), Cache (the `cache` middleware's routes) and TLS (each listener's `tls`, edited only
+  on the Listeners page). Already in their module: listeners, reverse and forward proxy, L4,
+  ACME, HTTPS by default, the feature members, sync pipelines, BitTorrent config, the media
+  library's config, channels and URL signing, and the tunnel, LLM, cluster, AI and account pages,
+  which edit what their own APIs serve.
+- **Done**: `config.js` gains `C.routes(opts)`, the form of the routes a module owns (by handler
+  or by a filter), with a tab per handler, `?handler=` picking one, and Add making a route of the
+  tab's handler; `C.routeHome(modules, hash)`, so that a save's problems at those routes and the
+  Engine menu's links open the module's page; `C.homeOf`, `C.reveal` and `C.uniqueName`. New pages:
+  Streaming routes, WebRTC routes, Token routes (Media auth), Ingest routes (Sync), Routes
+  (BitTorrent); the media library's VOD routes page became Library routes (`vod` and
+  `media_pages`); the WebDAV page has Share settings, a share's Edit opening its form; the cache
+  page edits the cached routes, the certificates page each listener's `tls`. The routes page still
+  shows every route but the forward proxy's.
+- **Tests**: `go test ./app/workbench/... ./admin/...` (the pages' words), and the pages driven in
+  a browser against a local fit: a share edited and saved from the WebDAV page, an `hls` route added
+  from Streaming routes, the listener `tls` form, the Engine menu's webdav link.
+- **Benchmark**: none needed; console pages only.
+- **Decisions pending review**:
+  1. **One page per module for its routes**, a menu entry beside the module's other pages
+     (Streaming, WebRTC, Media auth, Sync, BitTorrent), rather than the routes form under the
+     member's form on the same page: the raw tabs of a page hold its members, and the routes member
+     is every route. WebDAV keeps one page, its member being the routes already.
+  2. **`media_tokens` belongs to Media auth, `media_pages` to the Media library** (it serves the
+     libraries' and channels' pages).
+  3. **Defaults of a new route**: the handler's usual path (`/hls/*`, `/live/*`, `/whip/*`,
+     `/whep/*`, `/rtc/*`, `/media-tokens/*`, `/media`, `/torrents/*`, `/bt/*`, `/ingest/<pipeline>`
+     with the first pipeline with an `http` source); a new WebDAV share is read-only at `/dav` on
+     `/srv/dav` until a sign-in is added; a new cached route is a proxy to the first upstream with
+     `cache` in zone `default`.
+  4. **A problem at a `listeners[i].tls` path links to the certificates page**, the rest of a
+     listener's to the Listeners page.

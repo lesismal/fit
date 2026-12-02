@@ -91,6 +91,10 @@
     ['cf.json.ph', 'JSON', 'JSON'], ['cf.none', 'Nothing yet.', '暂无。'],
     ['cf.remove.q', 'Remove {what}?', '删除 {what}？'],
     ['cf.deprecated', 'deprecated', '已弃用'],
+    // a module's own routes (I245) / 模块自己的路由
+    ['cf.routes.all', 'All', '全部'], ['cf.routes.add', 'Add route', '添加路由'], ['cf.routes.none', 'No route of this module yet.', '这个模块还没有路由。'],
+    ['cf.routes.raw', 'This is the routes member of the config: every route, not only the ones this page shows.',
+      '这是配置的 routes 成员：全部路由，而不只是本页显示的那些。'],
     // the assistant's drafts (I154) / 助手的草稿
     ['cf.ai.badge', 'Assistant draft', '助手草稿'],
     ['cf.ai.note', 'The assistant drafted changes into this config, marked on the page. They are not saved: review them, then Save and apply — or Revert them.',
@@ -1739,6 +1743,95 @@
     return h('div.stack', opts.noDoc || !s.description ? null : h('div.callout', UI.icon('info'), ' ', doc(s.description)), body);
   }
 
+  // uniqueName is base-1, base-2, … : the first that no item of list is named. / 列表中尚未使用的第一个 base-N 名称。
+  function uniqueName(list, base) {
+    var names = {};
+    (list || []).forEach(function (x) { if (x && x.name) names[x.name] = 1; });
+    for (var i = 1; ; i++) if (!names[base + '-' + i]) return base + '-' + i;
+  }
+
+  // ---- a module's own routes (I245) / 模块自己的路由 ----
+  // homes maps a handler module to the page that edits its routes, for problem links and the Engine menu's links.
+  // homes 为处理器模块到编辑其路由的页面的映射，供问题链接与引擎菜单的链接使用。
+  var homes = {};
+  function routeHome(modules, hash) {
+    modules.forEach(function (m) { if (!homes[m]) homes[m] = hash; });
+    S.places.push(function (path, d) {
+      var m = /^routes\[(\d+)\]/.exec(path || '');
+      var r = m && (d.routes || [])[+m[1]];
+      return r && r.handler && modules.indexOf(r.handler.module) >= 0 ? hash : null;
+    });
+  }
+  // homeOf is the page that edits the routes of a handler module, with ?handler= to show them: its module's page when
+  // one registered, else the Routes page. / 编辑某处理器模块路由的页面（带 ?handler=）：有模块页面注册时为该页，否则为路由页。
+  function homeOf(module) {
+    return (homes[module] || '#/gw.reverse/routes') + '?handler=' + encodeURIComponent(module);
+  }
+
+  // routesTabs keeps the handler tab each routes form shows, by opts.key. / 按 opts.key 保存各路由表单所选的处理器标签。
+  var routesTabs = {};
+  // routes returns the form of the routes a module's page edits in place, so that a module's settings are edited on
+  // its own page rather than only on the Routes page: the routes whose handler is one of opts.modules, or that
+  // opts.filter takes. With several modules a tab per module narrows the list (a ?handler= in the address picks one
+  // when the page is entered), and Add makes the route of the tab shown with opts.make(module, routes).
+  // opts: {key, modules, filter, make(module, routes), chips(route), addLabel, empty}.
+  // routes 返回模块页面就地编辑的路由表单，使模块的设置在其自己的页面中编辑，而不只在路由页：处理器属于 opts.modules，
+  // 或 opts.filter 认可的路由。有多个模块时，每个模块一个标签页（进入页面时地址中的 ?handler= 选中其一）；“添加”以
+  // opts.make(module, routes) 生成当前标签页模块的路由。
+  function routes(opts) {
+    var mods = opts.modules || [];
+    var key = opts.key || mods.join(',');
+    var st = routesTabs[key] || (routesTabs[key] = { sel: 'all', hash: null });
+    var modOf = function (r) { return r && r.handler && r.handler.module; };
+    var own = opts.filter || function (r) { return mods.indexOf(modOf(r)) >= 0; };
+    var rs = (S.draft && S.draft.routes || []).filter(function (r) { return own(r); });
+    var q = /[?&]handler=([^&]+)/.exec(location.hash);
+    if (location.hash !== st.hash) {
+      st.hash = location.hash;
+      if (q) {
+        var want = q[1];
+        try { want = decodeURIComponent(want); } catch (e) { /* as typed / 按原样 */ }
+        if (mods.indexOf(want) >= 0) st.sel = want;
+      }
+    }
+    // A problem's link shows every route, so that its route is there. / 问题链接显示全部路由，使其路由可见。
+    if (S.focus && S.focus.indexOf('routes') === 0) st.sel = 'all';
+    var counts = {};
+    rs.forEach(function (r) { counts[modOf(r)] = (counts[modOf(r)] || 0) + 1; });
+    if (st.sel !== 'all' && mods.indexOf(st.sel) < 0) st.sel = 'all';
+    var tabs = null;
+    if (mods.length > 1) {
+      tabs = UI.tabs([['all', t('cf.routes.all') + ' · ' + rs.length]].concat(mods.map(function (m) { return [m, m + ' · ' + (counts[m] || 0)]; })),
+        st.sel, function (k) { st.sel = k; redraw(); });
+    }
+    var form = section('routes', {
+      noDoc: true, addLabel: opts.addLabel || t('cf.routes.add'), empty: opts.empty || t('cf.routes.none'),
+      filter: function (r) { return own(r) && (st.sel === 'all' || modOf(r) === st.sel); },
+      make: function (arr) {
+        var m = st.sel === 'all' ? mods[0] : st.sel;
+        var r = opts.make ? opts.make(m, arr) : { handler: { module: m } };
+        if (!r.name) r.name = uniqueName(arr, (m || 'route').replace(/_/g, '-'));
+        return r;
+      },
+      chips: opts.chips || function (r) {
+        var m = (r && r.match) || {}, out = [];
+        if (mods.length > 1 && modOf(r)) out.push(UI.badge(modOf(r), 'primary'));
+        (m.host || []).slice(0, 2).forEach(function (x) { out.push(h('code.small', x)); });
+        (m.path || []).slice(0, 2).forEach(function (x) { out.push(h('code.small', x)); });
+        if (r && r.listeners && r.listeners.length) out.push(h('span.muted.small', '@' + r.listeners.join(',')));
+        return out;
+      }
+    });
+    return h('div.stack', tabs, form);
+  }
+
+  // reveal opens the form of path and shows it after the next draw. / 展开 path 的表单，并在下次绘制后定位到它。
+  function reveal(path) {
+    S.open[path] = true;
+    S.focus = path;
+    redraw();
+  }
+
   // certTable lists the certificates of /status, for the overview and the TLS pages. / 列出 /status 中的证书，供概览与 TLS 页面使用。
   function certTable(UI, list) {
     return UI.table([
@@ -1764,7 +1857,8 @@
   };
   var api = {
     ensure: function () { return ensure(); },
-    page: page, section: section, subsection: subsection, redraw: redraw, changed: changed, save: save, check: check, discard: discard, reload: reload, rollback: rollback,
+    page: page, section: section, subsection: subsection, routes: routes, reveal: reveal, uniqueName: uniqueName,
+    routeHome: routeHome, homeOf: homeOf, redraw: redraw, changed: changed, save: save, check: check, discard: discard, reload: reload, rollback: rollback,
     place: function (fn) { S.places.push(fn); },
     // exportDialog(members, fmt) and importDialog(members): the whole config without members. / 无 members 时为整个配置。
     exportDialog: function (members, fmt) { exportDialog(members, fmt); }, importDialog: function (members) { importDialog(members); },
