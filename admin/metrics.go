@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"runtime/metrics"
 
-	"github.com/lesismal/fit/handler/vod"
-	"github.com/lesismal/fit/handler/websockify"
 	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/observe"
 )
@@ -34,8 +32,8 @@ func (s *Server) metrics(w http.ResponseWriter, _ *http.Request) {
 // WriteMetrics appends fit's metrics, in Prometheus's text format, to b:
 // requests by listener and route; upstreams and their backends; the
 // listeners' connections; config reloads; certificates; the access log; the
-// roles' own, as the TURN server's; the vod handlers'; and a few of the Go
-// runtime's.
+// roles' own, as the TURN server's; those module packages register, as the
+// vod handlers'; and a few of the Go runtime's.
 func (cs *Configs) WriteMetrics(b []byte) []byte {
 	w := &observe.TextWriter{B: b}
 	cs.WriteMetricsTo(w)
@@ -155,8 +153,6 @@ func (cs *Configs) WriteMetricsTo(w observe.MetricWriter) {
 	if apps != nil {
 		apps.WriteMetrics(w)
 	}
-	vod.WriteMetrics(w, cs.env.Engine)
-	websockify.WriteMetrics(w, cs.env.Engine)
 	for _, ext := range module.AdminExtensions() {
 		if ext.Metrics != nil {
 			ext.Metrics(w, cs.env.Engine)

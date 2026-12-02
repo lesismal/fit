@@ -20,6 +20,7 @@ import (
 
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/internal/certtest"
+	"github.com/lesismal/fit/listener"
 	"github.com/lesismal/fit/mediaauth"
 	"github.com/lesismal/fit/medialib"
 	_ "github.com/lesismal/fit/middleware/auth"
@@ -27,6 +28,7 @@ import (
 	"github.com/lesismal/fit/runtime"
 	_ "github.com/lesismal/fit/streaming" // the hls handler
 	"github.com/lesismal/fit/streaming/channels"
+	"github.com/lesismal/fit/streaming/mediaadmin"
 	"github.com/lesismal/fit/upstream"
 )
 
@@ -225,7 +227,7 @@ func TestMediaPreview(t *testing.T) {
 		pv["session"] == "" || !strings.Contains(pv["url"].(string), "sid="+pv["session"].(string)) {
 		t.Fatalf("the preview: %v", pv)
 	}
-	if exp := int64(pv["expires"].(float64)); exp < before.Add(PreviewTTL).Unix()-1 || exp > time.Now().Add(PreviewTTL).Unix() {
+	if exp := int64(pv["expires"].(float64)); exp < before.Add(mediaadmin.PreviewTTL).Unix()-1 || exp > time.Now().Add(mediaadmin.PreviewTTL).Unix() {
 		t.Errorf("expires %d", exp)
 	}
 	if got := play(t, pv["url"].(string)); got != 200 {
@@ -667,36 +669,16 @@ func consoleOver(t *testing.T, f *fixture) *consoleFixture {
 	return cf
 }
 
-// The hosts and origins of URLs: a listener's own host, or the console's
-// Host when it listens on every address, checked strictly.
-func TestMediaOrigins(t *testing.T) {
-	for in, want := range map[string]string{
-		"example.com:9400": "example.com", "[::1]:9400": "::1", "10.0.0.1": "10.0.0.1", "::1": "::1", "fe80::1": "fe80::1",
-		"": "", "a b": "", "evil.example\r\nX: y": "", "[::1": "", "[]:80": "", "0.0.0.0:80": "", "[::]:80": "", "a:b:c": "",
-		"x[y]": "", strings.Repeat("a", 300): "", strings.Repeat("a", 254) + ":1": "",
-	} {
-		if got := hostOf(in); got != want {
-			t.Errorf("hostOf(%q) = %q, want %q", in, got, want)
-		}
-	}
-	wild := &mediaListener{scheme: "http", port: "9401"}
-	for host, want := range map[string]string{"media.example:9400": "http://media.example:9401", "[2001:db8::1]:9400": "http://[2001:db8::1]:9401", "bad host": "http://127.0.0.1:9401"} {
-		if got := wild.origin(host); got != want {
-			t.Errorf("origin for %q: %s, want %s", host, got, want)
-		}
-	}
-	own := &mediaListener{scheme: "https", host: "::1", port: "8443"}
-	if got := own.origin("media.example"); got != "https://[::1]:8443" {
-		t.Errorf("a listener's own host: %s", got)
-	}
-	v := &mediaView{listeners: []*mediaListener{{name: "a"}, {name: "b"}}}
-	if v.listenerFor(nil).name != "a" || v.listenerFor([]string{"b"}).name != "b" || v.listenerFor([]string{"c"}) != nil {
-		t.Error("listenerFor")
-	}
+// What the media pages read of a fit that runs nothing.
+func TestMediaHostEmpty(t *testing.T) {
 	if got := (&Configs{}).running(); got == nil || len(got.Routes) != 0 {
 		t.Errorf("no running config: %v", got)
 	}
-	if got := (&Configs{rt: new(runtime.Runtime)}).graphVersion(); got != 0 {
+	h := serverHost{&Server{configs: &Configs{rt: new(runtime.Runtime), server: new(listener.Server)}}}
+	if got := h.GraphVersion(); got != 0 {
 		t.Errorf("the version of no graph: %d", got)
+	}
+	if got := h.Listeners(); got != nil {
+		t.Errorf("the listeners of no graph: %v", got)
 	}
 }

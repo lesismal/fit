@@ -21,6 +21,11 @@ import (
 // sends to the Admin API for them.
 const ConsoleUserHeader = "Fit-Console-User"
 
+// ConsoleHostHeader carries the host the browser addressed the console at,
+// on a request the console sends to the Admin API: the host of the URLs the
+// media pages are handed.
+const ConsoleHostHeader = "Fit-Console-Host"
+
 // User is who asks: the console's user, or admin-api.
 func User(r *http.Request) string {
 	if u := r.Header.Get(ConsoleUserHeader); u != "" {

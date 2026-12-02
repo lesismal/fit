@@ -1,4 +1,4 @@
-package admin
+package mediaadmin
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/lesismal/fit/module/adminapi"
 	"github.com/lesismal/fit/streaming/channels"
 )
 
@@ -29,41 +30,41 @@ import (
 
 // channelManager is the channels of the streaming role, or nil once it has
 // answered 404.
-func (s *Server) channelManager(w http.ResponseWriter) *channels.Manager {
-	m := channels.Lookup(s.configs.env.Engine)
+func (s *server) channelManager(w http.ResponseWriter) *channels.Manager {
+	m := channels.Lookup(s.host.Engine())
 	if m == nil {
-		writeError(w, http.StatusNotFound, "the streaming role does not run here")
+		adminapi.WriteError(w, http.StatusNotFound, "the streaming role does not run here")
 	}
 	return m
 }
 
 // listChannels answers GET /streaming/channels.
-func (s *Server) listChannels(w http.ResponseWriter, _ *http.Request) {
+func (s *server) listChannels(w http.ResponseWriter, _ *http.Request) {
 	m := s.channelManager(w)
 	if m == nil {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"channels": m.Channels()})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"channels": m.Channels()})
 }
 
 // channel is the channel the request names, or nil once it has answered
 // 404.
-func (s *Server) channel(w http.ResponseWriter, r *http.Request) *channels.Channel {
+func (s *server) channel(w http.ResponseWriter, r *http.Request) *channels.Channel {
 	m := s.channelManager(w)
 	if m == nil {
 		return nil
 	}
 	c := m.Channel(r.PathValue("name"))
 	if c == nil {
-		writeError(w, http.StatusNotFound, "no channel named "+strconv.Quote(r.PathValue("name")))
+		adminapi.WriteError(w, http.StatusNotFound, "no channel named "+strconv.Quote(r.PathValue("name")))
 	}
 	return c
 }
 
 // getChannel answers GET /streaming/channels/{name...}.
-func (s *Server) getChannel(w http.ResponseWriter, r *http.Request) {
+func (s *server) getChannel(w http.ResponseWriter, r *http.Request) {
 	if c := s.channel(w, r); c != nil {
-		writeJSON(w, http.StatusOK, c.Status())
+		adminapi.WriteJSON(w, http.StatusOK, c.Status())
 	}
 }
 
@@ -74,21 +75,21 @@ type action struct {
 }
 
 // readAction decodes an action's body.
-func (s *Server) readAction(w http.ResponseWriter, r *http.Request) (action, bool) {
+func (s *server) readAction(w http.ResponseWriter, r *http.Request) (action, bool) {
 	var a action
-	data, ok := s.readBody(w, r, "application/json")
+	data, ok := adminapi.ReadBody(w, r, s.host.MaxBody(), "application/json")
 	if !ok {
 		return a, false
 	}
 	if err := json.Unmarshal(data, &a); err != nil {
-		writeError(w, http.StatusBadRequest, "the body: "+err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, "the body: "+err.Error())
 		return a, false
 	}
 	return a, true
 }
 
 // channelAction answers POST /streaming/channels/{name...}.
-func (s *Server) channelAction(w http.ResponseWriter, r *http.Request) {
+func (s *server) channelAction(w http.ResponseWriter, r *http.Request) {
 	c := s.channel(w, r)
 	if c == nil {
 		return
@@ -110,34 +111,34 @@ func (s *Server) channelAction(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case errors.Is(err, channels.ErrStopped):
-		writeError(w, http.StatusConflict, err.Error())
+		adminapi.WriteError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, channels.ErrNoItem):
-		writeError(w, http.StatusNotFound, err.Error())
+		adminapi.WriteError(w, http.StatusNotFound, err.Error())
 	case err != nil:
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, c.Status())
+		adminapi.WriteJSON(w, http.StatusOK, c.Status())
 	}
 }
 
 // listPush answers GET /streaming/push.
-func (s *Server) listPush(w http.ResponseWriter, _ *http.Request) {
+func (s *server) listPush(w http.ResponseWriter, _ *http.Request) {
 	m := s.channelManager(w)
 	if m == nil {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"push": m.Pushes()})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"push": m.Pushes()})
 }
 
 // pushAction answers POST /streaming/push/{name...}.
-func (s *Server) pushAction(w http.ResponseWriter, r *http.Request) {
+func (s *server) pushAction(w http.ResponseWriter, r *http.Request) {
 	m := s.channelManager(w)
 	if m == nil {
 		return
 	}
 	p := m.Push(r.PathValue("name"))
 	if p == nil {
-		writeError(w, http.StatusNotFound, "no push target named "+strconv.Quote(r.PathValue("name")))
+		adminapi.WriteError(w, http.StatusNotFound, "no push target named "+strconv.Quote(r.PathValue("name")))
 		return
 	}
 	a, ok := s.readAction(w, r)
@@ -152,8 +153,8 @@ func (s *Server) pushAction(w http.ResponseWriter, r *http.Request) {
 	case "restart":
 		p.Restart()
 	default:
-		writeError(w, http.StatusBadRequest, channels.ErrAction.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, channels.ErrAction.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, p.Status())
+	adminapi.WriteJSON(w, http.StatusOK, p.Status())
 }

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"os/exec"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -24,23 +23,6 @@ func optional(t *testing.T) []string {
 		}
 	}
 	return pkgs
-}
-
-// pendingDeps are the optional packages still linked, each until the step
-// of docs/decisions/038 that moves its code out of cli and admin removes
-// it here.
-var pendingDeps = []string{
-	// Step 3, media.
-	"github.com/lesismal/fit/handler/mediatokens",
-	"github.com/lesismal/fit/handler/vod",
-	"github.com/lesismal/fit/handler/websockify",
-	"github.com/lesismal/fit/mediaauth",
-	"github.com/lesismal/fit/medialib",
-	"github.com/lesismal/fit/streaming/channels",
-	// Step 5, the assistant.
-	"github.com/lesismal/fit/assistant",
-	"github.com/lesismal/fit/assistant/mcp",
-	"github.com/lesismal/fit/assistant/model",
 }
 
 func goList(t *testing.T, args ...string) []string {
@@ -65,7 +47,7 @@ func TestNoOptionalDeps(t *testing.T) {
 	opt := optional(t)
 	for _, dep := range goList(t, "-deps", ".") {
 		for _, p := range opt {
-			if (dep == p || strings.HasPrefix(dep, p+"/")) && !slices.Contains(pendingDeps, dep) {
+			if dep == p || strings.HasPrefix(dep, p+"/") {
 				t.Errorf("package cli links %s, of optional %s: register it from its own package instead (module.RegisterAdmin, RegisterCommand, RegisterConfigCheck)", dep, p)
 			}
 		}
