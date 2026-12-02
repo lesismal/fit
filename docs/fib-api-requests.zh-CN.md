@@ -2292,3 +2292,15 @@ chunked PUT，都只能包装每个 `File`，那会丢掉 `SendFile`（A105）�
 **改动。** `Handler.OnPut func(name string, n int64, err error)`：每个已建立临时文件的 PUT 结束时调用一次，带已接收的正文字节数，成功为 nil，
 否则为结束原因；它传名字而不传 `Context`，那时 `Context` 可能已属于另一个请求。`MemLS.SetMaxLocks` 在 `MemLS` 的锁下修改上限；
 `MemLS.Len` 统计活着的锁。
+
+## A109：可能失败的 WebDAV LockSystem，且只在 worker 之外调用
+
+**状态。** 2026-12-03 在 fib（`webdav`，`eee2f72`）提出并完成，供 fit 经 Redis 共享锁（I241）使用。
+
+**问题。** 多个实例服务同一目录时，fit 把共享的锁保存在 Redis。此时对 `LockSystem` 的调用是一次可能失败的往返，但 `Lookup` 不返回错误，
+存储无法访问时只能回答“没有锁”，让修改穿过另一实例持有的锁。而且 UNLOCK 在服务协程（fib worker）上调用 `LockSystem`。
+
+**改动。** `LookupErrer`（`LookupErr(now, name, deep) ([]Lock, error)`），`Handler` 用它代替 `Lookup`；`ErrLockSystemUnavailable`，
+由 `LockSystem` 包裹在其他方法的错误中：查找或锁操作失败的修改、LOCK、刷新与 UNLOCK 应答 503 并带 `Retry-After`；GET 与 PROPFIND 照常服务，
+`lockdiscovery` 不显示锁；DELETE 或 MOVE 未能移除的锁留待过期并告知 `Logger`。设置了 `Offload` 且给出了 `LockSystem` 时，UNLOCK 也在 `work`
+中执行，因此不会在服务协程上调用 `LockSystem`。没有自带 `Retry-After` 的 503 补上 5 秒。

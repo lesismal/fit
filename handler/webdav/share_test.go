@@ -64,7 +64,7 @@ func TestShareAcrossReload(t *testing.T) {
 	c2 := serve(t, next)
 	c2.expect(423, "PUT", "/f.txt", nil, "b")
 	c2.expect(204, "PUT", "/f.txt", map[string]string{"If": "(<" + token + ">)"}, "b")
-	locks := Locks(nil, root)
+	locks, _ := Locks(nil, root)
 	if len(locks) != 1 || locks[0].Token != token || locks[0].Path != "/f.txt" || locks[0].Depth != "infinity" || locks[0].Scope != "exclusive" {
 		t.Fatalf("locks %+v", locks)
 	}
@@ -78,7 +78,7 @@ func TestShareAcrossReload(t *testing.T) {
 		t.Fatalf("shares %+v", stats)
 	}
 	next.Cleanup()
-	if locks := Locks(nil, root); len(locks) != 0 {
+	if locks, _ := Locks(nil, root); len(locks) != 0 {
 		t.Fatalf("locks left with no config: %+v", locks)
 	}
 }

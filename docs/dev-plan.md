@@ -412,7 +412,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, config warning | I237 | done |
 | I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | done |
 | I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | done |
-| I241 | Phase 2: locks shared across cluster members | I240 | |
+| I241 | Phase 2: locks shared across instances (`shared_locks`, Redis) | I240 | done |
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
 | **Workbench** | | | |
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
@@ -10573,7 +10573,7 @@ handler fed by the Admin API or by a sync sink, for dashboards with no backend.
 ## WebDAV
 
 The design was approved on 2026-12-02, with its five open points settled as proposed: phase 1 is
-fib A105 and I237-I240, phase 2 I241 (locks shared across cluster members) and I242 (a media
+fib A105 and I237-I240, phase 2 I241 (locks shared across instances) and I242 (a media
 library served read-only over WebDAV); `dotfiles` defaults to `allow`, for Finder, with the
 handler's own names always 403; `user_dirs` is in phase 1; the workbench has a share-a-directory
 wizard; `disk_io_timeout` defaults to 30s and `max_locks` to 10000. What the handler does, for
@@ -10777,6 +10777,64 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      the main job, as litmus, rclone and cadaver come from apt.
   4. **The design document is removed**: its decisions are in this section, its user-facing parts in
      the guide, and its text in git history.
+
+### I241 Locks shared across instances — done
+
+- **Why**: instances of fit that serve one directory (on NFS, say) behind a load balancer each kept
+  their own locks, so a file a client locked through one could be changed through another; phase 1
+  could only advise sticky sessions.
+- **Done**: fib A109 (`LookupErrer`, `ErrLockSystemUnavailable`, UNLOCK in `Offload`'s work with a
+  `LockSystem` given), pushed to fib `main` and pinned at `eee2f72`. `webdav`'s `shared_locks`
+  (`redis`, `prefix`, `name`, `request_timeout`): a share's locks in Redis
+  (`handler/webdav/redislocks.go`), a hash of token to lock, a sorted set of `<root>\0<token>` for
+  lookups by name and one of expiries; each operation one Lua script run on Redis's clock, which
+  checks conflicts as fib's `MemLS` does (exclusive and shared, depth 0 and infinity, above and
+  below), bounds every instance's locks by `max_locks`, and removes at most 100 expired locks; up to
+  16 connections per share, a 2s timeout, and after a failure a second in which operations are
+  answered unavailable at once. Shares are kept by root and where their locks are, so a reload that
+  changes `shared_locks` starts a share of its own; `user_dirs`' homes scope the shared locks as
+  they did the `MemLS`. The Admin API answers `/webdav/locks` 503 while Redis is unreachable,
+  `GET /webdav` gains `locks_in`; the workbench shows Redis-shared locks; the guide, the reference,
+  the templates and the workbench's Chinese descriptions.
+- **Tests**: `TestLockConformance` (the same operations on `MemLS` and on two instances' Redis locks
+  in turn, every lookup compared; Get, Refresh to infinite, Unlock, expiry on Redis's clock,
+  `max_locks` across instances, names apart); `TestSharedLocksAcrossInstances` (two handlers on one
+  directory: 423 through the other, the holder's token only, lockdiscovery, UNLOCK 403/204, a deep
+  collection lock, DELETE dropping it for both, the Admin API listing and removing the other's);
+  `TestSharedLocksRedisDown` (`docker pause`: changes, LOCK and UNLOCK 503 with `Retry-After` within
+  the timeout, GET and PROPFIND served, the lock held once Redis is back); `TestScopedLocksLookupErr`;
+  `shared_locks` errors in `TestProvisionErrors`; fib's `TestLockSystemUnavailable`. The Redis tests
+  run with Docker, as the other shared stores', and skip without it.
+- **Benchmark**: not benchmarked (rule 26). Without `shared_locks` nothing on the data path changed
+  but UNLOCK, which now runs on the disk pool. With it, every change and LOCK makes one round trip
+  to Redis or more (a change whose `If` header names tokens: one for the header, one per name it
+  checks). What should be measured: WebDAV PUT and LOCK/UNLOCK rates with `shared_locks` against
+  in-memory locks, Redis on the same host and across a link.
+- **Decisions pending review**:
+  1. **Redis, not the cluster's links.** The design said the cluster's member links; a fit cluster's
+     manager manages members and is not on their data path, while fit already shares data-plane state
+     through Redis (the BitTorrent tracker) and ACME through `shared_storage`. Alternative: locks held
+     by the manager, which would make it a dependency of every write.
+  2. **Redis only**, as the tracker's store, for atomic multi-key scripts; etcd and Consul could
+     follow with transactions.
+  3. **`shared_locks` per handler**, not the top-level `shared_storage` (ACME's), so a share names its
+     own Redis, prefix and name. Alternative: reuse `shared_storage` with a flag.
+  4. **Fail closed**: while Redis cannot be reached, every change, LOCK, refresh and UNLOCK is 503,
+     GET and PROPFIND served with no locks shown. Alternative: fall back to this instance's memory,
+     which would let a change through another instance's lock.
+  5. **Redis's clock** decides expiry, so instances with skewed clocks agree; a lock's remaining time
+     a client sees is reckoned on the instance's clock against Redis's expiry.
+  6. **`name` defaults to the root's absolute path**, without its leading slash; instances mounting
+     the directory elsewhere set it.
+  7. **A second of back-off** after a failed round trip, answering 503 at once, so a Redis that hangs
+     holds no more than one timeout's worth of pool workers.
+  8. **The check and the change are atomic per instance, not across them** (fib's namespace holds
+     are a `Handler`'s): a change already past its lock check when another instance grants a LOCK
+     finishes, as one that ended just before it would. Documented; no cross-instance hold.
+  9. **The count in metrics and `GET /webdav` is every instance's**, as the last operation of this
+     instance found it, so a scrape makes no round trip.
+  10. **UNLOCK runs on the disk pool whenever the handler is given a `LockSystem`**, which fit always
+      does now (the share's), not only for Redis: one rule, and an UNLOCK is rare.
 
 ## Workbench
 

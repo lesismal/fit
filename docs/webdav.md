@@ -91,9 +91,35 @@ them, and they outlive a config reload while a config still serves it. At most `
 each for at most `max_lock_timeout` (1h) without a refresh. The workbench's WebDAV page lists them,
 and removes one a client that crashed left behind.
 
-In a cluster, each member keeps its own locks: when members serve one directory (on NFS, say),
-send a client's writes to one member, with sticky sessions. Locks shared across members are
-planned (I241).
+Each instance keeps its own locks unless they are shared. When several instances of fit serve one
+directory, on NFS say, behind a load balancer, keep the locks in Redis with `shared_locks`, so that
+a file a client locked through one instance cannot be changed through another:
+
+```json
+{"module": "webdav", "params": {"root": "/mnt/nfs/dav", "shared_locks": {
+  "name": "team-dav", "redis": {"address": "10.0.0.5:6379", "password_file": "/etc/fit/redis.pw"}
+}}}
+```
+
+- **Redis 6.2 or later, or Valkey**, a standalone server or a primary, not Redis Cluster. Each lock
+  operation, a LOCK, an UNLOCK, a refresh or the check a change makes, is one Lua script run, so it is
+  atomic across instances, and a lock expires on Redis's clock, whatever the instances' clocks say.
+  Its `maxmemory-policy` must be `noeviction`; `max_locks` bounds the locks of every instance
+  together.
+- **`name`** says which directory's locks these are: every instance serving the directory sets the
+  same one. It is the root's absolute path when left out, enough when every instance mounts the
+  directory at the same path. Keys start with `prefix` (`fit/webdav/`), then the name.
+- **When Redis cannot be reached** within `request_timeout` (2s), a change, LOCK, UNLOCK and a refresh
+  are answered 503 with `Retry-After`, never served as if nothing were locked; GET and PROPFIND go on
+  (PROPFIND shows no locks then). After a failure the instance waits a second before it asks Redis
+  again, answering 503 at once meanwhile, rather than hold every request for the timeout.
+- **A change already under way** on one instance when a LOCK is granted through another finishes, as
+  it would had it ended just before the lock; the check and the change are one step on each instance,
+  not across them.
+
+Without `shared_locks`, send a client's writes to one instance, with sticky sessions. A fit cluster's
+manager does not take part either way: the locks are the data plane's, between the instances and
+Redis.
 
 ## Operating
 
@@ -101,21 +127,25 @@ The Admin API, behind its token:
 
 | Method and path | What it does |
 | --- | --- |
-| `GET /webdav` | The directories served: their routes, locks and bound, requests by method, bytes uploaded and downloaded, uploads that replaced their target and those that failed, and requests refused for the disk |
+| `GET /webdav` | The directories served: their routes, locks and bound (with `locks_in`, `memory` or `redis`, whose count is every instance's), requests by method, bytes uploaded and downloaded, uploads that replaced their target and those that failed, and requests refused for the disk |
 | `GET /webdav/locks[?root=]` | The locks held: path, token, depth, scope, user, owner and expiry |
 | `DELETE /webdav/locks/{token}` | Remove a lock, whoever holds it |
 | `POST /hash-password` | The bcrypt hash of a password, as the workbench's share wizard asks for |
 
 The metrics, by `root`: `fit_webdav_requests_total` (by `method`), `fit_webdav_bytes_total` (by
 `direction`, `upload` and `download`), `fit_webdav_puts_total` (by `result`, `ok` and `failed`),
-`fit_webdav_locks`, `fit_webdav_overloaded_total`; and `fit_webdav_pool_queued`, by the pool's
+`fit_webdav_locks` (every instance's with `shared_locks`, as the last lock operation found them),
+`fit_webdav_overloaded_total`; and `fit_webdav_pool_queued`, by the pool's
 `disk_io_timeout`. Each request is in the access log too, its method as the client sent it
 (PROPFIND, MOVE and the rest).
 
 ## Tested
 
 The handler's tests drive every method under a prefix, users, user directories, read-only users,
-the limits, and a disk that hangs (503 within the timeout). Through a running fit
+the limits, and a disk that hangs (503 within the timeout). With Redis in Docker: the shared locks
+answer as fib's in-memory ones do, through two instances in turn; two handlers serving one directory
+guard each other's locked files; and a Redis that stops answering gets 503 within the timeout, its
+locks still held once it is back. Through a running fit
 (`test/e2e/webdav_test.go`): 12 MiB uploads, by length and chunked, over HTTP/1.1 and h2c; uploads
 past the limit answered 413, the target left as it was; a slow uploader and a slow downloader while
 others are served; uploads, downloads and a PROPFIND of 3000 entries cut midway, with no temporary
