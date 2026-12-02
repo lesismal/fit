@@ -62,4 +62,3 @@ func (h serverHost) Listeners() []module.AdminListener {
 
 // GraphVersion returns the running graph's version, 0 for none.
 func (h serverHost) GraphVersion() uint64 { return h.s.configs.graphVersion() }
-
