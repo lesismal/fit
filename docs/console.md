@@ -556,7 +556,10 @@ the selection kept for the message. A message goes to the default model with the
 the composer show both, the page's chip turns it off, the selection's × leaves it out), and the answer
 streams in: Markdown drawn as it comes, each tool
 call a folded row with its arguments and its result, an `ask_user` question a row of buttons whose
-choice goes back to the model. **Stop** ends an answer, keeping what it came to; **Retry** answers
+choice goes back to the model. Until the answer ends, a status line at its foot shows what the
+assistant is doing and for how long (thinking, running a tool, reading its results, writing the
+answer, working on the page), from the moment the message is sent, so a slow model never looks as if
+it did not answer. **Stop** ends an answer, keeping what it came to; **Retry** answers
 the last message again; the head picks a conversation, starts a new one or deletes one.
 
 The assistant reads, and never changes anything itself: the tools it calls (the **Functions** page

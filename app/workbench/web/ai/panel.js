@@ -48,6 +48,8 @@
       'p.limit.max_tokens_per_day': 'Today\'s tokens are spent.', 'p.kept': 'Conversations are kept in the store, encrypted.',
       'p.notKept': 'Without admin.store, conversations last until fit restarts.', 'p.copy': 'Copy', 'p.you': 'You',
       'p.step': 'Added to the proposal — {tool}: {summary}',
+      'p.st.wait': 'Thinking…', 'p.st.think': 'Thinking…', 'p.st.write': 'Writing the answer…', 'p.st.tool': 'Running {tool}…',
+      'p.st.page': 'Working on the page…', 'p.st.read': 'Reading the results…', 'p.st.time': '{n}s',
       'p.skills': 'Skills', 'p.skillsHint': 'Pick a skill, or type /name at the start of a message', 'p.noSkill': 'No skill: the assistant picks one when it fits',
       'p.clearSkill': 'Stop using this skill', 'p.skillLoaded': 'The assistant loaded the skill {skill}.', 'p.noMatch': 'No enabled skill matches.',
       'p.onPage': 'on the page…', 'p.drafted': 'Drafted on the page, not saved: review it there, then Save and apply — or revert it.',
@@ -95,6 +97,8 @@
       'p.limit.max_tokens_per_day': '今日的 token 已用完。', 'p.kept': '对话加密保存在 store 中。',
       'p.notKept': '未配置 admin.store：对话只保留到 fit 重启。', 'p.copy': '复制', 'p.you': '你',
       'p.step': '已加入提案 — {tool}：{summary}',
+      'p.st.wait': '思考中…', 'p.st.think': '思考中…', 'p.st.write': '正在回答…', 'p.st.tool': '正在调用 {tool}…',
+      'p.st.page': '正在页面上操作…', 'p.st.read': '正在分析结果…', 'p.st.time': '{n} 秒',
       'p.skills': '技能', 'p.skillsHint': '选择一个技能，或在消息开头输入 /name', 'p.noSkill': '未选技能：合适时助手会自行选择',
       'p.clearSkill': '停止使用此技能', 'p.skillLoaded': '助手加载了技能 {skill}。', 'p.noMatch': '没有匹配的已启用技能。',
       'p.onPage': '在页面上执行…', 'p.drafted': '已起草到页面上，尚未保存：请在页面上检查，然后“保存并应用”，或撤回。',
@@ -544,46 +548,77 @@
     function turn() {
       var el = h('div.ai-msg.ai-msg--bot'), text = null, buf = '', think = null, tools = {}, timer = null;
       log.appendChild(el);
+      // status is the live line at the turn's end while the answer is under way: what the assistant is doing and for
+      // how long, so a message never looks unanswered. / status 是回答进行中位于本轮末尾的动态状态行：助手正在做什么、
+      // 已用多久，免得消息看似无人应答。
+      var status = null, label = null, clock = null, since = 0, tick = null;
+      function add(node) { el.insertBefore(node, status); }
+      function elapsed() { clock.textContent = t('p.st.time', { n: Math.floor((Date.now() - since) / 1000) }); }
       function draw() { timer = null; if (text) UI.mount(text, markdown(UI, buf)); scrollDown(); }
       var T = {
         el: el,
+        live: function () { return !!status; },
+        // working shows (or changes) the status line; idle removes it. / working 显示或更新状态行；idle 移除它。
+        working: function (key, vars) {
+          if (!status) {
+            label = h('span.ai-status__label', { role: 'status' });
+            clock = h('span.ai-status__time');
+            status = h('div.ai-status', h('span.typing', h('i'), h('i'), h('i')), label, clock);
+            el.appendChild(status);
+            since = Date.now();
+            elapsed();
+            tick = setInterval(elapsed, 1000);
+          }
+          label.textContent = t(key, vars);
+          scrollDown();
+        },
+        idle: function () {
+          if (tick) clearInterval(tick);
+          if (status) status.remove();
+          status = label = clock = null; tick = null;
+        },
         text: function (s) {
-          if (!text) { text = h('div.ai-text'); el.appendChild(text); buf = ''; }
+          if (status) T.working('p.st.write');
+          if (!text) { text = h('div.ai-text'); add(text); buf = ''; }
           buf += s;
           if (!timer) timer = setTimeout(draw, 40);
         },
         flush: function () { if (timer) { clearTimeout(timer); draw(); } },
         think: function (s) {
+          if (status) T.working('p.st.think');
           if (!think) {
             think = h('pre.ai-think');
-            el.appendChild(h('details.ai-fold', h('summary', UI.icon('info'), ' ', t('p.thinking')), think));
+            add(h('details.ai-fold', h('summary', UI.icon('info'), ' ', t('p.thinking')), think));
           }
           think.textContent += s;
         },
         tool: function (id, name, args) {
           T.flush();
           text = null;
-          var status = h('span.small.muted', t('p.running')), res = h('pre.ai-pre');
-          var d = h('details.ai-fold.ai-tool', h('summary', UI.icon('code'), ' ', h('code', name), ' ', status),
+          var state = h('span.small.muted', t('p.running')), res = h('pre.ai-pre');
+          var d = h('details.ai-fold.ai-tool', h('summary', UI.icon('code'), ' ', h('code', name), ' ', state),
             h('div.small.muted', t('p.args')), h('pre.ai-pre', pretty(args || '{}')), h('div.small.muted', t('p.result')), res);
-          el.appendChild(d);
-          tools[id] = { status: status, res: res, d: d };
+          add(d);
+          tools[id] = { status: state, res: res, d: d };
+          if (T.live()) T.working('p.st.tool', { tool: toolName(name) });
           scrollDown();
         },
         // onPage marks a page tool's call as running on the page. / 标记页面工具的调用正在页面上执行。
-        onPage: function (id) { if (tools[id]) tools[id].status.textContent = t('p.onPage'); },
+        onPage: function (id) { if (tools[id]) tools[id].status.textContent = t('p.onPage'); if (T.live()) T.working('p.st.page'); },
         result: function (id, name, content, isErr, cut) {
           var x = tools[id];
           if (!x) { T.tool(id, name, '{}'); x = tools[id]; }
           x.res.textContent = pretty(content);
           x.status.textContent = isErr ? t('p.failed') : cut ? t('p.cut') : '';
           x.d.classList.toggle('is-error', !!isErr);
+          if (T.live()) T.working('p.st.read');
           // A rollout plan or an operation a cluster propose tool made, linked to where it starts (ai/plans.js, I153).
           // 集群提案工具生成的发布规划或操作，链接到启动之处（ai/plans.js，I153）。
           var card = window.FitAI && FitAI.resultCard ? FitAI.resultCard(UI, name, content, isErr) : null;
           if (card) x.d.parentNode.insertBefore(card, x.d.nextSibling);
         },
         ask: function (ev, live) {
+          T.idle();
           T.flush();
           text = null;
           if (tools[ev.id]) tools[ev.id].status.textContent = t('p.waiting');
@@ -594,17 +629,19 @@
               answer(ev.id, o);
             } }, o));
           });
-          el.appendChild(h('div.ai-ask', h('div', markdown(UI, ev.question)), btns));
+          add(h('div.ai-ask', h('div', markdown(UI, ev.question)), btns));
           scrollDown(true);
         },
-        note: function (msg, kind) { T.flush(); text = null; el.appendChild(h('div.callout.small' + (kind ? '.callout--' + kind : ''), msg)); scrollDown(); },
+        note: function (msg, kind) { T.flush(); text = null; add(h('div.callout.small' + (kind ? '.callout--' + kind : ''), msg)); scrollDown(); },
         retry: function () {
-          el.appendChild(h('div.btn-row.ai-retry', h('button.btn.btn--sm', { type: 'button', onclick: function (e) { e.currentTarget.parentNode.remove(); retry(T); } },
+          add(h('div.btn-row.ai-retry', h('button.btn.btn--sm', { type: 'button', onclick: function (e) { e.currentTarget.parentNode.remove(); retry(T); } },
             UI.icon('refresh'), t('p.retry'))));
         }
       };
       return T;
     }
+    // toolName is a tool's name in words when the pages have one, else its own. / 工具的显示名，没有则用其本名。
+    function toolName(name) { var k = 'tool.' + name, w = t(k); return w === k ? name : w; }
     function drawConversation(c) {
       UI.clear(log);
       st.convSkill = c.skill || '';
@@ -715,6 +752,7 @@
       body.lang = UI.lang();
       var T = turn();
       st.last = T;
+      T.working('p.st.wait');
       st.ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       setBusy(true);
       var fresh = !body.conversation;
@@ -738,12 +776,14 @@
           case 'skill': st.convSkill = ev.skill; setSkill(ev.skill); T.note(t('p.skillLoaded', { skill: skillTitle(ev.skill) })); break;
         }
       }, { signal: st.ctrl ? st.ctrl.signal : undefined }).then(function (end) {
+        T.idle();
         T.flush();
         var why = end && end.reason;
         if (why === 'stopped') T.note(t('p.stopped'));
         else if (why === 'max_tool_calls' || why === 'max_tokens_per_day') T.note(t('p.limit.' + why), 'warn');
         if (why !== 'ask') T.retry();
       }, function (e) {
+        T.idle();
         T.flush();
         if (e && e.name === 'AbortError') T.note(t('p.stopped'));
         else T.note(e && e.message ? e.message : String(e), 'danger');
