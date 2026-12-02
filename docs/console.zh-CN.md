@@ -307,7 +307,10 @@ ACME、默认 HTTPS 与到它的重定向，最后是监听表单的链接。写
 
 供脚本使用的控制台自身端点有 `POST /api/login`（JSON 请求体 `{"username", "password"}`，返回 `{"user", "csrf"}` 和会话
 cookie；程序保存该 cookie，并在除 GET、HEAD 外的每个请求的 `X-Fit-Csrf` 中发送 `csrf`）、`POST /api/logout`、
-`GET /api/session`（同样返回 `{"user", "csrf"}`）、`GET /api/workbench`（用户名与所提供模块的 ID）和 `GET /api/node`
+`GET /api/session`（同样返回 `{"user", "csrf"}`）、`GET /api/workbench`（`{"user", "modules", "built"}`：用户名、所提供模块的 ID，以及本二进制
+编译进的角色，如 `llm.hub`、`sync`、`streaming`；工作台隐藏未编译功能的页面，因此用
+`fit build -without github.com/lesismal/fit/app/standard` 构建的 fit 不显示 LLM、隧道、WebRTC 或流媒体页面；角色控制台发送
+`null`，不隐藏任何页面）和 `GET /api/node`
 （即 Admin API 的 `GET /node`，也在 `/api/m/admin/node`）。每个模块的端点在
 `/api/m/<模块>/` 下：配置模块 `admin` 提供 `GET /api/m/admin/schema`，在 `/api/m/admin/` 下提供 Admin API 的端点（用会话
 代替令牌，如 `GET /api/m/admin/config`），以及页面自己的端点：`GET /api/m/admin/users`（当前用户、各用户，以及是否有 store

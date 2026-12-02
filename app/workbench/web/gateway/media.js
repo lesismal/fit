@@ -393,7 +393,7 @@
 
   // ---- the module / 模块 ----
   WB.module({
-    id: ID, server: 'admin', group: 'gateway', order: 9.5, icon: 'play', label: 'm.media', tag: 'tag.media', words: WORDS,
+    id: ID, server: 'admin', roles: ['media_library'], group: 'gateway', order: 9.5, icon: 'play', label: 'm.media', tag: 'tag.media', words: WORDS,
     nav: [
       { id: 'library', icon: 'disk', label: 'n.library' }, { id: 'channels', icon: 'radio', label: 'n.channels' },
       { id: 'playback', icon: 'key', label: 'n.playback' }, { id: 'metrics', icon: 'activity', label: 'n.metrics' },

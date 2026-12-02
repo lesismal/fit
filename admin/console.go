@@ -142,7 +142,7 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	rc := &config.RoleConsole{Address: c.Addr(), MPTCP: c.MPTCP, CertFile: c.CertFile, KeyFile: c.KeyFile, Users: c.Users,
 		SessionTimeout: c.SessionTimeout, SessionLifetime: c.SessionLifetime, MaxSessions: c.MaxSessions, MaxConns: c.MaxConns, Access: c.Access, At: c.At}
 	cs.c, err = console.Start(engine, console.Options{
-		Config: rc, Cookie: sessionCookie, Pages: workbench.Pages(), Logf: logf, Endpoints: endpoints,
+		Config: rc, Cookie: sessionCookie, Pages: workbench.Pages(), Logf: logf, Endpoints: endpoints, Built: builtRoles(),
 		// GET /api/node, beside /api/m/admin/node: who this fit is, where a
 		// manager looks first, whatever modules the console serves.
 		Routes: func(api *console.API) { api.Handle("GET", "/api/node", cs.proxy) },

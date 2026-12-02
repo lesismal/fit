@@ -124,7 +124,7 @@ func TestConsole(t *testing.T) {
 		t.Errorf("no such endpoint: %d", code)
 	}
 	// The modules: the list, an endpoint, the prefixes, the longest first.
-	if code, body := b.do("GET", "/api/workbench", ""); code != 200 || body != `{"user":"admin","modules":["test.mod"]}` {
+	if code, body := b.do("GET", "/api/workbench", ""); code != 200 || body != `{"user":"admin","modules":["test.mod"],"built":null}` {
 		t.Errorf("workbench: %d %s", code, body)
 	}
 	for path, want := range map[string]string{
