@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -16,11 +17,10 @@ import (
 
 	"github.com/lesismal/fit/app/console"
 	"github.com/lesismal/fit/app/workbench"
-	"github.com/lesismal/fit/assistant"
-	"github.com/lesismal/fit/assistant/mcp"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/login"
 	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/module/adminapi"
 	"github.com/lesismal/fit/runtime"
 	"github.com/lesismal/fit/schema"
 )
@@ -55,17 +55,13 @@ type Console struct {
 	module  *console.Module
 	logins  *login.Logins
 	configs *Configs // whose store keeps the console users
-	// ai is the assistant, served as the module ai, when admin.assistant
-	// is set; nil otherwise.
-	ai *assistant.Assistant
-	// mcp is the assistant's MCP server, at /mcp, which answers only while
-	// the assistant's settings have mcp; nil without the assistant.
-	mcp *mcp.Server
-	// origins is what the pages' Content-Security-Policy adds for the
-	// media routes a preview plays from (media.go), read again while
-	// reading is set.
-	origins atomic.Pointer[mediaOrigins]
-	reading atomic.Bool
+	// ai is the assistant, served as the module ai, with its MCP server
+	// at /mcp, when admin.assistant is set and the fit was built with one
+	// (module.RegisterAssistant); nil otherwise.
+	ai module.Assistant
+	// adds are what module packages add to the console
+	// (module.RegisterConsole).
+	adds []module.ConsoleAddition
 	// inner is the Admin API's server the console calls in process.
 	inner *Server
 }
@@ -91,8 +87,8 @@ type ConsoleExtras struct {
 	// (assistant's Options.LevelCap).
 	AssistantCap func(user string) string
 	// Cluster, when not nil, is the manager the assistant's cluster tools
-	// run on (assistant's Options.Cluster, I153).
-	Cluster assistant.Cluster
+	// run on, an assistant.Cluster (assistant's Options.Cluster, I153).
+	Cluster any
 }
 
 // StartConsoleWith is StartConsole with x.
@@ -105,7 +101,6 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 		return nil, fmt.Errorf("console: %w", err)
 	}
 	cs := &Console{schema: sch, logf: logf, configs: configs}
-	cs.origins.Store(configs.loadOrigins())
 	// The logins exist once the console is started, which may serve /mcp
 	// at once.
 	var logins atomic.Pointer[login.Logins]
@@ -113,32 +108,28 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	cs.inner = inner
 	cs.api = inner.routes()
 	if a.Assistant != nil {
-		o := assistant.Options{Engine: engine, Settings: a.Assistant, Console: c, Config: configs.CurrentConfig, Logf: logf,
-			// The tools read through the Admin API's endpoints, in process,
-			// as the workbench's pages do; they change nothing.
-			API: cs.api, Schema: sch, SchemaZh: workbench.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster}
+		o := module.AssistantOptions{Engine: engine, Settings: a.Assistant, Console: c, Config: configs.CurrentConfig, Logf: logf,
+			API: cs.api, Schema: sch, SchemaZh: workbench.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster,
+			HasUser: func(user string) bool { l := logins.Load(); return l != nil && l.HasUser(user) }, URL: cs.URL}
 		if st := configs.Sealer(); st != nil {
 			o.Store = st
 		}
 		if l := configs.env.Log; l != nil {
 			o.Logs = l.Recent
 		}
-		// Settings is set, and the tools are the assistant's own: New
-		// cannot fail.
-		cs.ai, _ = assistant.New(o)
-		inner.audit = cs.auditFile
-		mo := mcp.Options{Assistant: cs.ai, HasUser: func(user string) bool { l := logins.Load(); return l != nil && l.HasUser(user) },
-			Docs: schema.Reference, URL: cs.URL, Logf: logf}
-		if o.Store != nil {
-			mo.Store = o.Store
+		if cs.ai = module.NewAssistant(o); cs.ai != nil {
+			inner.audit = cs.ai.Audit
+		} else {
+			logf("console: admin.assistant is set, but this fit was built without the assistant (github.com/lesismal/fit/assistant/attach)")
 		}
-		cs.mcp = mcp.New(mo)
-		cs.ai.Extend(cs.mcp.Routes)
+	}
+	for _, ext := range module.ConsoleExtensions() {
+		cs.adds = append(cs.adds, ext.New(serverHost{inner}))
 	}
 	cs.module = &console.Module{ID: AdminModule, Routes: cs.routes}
 	var endpoints map[string]console.Handler
-	if cs.mcp != nil {
-		endpoints = map[string]console.Handler{mcp.Path: cs.mcp.Serve}
+	if cs.ai != nil {
+		endpoints = cs.ai.Endpoints()
 	}
 	rc := &config.RoleConsole{Address: c.Addr(), MPTCP: c.MPTCP, CertFile: c.CertFile, KeyFile: c.KeyFile, Users: c.Users,
 		SessionTimeout: c.SessionTimeout, SessionLifetime: c.SessionLifetime, MaxSessions: c.MaxSessions, MaxConns: c.MaxConns, Access: c.Access, At: c.At}
@@ -165,10 +156,10 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 		// A session whose password is temporary reads who it is and
 		// changes it, and does nothing else.
 		PasswordRoutes: []string{"GET /api/m/" + AdminModule + "/users", "POST /api/m/" + AdminModule + "/account/password"},
-		// The media routes' listeners, which a preview plays from.
-		Sources: cs.sources,
-		// An upload's pieces stream to the library's file pool.
-		StreamBody: uploadPatch,
+		// What module packages add: the origins media plays from, the
+		// bodies that stream, as an upload's pieces.
+		Sources:    cs.sources(),
+		StreamBody: cs.streamBody(),
 		Gate:       x.Gate,
 		// admin.console.access, then the global access, as the running
 		// config has them.
@@ -213,7 +204,6 @@ func (cs *Console) routes(api *console.API) {
 	api.Handle("GET", "/api/users", cs.users)
 	api.Handle("POST", "/api/account/password", cs.accountPassword)
 	api.Handle("POST", "/api/users/password", cs.userPassword)
-	api.HandlePrefix("PATCH", "/api/media/library/", cs.uploadChunk)
 	// What module packages serve on the console's connection themselves,
 	// as the BitTorrent client's event stream, which the proxy below,
 	// answering whole responses, cannot (module.AdminEndpoint.Console).
@@ -227,7 +217,56 @@ func (cs *Console) routes(api *console.API) {
 			api.Handle(method, "/api"+path, func(r *console.Request) { serve(cs.configs.env.Engine, r.Context) })
 		}
 	}
+	for _, add := range cs.adds {
+		if add.Routes != nil {
+			add.Routes(api)
+		}
+	}
 	api.HandlePrefix("", "/api/", cs.proxy)
+}
+
+// sources is the console's Options.Sources: the origins module packages
+// add, nil when none does.
+func (cs *Console) sources() func(r *http.Request) []string {
+	var fns []func(r *http.Request) []string
+	for _, add := range cs.adds {
+		if add.Sources != nil {
+			fns = append(fns, add.Sources)
+		}
+	}
+	if len(fns) == 0 {
+		return nil
+	}
+	return func(r *http.Request) []string {
+		var out []string
+		for _, fn := range fns {
+			for _, o := range fn(r) {
+				if !slices.Contains(out, o) {
+					out = append(out, o)
+				}
+			}
+		}
+		return out
+	}
+}
+
+// streamBody is the console's Options.StreamBody: the requests under the
+// admin module whose bodies a module package's route streams, nil when no
+// package streams any.
+func (cs *Console) streamBody() func(r *http.Request) bool {
+	var fns []func(method, path string) bool
+	for _, add := range cs.adds {
+		if add.StreamBody != nil {
+			fns = append(fns, add.StreamBody)
+		}
+	}
+	if len(fns) == 0 {
+		return nil
+	}
+	return func(r *http.Request) bool {
+		p, ok := strings.CutPrefix(r.URL.Path, "/api/m/"+AdminModule)
+		return ok && slices.ContainsFunc(fns, func(fn func(method, path string) bool) bool { return fn(r.Method, p) })
+	}
 }
 
 // Users returns the console's users, by name.
@@ -239,7 +278,7 @@ func (cs *Console) AssistantLevel(user string) string {
 	if cs.ai == nil {
 		return ""
 	}
-	return cs.ai.Settings().Level(user)
+	return cs.ai.Level(user)
 }
 
 // Addr returns the address the console listens on.
@@ -270,8 +309,9 @@ func (cs *Console) proxy(r *console.Request) {
 	req.URL.RawQuery = r.Request.URL.RawQuery
 	req.Header = r.Request.Header.Clone()
 	// Who asks, and the host the browser addressed, for the URLs the media
-	// pages are handed (media.go); never what the client sent as them.
-	req.Header.Set(ConsoleUserHeader, r.User)
+	// pages are handed (streaming/mediaadmin); never what the client sent
+	// as them.
+	req.Header.Set(adminapi.ConsoleUserHeader, r.User)
 	req.Header.Set(ConsoleHostHeader, r.Request.Host)
 	req.RemoteAddr = r.Request.RemoteAddr
 	r.Go(func() {

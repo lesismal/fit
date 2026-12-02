@@ -90,7 +90,7 @@ fit.json:12:40: routes[0].middleware[0].params.max_size: deprecated: renamed "ma
 | `GET /media/library`、`GET /media/library/{name}`、`GET /media/library/{name}/items/{id}`、`POST /media/library/{name}/rescan` | 媒体库：其扫描、一个媒体库的一页条目、一个条目，以及重新扫描 |
 | `GET`、`POST /media/library/{name}/uploads`，`HEAD`、`GET`、`PATCH`、`DELETE /media/library/{name}/uploads/{id}`，`GET /media/library/{name}/dirs`，`GET /media/library/{name}/usage`，`POST /media/library/{name}/rename`、`move`、`delete`，`GET`、`PUT /media/library/{name}/sidecar` | 媒体库的文件：可续传的上传、改名、移动与删除、谁在播放条目，以及其 sidecar |
 | `POST /media/preview`、`GET /media/auth`、`GET /media/auth/{policy}/sessions`、`POST /media/auth/{policy}/sessions/end`、`POST /media/auth/{policy}/rotate`、`POST /media/auth/{policy}/urls`、`GET /media/stats` | 工作台的媒体页面：预览的短时地址，media_auth 策略及其密钥和播放会话，结束会话，轮换密钥，测试地址，以及媒体库、vod 处理器、策略和频道的统计 |
-| `GET /streaming/channels`，`/streaming/channels/{name}` 上的 `GET`、`POST`，`GET /streaming/push`，`POST /streaming/push/{name}` | 流媒体角色的频道与推流目标：各自在播放或做什么，以及启动、停止、跳过或重启 |
+| `GET /streaming/channels`，`/streaming/channels/{name}` 上的 `GET`、`POST`，`GET /streaming/push`，`POST /streaming/push/{name}` | 流媒体角色的频道与推流目标：各自在播放或做什么，以及启动、停止、跳过或重启。这四行由流媒体角色的包随媒体角色一起加入，二进制包含它时才有（能力 `media`） |
 | `GET /dashboard/` | 给人看的仪表盘（不覆盖） |
 
 配置中的路径是 JSON pointer 的各段。修改的响应在 body（`version`）和 `Fit-Config-Version` 中给出应用的版本号，并给出配置的

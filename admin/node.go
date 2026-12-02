@@ -88,8 +88,6 @@ const (
 	CapLogs = "logs"
 	// CapTokens: the link tokens, /tokens.
 	CapTokens = "tokens"
-	// CapMedia: /media/... and /streaming/....
-	CapMedia = "media"
 	// CapSchema: GET /schema, the JSON Schema of the config this fit
 	// takes, whose digest is schema_digest.
 	CapSchema = "schema"
@@ -311,7 +309,7 @@ type nodeBody struct {
 // capabilities lists what this fit's Admin API offers, sorted.
 func (cs *Configs) capabilities() []string {
 	caps := []string{CapNode, CapIfMatch, CapDryRun, CapText, CapEffective, CapDrift, CapVersions, CapTransfer,
-		CapReload, CapStatus, CapMetrics, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapHashPassword}
+		CapReload, CapStatus, CapMetrics, CapLogs, CapLogsRecent, CapTokens, CapSchema, CapManaged, CapHashPassword}
 	if cs.Sealer() != nil {
 		caps = append(caps, CapStore)
 	}

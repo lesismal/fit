@@ -47,6 +47,8 @@ import (
 func init() {
 	module.Register(module.Info{ID: module.Handlers + ".websockify", New: func() any { return new(Websockify) },
 		Doc: "Bridges a WebSocket to a TCP service, as websockify does for noVNC and web terminals: the client's binary messages go to the target as bytes and the target's bytes come back as binary messages, or as text messages of base64 with the base64 subprotocol. The target is an address, a named upstream, or one a token in the query picks; never one the client names."})
+	// The Admin API's metrics (docs/decisions/038).
+	module.RegisterAdmin(module.AdminExtension{Capability: "websockify", Metrics: WriteMetrics})
 }
 
 // The defaults of the handler's params.

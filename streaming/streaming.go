@@ -59,6 +59,9 @@ import (
 	"github.com/lesismal/fit/mediaauth"
 	"github.com/lesismal/fit/observe"
 	"github.com/lesismal/fit/streaming/channels"
+	// The Admin API's endpoints and the console's routes of the media
+	// pages, linked with the media roles (docs/decisions/038).
+	_ "github.com/lesismal/fit/streaming/mediaadmin"
 )
 
 // ID is the role's, and its member's path in the config.

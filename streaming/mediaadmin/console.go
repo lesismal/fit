@@ -1,19 +1,77 @@
-package admin
+package mediaadmin
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	fibhttp "github.com/lesismal/fib/http"
 
 	"github.com/lesismal/fit/app/console"
-	"github.com/lesismal/fit/assistant"
 	"github.com/lesismal/fit/medialib"
+	"github.com/lesismal/fit/module"
 )
+
+// The media pages' additions to admin.console (module.RegisterConsole): an
+// upload's PATCH, whose body streams to the library's file pool, and the
+// origins of the listeners serving vod and hls routes, which a preview
+// plays from, in the pages' Content-Security-Policy.
+
+// consoleMedia is what the media pages add to a console.
+type consoleMedia struct {
+	host module.AdminHost
+	// origins is what the pages' Content-Security-Policy adds for the
+	// media routes a preview plays from, read again while reading is set.
+	origins atomic.Pointer[mediaOrigins]
+	reading atomic.Bool
+}
+
+// newConsole returns what the media pages add to the console whose Admin
+// API host is.
+func newConsole(host module.AdminHost) module.ConsoleAddition {
+	cs := &consoleMedia{host: host}
+	cs.origins.Store(loadOrigins(host, graphVersion(host)))
+	return module.ConsoleAddition{
+		Routes:     func(api *console.API) { api.HandlePrefix("PATCH", "/api/media/library/", cs.uploadChunk) },
+		StreamBody: uploadPatch,
+		Sources:    cs.sources,
+	}
+}
+
+// graphVersion returns the running graph's version, 0 for none, without
+// waiting.
+func graphVersion(host module.AdminHost) uint64 {
+	if lh, ok := host.(module.AdminListeners); ok {
+		return lh.GraphVersion()
+	}
+	return 0
+}
+
+// sources is the console's Options.Sources: the origins of the listeners
+// serving vod and hls routes, for the console's Host. It runs on a fib
+// worker and never waits: the listeners are read when the console starts,
+// and again on a goroutine of their own, one at a time, once the running
+// graph is found changed; the responses until then have those read before.
+func (cs *consoleMedia) sources(r *http.Request) []string {
+	cur := cs.origins.Load()
+	if v := graphVersion(cs.host); cur.version != v && cs.reading.CompareAndSwap(false, true) {
+		go func() {
+			defer cs.reading.Store(false)
+			cs.origins.Store(loadOrigins(cs.host, graphVersion(cs.host)))
+		}()
+	}
+	out := make([]string, 0, len(cur.listeners))
+	for _, l := range cur.listeners {
+		if o := l.origin(r.Host); !slices.Contains(out, o) {
+			out = append(out, o)
+		}
+	}
+	return out
+}
 
 // uploadChunkTimeout bounds how long the body of an upload's PATCH may take
 // to arrive through the console, in place of the console's own read
@@ -36,15 +94,14 @@ func uploadPath(p string) (name, id string, ok bool) {
 	return name, id, ok && id != "" && !strings.Contains(id, "/")
 }
 
-// uploadPatch is the console's Options.StreamBody: an upload's PATCH
-// streams.
-func uploadPatch(r *http.Request) bool {
-	if r.Method != http.MethodPatch {
+// uploadPatch is the console's Options.StreamBody, given the method and
+// the path under the admin module: an upload's PATCH streams.
+func uploadPatch(method, p string) bool {
+	if method != http.MethodPatch {
 		return false
 	}
-	p, ok := strings.CutPrefix(r.URL.Path, "/api/m/"+AdminModule)
 	_, _, up := uploadPath(p)
-	return ok && up
+	return up
 }
 
 // uploadChunk answers PATCH /api/media/library/{name}/uploads/{id} on the
@@ -52,13 +109,13 @@ func uploadPatch(r *http.Request) bool {
 // arrives, on the library's file pool, the body held while each piece is
 // written. It never blocks the worker: the answer goes from the pool once
 // the body has ended and its last piece is written.
-func (cs *Console) uploadChunk(r *console.Request) {
+func (cs *consoleMedia) uploadChunk(r *console.Request) {
 	name, id, ok := uploadPath(strings.TrimPrefix(r.Path, "/api"))
 	if !ok {
 		_ = console.Error(r.Context, http.StatusNotFound, "no such endpoint")
 		return
 	}
-	l := medialib.Lookup(cs.inner.configs.env.Engine, name)
+	l := medialib.Lookup(cs.host.Engine(), name)
 	if l == nil {
 		_ = console.Error(r.Context, http.StatusNotFound, "no media library named "+strconv.Quote(name)+" runs here")
 		return
@@ -89,7 +146,7 @@ func (cs *Console) uploadChunk(r *console.Request) {
 		if !over {
 			c.Abort(medialib.ErrTooLarge)
 		}
-		cs.auditFile(user, "media.upload", map[string]any{"library": name, "id": id}, medialib.ErrTooLarge)
+		cs.host.Audit(user, "media.upload", map[string]any{"library": name, "id": id}, medialib.ErrTooLarge)
 		return
 	}
 	_ = r.Context.SetReadDeadline(time.Now().Add(uploadChunkTimeout))
@@ -101,9 +158,9 @@ func (cs *Console) uploadChunk(r *console.Request) {
 		args := map[string]any{"library": name, "id": info.ID, "path": info.Path, "size": info.Size}
 		switch {
 		case info.Complete && err == nil:
-			cs.auditFile(user, "media.upload", args, nil)
+			cs.host.Audit(user, "media.upload", args, nil)
 		case errors.Is(err, medialib.ErrTooLarge), errors.Is(err, medialib.ErrNoSpace), errors.Is(err, medialib.ErrExists):
-			cs.auditFile(user, "media.upload", args, err)
+			cs.host.Audit(user, "media.upload", args, err)
 		}
 		answerFile(r.Context, info, err)
 	}
@@ -133,19 +190,4 @@ func answerFile(c *fibhttp.Context, info medialib.UploadInfo, err error) {
 		return
 	}
 	_ = console.WriteJSON(c, http.StatusOK, info)
-}
-
-// auditFile writes a change of a media library's files to the assistant's
-// audit log, as the user's, from the workbench.
-func (cs *Console) auditFile(user, op string, args any, err error) {
-	if cs.ai == nil {
-		return
-	}
-	data, _ := json.Marshal(args)
-	e := assistant.AuditEntry{User: user, Source: assistant.SourceWorkbench, Kind: assistant.AuditMedia, Outcome: assistant.OutcomeApplied,
-		Calls: []assistant.AuditCall{{Tool: op, Args: string(data), Error: err != nil}}}
-	if err != nil {
-		e.Outcome, e.Detail = assistant.OutcomeFailed, err.Error()
-	}
-	cs.ai.Audit(e)
 }
