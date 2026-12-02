@@ -819,11 +819,28 @@
     }
     return '';
   }
+  // redact copies v with the values of its secret members (by their names) replaced, for whole values a review shows:
+  // a route added with its users lists their password_hash masked. / 复制 v 并遮蔽其中机密成员（按名称）的值，用于审核中
+  // 整体显示的值：新增的路由及其用户，password_hash 被遮蔽。
+  function redact(v) {
+    if (Array.isArray(v)) return v.map(redact);
+    if (!isObj(v)) return v;
+    var o = {};
+    Object.keys(v).forEach(function (k) {
+      var x = v[k];
+      o[k] = SECRET_RE.test(k) && x !== '' && x !== null && x !== undefined ? '••••••' : redact(x);
+    });
+    return o;
+  }
   function changes(before, after, o) {
     o = o || {};
     var out = [];
     function secret(path, name) { return SECRET_RE.test(String(name || '')) || !!(o.secret && o.secret(path)); }
-    function push(p) { if (out.length < MAX_POINTS) out.push(p); }
+    function push(p) {
+      if (out.length >= MAX_POINTS) return;
+      if (!p.secret) { if ('before' in p) p.before = redact(p.before); if ('after' in p) p.after = redact(p.after); }
+      out.push(p);
+    }
     function walk(x, y, path, name) {
       if (out.length >= MAX_POINTS || same(x, y)) return;
       var sec = secret(path, name);
@@ -951,6 +968,6 @@
     toast: toast, fail: fail, modal: modal, closeModals: closeModals, confirm: confirmBox, busy: busy, copy: copyText,
     fmtMB: fmtMB, fmtNum: fmtNum, fmtDur: fmtDur, ago: ago, fmtTime: fmtTime,
     badge: badge, onlineBadge: onlineBadge, meter: meter, stat: stat, kv: kv, empty: empty, card: card, table: table,
-    tabs: tabs, field: field, changes: changes, review: review, reviewed: reviewed, lineDiff: lineDiff, fillable: fillable, btn: btn, prefs: prefs, dropzone: dropzone, dropOn: dropOn, fmtSize: fmtSize, every: every, stopTimers: stopTimers, loginPage: loginPage
+    tabs: tabs, field: field, changes: changes, redact: redact, review: review, reviewed: reviewed, lineDiff: lineDiff, fillable: fillable, btn: btn, prefs: prefs, dropzone: dropzone, dropOn: dropOn, fmtSize: fmtSize, every: every, stopTimers: stopTimers, loginPage: loginPage
   };
 })();

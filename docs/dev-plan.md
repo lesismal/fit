@@ -10732,6 +10732,8 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      reach behind a proxy.
   8. **The save review shows the new user's `password_hash`** inside the added route: a bcrypt hash,
      but the review is meant to redact secrets; it is I243's code, left for its owner.
+     Fixed (2026-12-02): a whole value a review lists, added or removed, has its secret members
+     masked (`UI.redact`), as has a cluster template's text diff.
 
 ### I240 Data-plane tests, real clients in CI, the WebDAV guide — done
 
@@ -10799,7 +10801,7 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   `page_fill`, not `page_edit`), `TestBuiltinSkillsRun/change-review`; `app/workbench` loads every
   page. Checked by hand in a browser against a fake model.
 - **Benchmark**: none needed (no hot path).
-- **Decisions pending review**:
+- **Decisions** (approved by the person, 2026-12-02):
   1. **The review is in the pages, not in fit's API**: an Admin API or `fit` CLI save is not
      reviewed; the API stays scriptable, and the person's approval is a step of the workbench.
   2. **What is a save**: a Save, Apply or Set that persists what the person typed or ticked in a

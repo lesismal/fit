@@ -493,7 +493,7 @@
         var body = { name: nameIn.value.trim(), description: descIn.value.trim(), order: Number(orderIn.value) || 0, groups: picked, config: model };
         // Reviewed against the template as it was read, its config also as text. / 与读取时的模板比对审核，配置也以文本比对。
         UI.busy(saveBtn, UI.reviewed({ what: t('tp.what', { name: body.name || name }), before: loaded, after: clone(body),
-          text: { before: pretty(loaded ? loaded.config : {}), after: pretty(body.config) } }, function () {
+          text: { before: pretty(UI.redact(loaded ? loaded.config : {})), after: pretty(UI.redact(body.config)) } }, function () {
           var p = isNew ? FC.call(UI, 'POST', '/api/templates', body, etag) : FC.call(UI, 'PUT', tplPath(name), body, etag);
           return p.then(function (r) {
             dirty = false;
