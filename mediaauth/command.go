@@ -22,12 +22,6 @@ func init() {
 	module.RegisterConfigCheck(module.ConfigCheck{Name: ID, Check: checkPolicies})
 }
 
-// configFlagUsage is fit's -c flag's usage, as the command line's other
-// commands have it.
-const configFlagUsage = "a config file, or a directory of them, to %s; give -c again for more, which are merged (fit.json when none is given). " +
-	"A file is fit's .conf format, YAML (.yaml, .yml) or JSON (comments and trailing commas allowed); " +
-	"a directory's are those, in its subdirectories too; an nginx config or a Caddyfile is converted with fit adapt -from first"
-
 // checkPolicies compiles every media_auth policy as the role does when the
 // config is applied, reading its secret files: a policy only a streaming
 // listener names is not provisioned by any module, so compiling the graph
@@ -65,7 +59,7 @@ func runMediaToken(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	var cfgPaths adminclient.ConfigPaths
 	var publish, play patternList
-	fs.Var(&cfgPaths, "c", fmt.Sprintf(configFlagUsage, "read the policy from"))
+	fs.Var(&cfgPaths, "c", fmt.Sprintf(adminclient.ConfigFlagUsage, "read the policy from"))
 	policy := fs.String("policy", "", "the media_auth policy whose secret signs the token (required)")
 	key := fs.String("key", "", "the key of the policy's keyring to sign with; the first when left out, and an error for a policy with a single secret")
 	fs.Var(&publish, "publish", "a stream pattern the token may publish, as live/* or room1-*; give it again, or separate them with commas, for more")
