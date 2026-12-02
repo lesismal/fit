@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"encoding/json"
@@ -7,36 +7,40 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lesismal/fit/bittorrent"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
 // GET /bittorrent/events streams the BitTorrent client's events as
 // server-sent events: each one "id: <n>", "event: <type>" and "data: <the
 // event as JSON>", with a comment every btHeartbeat while none comes. A
 // client that reconnects with Last-Event-ID (or ?after=<id>) gets the
-// events it missed first, of the last bittorrent.EventHistory the role
+// events it missed first, of the last EventHistory the role
 // keeps; when some are no longer kept, or fit started again, the stream
 // begins with an event reset, after which the client reads the torrents
 // again. A client that does not take its events fast enough, so that
-// bittorrent.SubscriberBuffer of them wait, gets an event lagged and is
+// SubscriberBuffer of them wait, gets an event lagged and is
 // disconnected, to reconnect from the last ID it had; when the role stops,
-// an event end closes the stream. At most bittorrent.MaxSubscribers streams
+// an event end closes the stream. At most MaxSubscribers streams
 // run at once; one more is answered 503.
 //
 // The stream needs a connection of its own: it is served on the Admin
 // API's address; the console serves it on its own connection with a route
-// of its own (btconsole.go), since its proxy answers whole responses, and
+// of its own (admin_console.go), since its proxy answers whole responses, and
 // a caller in process that cannot stream, as the proxy's recorder, gets
 // 501.
 
+// adminWriteTimeout is the Admin API server's write timeout, which each
+// write of the stream sets again.
+const adminWriteTimeout = time.Minute
+
 // btEvents answers GET /bittorrent/events.
-func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btEvents(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	if _, ok := w.(http.Flusher); !ok {
-		writeError(w, http.StatusNotImplemented, "the event stream is served on the Admin API's own address, not through the console")
+		adminapi.WriteError(w, http.StatusNotImplemented, "the event stream is served on the Admin API's own address, not through the console")
 		return
 	}
 	var after uint64
@@ -47,7 +51,7 @@ func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
 	if last != "" {
 		n, err := strconv.ParseUint(last, 10, 64)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "Last-Event-ID, or after, is an event's ID: a number")
+			adminapi.WriteError(w, http.StatusBadRequest, "Last-Event-ID, or after, is an event's ID: a number")
 			return
 		}
 		after = n
@@ -71,7 +75,7 @@ func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	send := func(b []byte) bool {
-		_ = rc.SetWriteDeadline(time.Now().Add(writeTimeout))
+		_ = rc.SetWriteDeadline(time.Now().Add(adminWriteTimeout))
 		if _, err := w.Write(b); err != nil {
 			return false
 		}
@@ -99,7 +103,7 @@ func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
 		case e, ok := <-sub.Events():
 			if !ok {
 				if sub.Lagged() {
-					send(notice("lagged", fmt.Sprintf("more than %d events were waiting: reconnect with Last-Event-ID", bittorrent.SubscriberBuffer)))
+					send(notice("lagged", fmt.Sprintf("more than %d events were waiting: reconnect with Last-Event-ID", SubscriberBuffer)))
 				} else {
 					send(notice("end", "the bittorrent.client role stopped"))
 				}
@@ -114,7 +118,7 @@ func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-r.Context().Done():
 			return
-		case <-s.closing:
+		case <-a.host.Closing():
 			send(notice("end", "the Admin API is shutting down"))
 			return
 		}
@@ -122,7 +126,7 @@ func (s *Server) btEvents(w http.ResponseWriter, r *http.Request) {
 }
 
 // eventBytes is e as a server-sent event.
-func eventBytes(e bittorrent.Event) []byte {
+func eventBytes(e Event) []byte {
 	data, err := json.Marshal(e)
 	if err != nil {
 		data = []byte(`{}`)

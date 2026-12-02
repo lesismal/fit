@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"encoding/hex"
@@ -14,15 +14,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lesismal/fib/bittorrent/metainfo"
+	fib "github.com/lesismal/fib"
 
-	"github.com/lesismal/fit/bittorrent"
-	"github.com/lesismal/fit/bittorrent/tracker"
+	"github.com/lesismal/fit/bittorrent/btadmin"
 	"github.com/lesismal/fit/config"
+	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
-// The Admin API's endpoints for the BitTorrent roles (I203), which fit bt
-// and the pages call:
+// The Admin API's endpoints for the BitTorrent client role (I203), which
+// fit bt and the pages call, and which the package adds to the Admin API
+// when it is linked (module.RegisterAdmin), under the capability
+// AdminCapability; the tracker's, /bittorrent/tracker/..., are package
+// bittorrent/tracker's, and GET /bittorrent/summary is package
+// bittorrent/btadmin's:
 //
 //	GET    /bittorrent/torrents                 the torrents, in queue order:
 //	                                            {"torrents": [...], "total"},
@@ -59,13 +64,6 @@ import (
 //	                                            torrents; .../{name} one
 //	GET    /bittorrent/events                   the role's events, as
 //	                                            server-sent events
-//	GET    /bittorrent/tracker/stats            the tracker's totals
-//	GET    /bittorrent/tracker/torrents         the allow-list's swarms, or a
-//	                                            public tracker's by info hash
-//	                                            (offset, limit, after);
-//	                                            .../{info hash} one torrent's
-//	                                            swarm
-//	GET    /bittorrent/tracker/passkey?user=    a user's passkey
 //
 // A torrent's {id} is the role's ID, its v1 info hash in hex, or its v2
 // hash, whose first 20 bytes are the ID. The role's API reads and writes its
@@ -77,7 +75,7 @@ import (
 const (
 	// maxUploadBytes bounds a .torrent file sent to POST
 	// /bittorrent/torrents, as one downloaded by URL is bounded.
-	maxUploadBytes = bittorrent.MaxURLTorrentBytes
+	maxUploadBytes = MaxURLTorrentBytes
 	// maxAddJSONBytes bounds the JSON body of an add, a .torrent file in
 	// base64 among it.
 	maxAddJSONBytes = maxUploadBytes/3*4 + 1<<20
@@ -97,20 +95,57 @@ const (
 // for tests.
 var btHeartbeat = 15 * time.Second
 
-// btRole is the BitTorrent client role, or nil once it has answered 404.
-func (s *Server) btRole(w http.ResponseWriter) *bittorrent.Role {
-	r := bittorrent.Lookup(s.configs.env.Engine)
-	if r == nil {
-		writeError(w, http.StatusNotFound, "the bittorrent.client role does not run here")
+// AdminCapability is the capability GET /node lists the client role's
+// endpoints under.
+const AdminCapability = "bittorrent"
+
+func init() {
+	btadmin.SetClient(func(engine *fib.Engine) *btadmin.ClientSummary {
+		if role := Lookup(engine); role != nil {
+			return summarizeClient(role)
+		}
+		return nil
+	})
+	serve := func(h func(a *adminAPI) http.HandlerFunc) func(module.AdminHost) http.Handler {
+		return func(host module.AdminHost) http.Handler { return h(&adminAPI{host: host}) }
 	}
-	return r
+	ep := func(pattern string, h func(a *adminAPI) http.HandlerFunc) module.AdminEndpoint {
+		return module.AdminEndpoint{Pattern: pattern, Serve: serve(h)}
+	}
+	events := ep("GET /bittorrent/events", func(a *adminAPI) http.HandlerFunc { return a.btEvents })
+	events.Console = consoleEvents
+	module.RegisterAdmin(module.AdminExtension{Capability: AdminCapability, Endpoints: []module.AdminEndpoint{
+		ep("GET /bittorrent/torrents", func(a *adminAPI) http.HandlerFunc { return a.btTorrents }),
+		ep("POST /bittorrent/torrents", func(a *adminAPI) http.HandlerFunc { return a.btAdd }),
+		ep("GET /bittorrent/torrents/{id}", func(a *adminAPI) http.HandlerFunc { return a.btTorrent }),
+		ep("POST /bittorrent/torrents/{id}", func(a *adminAPI) http.HandlerFunc { return a.btAction }),
+		ep("PATCH /bittorrent/torrents/{id}", func(a *adminAPI) http.HandlerFunc { return a.btPatch }),
+		ep("DELETE /bittorrent/torrents/{id}", func(a *adminAPI) http.HandlerFunc { return a.btRemove }),
+		ep("GET /bittorrent/torrents/{id}/files", func(a *adminAPI) http.HandlerFunc { return a.btFiles }),
+		ep("GET /bittorrent/torrents/{id}/peers", func(a *adminAPI) http.HandlerFunc { return a.btPeers }),
+		ep("GET /bittorrent/torrents/{id}/trackers", func(a *adminAPI) http.HandlerFunc { return a.btTrackers }),
+		ep("GET /bittorrent/alt_speed", func(a *adminAPI) http.HandlerFunc { return a.btAltSpeed }),
+		ep("PUT /bittorrent/alt_speed", func(a *adminAPI) http.HandlerFunc { return a.btSetAltSpeed }),
+		ep("GET /bittorrent/publish", func(a *adminAPI) http.HandlerFunc { return a.btPublish }),
+		ep("GET /bittorrent/publish/{name}", func(a *adminAPI) http.HandlerFunc { return a.btPublish }),
+		ep("GET /bittorrent/publish/{name}/torrents/{id}", func(a *adminAPI) http.HandlerFunc { return a.btPublishedTorrent }),
+		events,
+		ep("GET /bittorrent/rss", func(a *adminAPI) http.HandlerFunc { return a.btRSS }),
+		ep("GET /bittorrent/rss/items", func(a *adminAPI) http.HandlerFunc { return a.btRSSItems }),
+		ep("POST /bittorrent/rss/feeds/{name}/poll", func(a *adminAPI) http.HandlerFunc { return a.btRSSPoll }),
+		ep("PUT /bittorrent/rss/feeds/{name}", func(a *adminAPI) http.HandlerFunc { return a.btRSSToggle(false) }),
+		ep("PUT /bittorrent/rss/rules/{name}", func(a *adminAPI) http.HandlerFunc { return a.btRSSToggle(true) }),
+	}})
 }
 
-// btTracker is the tracker role, or nil once it has answered 404.
-func (s *Server) btTracker(w http.ResponseWriter) *tracker.Role {
-	r := tracker.Lookup(s.configs.env.Engine)
+// adminAPI is the endpoints' Admin API.
+type adminAPI struct{ host module.AdminHost }
+
+// btRole is the BitTorrent client role, or nil once it has answered 404.
+func (a *adminAPI) btRole(w http.ResponseWriter) *Role {
+	r := Lookup(a.host.Engine())
 	if r == nil {
-		writeError(w, http.StatusNotFound, "the bittorrent.tracker role does not run here")
+		adminapi.WriteError(w, http.StatusNotFound, "the bittorrent.client role does not run here")
 	}
 	return r
 }
@@ -119,24 +154,24 @@ func (s *Server) btTracker(w http.ResponseWriter) *tracker.Role {
 func btError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, bittorrent.ErrNotFound):
+	case errors.Is(err, ErrNotFound):
 		status = http.StatusNotFound
-	case errors.Is(err, bittorrent.ErrExists), errors.Is(err, bittorrent.ErrBroken), errors.Is(err, bittorrent.ErrCannotCheck):
+	case errors.Is(err, ErrExists), errors.Is(err, ErrBroken), errors.Is(err, ErrCannotCheck):
 		status = http.StatusConflict
-	case errors.Is(err, bittorrent.ErrTooMany), errors.Is(err, bittorrent.ErrTooManyTemporary):
+	case errors.Is(err, ErrTooMany), errors.Is(err, ErrTooManyTemporary):
 		status = http.StatusTooManyRequests
-	case errors.Is(err, bittorrent.ErrBusy), errors.Is(err, bittorrent.ErrTooManySubscribers):
+	case errors.Is(err, ErrBusy), errors.Is(err, ErrTooManySubscribers):
 		w.Header().Set("Retry-After", "5")
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, bittorrent.ErrNotRunning), errors.Is(err, tracker.ErrNotRunning):
+	case errors.Is(err, ErrNotRunning):
 		w.Header().Set("Retry-After", "5")
 		status = http.StatusServiceUnavailable
-	case errors.Is(err, bittorrent.ErrBadRequest):
+	case errors.Is(err, ErrBadRequest):
 		status = http.StatusBadRequest
-	case errors.Is(err, bittorrent.ErrFetch):
+	case errors.Is(err, ErrFetch):
 		status = http.StatusBadGateway
 	}
-	writeError(w, status, err.Error())
+	adminapi.WriteError(w, status, err.Error())
 }
 
 // torrentID returns the ID the request's {id} names: 40 hex digits, or 64
@@ -144,7 +179,7 @@ func btError(w http.ResponseWriter, err error) {
 func torrentID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	h, ok := config.ParseInfoHash(r.PathValue("id"))
 	if !ok {
-		writeError(w, http.StatusNotFound, "a torrent's ID is its info hash: 40 hex digits (v1) or 64 (v2)")
+		adminapi.WriteError(w, http.StatusNotFound, "a torrent's ID is its info hash: 40 hex digits (v1) or 64 (v2)")
 		return "", false
 	}
 	return hex.EncodeToString(h[:]), true
@@ -152,7 +187,7 @@ func torrentID(w http.ResponseWriter, r *http.Request) (string, bool) {
 
 // btListBody is GET /bittorrent/torrents's answer.
 type btListBody struct {
-	Torrents []bittorrent.Status `json:"torrents"`
+	Torrents []Status `json:"torrents"`
 	// Total counts the torrents the filters match, Offset is the first
 	// one's place among them.
 	Total  int `json:"total"`
@@ -160,13 +195,13 @@ type btListBody struct {
 }
 
 // btTorrents answers GET /bittorrent/torrents.
-func (s *Server) btTorrents(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btTorrents(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	q := r.URL.Query()
-	offset, limit, ok := pageOf(w, q, defaultTorrentsPage, maxTorrentsPage)
+	offset, limit, ok := btadmin.Page(w, q, defaultTorrentsPage, maxTorrentsPage)
 	if !ok {
 		return
 	}
@@ -174,8 +209,8 @@ func (s *Server) btTorrents(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("state"); v != "" {
 		for _, st := range strings.Split(v, ",") {
 			st = strings.TrimSpace(st)
-			if !slices.Contains(bittorrent.States, st) {
-				writeError(w, http.StatusBadRequest, fmt.Sprintf("a state is one of %s, not %q", strings.Join(bittorrent.States, ", "), st))
+			if !slices.Contains(States, st) {
+				adminapi.WriteError(w, http.StatusBadRequest, fmt.Sprintf("a state is one of %s, not %q", strings.Join(States, ", "), st))
 				return
 			}
 			states = append(states, st)
@@ -185,7 +220,7 @@ func (s *Server) btTorrents(w http.ResponseWriter, r *http.Request) {
 	category := q.Get("category")
 	text := strings.ToLower(q.Get("q"))
 	all := role.List()
-	match := make([]bittorrent.Status, 0, len(all))
+	match := make([]Status, 0, len(all))
 	for _, st := range all {
 		if len(states) > 0 && !slices.Contains(states, st.State) ||
 			byCategory && st.Category != category ||
@@ -194,11 +229,11 @@ func (s *Server) btTorrents(w http.ResponseWriter, r *http.Request) {
 		}
 		match = append(match, st)
 	}
-	out := btListBody{Torrents: []bittorrent.Status{}, Total: len(match), Offset: offset}
+	out := btListBody{Torrents: []Status{}, Total: len(match), Offset: offset}
 	if offset < len(match) {
 		out.Torrents = match[offset:min(offset+limit, len(match))]
 	}
-	writeJSON(w, http.StatusOK, out)
+	adminapi.WriteJSON(w, http.StatusOK, out)
 }
 
 // btLimits are a torrent's limits as the endpoints take them: seed_time is
@@ -213,8 +248,8 @@ type btLimits struct {
 	SeedTime     json.RawMessage `json:"seed_time"`
 }
 
-func (l *btLimits) limits() (bittorrent.TorrentLimits, error) {
-	out := bittorrent.TorrentLimits{UploadRate: l.UploadRate, DownloadRate: l.DownloadRate, MaxConns: l.MaxConns,
+func (l *btLimits) limits() (TorrentLimits, error) {
+	out := TorrentLimits{UploadRate: l.UploadRate, DownloadRate: l.DownloadRate, MaxConns: l.MaxConns,
 		UploadSlots: l.UploadSlots, SeedRatio: l.SeedRatio}
 	if len(l.SeedTime) == 0 || string(l.SeedTime) == "null" {
 		return out, nil
@@ -223,14 +258,14 @@ func (l *btLimits) limits() (bittorrent.TorrentLimits, error) {
 	if json.Unmarshal(l.SeedTime, &s) == nil {
 		d, err := time.ParseDuration(s)
 		if err != nil {
-			return out, fmt.Errorf("%w: seed_time %q is not a duration, such as \"12h\"", bittorrent.ErrBadRequest, s)
+			return out, fmt.Errorf("%w: seed_time %q is not a duration, such as \"12h\"", ErrBadRequest, s)
 		}
 		out.SeedTime = config.Duration(d)
 		return out, nil
 	}
 	var n int64
 	if err := json.Unmarshal(l.SeedTime, &n); err != nil {
-		return out, fmt.Errorf("%w: seed_time is a duration, such as \"12h\", or nanoseconds", bittorrent.ErrBadRequest)
+		return out, fmt.Errorf("%w: seed_time is a duration, such as \"12h\", or nanoseconds", ErrBadRequest)
 	}
 	out.SeedTime = config.Duration(n)
 	return out, nil
@@ -250,8 +285,8 @@ type btAddBody struct {
 }
 
 // btAdd answers POST /bittorrent/torrents.
-func (s *Server) btAdd(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btAdd(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -259,16 +294,16 @@ func (s *Server) btAdd(w http.ResponseWriter, r *http.Request) {
 	mt, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	switch mt {
 	case "application/json":
-		data, ok := readBounded(w, r, maxAddJSONBytes, "the body")
+		data, ok := readBodyBounded(w, r, maxAddJSONBytes, "the body")
 		if !ok {
 			return
 		}
 		if err := json.Unmarshal(data, &body); err != nil {
-			writeError(w, http.StatusBadRequest, "the body: "+err.Error())
+			adminapi.WriteError(w, http.StatusBadRequest, "the body: "+err.Error())
 			return
 		}
 	case "application/x-bittorrent":
-		data, ok := readBounded(w, r, maxUploadBytes, "the .torrent file")
+		data, ok := readBodyBounded(w, r, maxUploadBytes, "the .torrent file")
 		if !ok {
 			return
 		}
@@ -277,14 +312,14 @@ func (s *Server) btAdd(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case "multipart/form-data":
-		if !s.readAddForm(w, r, params["boundary"], &body) {
+		if !a.readAddForm(w, r, params["boundary"], &body) {
 			return
 		}
 	default:
-		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json, application/x-bittorrent or multipart/form-data")
+		adminapi.WriteError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json, application/x-bittorrent or multipart/form-data")
 		return
 	}
-	req := bittorrent.AddRequest{Magnet: body.Magnet, Torrent: body.Torrent, Category: body.Category, Paused: body.Paused,
+	req := AddRequest{Magnet: body.Magnet, Torrent: body.Torrent, Category: body.Category, Paused: body.Paused,
 		Sequential: body.Sequential, Priorities: body.Priorities, Peers: body.Peers}
 	if body.Limits != nil {
 		l, err := body.Limits.limits()
@@ -301,10 +336,10 @@ func (s *Server) btAdd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if n != 1 {
-		writeError(w, http.StatusBadRequest, "give one of magnet, url and torrent")
+		adminapi.WriteError(w, http.StatusBadRequest, "give one of magnet, url and torrent")
 		return
 	}
-	var st bittorrent.Status
+	var st Status
 	var err error
 	if body.URL != "" {
 		req.Magnet = ""
@@ -317,24 +352,24 @@ func (s *Server) btAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Location", "/bittorrent/torrents/"+st.ID)
-	writeJSON(w, http.StatusCreated, st)
+	adminapi.WriteJSON(w, http.StatusCreated, st)
 }
 
-// readBounded reads the request's body, at most limit bytes; what is the
+// readBodyBounded reads the request's body, at most limit bytes; what is the
 // body's name in the errors.
-func readBounded(w http.ResponseWriter, r *http.Request, limit int64, what string) ([]byte, bool) {
+func readBodyBounded(w http.ResponseWriter, r *http.Request, limit int64, what string) ([]byte, bool) {
 	if r.ContentLength > limit {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("%s is larger than %d bytes", what, limit))
+		adminapi.WriteError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("%s is larger than %d bytes", what, limit))
 		return nil, false
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("%s is larger than %d bytes", what, limit))
+			adminapi.WriteError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("%s is larger than %d bytes", what, limit))
 			return nil, false
 		}
-		writeError(w, http.StatusBadRequest, "reading the body: "+err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, "reading the body: "+err.Error())
 		return nil, false
 	}
 	return data, true
@@ -361,7 +396,7 @@ func queryOptions(w http.ResponseWriter, r *http.Request, body *btAddBody) bool 
 		body.Sequential, err = boolValue("sequential", q.Get("sequential"))
 	}
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 		return false
 	}
 	return true
@@ -370,14 +405,14 @@ func queryOptions(w http.ResponseWriter, r *http.Request, body *btAddBody) bool 
 // readAddForm reads an add's form: the file in the part torrent, and the
 // fields magnet, url, category, paused and sequential, each bounded, the
 // parts read as they arrive.
-func (s *Server) readAddForm(w http.ResponseWriter, r *http.Request, boundary string, body *btAddBody) bool {
+func (a *adminAPI) readAddForm(w http.ResponseWriter, r *http.Request, boundary string, body *btAddBody) bool {
 	if boundary == "" {
-		writeError(w, http.StatusBadRequest, "the form has no boundary")
+		adminapi.WriteError(w, http.StatusBadRequest, "the form has no boundary")
 		return false
 	}
 	mr := multipart.NewReader(http.MaxBytesReader(w, r.Body, maxUploadBytes+maxFormParts*maxFormFieldBytes), boundary)
 	fail := func(status int, msg string) bool {
-		writeError(w, status, msg)
+		adminapi.WriteError(w, status, msg)
 		return false
 	}
 	for n := 0; ; n++ {
@@ -432,8 +467,8 @@ func (s *Server) readAddForm(w http.ResponseWriter, r *http.Request, boundary st
 }
 
 // btTorrent answers GET /bittorrent/torrents/{id}.
-func (s *Server) btTorrent(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btTorrent(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -446,7 +481,7 @@ func (s *Server) btTorrent(w http.ResponseWriter, r *http.Request) {
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // btActionBody is POST /bittorrent/torrents/{id}'s body.
@@ -455,8 +490,8 @@ type btActionBody struct {
 }
 
 // btAction answers POST /bittorrent/torrents/{id}.
-func (s *Server) btAction(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btAction(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -464,12 +499,12 @@ func (s *Server) btAction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var a btActionBody
-	if !s.readBTBody(w, r, &a) {
+	var act btActionBody
+	if !a.readBTBody(w, r, &act) {
 		return
 	}
 	var err error
-	switch a.Action {
+	switch act.Action {
 	case "pause":
 		err = role.Pause(id)
 	case "resume":
@@ -477,14 +512,14 @@ func (s *Server) btAction(w http.ResponseWriter, r *http.Request) {
 	case "recheck":
 		err = role.Recheck(id)
 	default:
-		writeError(w, http.StatusBadRequest, "the action is pause, resume or recheck, not "+strconv.Quote(a.Action))
+		adminapi.WriteError(w, http.StatusBadRequest, "the action is pause, resume or recheck, not "+strconv.Quote(act.Action))
 		return
 	}
-	s.btAnswer(w, role, id, err)
+	a.btAnswer(w, role, id, err)
 }
 
 // btAnswer answers a change of the torrent id with its status, or err.
-func (s *Server) btAnswer(w http.ResponseWriter, role *bittorrent.Role, id string, err error) {
+func (a *adminAPI) btAnswer(w http.ResponseWriter, role *Role, id string, err error) {
 	if err != nil {
 		btError(w, err)
 		return
@@ -494,26 +529,26 @@ func (s *Server) btAnswer(w http.ResponseWriter, role *bittorrent.Role, id strin
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // readBTBody decodes the request's JSON body into v; an empty body leaves
 // v as it is.
-func (s *Server) readBTBody(w http.ResponseWriter, r *http.Request, v any) bool {
+func (a *adminAPI) readBTBody(w http.ResponseWriter, r *http.Request, v any) bool {
 	if r.ContentLength == 0 {
 		return true
 	}
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || (mt != "application/json" && mt != "application/merge-patch+json") {
-		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json")
+		adminapi.WriteError(w, http.StatusUnsupportedMediaType, "the body must be sent as application/json")
 		return false
 	}
-	data, ok := readBounded(w, r, maxPatchBytes, "the body")
+	data, ok := readBodyBounded(w, r, maxPatchBytes, "the body")
 	if !ok {
 		return false
 	}
 	if err := json.Unmarshal(data, v); err != nil {
-		writeError(w, http.StatusBadRequest, "the body: "+err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, "the body: "+err.Error())
 		return false
 	}
 	return true
@@ -539,8 +574,8 @@ type btPatchBody struct {
 // btPatch answers PATCH /bittorrent/torrents/{id}: the changes are made in
 // the order of btPatchBody's fields, each saved; the first that fails is
 // answered, those before it made.
-func (s *Server) btPatch(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btPatch(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -549,17 +584,17 @@ func (s *Server) btPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b btPatchBody
-	if !s.readBTBody(w, r, &b) {
+	if !a.readBTBody(w, r, &b) {
 		return
 	}
 	// The limits are read first: a bad one changes nothing.
-	var limits *bittorrent.TorrentLimits
+	var limits *TorrentLimits
 	if len(b.Limits) > 0 {
-		var l bittorrent.TorrentLimits
+		var l TorrentLimits
 		if string(b.Limits) != "null" {
 			var bl btLimits
 			if err := json.Unmarshal(b.Limits, &bl); err != nil {
-				writeError(w, http.StatusBadRequest, "limits: "+err.Error())
+				adminapi.WriteError(w, http.StatusBadRequest, "limits: "+err.Error())
 				return
 			}
 			var err error
@@ -599,12 +634,12 @@ func (s *Server) btPatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	s.btAnswer(w, role, id, nil)
+	a.btAnswer(w, role, id, nil)
 }
 
 // btRemove answers DELETE /bittorrent/torrents/{id}.
-func (s *Server) btRemove(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btRemove(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -614,19 +649,19 @@ func (s *Server) btRemove(w http.ResponseWriter, r *http.Request) {
 	}
 	del, err := boolValue("delete_data", r.URL.Query().Get("delete_data"))
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err := role.Remove(id, del); err != nil {
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"removed": id, "data_deleted": del})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"removed": id, "data_deleted": del})
 }
 
 // btFiles answers GET /bittorrent/torrents/{id}/files.
-func (s *Server) btFiles(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btFiles(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -640,14 +675,14 @@ func (s *Server) btFiles(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if st.Files == nil {
-		st.Files = []bittorrent.FileStatus{}
+		st.Files = []FileStatus{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"files": st.Files})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"files": st.Files})
 }
 
 // btPeers answers GET /bittorrent/torrents/{id}/peers.
-func (s *Server) btPeers(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btPeers(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -660,12 +695,12 @@ func (s *Server) btPeers(w http.ResponseWriter, r *http.Request) {
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"peers": peers})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"peers": peers})
 }
 
 // btTrackers answers GET /bittorrent/torrents/{id}/trackers.
-func (s *Server) btTrackers(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btTrackers(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -678,12 +713,12 @@ func (s *Server) btTrackers(w http.ResponseWriter, r *http.Request) {
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, tr)
+	adminapi.WriteJSON(w, http.StatusOK, tr)
 }
 
 // btAltSpeed answers GET /bittorrent/alt_speed.
-func (s *Server) btAltSpeed(w http.ResponseWriter, _ *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btAltSpeed(w http.ResponseWriter, _ *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -692,59 +727,59 @@ func (s *Server) btAltSpeed(w http.ResponseWriter, _ *http.Request) {
 		btError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // btSetAltSpeed answers PUT /bittorrent/alt_speed: {"mode"}.
-func (s *Server) btSetAltSpeed(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btSetAltSpeed(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	var b struct {
 		Mode string `json:"mode"`
 	}
-	if !s.readBTBody(w, r, &b) {
+	if !a.readBTBody(w, r, &b) {
 		return
 	}
 	if err := role.SetAltSpeed(b.Mode); err != nil {
 		btError(w, err)
 		return
 	}
-	s.btAltSpeed(w, r)
+	a.btAltSpeed(w, r)
 }
 
 // btPublish answers GET /bittorrent/publish and /bittorrent/publish/{name}.
-func (s *Server) btPublish(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btPublish(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	name := r.PathValue("name")
 	if name == "" {
-		writeJSON(w, http.StatusOK, map[string]any{"entries": role.Publishing(nil)})
+		adminapi.WriteJSON(w, http.StatusOK, map[string]any{"entries": role.Publishing(nil)})
 		return
 	}
 	st := role.Publishing([]string{name})[0]
 	if st.Error != "" && st.Dir == "" {
-		writeError(w, http.StatusNotFound, "no publish entry is named "+strconv.Quote(name))
+		adminapi.WriteError(w, http.StatusNotFound, "no publish entry is named "+strconv.Quote(name))
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // btPublishedTorrent answers GET /bittorrent/publish/{name}/torrents/{id}:
 // the .torrent file of a publish entry's torrent, which the pages offer to
 // download (I204). It is read from the role's snapshot, without a lock.
-func (s *Server) btPublishedTorrent(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btPublishedTorrent(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	id := strings.ToLower(r.PathValue("id"))
 	raw, name, _, ok := role.PublishedTorrent([]string{r.PathValue("name")}, id)
 	if !ok {
-		writeError(w, http.StatusNotFound, "no torrent "+strconv.Quote(id)+" is published by "+strconv.Quote(r.PathValue("name")))
+		adminapi.WriteError(w, http.StatusNotFound, "no torrent "+strconv.Quote(id)+" is published by "+strconv.Quote(r.PathValue("name")))
 		return
 	}
 	w.Header().Set("Content-Type", "application/x-bittorrent")
@@ -754,88 +789,31 @@ func (s *Server) btPublishedTorrent(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(raw)
 }
 
-// btTrackerStats answers GET /bittorrent/tracker/stats.
-func (s *Server) btTrackerStats(w http.ResponseWriter, _ *http.Request) {
-	t := s.btTracker(w)
-	if t == nil {
-		return
+// summarizeClient sums the role's torrents, for GET /bittorrent/summary.
+func summarizeClient(role *Role) *btadmin.ClientSummary {
+	c := &btadmin.ClientSummary{Running: role.ClientRunning(), States: map[string]int{}, Publish: []btadmin.PublishSummary{}}
+	if a := role.Addr(); a.IsValid() {
+		c.Listen = a.String()
 	}
-	st, err := t.Stats()
-	if err != nil {
-		btError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
-}
-
-// btTrackerTorrents answers GET /bittorrent/tracker/torrents.
-func (s *Server) btTrackerTorrents(w http.ResponseWriter, r *http.Request) {
-	t := s.btTracker(w)
-	if t == nil {
-		return
-	}
-	q := r.URL.Query()
-	offset, limit, ok := pageOf(w, q, tracker.MaxListed, tracker.MaxListed)
-	if !ok {
-		return
-	}
-	var after *metainfo.InfoHash
-	if a := q.Get("after"); a != "" {
-		h, ok := config.ParseInfoHash(a)
-		if !ok {
-			writeError(w, http.StatusBadRequest, "after is not an info hash: 40 hex digits (v1) or 64 (v2)")
-			return
+	for _, st := range role.List() {
+		c.Torrents++
+		c.States[st.State]++
+		c.DownloadRate += st.DownloadRate
+		c.UploadRate += st.UploadRate
+		c.Downloaded += st.Downloaded
+		c.Uploaded += st.Uploaded
+		c.Size += st.Size
+		c.Completed += st.Completed
+		c.Peers += st.Peers
+		if st.Error != "" || st.State == "error" {
+			c.Errors++
 		}
-		ih := metainfo.InfoHash(h)
-		after = &ih
 	}
-	l, err := t.ListTorrents(offset, limit, after)
-	if errors.Is(err, tracker.ErrAfterAllowList) {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
+	for _, p := range role.Publishing(nil) {
+		if len(c.Publish) == btadmin.MaxSummaryPublish {
+			break
+		}
+		c.Publish = append(c.Publish, btadmin.PublishSummary{Name: p.Name, Torrents: len(p.Torrents), Pending: p.Pending, Error: p.Error})
 	}
-	if err != nil {
-		btError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"torrents": l.Torrents, "total": l.Total, "offset": offset,
-		"source": l.Source, "next": l.Next})
-}
-
-// btTrackerTorrent answers GET /bittorrent/tracker/torrents/{hash}.
-func (s *Server) btTrackerTorrent(w http.ResponseWriter, r *http.Request) {
-	t := s.btTracker(w)
-	if t == nil {
-		return
-	}
-	h, ok := config.ParseInfoHash(r.PathValue("hash"))
-	if !ok {
-		writeError(w, http.StatusBadRequest, "not an info hash: 40 hex digits (v1) or 64 (v2)")
-		return
-	}
-	st, err := t.Torrent(h)
-	if err != nil {
-		btError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, st)
-}
-
-// btPasskey answers GET /bittorrent/tracker/passkey?user=.
-func (s *Server) btPasskey(w http.ResponseWriter, r *http.Request) {
-	t := s.btTracker(w)
-	if t == nil {
-		return
-	}
-	user := r.URL.Query().Get("user")
-	if user == "" {
-		writeError(w, http.StatusBadRequest, "name the user: ?user=")
-		return
-	}
-	k, err := t.Passkey(user)
-	if err != nil {
-		writeError(w, http.StatusNotFound, err.Error())
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"user": user, "passkey": k})
+	return c
 }

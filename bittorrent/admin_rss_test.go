@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"net/http"

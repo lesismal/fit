@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	fib "github.com/lesismal/fib"
+	fibhttp "github.com/lesismal/fib/http"
 
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/observe"
@@ -33,6 +34,13 @@ type AdminEndpoint struct {
 	// API host is: one that needs more of the API than the engine, as its
 	// body limit or its shutdown.
 	Serve func(host AdminHost) http.Handler
+	// Console, when set, serves the endpoint on the workbench console's
+	// connection too, as the admin module's /api<path> of Pattern, in
+	// place of the console's proxy to the API, which answers whole
+	// responses: for a stream, as server-sent events. It is called on the
+	// fib worker that read the request, for the fit whose engine is engine,
+	// after the console checked the session, and must not block it.
+	Console func(engine *fib.Engine, c *fibhttp.Context)
 }
 
 // AdminHost is what an Admin API gives the endpoints a module's package

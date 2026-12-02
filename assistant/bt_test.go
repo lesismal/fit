@@ -28,7 +28,7 @@ const btBase = `{"listeners": [{"name": "web", "address": "127.0.0.1:0"}],
 "bittorrent": {"client": {"listen": ":6881", "data_dir": "/var/lib/fit/bt", "categories": [{"name": "films"}]}},
 "admin": {"address": "127.0.0.1:2019"}}`
 
-// fakeBT is the Admin API's /bittorrent endpoints, as admin/bittorrent.go
+// fakeBT is the Admin API's /bittorrent endpoints, as package bittorrent
 // answers them; changes are recorded, and made to its torrents' pause.
 type fakeBT struct {
 	mu      sync.Mutex
