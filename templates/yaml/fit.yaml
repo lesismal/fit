@@ -1788,6 +1788,28 @@ routes:
         # # affected. True when left out.
         # # boolean; default true.
         # browse: true
+
+        # # Give each user a directory of their own, root/<user>, made on their first request: a user is
+        # # who a middleware of the route authenticated the request as, and alice is served root/alice
+        # # as the whole share, reaching nothing of anyone else's, their locks included. A request no
+        # # middleware authenticated as a user is answered 403, and so is a user whose name cannot be a
+        # # directory's: empty, starting with a dot, or holding a slash, a backslash, a control
+        # # character or one of <>:"|?*, or differing only in case from a user served before. At most
+        # # 10000 users are served a directory for the life of a config; one past them is answered 503.
+        # # boolean.
+        # user_dirs: true
+
+        # # Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other
+        # # method answered 405. A user is who the middleware of the route authenticated, as
+        # # basic_auth's username.
+        # # list of string.
+        # read_only_users: []
+
+        # # When set, the only users who may change what they are served; everyone else, a request no
+        # # middleware authenticated included, is served as read_only serves everyone. A user in
+        # # read_only_users may not be in it. Anyone may write when left out, but read_only_users.
+        # # list of string.
+        # write_users: []
   # -
     # # A route whose handler is webrtc_proxy, with every one of its params.
     # name: "webrtc_proxy-example"

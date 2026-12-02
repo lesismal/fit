@@ -621,6 +621,12 @@ func (g *Graph) compileRoute(rc config.Route, env *module.Env) (*Route, error) {
 		return nil, rc.Handler.At.Field("module").Errorf("%s.%s serves only callers its route authenticates: the route needs a middleware that does, jwt, basic_auth, forward_auth, or client_cert without optional",
 			module.Handlers, rc.Handler.Module)
 	}
+	if a, ok := h.(module.AuthenticationAdvised); ok && !slices.ContainsFunc(mws, authenticates) {
+		if why := a.AuthenticationAdvised(); why != "" {
+			rc.Handler.At.Field("module").Warnf("warning: %s.%s %s, and no middleware of its route authenticates: put jwt, basic_auth, forward_auth or client_cert before it",
+				module.Handlers, rc.Handler.Module, why)
+		}
+	}
 	_, inline := h.(module.Inline)
 	inline = inline && len(mws) == 0
 	if u, ok := h.(module.Unwrapped); ok && len(mws) == 0 {

@@ -23,18 +23,26 @@
 // copies.
 //
 // The handler does no authentication of its own: a basic_auth,
-// client_cert or forward_auth middleware on its route does.
+// client_cert or forward_auth middleware on its route does, and the handler
+// reads who it let in from the request's access log entry. Locks are taken
+// in that user's name. With user_dirs, each user is served a directory of
+// their own, root/<user>, made on their first request; read_only_users and
+// write_users say who may change what they are served.
 package webdav
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
 	"strings"
 	"sync"
 	"time"
+
+	stdhttp "net/http"
 
 	fibhttp "github.com/lesismal/fib/http"
 	fibwebdav "github.com/lesismal/fib/webdav"
@@ -44,6 +52,7 @@ import (
 	"github.com/lesismal/fit/internal/filepool"
 	"github.com/lesismal/fit/logs"
 	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/observe"
 )
 
 func init() {
@@ -56,6 +65,10 @@ const (
 	DefaultDiskIOTimeout = 30 * time.Second
 	// fileQueue bounds the work waiting for a worker of a pool.
 	fileQueue = 4096
+	// maxHomes bounds the users a handler with user_dirs serves a directory
+	// of their own to, for the life of its config: a user past it is
+	// answered 503.
+	maxHomes = 10000
 )
 
 // WebDAV is the handler webdav.
@@ -72,10 +85,31 @@ type WebDAV struct {
 	MaxXMLBytes           int64            `json:"max_xml_bytes,omitempty" min:"0" default:"1048576" doc:"The largest XML body of a PROPFIND, PROPPATCH or LOCK, in bytes; a larger one is answered 413. 1 MiB when left out or 0."`
 	DiskIOTimeout         *config.Duration `json:"disk_io_timeout,omitempty" default:"\"30s\"" doc:"How long a request's disk work may wait for a worker of the pool it runs on before the request is answered 503 with Retry-After, as when the disk is too slow for the requests that keep coming. Once taken up, the work runs as long as the disk takes. 30s when left out."`
 	Browse                *bool            `json:"browse,omitempty" default:"true" doc:"Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out."`
+	UserDirs              bool             `json:"user_dirs,omitempty" doc:"Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:\"|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503."`
+	ReadOnlyUsers         []string         `json:"read_only_users,omitempty" doc:"Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username."`
+	WriteUsers            []string         `json:"write_users,omitempty" doc:"When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users."`
 
-	dav  fibwebdav.Handler
 	dir  *fibwebdav.Dir
 	pool *filepool.Pool
+	// rw and ro serve a request without user_dirs: rw who may write, ro who
+	// may not. They share the root and the locks.
+	rw, ro *fibwebdav.Handler
+	// readOnly and writers are ReadOnlyUsers and WriteUsers as sets.
+	readOnly, writers map[string]bool
+	// locks are the locks of every Handler of the webdav, those of each
+	// home among them under the home's name.
+	locks *fibwebdav.MemLS
+	// homes serve each user with user_dirs, keyed by the lowered name.
+	homesMu sync.Mutex
+	homes   map[string]*home
+	// settings are what every Handler of the webdav shares.
+	settings fibwebdav.Handler
+}
+
+// home is a user's directory with user_dirs, and the Handler that serves it.
+type home struct {
+	user string
+	dav  *fibwebdav.Handler
 }
 
 var log = logs.Named(config.LoggerWebDAV)
@@ -110,29 +144,91 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 			return ctx.Errorf("disk_io_timeout", "must be more than 0")
 		}
 	}
+	w.readOnly, w.writers = map[string]bool{}, map[string]bool{}
+	for i, u := range w.ReadOnlyUsers {
+		if u == "" {
+			_ = dir.Close()
+			return ctx.Params.Field("read_only_users").Index(i).Errorf("empty user")
+		}
+		w.readOnly[u] = true
+	}
+	for i, u := range w.WriteUsers {
+		if u == "" || w.readOnly[u] {
+			_ = dir.Close()
+			if u == "" {
+				return ctx.Params.Field("write_users").Index(i).Errorf("empty user")
+			}
+			return ctx.Params.Field("write_users").Index(i).Errorf("%q is in read_only_users too", u)
+		}
+		w.writers[u] = true
+	}
 	w.dir = dir
 	w.pool = sharedPool(timeout)
-	graph := ctx.Graph()
-	w.dav = fibwebdav.Handler{
+	w.locks = fibwebdav.NewMemLS()
+	w.locks.MaxLocks = fibwebdav.DefaultMaxLocks
+	if w.MaxLocks > 0 {
+		w.locks.MaxLocks = w.MaxLocks
+	}
+	w.settings = fibwebdav.Handler{
 		Prefix:                prefix,
-		FileSystem:            dir,
-		MaxLocks:              w.MaxLocks,
 		MaxXMLBytes:           w.MaxXMLBytes,
 		AllowPropfindInfinity: w.AllowPropfindInfinity,
 		MaxPropfindResponses:  w.MaxPropfindResponses,
-		ReadOnly:              w.ReadOnly,
 		MaxPutBytes:           w.MaxUploadBytes,
 		NoListing:             w.Browse != nil && !*w.Browse,
 		Hide:                  hider(w.Dotfiles == dotfile.Deny, dotfile.ShortNames, dotfile.Aliases),
+		Principal:             userOf,
 		Logger: func(c *fibhttp.Context, err error) {
 			log.Warnf("webdav %s %s: %v", c.Request.Method, c.Request.URL.Path, err)
 		},
-		Offload: offload(w.pool, graph),
+		Offload: offload(w.pool, ctx.Graph()),
 	}
 	if w.MaxLockTimeout != nil {
-		w.dav.MaxLockTimeout = w.MaxLockTimeout.Std()
+		w.settings.MaxLockTimeout = w.MaxLockTimeout.Std()
+	}
+	if w.UserDirs {
+		w.homes = map[string]*home{}
+	} else {
+		w.rw = w.handler(dir, w.locks, w.ReadOnly)
+		w.ro = w.handler(dir, w.locks, true)
 	}
 	return nil
+}
+
+// handler returns a fib Handler with the webdav's settings, serving fs with
+// the locks ls.
+func (w *WebDAV) handler(fs fibwebdav.FileSystem, ls fibwebdav.LockSystem, readOnly bool) *fibwebdav.Handler {
+	s := &w.settings
+	return &fibwebdav.Handler{
+		Prefix:                s.Prefix,
+		FileSystem:            fs,
+		LockSystem:            ls,
+		MaxLockTimeout:        s.MaxLockTimeout,
+		MaxXMLBytes:           s.MaxXMLBytes,
+		AllowPropfindInfinity: s.AllowPropfindInfinity,
+		MaxPropfindResponses:  s.MaxPropfindResponses,
+		Logger:                s.Logger,
+		Principal:             s.Principal,
+		Offload:               s.Offload,
+		ReadOnly:              readOnly,
+		Hide:                  s.Hide,
+		MaxPutBytes:           s.MaxPutBytes,
+		NoListing:             s.NoListing,
+	}
+}
+
+// AuthenticationAdvised says why the route of a webdav that is not
+// read-only wants a middleware that authenticates.
+func (w *WebDAV) AuthenticationAdvised() string {
+	switch {
+	case w.UserDirs:
+		return "has user_dirs, which answers 403 every request no middleware authenticated as a user"
+	case w.ReadOnly:
+		return ""
+	case len(w.WriteUsers) > 0:
+		return "has write_users, which a request no middleware authenticated is never one of"
+	}
+	return "lets anyone who reaches it change the files it serves (read_only would not)"
 }
 
 // Cleanup closes the root, once the requests that held the config are
@@ -144,7 +240,220 @@ func (w *WebDAV) Cleanup() {
 }
 
 // ServeHTTP serves a WebDAV request.
-func (w *WebDAV) ServeHTTP(c *fibhttp.Context) { w.dav.ServeHTTP(c) }
+func (w *WebDAV) ServeHTTP(c *fibhttp.Context) {
+	user := userOf(c)
+	if !w.UserDirs {
+		if w.mayWrite(user) {
+			w.rw.ServeHTTP(c)
+		} else {
+			w.ro.ServeHTTP(c)
+		}
+		return
+	}
+	if !homeName(user) {
+		if user != "" {
+			log.Warnf("webdav %s %s: user %q cannot have a directory of that name", c.Request.Method, c.Request.URL.Path, user)
+		}
+		respond(c, stdhttp.StatusForbidden)
+		return
+	}
+	key := strings.ToLower(user)
+	w.homesMu.Lock()
+	h := w.homes[key]
+	w.homesMu.Unlock()
+	if h != nil {
+		w.serveHome(c, h, user)
+		return
+	}
+	// The user's directory is made, or found, on the disk pool, and the
+	// request goes on from there.
+	var oerr error
+	job := c.Async(func() {
+		if oerr != nil {
+			log.Warnf("webdav %s %s: %v", c.Request.Method, c.Request.URL.Path, oerr)
+			respond(c, stdhttp.StatusServiceUnavailable)
+			return
+		}
+		h, status, err := w.openHome(user, key)
+		if err != nil {
+			log.Warnf("webdav %s %s: %v", c.Request.Method, c.Request.URL.Path, err)
+			respond(c, status)
+			return
+		}
+		w.serveHome(c, h, user)
+	})
+	w.settings.Offload(func(err error) {
+		oerr = err
+		job()
+	})
+}
+
+// serveHome serves a request of user's with their home h.
+func (w *WebDAV) serveHome(c *fibhttp.Context, h *home, user string) {
+	if h.user != user {
+		log.Warnf("webdav %s %s: user %q differs only in case from %q, whose directory it would share", c.Request.Method, c.Request.URL.Path, user, h.user)
+		respond(c, stdhttp.StatusForbidden)
+		return
+	}
+	h.dav.ServeHTTP(c)
+}
+
+// openHome makes user's directory when it is not there yet and returns the
+// home that serves it, or the status to answer and why. It does I/O: it runs
+// on the disk pool.
+func (w *WebDAV) openHome(user, key string) (*home, int, error) {
+	name := "/" + user
+	ctx := context.Background()
+	if err := w.dir.Mkdir(ctx, name, 0o777); err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, stdhttp.StatusInternalServerError, fmt.Errorf("making the directory of user %q: %w", user, err)
+	}
+	if info, err := w.dir.Stat(ctx, name); err != nil || !info.IsDir() {
+		if err == nil {
+			err = errors.New("not a directory")
+		}
+		return nil, stdhttp.StatusInternalServerError, fmt.Errorf("the directory of user %q: %w", user, err)
+	}
+	sub, err := w.dir.Sub(name)
+	if err != nil {
+		return nil, stdhttp.StatusInternalServerError, fmt.Errorf("the directory of user %q: %w", user, err)
+	}
+	w.homesMu.Lock()
+	defer w.homesMu.Unlock()
+	if h := w.homes[key]; h != nil {
+		return h, 0, nil
+	}
+	if len(w.homes) >= maxHomes {
+		return nil, stdhttp.StatusServiceUnavailable, fmt.Errorf("user %q: %d users already have a directory, the most a config serves", user, maxHomes)
+	}
+	h := &home{user: user, dav: w.handler(sub, scopedLocks{ls: w.locks, home: name}, !w.mayWrite(user))}
+	w.homes[key] = h
+	return h, 0, nil
+}
+
+// mayWrite reports whether user may change what they are served.
+func (w *WebDAV) mayWrite(user string) bool {
+	switch {
+	case w.ReadOnly || w.readOnly[user]:
+		return false
+	case len(w.writers) > 0:
+		return w.writers[user]
+	}
+	return true
+}
+
+// userOf is who a middleware of the route authenticated the request c
+// serves as, "" when none did.
+func userOf(c *fibhttp.Context) string {
+	if e := observe.EntryOf(c); e != nil {
+		return e.User
+	}
+	return ""
+}
+
+// homeName reports whether user can name a directory of root's on every
+// platform fit runs on, and one the handler does not hide or keep: not
+// empty, ".." or starting with a dot, no slash, backslash or control
+// character, none of the characters Windows refuses, not ending in a space or
+// a dot, and no device name.
+func homeName(user string) bool {
+	if user == "" || len(user) > 255 || user[0] == '.' || strings.ContainsAny(user, "/\\<>:\"|?*") {
+		return false
+	}
+	for _, r := range user {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	if last := user[len(user)-1]; last == ' ' || last == '.' {
+		return false
+	}
+	return !dotfile.Alias(user)
+}
+
+// respond answers c with status and no body, and Retry-After for a 503.
+func respond(c *fibhttp.Context, status int) {
+	r := fibhttp.Response{StatusCode: status}
+	if status == stdhttp.StatusServiceUnavailable {
+		r.Header = stdhttp.Header{"Retry-After": {"1"}}
+	}
+	_ = c.WriteResponse(r)
+}
+
+// scopedLocks are a home's locks among those of every home: a lock's root
+// is kept with the home's name in front, so that each home reaches its own
+// alone, and max_locks bounds them all together.
+type scopedLocks struct {
+	ls   fibwebdav.LockSystem
+	home string
+}
+
+func (s scopedLocks) full(name string) string {
+	if name == "/" {
+		return s.home
+	}
+	return s.home + name
+}
+
+// own returns l with the home taken off its root, or false when it is
+// another home's.
+func (s scopedLocks) own(l fibwebdav.Lock) (fibwebdav.Lock, bool) {
+	switch {
+	case l.Root == s.home:
+		l.Root = "/"
+	case strings.HasPrefix(l.Root, s.home+"/"):
+		l.Root = l.Root[len(s.home):]
+	default:
+		return l, false
+	}
+	return l, true
+}
+
+func (s scopedLocks) Create(now time.Time, d fibwebdav.LockDetails) (string, error) {
+	d.Root = s.full(d.Root)
+	return s.ls.Create(now, d)
+}
+
+func (s scopedLocks) Get(now time.Time, token string) (fibwebdav.Lock, error) {
+	l, err := s.ls.Get(now, token)
+	if err != nil {
+		return l, err
+	}
+	l, ok := s.own(l)
+	if !ok {
+		return fibwebdav.Lock{}, fibwebdav.ErrNoSuchLock
+	}
+	return l, nil
+}
+
+func (s scopedLocks) Refresh(now time.Time, token string, d time.Duration) (fibwebdav.Lock, error) {
+	if _, err := s.Get(now, token); err != nil {
+		return fibwebdav.Lock{}, err
+	}
+	l, err := s.ls.Refresh(now, token, d)
+	if err != nil {
+		return l, err
+	}
+	l, _ = s.own(l)
+	return l, nil
+}
+
+func (s scopedLocks) Unlock(now time.Time, token string) error {
+	if _, err := s.Get(now, token); err != nil {
+		return err
+	}
+	return s.ls.Unlock(now, token)
+}
+
+func (s scopedLocks) Lookup(now time.Time, name string, deep bool) []fibwebdav.Lock {
+	locks := s.ls.Lookup(now, s.full(name), deep)
+	kept := locks[:0]
+	for _, l := range locks {
+		if l, ok := s.own(l); ok {
+			kept = append(kept, l)
+		}
+	}
+	return kept
+}
 
 // routePrefix is the prefix a route's paths share: each with its * and
 // then its trailing slash taken off, when that comes to the same for all;

@@ -2955,3 +2955,18 @@ through one, 403 as a destination, left out of PROPFIND and listings); `Handler.
 413 by Content-Length up front and, streamed, the moment the body passes it, removing the temporary
 file; `Handler.NoListing` answers GET of a collection 403. Decisions pending review: fib
 `docs/webdav.md`.
+
+## A107: A directory of a WebDAV Dir served as a root of its own
+
+**Status.** Requested and done on 2026-12-02 in fib (`webdav`, `00b2b58`), for fit's `webdav`
+handler's `user_dirs` (I238).
+
+**Problem.** `user_dirs` serves each user `root/<user>` as the whole share. A `FileSystem` wrapper
+in fit that put the user in front of every name would lose what the `Handler` asks of `Dir` alone
+(reading dead properties without opening the file, the creation time), and a `Dir` opened on each
+home would hold a descriptor per user.
+
+**Change.** `Dir.Sub(name)` returns a `Dir` serving the directory `name` of the `Dir` as its root:
+it shares the `os.Root`, so it is confined as the `Dir` is, and the sidecar properties' lock and
+the write stamps, so both may serve the same files at once; it does no I/O, and its `Close` does
+nothing. Decision pending review: fib `docs/webdav.md`.
