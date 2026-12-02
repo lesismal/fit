@@ -3,7 +3,7 @@
 [English](038-optional-modules-link-alone.md) | [简体中文](038-optional-modules-link-alone.zh-CN.md)
 
 Status: proposed (2026-12-02), pending the user's review. The plan is I244 in the
-[development plan](../dev-plan.md#i244-a-modules-code-links-only-with-the-module).
+[development plan](../dev-plan.md#i244-a-modules-code-links-only-with-the-module--done).
 
 ## Context
 
