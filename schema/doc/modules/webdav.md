@@ -1,0 +1,40 @@
+Serves a directory over WebDAV (RFC 4918, classes 1 and 2), with fib's `webdav` package: a network
+drive for macOS Finder, Windows Explorer and Linux davfs2, a target for rclone, Cyberduck, Joplin,
+Obsidian and Zotero to sync to, and a share for Infuse, Kodi and VLC to browse. It answers OPTIONS,
+GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK and UNLOCK, over HTTP/1.1, h2
+and h3 alike.
+
+Nothing waits on a fib worker for the disk: every file system call a request makes runs on a pool
+of goroutines bounded in size and queue, shared by the webdav handlers with the same
+`disk_io_timeout`, and a request whose work the pool cannot take up within it (30s) is answered `503`
+with `Retry-After`. A PUT is written as it arrives, into a
+temporary file beside its target that replaces it only once the body is whole, so a failed or cut
+upload leaves the old content; while more than 1 MiB of it waits for the disk, the client's body is
+held. A PROPFIND and a GET are written as the client takes them, with no goroutine held while it is
+behind.
+
+The directory is opened as an `os.Root`: no request reaches outside it, by `..` or by a symbolic
+link that leads out. `prefix` is taken off each request's path and put in front of every href the
+handler answers with; when left out it is the route's, as `/dav` for `["/dav", "/dav/*"]`. Names
+starting with `.davprops` (where dead properties are kept) and `.fib-webdav-` (temporary files) are
+the handler's own, refused with `403`. `dotfiles` is `allow` by default, since Finder writes `._`
+and `.DS_Store` files beside those it copies; `deny` answers names starting with a dot `404` and
+leaves them out of listings. `read_only` serves OPTIONS, GET, HEAD and PROPFIND and answers every
+other method `405`. Locks are held in memory, at most `max_locks` (10000), for at most
+`max_lock_timeout` (1h).
+
+An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
+it for larger files, and bound this handler's alone with `max_upload_bytes`.
+
+The handler authenticates nobody itself: put `basic_auth`, `client_cert` or `forward_auth` before it.
+Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP.
+
+```json route
+{
+  "match": {"path": ["/dav", "/dav/*"]},
+  "middleware": [{"module": "basic_auth", "params": {
+    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
+  }}],
+  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "max_upload_bytes": 10737418240}}
+}
+```

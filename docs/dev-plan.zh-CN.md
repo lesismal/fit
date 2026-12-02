@@ -397,6 +397,13 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I234 | 静态处理器：以 open+fstat 取代 lstat、请求的用户态开销、去掉每请求的定时器、可选的 `inline_disk` | I233 | done |
 | I235 | 静态处理器的 `disk_io`（`pool`、`auto`）：可选在 fib worker 上处理需要访问磁盘的请求，同时最多 CPU 数的四分之一 | I234 | done |
 | I236 | 文件池的任务不再访问已被超时应答的 Context | I235 | done |
+| **WebDAV**（[设计](webdav-design.zh-CN.md)） | | | |
+| I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |
+| I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、`fit check` 警告 | I237 | |
+| I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | |
+| I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | |
+| I241 | 第二阶段：集群成员间共享锁 | I240 | |
+| I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
 
 ## 压测与优化状态
 
@@ -416,6 +423,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | 内核 TLS 卸载到网卡 | I224 | no | no | 用能加密 TLS 1.2 记录的网卡，测吞吐与每请求 CPU，对照 fib 的 TLS |
 | 路由与分发 | I11、I36、I37、R07a | yes（`BenchmarkMatch`、`BenchmarkDispatch`，I36 与 Gateway API 主机名的 `bench/ab.sh`） | yes（I36，`BenchmarkMatch` 92 降到 57 ns） | Matchers v2 的表达式匹配器没有自己的微基准 |
 | 静态文件、sendfile | I12、I13、R05、R05b、I229-I236 | yes（2026-11-22，`sweep-2026-11-21`、`static-*-2026-11-2x`） | partial（I229-I235） | 8-16 KiB 为 nginx 的 101-108%，64 KiB 为 95%。尚待：20-32 KiB 饱和时比 nginx 低 3%（Go 调度器与回收器） |
+| WebDAV | I237 | no | no | 测：大目录 PROPFIND Depth 1、大文件与大量小文件的 PUT/GET 吞吐、Finder 浏览延迟，对比 nginx-dav、Apache mod_dav、`rclone serve webdav` |
 | 反向代理、HTTP/1.1 上游与连接池 | I14-I17、R04、R07b、R07f | yes（2026-11-06，`plan-2026-11-06` 的 W1） | partial（R07b、R07f，`6501fd1a` 至 `cfa37b38`，fib A100-A101） | W1 经 h2 比 nginx 高 3% 至 10%。尚待：W1 经 HTTP/1.1 为 nginx 的 86-96% |
 | 大 body：下载、上传、splice | I16、R04 | yes（2026-11-06，`plan-2026-11-06` 的 W4） | yes（fib A47、A62 splice `4f6dbf4e`、池化分块） | W4 六张表全部第一 |
 | HTTP/2 与 HTTP/3 上游 | I18、I54 | no | no | 测评框架的后端只讲 HTTP/1.1。测 W1 到 h2 与 h2c 后端 |
@@ -7362,3 +7370,39 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 - **测试**：`TestBegin`（继续、已被应答、检查期间被扫描）；`TestPoolSnapshot`（通过文件池按快照决定预压缩副本和 304；忽略快照时失败）。
 - **压测**（.51，[bench/results/static-disk-io-2026-11-22](../bench/results/static-disk-io-2026-11-22/README.md) 的 `fix/`，用 `auto`，多数请求仍经文件池）：20 KiB −0.2%，8 KiB −0.5%，各三轮，约为各轮之间的波动；为这个修复接受。
 
+## WebDAV
+
+[设计](webdav-design.zh-CN.md)于 2026-12-02 审核通过：第一阶段为 fib A105 与 I237-I240，第二阶段为 I241-I242。
+
+### I237 `webdav` 处理器 — done
+
+- **原因**：fib 的 `webdav` 包实现了 RFC 4918 class 1、2（litmus 104/104）；fit 把它做成可配置、由路由中间件认证、
+  遵守 fit 规则的处理器：fib worker 上不做磁盘工作（规则 1），有界池且有超时（规则 4），正文流式且有背压（规则 8），
+  所有资源有界（规则 11）。
+- **完成**：fib A105（`Handler.Offload`、`MaxLocks`）与 A106（`ReadOnly`、`Hide`、`MaxPutBytes`、`NoListing`）
+  已推到 fib `main`，fit 固定在 `dc1e3ca`。`handler/webdav`：`root` 以 fib 的 `Dir`（`os.Root`）打开；所有文件系统调用
+  在 `filepool.Pool` 上执行（每 CPU 一个 worker，磁盘阻塞时最多每 CPU 4 个，队列 4096），`disk_io_timeout`（30s）
+  相同的处理器共用一个池，作为 `Offload` 传入；任务排队或执行期间持有配置，`Cleanup` 之后才关闭根目录；`prefix`
+  不设时取路由的 `match.path`（新增 `module.Context.RoutePaths`）；`read_only`、`dotfiles`（默认 `allow`；`deny` 与
+  Windows 别名经 `Hide`）、`max_upload_bytes`、`max_lock_timeout`、`max_locks`（10000）、`allow_propfind_infinity`、
+  `max_propfind_responses`、`max_xml_bytes`、`browse`。新增 `webdav` 日志器。schema 章节、模板、工作台译文、
+  `test/workers` 用例。
+- **测试**：`handler/webdav`：`TestProvisionErrors`、`TestRoutePrefix`、`TestServe`（前缀下的所有方法，确认工作在池上执行）、
+  `TestReadOnly`、`TestDotfilesDeny`、`TestLimits`、`TestOffloadRefuses`（队列满、超时、配置持有归还）。fib：
+  `TestReadOnly`、`TestHide`、`TestNoListing`、`TestMaxPutBytes`（流式正文发完前即 413，目标与目录保持原状），
+  在套件的两轮（有无 `Offload`）中都运行。
+- **基准**：未跑（规则 26）；状态表中的行写明了要测什么。
+- **待审的决定**：
+  1. **fit 需要的 `Handler` 能力加进了 fib（A106）**，没有在 fit 里包装：在 `Handler` 外面把名字从 PROPFIND 里隐藏、
+     限制 chunked PUT，都得包装每个 `File`，会丢掉 `SendFile` 和死属性。
+  2. **`browse: false` 答 403**（同 nginx 的 `autoindex off`），不是设计里的 405：集合里的文件仍允许 GET，405 必须带列出它的 Allow。
+  3. **`read_only` 报 `DAV: 1`**，Finder 和资源管理器据此只读挂载，而不是在第一次 LOCK 时失败。
+  4. **`disk_io_timeout` 限的是等待 worker，不是工作本身**：worker 取走后，磁盘调用运行到磁盘完成为止（卡在系统调用里的
+     goroutine 无法中止）；池会为这样阻塞的 worker 扩容到上限，超过后由队列超时答 503。设计写的是“排队+执行”。
+  5. **每个 `disk_io_timeout` 一个池，与 static 的池分开**，WebDAV 的上传和列目录不与静态文件互相排队；池与进程同寿，
+     每个用过的超时值一个。
+  6. **`prefix` 取自路由**：`match.path` 各路径在 `*` 前的共同部分，否则为 `/`；用 `path_regexp` 或 `expr` 匹配的路由
+     需要设 `prefix`。处理器现在能得知路由的路径（`module.Env.RoutePaths`）。
+  7. **上传仍受 `limits.max_body_bytes` 限制**（16 MiB，作用于所有监听器），与设计“受全局限制”一致：fib 的 `LimitBody`
+     只能调低。按路由调高需要 fib 提供允许处理器放宽流式正文上限的 API，尚未提出。
+  8. **Windows 上会打开别的文件或设备的名字**（`x::$DATA`、`nul.txt`、结尾的点）无论 `dotfiles` 如何都答 404，同 static。

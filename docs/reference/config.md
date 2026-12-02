@@ -47,7 +47,7 @@ a config against it and more.
 - [Sync](#sync): [`sync`](#config-sync), [`sync.pipelines[]`](#config-syncpipeline), [`sync.pipelines[].sinks[]`](#config-syncsink), [`sync.pipelines[].sinks[].batch`](#config-syncbatch), [`sync.pipelines[].queue`](#config-syncqueue), [`sync.pipelines[].retry`](#config-syncretry), [`sync.pipelines[].job`](#config-syncjob)
 - [BitTorrent](#bittorrent): [`bittorrent`](#config-bittorrent), [`bittorrent.client`](#config-bittorrentclient), [`bittorrent.client.limits`](#config-bittorrentlimits), [`bittorrent.client.categories[]`](#config-bittorrentcategory), [`bittorrent.client.categories[].limits`](#config-bittorrenttorrentlimits), [`bittorrent.client.alt_speed`](#config-bittorrentaltspeed), [`bittorrent.client.alt_speed.schedules[]`](#config-bittorrentschedule), [`bittorrent.client.rss`](#config-bittorrentrss), [`bittorrent.client.rss.feeds[]`](#config-bittorrentrssfeed), [`bittorrent.client.rss.rules[]`](#config-bittorrentrssrule), [`bittorrent.client.publish[]`](#config-bittorrentpublish), [`bittorrent.tracker`](#config-bittorrenttracker), [`bittorrent.tracker.store`](#config-bittorrenttrackerstore)
 - [Providers](#providers): [`providers[]`](#config-provider), [`providers[].docker`](#config-dockerprovider), [`providers[].consul`](#config-consulprovider), [`providers[].consul_kv`](#config-consulkvprovider), [`providers[].etcd`](#config-etcdprovider), [`providers[].kubernetes`](#config-kubernetesprovider), [`providers[].kubernetes.ingress`](#config-kubernetesingress)
-- [Handlers](#handlers): [`bt_publish`](#http-handlers-bt_publish), [`bt_stream`](#http-handlers-bt_stream), [`bt_tracker`](#http-handlers-bt_tracker), [`fastcgi`](#http-handlers-fastcgi), [`forward_proxy`](#http-handlers-forward_proxy), [`hls`](#http-handlers-hls), [`httpflv`](#http-handlers-httpflv), [`media_pages`](#http-handlers-media_pages), [`media_tokens`](#http-handlers-media_tokens), [`proxy`](#http-handlers-proxy), [`respond`](#http-handlers-respond), [`static`](#http-handlers-static), [`stream_whep`](#http-handlers-stream_whep), [`stream_whip`](#http-handlers-stream_whip), [`sync_ingest`](#http-handlers-sync_ingest), [`vod`](#http-handlers-vod), [`webrtc_proxy`](#http-handlers-webrtc_proxy), [`websockify`](#http-handlers-websockify), [`whep`](#http-handlers-whep), [`whip`](#http-handlers-whip)
+- [Handlers](#handlers): [`bt_publish`](#http-handlers-bt_publish), [`bt_stream`](#http-handlers-bt_stream), [`bt_tracker`](#http-handlers-bt_tracker), [`fastcgi`](#http-handlers-fastcgi), [`forward_proxy`](#http-handlers-forward_proxy), [`hls`](#http-handlers-hls), [`httpflv`](#http-handlers-httpflv), [`media_pages`](#http-handlers-media_pages), [`media_tokens`](#http-handlers-media_tokens), [`proxy`](#http-handlers-proxy), [`respond`](#http-handlers-respond), [`static`](#http-handlers-static), [`stream_whep`](#http-handlers-stream_whep), [`stream_whip`](#http-handlers-stream_whip), [`sync_ingest`](#http-handlers-sync_ingest), [`vod`](#http-handlers-vod), [`webdav`](#http-handlers-webdav), [`webrtc_proxy`](#http-handlers-webrtc_proxy), [`websockify`](#http-handlers-websockify), [`whep`](#http-handlers-whep), [`whip`](#http-handlers-whip)
 - [Middleware](#middleware): [`basic_auth`](#http-middleware-basic_auth), [`body_limit`](#http-middleware-body_limit), [`cache`](#http-middleware-cache), [`circuit_breaker`](#http-middleware-circuit_breaker), [`client_cert`](#http-middleware-client_cert), [`compress`](#http-middleware-compress), [`concurrency_limit`](#http-middleware-concurrency_limit), [`forward_auth`](#http-middleware-forward_auth), [`headers`](#http-middleware-headers), [`jwt`](#http-middleware-jwt), [`rate_limit`](#http-middleware-rate_limit), [`redirect`](#http-middleware-redirect), [`rewrite`](#http-middleware-rewrite), [`wasm`](#http-middleware-wasm)
 - [Sync sources](#sync-sources): [`clickhouse`](#sync-sources-clickhouse), [`doris`](#sync-sources-doris), [`elasticsearch`](#sync-sources-elasticsearch), [`file`](#sync-sources-file), [`generate`](#sync-sources-generate), [`http`](#sync-sources-http), [`kafka`](#sync-sources-kafka), [`mongo`](#sync-sources-mongo), [`mqtt`](#sync-sources-mqtt), [`mssql`](#sync-sources-mssql), [`mysql`](#sync-sources-mysql), [`nats`](#sync-sources-nats), [`postgres`](#sync-sources-postgres), [`pulsar`](#sync-sources-pulsar), [`rabbitmq`](#sync-sources-rabbitmq), [`redis`](#sync-sources-redis), [`s3`](#sync-sources-s3), [`tidb`](#sync-sources-tidb), [`wasm`](#sync-sources-wasm)
 - [Sync sinks](#sync-sinks): [`clickhouse`](#sync-sinks-clickhouse), [`dead_letters`](#sync-sinks-dead_letters), [`doris`](#sync-sinks-doris), [`elasticsearch`](#sync-sinks-elasticsearch), [`file`](#sync-sinks-file), [`http`](#sync-sinks-http), [`influxdb`](#sync-sinks-influxdb), [`kafka`](#sync-sinks-kafka), [`loki`](#sync-sinks-loki), [`memory`](#sync-sinks-memory), [`milvus`](#sync-sinks-milvus), [`mongo`](#sync-sinks-mongo), [`mqtt`](#sync-sinks-mqtt), [`mssql`](#sync-sinks-mssql), [`mysql`](#sync-sinks-mysql), [`nats`](#sync-sinks-nats), [`otlp_logs`](#sync-sinks-otlp_logs), [`postgres`](#sync-sinks-postgres), [`pulsar`](#sync-sinks-pulsar), [`qdrant`](#sync-sinks-qdrant), [`rabbitmq`](#sync-sinks-rabbitmq), [`redis`](#sync-sinks-redis), [`s3`](#sync-sinks-s3), [`stdout`](#sync-sinks-stdout), [`tdengine`](#sync-sinks-tdengine), [`wasm`](#sync-sinks-wasm)
@@ -4515,6 +4515,7 @@ A route's `handler` answers its requests: one of these, named by `module`, with 
 | [`respond`](#http-handlers-respond) | A fixed status, fields and body |
 | [`static`](#http-handlers-static) | Files from a directory |
 | [`sync_ingest`](#http-handlers-sync_ingest) | Records posted into a sync pipeline's `http` source, answered once its sinks have them |
+| [`webdav`](#http-handlers-webdav) | A directory served over WebDAV, for Finder, Windows Explorer, davfs2 and rclone to mount and sync |
 | [`websockify`](#http-handlers-websockify) | A WebSocket bridged to a TCP service, as for noVNC |
 
 <a id="http-handlers-bt_publish"></a>
@@ -5772,6 +5773,105 @@ In JSON:
 | `cors` | string |  | Sent as Access-Control-Allow-Origin, as "*", for players on other origins. None when left out. |
 | `timeout` | duration | `"30s"` | How long a request may wait for what it needs to be read and built on the library's file pool; past it the answer is 503. 30s when left out. |
 | `encrypt` | boolean |  | Encrypts the segments with AES-128 (METHOD=AES-128), fMP4 and MPEG-TS alike, each item under a key of its own derived from the library's secret, which the media playlists name as aes.key in the item's directory and the handler serves only to a request auth lets play that item: segments copied, as a CDN keeps them, do not play without it. The files themselves are then not served; initialization sections, subtitles and posters stay clear. Needs auth and the library's secret or secret_file. Off when left out. |
+
+<a id="http-handlers-webdav"></a>
+
+### `webdav`
+
+Serves a directory over WebDAV, for Finder, Windows Explorer, davfs2, rclone and other clients to mount, sync and browse: reads, uploads streamed to disk and replaced whole, collections, copies, moves, properties and locks. Every disk operation runs on a bounded pool, never on fib's workers.
+
+Serves a directory over WebDAV (RFC 4918, classes 1 and 2), with fib's `webdav` package: a network
+drive for macOS Finder, Windows Explorer and Linux davfs2, a target for rclone, Cyberduck, Joplin,
+Obsidian and Zotero to sync to, and a share for Infuse, Kodi and VLC to browse. It answers OPTIONS,
+GET, HEAD, PUT, DELETE, MKCOL, COPY, MOVE, PROPFIND, PROPPATCH, LOCK and UNLOCK, over HTTP/1.1, h2
+and h3 alike.
+
+Nothing waits on a fib worker for the disk: every file system call a request makes runs on a pool
+of goroutines bounded in size and queue, shared by the webdav handlers with the same
+`disk_io_timeout`, and a request whose work the pool cannot take up within it (30s) is answered `503`
+with `Retry-After`. A PUT is written as it arrives, into a
+temporary file beside its target that replaces it only once the body is whole, so a failed or cut
+upload leaves the old content; while more than 1 MiB of it waits for the disk, the client's body is
+held. A PROPFIND and a GET are written as the client takes them, with no goroutine held while it is
+behind.
+
+The directory is opened as an `os.Root`: no request reaches outside it, by `..` or by a symbolic
+link that leads out. `prefix` is taken off each request's path and put in front of every href the
+handler answers with; when left out it is the route's, as `/dav` for `["/dav", "/dav/*"]`. Names
+starting with `.davprops` (where dead properties are kept) and `.fib-webdav-` (temporary files) are
+the handler's own, refused with `403`. `dotfiles` is `allow` by default, since Finder writes `._`
+and `.DS_Store` files beside those it copies; `deny` answers names starting with a dot `404` and
+leaves them out of listings. `read_only` serves OPTIONS, GET, HEAD and PROPFIND and answers every
+other method `405`. Locks are held in memory, at most `max_locks` (10000), for at most
+`max_lock_timeout` (1h).
+
+An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
+it for larger files, and bound this handler's alone with `max_upload_bytes`.
+
+The handler authenticates nobody itself: put `basic_auth`, `client_cert` or `forward_auth` before it.
+Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP.
+
+In a .conf file:
+
+```fit
+route {
+	match { path /dav /dav/* }
+	middleware basic_auth {
+		users {
+			username alice
+			password_hash $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
+		}
+	}
+	handler webdav { root /srv/dav; max_upload_bytes 10GiB }
+}
+```
+
+In YAML, a route:
+
+```yaml
+match:
+  path:
+    - /dav
+    - /dav/*
+middleware:
+  - module: basic_auth
+    params:
+      users:
+        - username: alice
+          password_hash: $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
+handler:
+  module: webdav
+  params:
+    root: /srv/dav
+    max_upload_bytes: 10737418240
+```
+
+In JSON:
+
+```json
+{
+  "match": {"path": ["/dav", "/dav/*"]},
+  "middleware": [{"module": "basic_auth", "params": {
+    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
+  }}],
+  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "max_upload_bytes": 10737418240}}
+}
+```
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `root` | string |  | Required. The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist. |
+| `prefix` | string |  | The URL path the directory is served under, taken off each request's path and put in front of every href the handler answers with, as /dav. When left out, the route's own: the part before * of its match.path, when its paths all share it, as /dav for ["/dav", "/dav/*"]; / for a route matched otherwise, by path_regexp, expr or nothing. |
+| `read_only` | boolean |  | Serve the directory without changing it: OPTIONS, GET, HEAD and PROPFIND are served, and every other method, LOCK included, is answered 405. OPTIONS then reports WebDAV class 1 alone, with which macOS and Windows mount the share read-only. |
+| `dotfiles` | string: `allow`, `deny` | `"allow"` | Whether files and directories whose names start with a dot are served: allow serves them as other names, as macOS Finder needs for the ._ and .DS_Store files it writes beside those it copies; deny answers a request for one, or for anything under a dot directory, 404, refuses one as the destination of a COPY or MOVE with 403, and leaves such names out of PROPFIND and listings, though a DELETE, COPY or MOVE of their directory takes them along. On Windows deny also hides a name shaped as an 8.3 short name, as GIT~1 for .git. Names starting with .davprops or .fib-webdav-, the handler's own, are refused 403 either way. allow when left out. |
+| `max_upload_bytes` | integer, 0 or more |  | The largest PUT body, in bytes: one whose Content-Length is larger is answered 413 before anything is written, and one streamed past it is given up at once, its temporary file removed and the old content left, and answered 413. Every body is bounded by limits.max_body_bytes too, 16 MiB by default, which applies to every listener: raise it for larger uploads. No bound of the handler's own when left out or 0. |
+| `max_lock_timeout` | duration | `"1h"` | The longest a lock is granted for without a refresh, whatever the client asks. 1h when left out. |
+| `max_locks` | integer, 0 or more | `10000` | The most locks the handler holds at once; a LOCK past it is answered 503 with Retry-After. davfs2 takes a lock for each file it opens. 10000 when left out or 0. |
+| `allow_propfind_infinity` | boolean |  | Let PROPFIND list a whole tree, Depth infinity, which a request with no Depth header asks for too. Without it such a request is refused 403, as Apache's mod_dav does by default, and clients list one collection at a time. |
+| `max_propfind_responses` | integer, 0 or more | `100000` | The most resources one PROPFIND answers for; past it the answer ends with a 507 for the request's URL. 100000 when left out or 0. |
+| `max_xml_bytes` | integer, 0 or more | `1048576` | The largest XML body of a PROPFIND, PROPPATCH or LOCK, in bytes; a larger one is answered 413. 1 MiB when left out or 0. |
+| `disk_io_timeout` | duration | `"30s"` | How long a request's disk work may wait for a worker of the pool it runs on before the request is answered 503 with Retry-After, as when the disk is too slow for the requests that keep coming. Once taken up, the work runs as long as the disk takes. 30s when left out. |
+| `browse` | boolean | `true` | Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out. |
 
 <a id="http-handlers-webrtc_proxy"></a>
 

@@ -2259,3 +2259,15 @@ HTTP/1 上用 SendFile 发文件，响应头在 SendFile 返回前就已构造�
 的节奏方式变化。设计与待审决定：fib `docs/webdav.md`。
 
 fit 的用法：`webdav` handler（I237）把它的磁盘池提交函数（带 `disk_io_timeout`）作为 `Offload`。
+
+## A106：只读 WebDAV Handler、隐藏名字、PUT 上限、关闭列表
+
+**状态。** 2026-12-02 在 fib（`webdav`，`dc1e3ca`）提出并完成，供 fit 的 `webdav` 处理器（I237）使用。
+
+**问题。** fit 的 `read_only`、`dotfiles: deny`、`max_upload_bytes`、`browse: false` 在 fib 的 `webdav.Handler` 里没有对应。
+拒绝方法、检查请求路径可以在它前面做，但把名字从 PROPFIND 和列表里去掉、拒绝它作为 COPY/MOVE 目标、在流式过程中限制
+chunked PUT，都只能包装每个 `File`，那会丢掉 `SendFile`（A105）和 `Dir` 保存的死属性。
+
+**改动。** `Handler.ReadOnly` 只服务 OPTIONS、GET、HEAD、PROPFIND，其他方法答 405 并报 `DAV: 1`；`Handler.Hide func(name string) bool`
+隐藏成员名（路径经过它答 404，作为目标答 403，PROPFIND 和列表不列出）；`Handler.MaxPutBytes` 按 Content-Length 立即答 413，
+流式正文一超出就答 413 并删除临时文件；`Handler.NoListing` 对 GET 集合答 403。待审的决定见 fib `docs/webdav.md`。

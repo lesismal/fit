@@ -8,4 +8,5 @@ A route's `handler` answers its requests: one of these, named by `module`, with 
 | [`respond`](#http-handlers-respond) | A fixed status, fields and body |
 | [`static`](#http-handlers-static) | Files from a directory |
 | [`sync_ingest`](#http-handlers-sync_ingest) | Records posted into a sync pipeline's `http` source, answered once its sinks have them |
+| [`webdav`](#http-handlers-webdav) | A directory served over WebDAV, for Finder, Windows Explorer, davfs2 and rclone to mount and sync |
 | [`websockify`](#http-handlers-websockify) | A WebSocket bridged to a TCP service, as for noVNC |

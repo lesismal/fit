@@ -2937,3 +2937,21 @@ Unset, `Offload` changes nothing but PROPFIND's pacing. Design and decisions pen
 
 fit's use: the `webdav` handler (I237) passes its disk pool's submit, with `disk_io_timeout`, as
 `Offload`.
+
+## A106: A read-only WebDAV Handler, hidden names, a PUT bound, no listings
+
+**Status.** Requested and done on 2026-12-02 in fib (`webdav`, `dc1e3ca`), for fit's `webdav` handler
+(I237).
+
+**Problem.** fit's `read_only`, `dotfiles: deny`, `max_upload_bytes` and `browse: false` had no
+counterpart in fib's `webdav.Handler`. Refusing methods and checking a request's path could be done
+in front of it, but leaving names out of a PROPFIND or a listing, refusing them as a COPY or MOVE
+destination, and bounding a chunked PUT as it streams could not, short of wrapping every `File`,
+which would lose `SendFile` (A105) and the dead properties `Dir` keeps.
+
+**Change.** `Handler.ReadOnly` serves OPTIONS, GET, HEAD and PROPFIND, answers every other method
+405 and reports `DAV: 1`; `Handler.Hide func(name string) bool` hides member names (404 for a path
+through one, 403 as a destination, left out of PROPFIND and listings); `Handler.MaxPutBytes` answers
+413 by Content-Length up front and, streamed, the moment the body passes it, removing the temporary
+file; `Handler.NoListing` answers GET of a collection 403. Decisions pending review: fib
+`docs/webdav.md`.

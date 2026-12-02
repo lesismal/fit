@@ -407,6 +407,13 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I234 | The static handler: open and fstat in place of lstat, the user-space cost of a request, no timer a request, opt-in `inline_disk` | I233 | done |
 | I235 | The static handler's `disk_io` (`pool`, `auto`): requests that need the disk served on fib's worker, a quarter of the CPUs at once, opt-in | I234 | done |
 | I236 | The file pool's work touches no Context the timeout has answered | I235 | done |
+| **WebDAV** ([design](webdav-design.zh-CN.md)) | | | |
+| I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |
+| I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, `fit check` warning | I237 | |
+| I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | |
+| I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | |
+| I241 | Phase 2: locks shared across cluster members | I240 | |
+| I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
 
 ## Benchmark and optimization status
 
@@ -430,6 +437,7 @@ iteration's numbers in its section here and in [progress](progress.md).
 | Kernel TLS offload to the network card | I224 | no | no | Measure throughput and CPU a request with a card that encrypts TLS 1.2 records, against fib's TLS |
 | Router and dispatcher | I11, I36, I37, R07a | yes (`BenchmarkMatch`, `BenchmarkDispatch`, `bench/ab.sh` of I36 and the Gateway API's hosts) | yes (I36, `BenchmarkMatch` 92 to 57 ns) | Matchers v2's expression matcher has no micro-benchmark of its own |
 | Static files, sendfile | I12, I13, R05, R05b, I229-I236 | yes (2026-11-22, `sweep-2026-11-21`, `static-*-2026-11-2x`) | partial (I229-I235) | 8-16 KiB 101-108% of nginx, 64 KiB 95%. Left: 20-32 KiB 3% below nginx at saturation (Go's scheduler and collector) |
+| WebDAV | I237 | no | no | Measure PROPFIND Depth 1 of a large directory, PUT and GET throughput of large files and of many small ones, and Finder's browsing latency, against nginx-dav, Apache mod_dav and `rclone serve webdav` |
 | Reverse proxy, HTTP/1.1 upstreams and pools | I14-I17, R04, R07b, R07f | yes (2026-11-06, W1 in `plan-2026-11-06`) | partial (R07b, R07f, `6501fd1a` to `cfa37b38`, fib A100-A101) | W1 over h2 +3% to +10% over nginx. Left: W1 over HTTP/1.1 at 86-96% of nginx |
 | Large bodies: downloads, uploads, splice | I16, R04 | yes (2026-11-06, W4 in `plan-2026-11-06`) | yes (fib A47, A62 splice `4f6dbf4e`, pooled chunks) | First in all six W4 tables |
 | HTTP/2 and HTTP/3 upstreams | I18, I54 | no | no | The harness's backend speaks HTTP/1.1 only. Measure W1 to an h2 and an h2c backend |
@@ -10556,3 +10564,54 @@ handler fed by the Admin API or by a sync sink, for dashboards with no backend.
   requests through the pool still): 20 KiB −0.2%, 8 KiB −0.5%, three rounds each, about what rounds
   vary by; taken for the fix.
 
+## WebDAV
+
+The [design](webdav-design.zh-CN.md) was approved on 2026-12-02: phase 1 is fib A105 and I237-I240,
+phase 2 I241-I242.
+
+### I237 The `webdav` handler — done
+
+- **Why**: fib's `webdav` package serves RFC 4918 classes 1 and 2 (litmus 104/104); fit makes it a
+  handler that is configured, authenticated by the route's middleware and follows fit's rules: no
+  disk work on a fib worker (rule 1), bounded pools with a timeout (rule 4), bodies streamed with
+  backpressure (rule 8), every resource bounded (rule 11).
+- **Done**: fib A105 (`Handler.Offload`, `MaxLocks`) and A106 (`ReadOnly`, `Hide`, `MaxPutBytes`,
+  `NoListing`), pushed to fib `main` and pinned at `dc1e3ca`. `handler/webdav`: `root` opened as
+  fib's `Dir` (an `os.Root`); every file system call runs on a `filepool.Pool` (a worker a CPU, up
+  to 4 a CPU while the disk blocks them, a queue of 4096) shared by the handlers with the same
+  `disk_io_timeout` (30s), passed as `Offload`, which holds the config while work is queued or
+  running so that `Cleanup` closes the root only after; `prefix` from the route's `match.path`
+  when left out (`module.Context.RoutePaths`, new); `read_only`, `dotfiles` (`allow` by default;
+  `deny` and Windows' aliases through `Hide`), `max_upload_bytes`, `max_lock_timeout`, `max_locks`
+  (10000), `allow_propfind_infinity`, `max_propfind_responses`, `max_xml_bytes`, `browse`. A
+  `webdav` logger. Schema chapter, templates, workbench translations, `test/workers` case.
+- **Tests**: `handler/webdav`: `TestProvisionErrors`, `TestRoutePrefix`, `TestServe` (every method
+  under a prefix, work seen on the pool), `TestReadOnly`, `TestDotfilesDeny`, `TestLimits`,
+  `TestOffloadRefuses` (queue full, past the timeout, the config's hold given back). fib:
+  `TestReadOnly`, `TestHide`, `TestNoListing`, `TestMaxPutBytes` (413 before the rest of a
+  streamed body, target and directory left as they were), in both of the suite's runs, with and
+  without `Offload`.
+- **Benchmark**: not run (rule 26); the row in the status table says what to measure.
+- **Decisions pending review**:
+  1. **What fit needed of fib's `Handler` went into fib (A106)**, not into wrappers in fit: hiding
+     names from PROPFIND and bounding a chunked PUT cannot be done from outside the `Handler`
+     without wrapping every `File`, which would lose `SendFile` and the dead properties.
+  2. **`browse: false` answers 403**, as nginx's `autoindex off`, not 405 as the design said: GET is
+     allowed on the collection's files, and a 405 would need an Allow header listing it.
+  3. **`read_only` reports `DAV: 1`**, so that Finder and Explorer mount read-only rather than fail
+     their first LOCK.
+  4. **`disk_io_timeout` bounds the wait for a worker, not the work**: once a worker has taken it,
+     a disk call runs as long as the disk takes (a goroutine stuck in a system call cannot be
+     stopped); the pool grows past its CPUs for workers blocked that way, up to its bound, and past
+     that the queue's timeout answers 503. The design said queue and execution.
+  5. **A pool for each `disk_io_timeout`, apart from the static handler's**, so that WebDAV uploads
+     and listings do not queue behind static files, or the other way round; pools live as long as
+     the process, one per timeout value configs have used.
+  6. **`prefix` from the route**: the part before `*` of `match.path` when all its paths share it,
+     else `/`; a route matched by `path_regexp` or `expr` needs `prefix` set. Handlers are now told
+     their route's paths (`module.Env.RoutePaths`).
+  7. **Uploads stay under `limits.max_body_bytes`** (16 MiB, for every listener), as the design
+     said ("subject to the global limit"): fib's `LimitBody` only lowers a limit. A per-route raise
+     would need a fib API that lets a handler allow a larger streamed body; not requested yet.
+  8. **On Windows, names Windows opens another file or a device for** (`x::$DATA`, `nul.txt`,
+     trailing dots) are 404 whatever `dotfiles` says, as in the static handler.
