@@ -129,6 +129,6 @@
     return h('button.btn.btn--ghost.btn--sm.ai-askbtn' + (o.label === false ? '.btn--icon' : '') + (o.cls ? '.' + o.cls : ''), {
       type: 'button', title: title, 'aria-label': title, 'data-skill': skill || null,
       onclick: function (e) { e.preventDefault(); e.stopPropagation(); FitAI.ask(spec); }
-    }, UI.icon('chat'), o.label === false ? null : h('span', t('ask.ai')));
+    }, UI.icon('sparkle'), o.label === false ? null : h('span', t('ask.ai')));
   };
 })();

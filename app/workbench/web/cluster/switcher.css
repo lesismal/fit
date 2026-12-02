@@ -8,13 +8,13 @@
 .sw { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .sw .sw-select { width: auto; max-width: 220px; }
 
-.shell.is-member .topbar { border-top: 4px solid var(--member); }
+.shell.is-member .topbar { box-shadow: inset 0 3px 0 var(--member); }
 .shell.is-member .sw .sw-select { border-color: var(--member); }
-.sw-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; height: 28px; padding: 0 12px; border-radius: 999px;
+.sw-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; height: 26px; padding: 0 10px; border-radius: 6px;
   background: var(--member); color: #fff; font-weight: 650; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
 .sw-pill svg { width: 14px; height: 14px; flex: none; }
 
-.sw-band { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 9px 28px; font-size: 13px;
+.sw-band { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 8px 24px; font-size: 13px;
   border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--member) 12%, var(--bg)); }
 .sw-band__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--member); flex: none; }
 .sw-band__what { color: var(--muted); }

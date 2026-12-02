@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"regexp"
 	"strings"
 	"testing"
@@ -57,6 +58,9 @@ func TestPages(t *testing.T) {
 			}
 			return nil
 		}
+		if strings.HasPrefix(path, "legacy/") {
+			return nil // the legacy bundle's own index.html loads it (TestLegacyPages)
+		}
 		if !loaded[path] {
 			t.Errorf("%s is not loaded by index.html", path)
 		}
@@ -79,6 +83,40 @@ func TestPages(t *testing.T) {
 }
 
 // HLSJS is hls.js, vendored once for every page that plays HLS.
+// TestLegacyPages checks the deprecated workbench kept at /legacy/: its
+// index.html loads every file of its own, and what it shares with the
+// current pages (the schema's Chinese) is there.
+func TestLegacyPages(t *testing.T) {
+	p := Pages()
+	index, err := fs.ReadFile(p, "legacy/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?:src|href)="([^"]+)"`).FindAllStringSubmatch(string(index), -1) {
+		ref := m[1]
+		if strings.HasPrefix(ref, "data:") || ref == "../" {
+			continue
+		}
+		full := pathpkg.Clean("legacy/" + ref)
+		if _, err := fs.Stat(p, full); err != nil {
+			t.Errorf("legacy/index.html loads %s: %v", ref, err)
+		}
+		loaded[full] = true
+	}
+	if err := fs.WalkDir(p, "legacy", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path == "legacy/index.html" {
+			return err
+		}
+		if !loaded[path] {
+			t.Errorf("%s is not loaded by legacy/index.html", path)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestHLSJS(t *testing.T) {
 	js, license := HLSJS()
 	if len(js) < 100<<10 || !strings.Contains(string(license), "Apache License") {

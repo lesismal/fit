@@ -61,7 +61,7 @@
     ['j.draft', 'Draft', '草稿'], ['j.effective', 'Effective', '生效配置'],
     ['j.note', 'The whole config as JSON, admin aside when fit keeps its config in admin.store. Edits here are the same draft the forms edit; Save and apply checks it and applies it as one.',
       '整个配置的 JSON（fit 使用 admin.store 保存配置时不含 admin）。这里的修改与各表单编辑的是同一份草稿；“保存并应用”会校验并整体应用。'],
-    ['j.bad', 'Does not parse: {e}', '无法解析：{e}'], ['j.import', 'Open file', '打开文件'], ['j.export', 'Download', '下载'],
+    ['j.bad', 'Does not parse: {e}', '无法解析：{e}'], ['j.import', 'Open file', '打开文件'], ['j.drop', 'Drop a .json file to load it into the editor', '放下 .json 文件以载入编辑器'], ['j.export', 'Download', '下载'],
     ['j.format', 'Format', '格式化'], ['j.eff.note', 'The config as it runs: the base config with what the providers provide, read only.', '实际运行的配置：基础配置加上各配置来源提供的内容，只读。'],
     ['j.precedence', 'Precedence', '优先级'], ['j.sources', 'Sources', '来源'], ['j.path', 'Path', '路径'], ['j.source', 'Source', '来源'],
     ['v.version', 'Version', '版本'], ['v.applied', 'Applied', '应用时间'], ['v.source', 'Source', '来源'], ['v.size', 'Size', '大小'],
@@ -505,6 +505,8 @@
         }
         if (C.rawText != null) { try { JSON.parse(ta.value); } catch (e) { err.textContent = t('j.bad', { e: e.message }); err.hidden = false; } }
         ta.addEventListener('input', parse);
+        // A .json file dropped on the editor replaces its text, as Open file does. / 拖到编辑器上的 .json 文件替换其文本，同“打开文件”。
+        var taWrap = UI.dropOn(h('div', ta), '.json,application/json', function (fl) { fl[0].text().then(function (x) { ta.value = x; parse(); }); }, t('j.drop'));
         var file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: function () {
           var f = file.files[0];
           if (!f) return;
@@ -520,7 +522,7 @@
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
           }, 'ghost sm'));
         body.appendChild(h('div.callout', UI.icon('info'), ' ', t('j.note')));
-        body.appendChild(UI.card(t('s.json'), h('div.stack', err, ta), tools));
+        body.appendChild(UI.card(t('s.json'), h('div.stack', err, taWrap), tools));
       }
       function effectiveTab(body) {
         var box = h('div.stack', h('div.muted', t('loading')));

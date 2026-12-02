@@ -73,6 +73,8 @@
 
 /* Uploads, an item's files and its sidecar (I139). / 上传、条目的文件与 sidecar（I139）。 */
 .md-uploads:empty { display: none; }
+.md-upform { display: grid; grid-template-columns: minmax(180px, 280px) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 760px) { .md-upform { grid-template-columns: minmax(0, 1fr); } }
 .md-upload { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
 .md-upload[data-state="failed"] { border-color: var(--danger); }
 .md-sidecar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-xs); }

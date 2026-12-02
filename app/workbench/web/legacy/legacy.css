@@ -1,0 +1,4 @@
+/* The legacy workbench: the pages as they were before the 2026-12 redesign, kept at /legacy/ for comparison and
+   to be removed in a later release. / 旧版工作台：2026-12 重新设计之前的页面，保留在 /legacy/ 以便对照，将在后续版本删除。 */
+.legacy-banner { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 300; padding: 6px 14px; border-radius: 999px;
+  background: #e5484d; color: #fff !important; font: 600 12px/1.4 -apple-system, "Segoe UI", sans-serif; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); }
