@@ -84,6 +84,8 @@ fit.json:12:40: routes[0].middleware[0].params.max_size: deprecated: renamed "ma
 | `GET /status` | listener、连接、上游及其健康状态、证书 |
 | `GET /metrics` | Prometheus 文本格式的指标 |
 | `GET /cache`、`POST /cache/purge` | 缓存的 zone，以及按 URL、URL 前缀、标签或 zone 清除 |
+| `POST /hash-password` | 密码的 bcrypt 哈希，与 `fit hash-password` 生成的相同，供编写 `basic_auth` 用户的页面使用 |
+| `GET /webdav`、`GET /webdav/locks`、`DELETE /webdav/locks/{token}` | webdav 路由服务的根目录及其锁与计数；当前持有的锁；手动移除一个锁。由 `webdav` 处理器的包添加，二进制带有它时才有（能力 `webdav`） |
 | `GET /tokens`，`/tokens/{role}` 上的 `GET`、`POST`，`/tokens/{role}/{id}` 上的 `PATCH`、`DELETE` | 隧道 hub 与 LLM 各角色的监听签发的连接令牌：列出、签发、修改过期时间、吊销 |
 | `GET /media/library`、`GET /media/library/{name}`、`GET /media/library/{name}/items/{id}`、`POST /media/library/{name}/rescan` | 媒体库：其扫描、一个媒体库的一页条目、一个条目，以及重新扫描 |
 | `GET`、`POST /media/library/{name}/uploads`，`HEAD`、`GET`、`PATCH`、`DELETE /media/library/{name}/uploads/{id}`，`GET /media/library/{name}/dirs`，`GET /media/library/{name}/usage`，`POST /media/library/{name}/rename`、`move`、`delete`，`GET`、`PUT /media/library/{name}/sidecar` | 媒体库的文件：可续传的上传、改名、移动与删除、谁在播放条目，以及其 sidecar |

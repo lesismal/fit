@@ -26,6 +26,7 @@ import (
 	"github.com/lesismal/fit/listener"
 	"github.com/lesismal/fit/login"
 	"github.com/lesismal/fit/medialib"
+	"github.com/lesismal/fit/module"
 )
 
 // The Admin API's timeouts: for a request's header, its whole body, writing
@@ -92,6 +93,8 @@ const DryRunHeader = "Fit-Dry-Run"
 //	GET    /status              what fit is doing now: listeners,
 //	                            connections, upstreams and their backends'
 //	                            health, certificates
+//	POST   /hash-password       the bcrypt hash of {"password"}, as fit
+//	                            hash-password makes it: {"hash"}
 //	GET    /cache               what each cache zone keeps
 //	POST   /cache/purge         remove responses a cache zone keeps, by
 //	                            URL, by URL prefix, by tag (Cache-Tag,
@@ -339,6 +342,7 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("PUT /node/managed", s.putManaged)
 	mux.HandleFunc("DELETE /node/managed", s.deleteManaged)
 	mux.HandleFunc("GET /schema", s.schemaHandler)
+	mux.HandleFunc("POST /hash-password", s.hashPassword)
 	mux.HandleFunc("GET /cache", s.cacheZones)
 	mux.HandleFunc("POST /cache/purge", s.purge)
 	mux.HandleFunc("GET /logs", s.logs)
@@ -416,6 +420,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /bittorrent/tracker/torrents", s.btTrackerTorrents)
 	mux.HandleFunc("GET /bittorrent/tracker/torrents/{hash}", s.btTrackerTorrent)
 	mux.HandleFunc("GET /bittorrent/tracker/passkey", s.btPasskey)
+	// What module packages linked into this fit add (module.RegisterAdmin).
+	for _, ext := range module.AdminExtensions() {
+		for _, ep := range ext.Endpoints {
+			mux.Handle(ep.Pattern, ep.Handler(s.configs.env.Engine))
+		}
+	}
 	return mux
 }
 

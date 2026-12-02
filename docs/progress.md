@@ -8250,3 +8250,14 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: none needed (a map lookup per request).
 - **Next**: I239 (Admin API, metrics, the workbench's wizard), then I240. Decisions pending review
   in the plan section.
+
+### I239 WebDAV Admin API, metrics and the workbench's page — done
+
+- **Change**: locks and counters per served root, kept across reloads; `GET /webdav`, `GET
+  /webdav/locks`, `DELETE /webdav/locks/{token}`, `fit_webdav_*` metrics, through a new
+  `module.RegisterAdmin` registry, so `admin` does not import the handler; `POST /hash-password`;
+  the workbench's WebDAV page with mount addresses, the share-a-directory wizard and the locks. fib
+  A108 (`Handler.OnPut`, `MemLS.SetMaxLocks`/`Len`), pinned at `f571691`.
+- **Benchmark**: none needed (a counter per request).
+- **Next**: I240 (data-plane tests through fit, litmus/rclone/cadaver in CI, English docs).
+  Decisions pending review in the plan section.

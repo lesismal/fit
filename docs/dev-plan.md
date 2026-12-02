@@ -410,7 +410,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | **WebDAV** ([design](webdav-design.zh-CN.md)) | | | |
 | I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |
 | I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, config warning | I237 | done |
-| I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | |
+| I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | done |
 | I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | |
 | I241 | Phase 2: locks shared across cluster members | I240 | |
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
@@ -10668,6 +10668,63 @@ phase 2 I241-I242.
   7. **Read-only users see `DAV: 1`** like `read_only`, so their clients mount read-only.
   8. **`read_only` with lists is allowed**, and wins: it can be set for a while without removing
      them.
+
+### I239 Admin API, metrics and the workbench's WebDAV page — done
+
+- **Why**: a share is run as well as configured: who holds which lock, a lock a crashed client
+  left, what the shares carry, and sharing a directory without writing a route by hand.
+- **Done**: fib A108 (`Handler.OnPut`, called once when each PUT ends with the bytes it took and
+  its error; `MemLS.SetMaxLocks` and `Len`), pinned at `f571691`. `handler/webdav/share.go`: a
+  *share* per root and fit, held by every webdav handler serving the root and kept across reloads
+  while a config serves it: its `MemLS` (so locks outlive a reload, and two routes on one directory
+  see each other's), the counters (requests by method, bytes up and down, PUTs ok and failed, 503s
+  of the disk pool) and the pool for the queue gauge. The Admin API: `GET /webdav`, `GET
+  /webdav/locks[?root=]`, `DELETE /webdav/locks/{token}`; metrics `fit_webdav_requests_total`,
+  `_bytes_total`, `_puts_total`, `_locks`, `_overloaded_total`, `_pool_queued`. They reach the Admin
+  API through a new registry, `module.RegisterAdmin` (endpoints, metrics, a capability listed by
+  `GET /node` and in the workbench's `built`): `admin` does not import `handler/webdav`, so a build
+  without it carries none of it. `POST /hash-password` (capability `hash_password`), at most two
+  at once. The workbench's WebDAV page (`gateway/webdav.js`, shown when `webdav` is built in): the
+  config's webdav routes with who may use them and their mount addresses (URL, Finder, Windows UNC,
+  `dav://`/`davs://`, davfs2, rclone), the share-a-directory wizard (directory, path, host,
+  listener, users with passwords hashed through the API and a read-only box each, or anyone with a
+  warning, `user_dirs`, read-only), which adds a `basic_auth` + `webdav` route to the draft for the
+  page's save and its review, and the running shares and locks, a lock removable after a confirm.
+  `filepool.Pool.Queued`.
+- **Tests**: `handler/webdav`: `TestShareAcrossReload` (a lock taken under one config holds under
+  the next, the bound follows the latest, the share goes with the last), `TestAdminEndpoints` (the
+  three endpoints, the counters and the metrics' text), `TestOffloadRefuses` (503s counted);
+  `admin`: `TestAdminExtension` (a registered endpoint behind the token, its capability, its
+  metric), `TestHashPassword`; fib: `TestOnPut` (bytes and nil on success, an error past the limit
+  and for a client gone mid-body, once, streamed and buffered, with and without `Offload`),
+  `TestMemLSSetMaxLocks`. Checked by hand in a browser against a running fit: the page, the wizard
+  with two users (one read-only) and `user_dirs`, the save's review, the share serving (401
+  without sign-in, 201 for alice in her own directory, 405 for the guest), a lock kept across the
+  save's reload, and its removal.
+- **Benchmark**: none needed beyond I237's row: a counter add per request, and a finish hook per
+  GET.
+- **Decisions pending review**:
+  1. **Locks belong to the root, not the route, and outlive reloads** while some config serves the
+     root: a reload no longer drops every client's locks, and a read-only route and a writable one
+     on one directory lock the same files. `max_locks` is the latest config's.
+  2. **One endpoint set for all shares, keyed by root**, rather than `/webdav/{route}/locks` as the
+     design said: routes often have no name, and a lock token is unique across shares, so
+     `DELETE /webdav/locks/{token}` needs no route. Metrics are labelled `root`, the absolute path.
+  3. **A registry in `module` for what packages add to the Admin API** instead of `admin`
+     importing the handler, as it does for vod and websockify: the first step to builds that leave
+     features out (the person's question of 2026-12-02); the older imports are not moved here.
+  4. **Upload bytes are those PUT bodies brought**, failed ones included; download bytes those of
+     GET answers with a 2xx, from the finish hook, so a GET cut off before its end is not counted.
+  5. **Passwords are hashed by the Admin API**, at bcrypt's default cost, two at once at most (503
+     past that), and never kept; the workbench sends them one at a time.
+  6. **The wizard writes the route into the draft**, saved with the page's Save and its review, not
+     at once; the route is named `webdav-<path>`, matches `<path>` and `<path>/*`, and is refused
+     when another route matches either.
+  7. **Mount addresses are worked out from the route and its listener** (TLS, or `auto_https`, means
+     https; the first exact host, or the page's own host), with a note to use the address clients
+     reach behind a proxy.
+  8. **The save review shows the new user's `password_hash`** inside the added route: a bcrypt hash,
+     but the review is meant to redact secrets; it is I243's code, left for its owner.
 
 ## Workbench
 

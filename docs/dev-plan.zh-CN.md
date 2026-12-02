@@ -400,7 +400,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | **WebDAV**（[设计](webdav-design.zh-CN.md)） | | | |
 | I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |
 | I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、配置警告 | I237 | done |
-| I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | |
+| I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | done |
 | I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | |
 | I241 | 第二阶段：集群成员间共享锁 | I240 | |
 | I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
@@ -7439,6 +7439,40 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   6. **只差大小写的用户**：先服务的保留目录，另一个在所有平台上都应答 403，因为在 macOS 和 Windows 上两者会共享文件而锁却分开。
   7. **只读用户看到 `DAV: 1`**，与 `read_only` 相同，其客户端以只读方式挂载。
   8. **`read_only` 可以与列表同时设置**，并以 `read_only` 为准：可以临时设置而不必删掉列表。
+
+### I239 Admin API、指标与工作台的 WebDAV 页面 — done
+
+- **原因**：共享不只要配置，还要运维：谁持有哪个锁、崩溃客户端留下的锁、各共享的流量，以及不手写路由就能共享一个目录。
+- **完成**：fib A108（`Handler.OnPut`：每个 PUT 结束时调用一次，带已接收的字节数与错误；`MemLS.SetMaxLocks` 与 `Len`），固定在
+  `f571691`。`handler/webdav/share.go`：每个 fit 的每个根目录一个“共享”，由服务该根目录的所有 webdav 处理器共同持有，只要仍有配置服务它，
+  重载后仍保留：其 `MemLS`（锁因此跨重载保留，同一目录上的两条路由能看到彼此的锁）、计数（按方法的请求数、上传与下载字节、PUT 成功与失败、
+  磁盘池的 503）以及用于队列指标的池。Admin API：`GET /webdav`、`GET /webdav/locks[?root=]`、`DELETE /webdav/locks/{token}`；指标
+  `fit_webdav_requests_total`、`_bytes_total`、`_puts_total`、`_locks`、`_overloaded_total`、`_pool_queued`。它们经新的注册表
+  `module.RegisterAdmin`（端点、指标、由 `GET /node` 与工作台的 `built` 列出的能力）接入 Admin API：`admin` 不导入 `handler/webdav`，
+  不带它的构建也就不含它的任何代码。`POST /hash-password`（能力 `hash_password`），同时最多两个。工作台的 WebDAV 页面
+  （`gateway/webdav.js`，带有 `webdav` 时显示）：配置中的 webdav 路由，谁可以使用及其挂载地址（URL、Finder、Windows UNC、
+  `dav://`/`davs://`、davfs2、rclone）；“共享目录”向导（目录、路径、主机名、监听、用户及其密码（经 API 哈希）与各自的只读选项，或带警告的
+  “任何人”、`user_dirs`、只读），把 `basic_auth` + `webdav` 路由加入草稿，由页面的保存及其审核保存；以及运行中的共享与锁，锁经确认后可移除。
+  `filepool.Pool.Queued`。
+- **测试**：`handler/webdav`：`TestShareAcrossReload`（一份配置下取得的锁在下一份配置下仍有效，上限随最新配置，最后一份配置移除时共享随之移除）、
+  `TestAdminEndpoints`（三个端点、计数与指标文本）、`TestOffloadRefuses`（503 计数）；`admin`：`TestAdminExtension`（注册的端点受令牌保护、
+  其能力与指标）、`TestHashPassword`；fib：`TestOnPut`（成功时的字节数与 nil，超限与客户端中途离开时的错误，只调用一次，流式与缓冲、
+  有无 `Offload`）、`TestMemLSSetMaxLocks`。在浏览器中对运行中的 fit 手工检查：页面；向导添加两个用户（其一只读）并开启 `user_dirs`；
+  保存时的审核；共享的服务（未登录 401，alice 在自己目录 201，guest 405）；保存引起的重载后锁仍在；以及锁的移除。
+- **基准**：除 I237 的行外不需要：每个请求一次计数，每个 GET 一个结束钩子。
+- **待审的决定**：
+  1. **锁属于根目录而不是路由，并跨重载保留**（只要还有配置服务该根目录）：重载不再丢掉所有客户端的锁，同一目录上的只读路由与可写路由锁的是同一批文件。
+     `max_locks` 取最新配置的。
+  2. **所有共享一套端点，按根目录区分**，而不是设计里的 `/webdav/{route}/locks`：路由常常没有名字，锁令牌在各共享之间唯一，
+     `DELETE /webdav/locks/{token}` 不需要路由。指标以 `root`（绝对路径）为标签。
+  3. **在 `module` 中提供注册表，供各包向 Admin API 添加内容**，而不是像 vod 与 websockify 那样由 `admin` 导入处理器：这是让构建可以去掉功能的第一步
+     （用户 2026-12-02 的问题）；已有的导入不在本项中迁移。
+  4. **上传字节为 PUT 正文带来的字节**（包括失败的）；下载字节为 2xx 的 GET 应答的字节，取自结束钩子，因此中途断开的 GET 不计入。
+  5. **密码由 Admin API 哈希**，使用 bcrypt 默认代价，同时最多两个（超出时 503），从不保存；工作台逐个发送。
+  6. **向导把路由写入草稿**，由页面的保存及其审核保存，而不是立即生效；路由名为 `webdav-<路径>`，匹配 `<路径>` 与 `<路径>/*`，
+     已有路由匹配其中之一时拒绝。
+  7. **挂载地址由路由及其监听推算**（TLS 或 `auto_https` 即 https；取第一个精确主机名，否则用页面自身的主机），并提示经代理时改用客户端实际访问的地址。
+  8. **保存审核会显示新用户的 `password_hash`**（在新增的路由中）：虽然只是 bcrypt 哈希，但审核本应隐藏机密；这是 I243 的代码，留给其负责人处理。
 
 ## 工作台
 

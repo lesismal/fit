@@ -2281,3 +2281,14 @@ chunked PUT，都只能包装每个 `File`，那会丢掉 `SendFile`（A105）�
 
 **改动。** `Dir.Sub(name)` 返回一个以 `Dir` 下的目录 `name` 为根的 `Dir`：共用 `os.Root`，因此与 `Dir` 一样受限；共用旁路属性锁和写入时间戳，
 两者可以同时服务同一批文件；不做 I/O，其 `Close` 什么也不做。待审的决定见 fib `docs/webdav.md`。
+
+## A108：WebDAV PUT 的结束情况；使用中修改 MemLS 上限
+
+**状态。** 2026-12-02 在 fib（`webdav`，`f571691`）提出并完成，供 fit 的 WebDAV 指标及跨重载保留的锁（I239）使用。
+
+**问题。** fit 要统计上传字节与失败的上传，但 chunked 正文的长度、客户端离开导致的放弃只有 `Handler` 的 PUT 内部知道。fit 跨配置重载保留
+根目录的 `MemLS`，而 `MemLS.MaxLocks` 只能在首次使用前设置。
+
+**改动。** `Handler.OnPut func(name string, n int64, err error)`：每个已建立临时文件的 PUT 结束时调用一次，带已接收的正文字节数，成功为 nil，
+否则为结束原因；它传名字而不传 `Context`，那时 `Context` 可能已属于另一个请求。`MemLS.SetMaxLocks` 在 `MemLS` 的锁下修改上限；
+`MemLS.Len` 统计活着的锁。

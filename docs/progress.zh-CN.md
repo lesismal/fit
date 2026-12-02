@@ -5796,3 +5796,11 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   `config.Value.Warnf` 实现。
 - **基准**：不需要（每个请求一次 map 查找）。
 - **下一步**：I239（Admin API、指标、工作台向导），然后 I240。待审的决定见计划章节。
+
+### I239 WebDAV 的 Admin API、指标与工作台页面 — done
+
+- **改动**：按服务的根目录保存锁与计数，跨重载保留；`GET /webdav`、`GET /webdav/locks`、`DELETE /webdav/locks/{token}`、`fit_webdav_*`
+  指标，经新的 `module.RegisterAdmin` 注册表接入，`admin` 不导入处理器；`POST /hash-password`；工作台的 WebDAV 页面，含挂载地址、
+  “共享目录”向导与锁。fib A108（`Handler.OnPut`、`MemLS.SetMaxLocks`/`Len`），固定在 `f571691`。
+- **基准**：不需要（每个请求一次计数）。
+- **下一步**：I240（经 fit 的数据面测试、CI 中的 litmus/rclone/cadaver、英文文档）。待审的决定见计划章节。

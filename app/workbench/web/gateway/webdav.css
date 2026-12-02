@@ -1,0 +1,10 @@
+/* The WebDAV page (gateway/webdav.js): the share wizard's rows of users and its check boxes. The rest is core/ui.css;
+   index.html loads this file after it.
+
+   WebDAV 页面（gateway/webdav.js）：共享向导中的用户行与复选框。其余部分用 core/ui.css；index.html 在其后加载本文件。 */
+
+/* A user: name, password, read-only and remove, on one wrapping row. / 一个用户：用户名、密码、只读与移除，同一行可折行。 */
+.dv-user { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dv-user .input { flex: 1 1 160px; min-width: 0; }
+.dv-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.dv-check[hidden] { display: none; }

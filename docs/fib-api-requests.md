@@ -2970,3 +2970,17 @@ home would hold a descriptor per user.
 it shares the `os.Root`, so it is confined as the `Dir` is, and the sidecar properties' lock and
 the write stamps, so both may serve the same files at once; it does no I/O, and its `Close` does
 nothing. Decision pending review: fib `docs/webdav.md`.
+
+## A108: How each WebDAV PUT ended; a MemLS bound changed in use
+
+**Status.** Requested and done on 2026-12-02 in fib (`webdav`, `f571691`), for fit's WebDAV metrics
+and its locks kept across reloads (I239).
+
+**Problem.** fit counts upload bytes and failed uploads, but a chunked body's length and an upload
+given up when its client goes are known only inside the `Handler`'s PUT. And fit keeps a root's
+`MemLS` across config reloads, while `MemLS.MaxLocks` could only be set before first use.
+
+**Change.** `Handler.OnPut func(name string, n int64, err error)`, called once when each PUT that
+reached its temporary file ends, with the body bytes it took and nil or why it ended; it takes the
+name, not the `Context`, which may be another request's by then. `MemLS.SetMaxLocks` changes the
+bound under the `MemLS`'s lock; `MemLS.Len` counts its live locks.

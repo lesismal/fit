@@ -7,6 +7,7 @@ import (
 
 	"github.com/lesismal/fit/handler/vod"
 	"github.com/lesismal/fit/handler/websockify"
+	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/observe"
 )
 
@@ -156,6 +157,11 @@ func (cs *Configs) WriteMetricsTo(w observe.MetricWriter) {
 	}
 	vod.WriteMetrics(w, cs.env.Engine)
 	websockify.WriteMetrics(w, cs.env.Engine)
+	for _, ext := range module.AdminExtensions() {
+		if ext.Metrics != nil {
+			ext.Metrics(w, cs.env.Engine)
+		}
+	}
 
 	samples := make([]metrics.Sample, len(goMetrics))
 	for i, m := range goMetrics {
