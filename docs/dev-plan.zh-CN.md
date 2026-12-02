@@ -7551,8 +7551,13 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
     `mediaauth`；vod、websockify 的指标到各自包；`/cache`、`/cache/purge` 和 cache 漂移检查到
     `middleware/cache`；AI 助手经 `assistant/attach` 接入，由 `app/standard` import。
   - `cli` 的 `TestNoOptionalDeps` 在 `cli` 再次链接可选包时失败。
-- **结果**：static+proxy 的 `main` 31.3 MB（原 39.2）；标准 fit 55.4 MB。剩下的都是核心：fib 的协议、配置适配器、
-  工作台页面、cluster、l4。
+  - 随后（2026-12-02 同日）工作台页面和管理其他 fit 的 cluster：`app/workbench` 用 `module.RegisterConsolePages`
+    注册页面，构建中没有它时控制台在启动时被拒绝并给出包名；`fit cluster` 以及 `fit run` 的管理端与成员端
+    （`admin.cluster`、`admin.cluster_member`）搬到新的 `cluster/clustercli`，用 `module.RegisterCommand` 注册命令、
+    用 `cli.RegisterRunHook` 注册 `fit run` 的部分；构建中没有它时，设置了二者之一的配置被拒绝。`app/standard`
+    import 两者。`cli.Serve` 在进程内运行 `fit run`，供向其添加内容的包测试使用。
+- **结果**：static+proxy 的 `main` 22.7 MB（原 39.2，工作台与 cluster 搬走前 29.1）；标准 fit 55.4 MB。剩下的都是
+  核心：fib 的协议、配置适配器、l4。
 - **测试**：搬走的测试断言不变；`TestNoOptionalDeps`；`module/console_test.go`、`assistant/attach`、
   `medialib/served_test.go`、`middleware/cache/admin_test.go`、`bittorrent/tracker/admin_test.go`。
 - **压测**：未压测。数据路径代码未改；注册表只在 Admin API、控制台、命令行启动和抓取 `/metrics` 时读取。
@@ -7581,3 +7586,9 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   8. **测试放在其测试夹具所在处**：sync 和媒体的 Admin API 测试留在 `admin`（空白 import）；BitTorrent 和 cache
      的搬到各自包，用小夹具或假 `AdminHost`。
   9. **`cli/adminclient` 用 encoding/json 读取 `admin`**，而非 admin 的解码器，以免链接 `admin`；错误文字与原来相同。
+  10. **工作台页面和 cluster 为可选，放在 `app/standard`**，与 AI 助手一起：`-without` 它的构建没有控制台和管理端，
+      并拒绝要求它们的配置。备选：两者保持为核心，或给它们单独的汇总包，可与角色分开去掉。
+  11. **包在 `fit run` 中的部分用 `cli.RegisterRunHook`**，放在 `cli` 而非 `module`，因为它要传入 `admin` 的服务、
+      配置和控制台；目前只有 cluster 一个。`fit help` 现在把 `cluster` 与其他注册命令一起按名字排列（在 `bt` 之后）。
+  12. **`cli` 的 `standard_test.go` 改为外部测试包**（`cli_test`）：`app/standard` import `cluster/clustercli`，
+      而后者 import `cli`。cluster 的命令测试连同所用辅助函数的副本搬到 `cluster/clustercli`。

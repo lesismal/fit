@@ -3,6 +3,7 @@ package admin
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -16,7 +17,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/lesismal/fit/app/console"
-	"github.com/lesismal/fit/app/workbench"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/login"
 	"github.com/lesismal/fit/module"
@@ -96,6 +96,10 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
+	pages, ok := module.ConsolePagesOf()
+	if !ok {
+		return nil, errors.New("console: admin.console is set, but this fit was built without the workbench's pages (github.com/lesismal/fit/app/workbench)")
+	}
 	sch, err := schema.Generate()
 	if err != nil {
 		return nil, fmt.Errorf("console: %w", err)
@@ -109,7 +113,7 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	cs.api = inner.routes()
 	if a.Assistant != nil {
 		o := module.AssistantOptions{Engine: engine, Settings: a.Assistant, Console: c, Config: configs.CurrentConfig, Logf: logf,
-			API: cs.api, Schema: sch, SchemaZh: workbench.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster,
+			API: cs.api, Schema: sch, SchemaZh: pages.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster,
 			HasUser: func(user string) bool { l := logins.Load(); return l != nil && l.HasUser(user) }, URL: cs.URL}
 		if st := configs.Sealer(); st != nil {
 			o.Store = st
@@ -134,7 +138,7 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	rc := &config.RoleConsole{Address: c.Addr(), MPTCP: c.MPTCP, CertFile: c.CertFile, KeyFile: c.KeyFile, Users: c.Users,
 		SessionTimeout: c.SessionTimeout, SessionLifetime: c.SessionLifetime, MaxSessions: c.MaxSessions, MaxConns: c.MaxConns, Access: c.Access, At: c.At}
 	cs.c, err = console.Start(engine, console.Options{
-		Config: rc, Cookie: sessionCookie, Pages: workbench.Pages(), Logf: logf, Endpoints: endpoints, Built: builtRoles(),
+		Config: rc, Cookie: sessionCookie, Pages: pages.Files, Logf: logf, Endpoints: endpoints, Built: builtRoles(),
 		// GET /api/node, beside /api/m/admin/node: who this fit is, where a
 		// manager looks first, whatever modules the console serves.
 		Routes: func(api *console.API) { api.Handle("GET", "/api/node", cs.proxy) },

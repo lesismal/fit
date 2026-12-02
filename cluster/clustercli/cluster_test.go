@@ -1,4 +1,4 @@
-package cli
+package clustercli
 
 import (
 	"encoding/json"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"github.com/lesismal/fit/cli"
 )
 
 // TestServeCluster runs a manager and a member: the member is added through
@@ -111,7 +113,7 @@ func TestServeCluster(t *testing.T) {
 // alone: without a store fit run refuses it, and with -admin, which keeps
 // one beside the config, it manages.
 func TestServeClusterAdminFlag(t *testing.T) {
-	t.Setenv(StorePasswordEnv, "")
+	t.Setenv(cli.StorePasswordEnv, "")
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "manager.json")
 	hash, _ := bcrypt.GenerateFromPassword([]byte("pw"), bcrypt.MinCost)

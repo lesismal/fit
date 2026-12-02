@@ -20,7 +20,6 @@ import (
 	"github.com/lesismal/fit/admin/store"
 	"github.com/lesismal/fit/app"
 	appconsole "github.com/lesismal/fit/app/console"
-	"github.com/lesismal/fit/cluster"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/listener"
 	"github.com/lesismal/fit/logs"
@@ -117,6 +116,9 @@ func serve(ctx context.Context, stopSignals func(), reload <-chan struct{}, args
 			c, err = config.Load(set.JSON)
 			err = mapErrors(err)
 		}
+	}
+	if err == nil && c.Admin != nil && (c.Admin.Cluster != nil || c.Admin.ClusterMember != nil) && !hasRunHook("cluster") {
+		err = errors.New("admin.cluster and admin.cluster_member: this fit was built without the cluster (github.com/lesismal/fit/cluster/clustercli, in github.com/lesismal/fit/app/standard)")
 	}
 	if err == nil && boot == nil && c.Admin != nil && c.Admin.Cluster != nil {
 		err = errors.New("admin.cluster: a manager keeps its members' credentials in a store: set admin.store, or run with -admin, which keeps one beside the config")
@@ -342,79 +344,89 @@ func serve(ctx context.Context, stopSignals func(), reload <-chan struct{}, args
 		adminLog.Infof("admin API on %s", as.Addr())
 	}
 	var console *admin.Console
-	var memberLink *cluster.MemberLink
-	// The manager of other fits, admin.cluster, served in the console as
-	// the module cluster; the config checked that it has a store and a
-	// console.
-	var manager *cluster.Manager
-	if c.Admin != nil && c.Admin.Cluster != nil && c.Admin.Console != nil && boot != nil {
+	// What the packages linked into this fit add (RegisterRunHook), as the
+	// manager of other fits, admin.cluster, served in the console as the
+	// module cluster, and the link of a member of one, admin.cluster_member.
+	var parts []*RunParts
+	closeParts := func() {
+		for _, p := range parts {
+			if p.Close != nil {
+				p.Close()
+			}
+		}
+	}
+	defer closeParts() // closed already, unless serve fails before shutdown
+	if c.Admin != nil {
 		adminLog := root.Logger(config.LoggerAdmin)
-		// The settings, the store and the engine are there: New fails only
-		// for link_address, which it listens on.
-		manager, err = cluster.New(cluster.Options{Engine: s.Engine(), Settings: c.Admin.Cluster, Store: boot.st, Logf: adminLog.Infof, NodeID: nodeID})
-		if err != nil {
-			fmt.Fprintf(stderr, "fit run: %v\n", err)
-			_ = as.Shutdown(context.Background())
-			_ = s.Close()
-			return 1
+		env := RunEnv{Config: c, Engine: s.Engine(), Configs: configs, Admin: as, NodeID: nodeID, BesidePrefix: app.BesidePrefix(paths[0]),
+			Logf: adminLog.Infof, Warnf: func(format string, args ...any) { fmt.Fprintf(warnWriter(stderr), format, args...) },
+			Stdout: stdout, Stderr: stderr, Applied: func(r admin.Result) { printApplied(stdout, stderr, r) }}
+		if boot != nil {
+			env.Store = boot.st
 		}
-		defer manager.Close() // closed already, unless serve fails before shutdown
-		if as != nil {
-			// fit cluster reaches the manager through its Admin API (I150).
-			as.SetCluster(manager.AdminAPI())
-		}
-		fmt.Fprintf(stdout, "fit: managing %d members (admin.cluster)\n", len(manager.Members()))
-		if info := manager.LinkInfo(""); info.Enabled {
-			fmt.Fprintf(stdout, "fit: members link to %s (certificate %s)\n", info.Address, info.Fingerprint)
+		for _, h := range registeredRunHooks() {
+			p, err := h.Start(env)
+			if err != nil {
+				fmt.Fprintf(stderr, "fit run: %v\n", err)
+				closeParts()
+				if as != nil {
+					_ = as.Shutdown(context.Background())
+				}
+				_ = s.Close()
+				return 1
+			}
+			if p != nil {
+				parts = append(parts, p)
+			}
 		}
 	}
 	if c.Admin != nil && c.Admin.Console != nil {
 		adminLog := root.Logger(config.LoggerAdmin)
 		modules := apps.Modules
-		if manager != nil {
-			modules = func() []*appconsole.Module { return append([]*appconsole.Module{manager.Module()}, apps.Modules()...) }
-		}
-		// A manager's users do what their roles let them (I148): the
-		// console asks it about each request, and the assistant never
-		// does more for a user than the user may.
 		var extras admin.ConsoleExtras
-		if manager != nil {
-			extras = admin.ConsoleExtras{Gate: manager.ConsoleGate, AssistantCap: manager.AssistantCap, Cluster: manager.Assistant()}
+		var first []func() []*appconsole.Module
+		for _, p := range parts {
+			if p.Modules != nil {
+				first = append(first, p.Modules)
+			}
+			if p.Console != nil {
+				// A manager's users do what their roles let them (I148):
+				// the console asks it about each request, and the
+				// assistant never does more for a user than the user may.
+				extras = *p.Console
+			}
+		}
+		if len(first) > 0 {
+			modules = func() []*appconsole.Module {
+				var out []*appconsole.Module
+				for _, m := range first {
+					out = append(out, m()...)
+				}
+				return append(out, apps.Modules()...)
+			}
 		}
 		console, err = admin.StartConsoleWith(s.Engine(), c.Admin.Console, c.Admin, configs, modules, func(r admin.Result) {
 			printApplied(stdout, stderr, r)
 		}, adminLog.Infof, extras)
 		if err != nil {
 			fmt.Fprintf(stderr, "fit run: %v\n", err)
+			closeParts()
 			_ = as.Shutdown(context.Background())
 			_ = s.Close()
 			return 1
 		}
 		adminLog.Infof("console on %s", console.URL())
-		if manager != nil {
-			manager.SetConsole(console.Users, console.AssistantLevel)
+		for _, p := range parts {
+			if p.ConsoleStarted != nil {
+				p.ConsoleStarted(console)
+			}
 		}
 	}
-	// A member of a manager's that links out to it, admin.cluster_member:
-	// the manager reaches the Admin API, in process, over the link.
-	if c.Admin != nil && c.Admin.ClusterMember != nil {
-		adminLog := root.Logger(config.LoggerAdmin)
-		keep := cluster.MemoryKeeper()
-		switch prefix := app.BesidePrefix(paths[0]); {
-		case boot != nil:
-			keep = cluster.StoreKeeper(boot.st)
-		case prefix != "":
-			keep = cluster.FileKeeper(prefix + cluster.MemberFileSuffix)
-		default:
-			fmt.Fprintf(warnWriter(stderr), "fit: the credential admin.cluster_member enrolls for is kept nowhere, with no store and a config on standard input: it lasts until fit stops\n")
+	for _, p := range parts {
+		if p.AfterConsole == nil {
+			continue
 		}
-		host, _ := os.Hostname()
-		fitVersion, _ := versions()
-		link, err := cluster.StartMember(cluster.MemberOptions{Engine: s.Engine(), Settings: c.Admin.ClusterMember,
-			API:             admin.LinkAPI(c.Admin, configs, func(r admin.Result) { printApplied(stdout, stderr, r) }, adminLog.Infof),
-			MaxRequestBytes: c.Admin.ConfigBytes() + 64<<10, Keeper: keep,
-			Node: cluster.MemberNode{ID: nodeID, Hostname: host, FitVersion: fitVersion}, Logf: adminLog.Infof})
-		if err != nil {
+		if err := p.AfterConsole(); err != nil {
 			fmt.Fprintf(stderr, "fit run: %v\n", err)
 			if console != nil {
 				_ = console.Shutdown(context.Background())
@@ -422,12 +434,10 @@ func serve(ctx context.Context, stopSignals func(), reload <-chan struct{}, args
 			if as != nil {
 				_ = as.Shutdown(context.Background())
 			}
+			closeParts()
 			_ = s.Close()
 			return 1
 		}
-		defer link.Close() // closed already, unless serve fails before shutdown
-		memberLink = link
-		fmt.Fprintf(stdout, "fit: linking to the manager at %s (admin.cluster_member)\n", c.Admin.ClusterMember.Manager)
 	}
 	if telemetry != nil && telemetry.Metrics != nil {
 		exporter, err := observe.NewMetricsExporter(telemetry, configs.WriteMetricsTo, telemetryLog)
@@ -548,15 +558,10 @@ func serve(ctx context.Context, stopSignals func(), reload <-chan struct{}, args
 	if as != nil {
 		_ = as.Shutdown(sctx)
 	}
-	// The link to a manager serves the Admin API too.
-	if memberLink != nil {
-		memberLink.Close()
-	}
-	// The manager's calls go out on the listeners' engine: closed before
-	// it is.
-	if manager != nil {
-		manager.Close()
-	}
+	// What the hooks started: the link to a manager, which serves the
+	// Admin API too, and the manager, whose calls go out on the listeners'
+	// engine, closed before it is.
+	closeParts()
 	// Then the roles, whose bindings are on the listeners' engine.
 	apps.Stop(sctx)
 	if err := s.Shutdown(sctx); err != nil {
@@ -674,4 +679,13 @@ func withDefaultAdmin(std []byte) ([]byte, string, error) {
 	// A short password at the default cost: hashing it cannot fail.
 	hash, _ := bcrypt.GenerateFromPassword([]byte(admin.DefaultConsolePassword), bcrypt.DefaultCost)
 	return admin.WithDefaultConsole(std, string(hash))
+}
+
+// Serve runs fit run with args until ctx ends, as SIGINT and SIGTERM end
+// fit run, and applies the config again at each value of reload, as SIGHUP
+// does; it returns the exit code. It is for the tests of the packages that
+// add to fit run (RegisterRunHook) and for programs that run fit in
+// process.
+func Serve(ctx context.Context, reload <-chan struct{}, args []string, stdout, stderr io.Writer) int {
+	return serve(ctx, func() {}, reload, args, stdout, stderr)
 }

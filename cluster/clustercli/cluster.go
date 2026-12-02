@@ -1,4 +1,4 @@
-package cli
+package clustercli
 
 import (
 	"bufio"
@@ -17,8 +17,21 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/lesismal/fit/cli/adminclient"
 	"github.com/lesismal/fit/cluster"
+	"github.com/lesismal/fit/module"
 )
+
+func init() {
+	module.RegisterCommand(module.Command{Name: "cluster", Run: runCluster,
+		Help: `a manager's members, groups, diffs, metrics, certificates and
+logs, and its rollouts started, followed and aborted, through
+its Admin API`})
+}
+
+// stdin is what fit cluster rollout start reads its confirmation from; a
+// variable for tests.
+var stdin io.Reader = os.Stdin
 
 const clusterUsage = `Usage: fit cluster <command> [flags]
 
@@ -59,9 +72,9 @@ Every command takes -c, -timeout, -json and the TLS flags of fit check.
 // clusterFlags are the flags every fit cluster command takes.
 type clusterFlags struct {
 	fs       *flag.FlagSet
-	cfgPaths configPaths
+	cfgPaths adminclient.ConfigPaths
 	timeout  *time.Duration
-	tls      checkTLS
+	tls      adminclient.TLS
 	asJSON   *bool
 }
 
@@ -80,7 +93,7 @@ func newClusterFlags(name string, stderr io.Writer) *clusterFlags {
 
 // clusterClient is the manager's Admin API, as fit cluster calls it.
 type clusterClient struct {
-	api    *checkAPI
+	api    *adminclient.Client
 	stderr io.Writer
 	cmd    string
 }
@@ -221,15 +234,15 @@ func runCluster(args []string, stdout, stderr io.Writer) int {
 // client reaches the Admin API the bootstrap config names.
 func (f *clusterFlags) client(cmd string, stderr io.Writer) (*clusterClient, bool) {
 	paths := f.cfgPaths.OrDefault()
-	set, _, err := loadSet(paths)
+	set, _, err := adminclient.LoadSet(paths)
 	if err != nil {
-		printConfigError(stderr, "fit cluster", strings.Join(paths, ", "), err)
+		adminclient.PrintConfigError(stderr, "fit cluster", strings.Join(paths, ", "), err)
 		return nil, false
 	}
-	a, err := checkAdminOf(set.JSON)
+	a, err := adminclient.AdminOf(set.JSON)
 	if err == nil {
-		var api *checkAPI
-		if api, err = newCheckAPI(a, f.tls, *f.timeout); err == nil {
+		var api *adminclient.Client
+		if api, err = adminclient.New(a, f.tls, *f.timeout); err == nil {
 			return &clusterClient{api: api, stderr: stderr, cmd: cmd}, true
 		}
 	}

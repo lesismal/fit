@@ -34,6 +34,11 @@ still linked all of them: 39 MB against 56 MB with everything.
      console's own connection (a stream, an upload) and the origins its pages need.
    - `module.RegisterAssistant`: the console's assistant, registered by `assistant/attach`, which
      `app/standard` imports.
+   - `module.RegisterConsolePages`: the workbench's pages, registered by `app/workbench`, which
+     `app/standard` imports; a console in a build without them is refused.
+   - `cli.RegisterRunHook`: what a package starts in `fit run` beside the Admin API, as the
+     manager of other fits and a member's link to one, registered by `cluster/clustercli` (which
+     also registers `fit cluster`), which `app/standard` imports.
 3. **What endpoints and commands share is in packages that link nothing optional**:
    `module/adminapi` (JSON answers and errors, bodies within `max_config_bytes`, the console's
    user) and `cli/adminclient` (the `-c`, `-timeout`, TLS and `-json` flags, the config the Admin
