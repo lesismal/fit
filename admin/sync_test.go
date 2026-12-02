@@ -210,7 +210,7 @@ func TestSyncAPI(t *testing.T) {
 			t.Errorf("%s %s as text: %d %s", r.method, r.path, resp.StatusCode, body)
 		}
 	}
-	if _, body := f.get(t, "/node"); !strings.Contains(body, `"`+CapSync+`"`) {
+	if _, body := f.get(t, "/node"); !strings.Contains(body, `"`+fitsync.AdminCapability+`"`) {
 		t.Errorf("/node: %s", body)
 	}
 }

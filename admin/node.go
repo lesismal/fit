@@ -90,8 +90,6 @@ const (
 	CapTokens = "tokens"
 	// CapMedia: /media/... and /streaming/....
 	CapMedia = "media"
-	// CapSync: the sync role's pipelines, /sync/....
-	CapSync = "sync"
 	// CapBitTorrent: the BitTorrent roles' endpoints, /bittorrent/....
 	CapBitTorrent = "bittorrent"
 	// CapSchema: GET /schema, the JSON Schema of the config this fit
@@ -315,7 +313,7 @@ type nodeBody struct {
 // capabilities lists what this fit's Admin API offers, sorted.
 func (cs *Configs) capabilities() []string {
 	caps := []string{CapNode, CapIfMatch, CapDryRun, CapText, CapEffective, CapDrift, CapVersions, CapTransfer,
-		CapReload, CapStatus, CapMetrics, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapSync, CapBitTorrent, CapBTSummary, CapHashPassword}
+		CapReload, CapStatus, CapMetrics, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapBitTorrent, CapBTSummary, CapHashPassword}
 	if cs.Sealer() != nil {
 		caps = append(caps, CapStore)
 	}

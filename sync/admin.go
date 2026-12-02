@@ -1,4 +1,4 @@
-package admin
+package fitsync
 
 import (
 	"encoding/json"
@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/lesismal/fit/config"
-	fitsync "github.com/lesismal/fit/sync"
+	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
 // The Admin API's endpoints for the sync role's pipelines (I188), which fit
-// sync calls:
+// sync calls, added to the API with module.RegisterAdmin under
+// AdminCapability:
 //
 //	GET    /sync/pipelines                    every pipeline's state: {"pipelines": [...]}
 //	GET    /sync/pipelines/{name}             one pipeline's: its state, checkpoint,
@@ -46,11 +48,46 @@ import (
 // runs again when fit starts again. A dry run writes nothing and saves no
 // position.
 
+// AdminCapability is the capability GET /node lists the endpoints under.
+const AdminCapability = "sync"
+
+func init() {
+	module.RegisterAdmin(module.AdminExtension{
+		Capability: AdminCapability,
+		Endpoints: []module.AdminEndpoint{
+			adminEndpoint("GET /sync/pipelines", adminAPI.syncPipelines),
+			adminEndpoint("GET /sync/pipelines/{name}", adminAPI.syncPipeline),
+			adminEndpoint("POST /sync/pipelines/{name}", adminAPI.syncAction),
+			adminEndpoint("GET /sync/pipelines/{name}/checkpoint", adminAPI.syncCheckpoint),
+			adminEndpoint("PUT /sync/pipelines/{name}/checkpoint", adminAPI.syncSetCheckpoint),
+			adminEndpoint("DELETE /sync/pipelines/{name}/checkpoint", adminAPI.syncResetCheckpoint),
+			adminEndpoint("POST /sync/pipelines/{name}/test", adminAPI.syncTestRunning),
+			adminEndpoint("POST /sync/pipelines/{name}/dry-run", adminAPI.syncDryRunRunning),
+			adminEndpoint("POST /sync/test", adminAPI.syncTestConfig),
+			adminEndpoint("POST /sync/dry-run", adminAPI.syncDryRunConfig),
+			adminEndpoint("GET /sync/pipelines/{name}/dead-letters", adminAPI.syncDeadLetters),
+			adminEndpoint("POST /sync/pipelines/{name}/dead-letters/replay", adminAPI.syncReplay),
+			adminEndpoint("DELETE /sync/pipelines/{name}/dead-letters", adminAPI.syncDropDeadLetters),
+		},
+	})
+}
+
+// adminAPI serves the endpoints on an Admin API, its host.
+type adminAPI struct{ host module.AdminHost }
+
+// adminEndpoint is the endpoint pattern that h serves.
+func adminEndpoint(pattern string, h func(adminAPI, http.ResponseWriter, *http.Request)) module.AdminEndpoint {
+	return module.AdminEndpoint{Pattern: pattern, Serve: func(host module.AdminHost) http.Handler {
+		a := adminAPI{host}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h(a, w, r) })
+	}}
+}
+
 // syncRuntime is the sync role's runtime, or nil once it has answered 404.
-func (s *Server) syncRuntime(w http.ResponseWriter) *fitsync.Runtime {
-	rt := fitsync.Lookup(s.configs.env.Engine)
+func (api adminAPI) syncRuntime(w http.ResponseWriter) *Runtime {
+	rt := Lookup(api.host.Engine())
 	if rt == nil {
-		writeError(w, http.StatusNotFound, "the sync role does not run here")
+		adminapi.WriteError(w, http.StatusNotFound, "the sync role does not run here")
 	}
 	return rt
 }
@@ -61,41 +98,24 @@ func (s *Server) syncRuntime(w http.ResponseWriter) *fitsync.Runtime {
 func syncError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
-	case errors.Is(err, fitsync.ErrNoPipeline), errors.Is(err, fitsync.ErrNoDeadLetters):
+	case errors.Is(err, ErrNoPipeline), errors.Is(err, ErrNoDeadLetters):
 		status = http.StatusNotFound
-	case errors.Is(err, fitsync.ErrConfirm):
+	case errors.Is(err, ErrConfirm):
 		status = http.StatusConflict
 	}
-	writeError(w, status, err.Error())
-}
-
-// readSyncBody decodes the request's JSON body into v; an empty body leaves
-// v as it is.
-func (s *Server) readSyncBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	if r.ContentLength == 0 {
-		return true
-	}
-	data, ok := s.readBody(w, r, "application/json")
-	if !ok {
-		return false
-	}
-	if err := json.Unmarshal(data, v); err != nil {
-		writeError(w, http.StatusBadRequest, "the body: "+err.Error())
-		return false
-	}
-	return true
+	adminapi.WriteError(w, status, err.Error())
 }
 
 // syncPipelines answers GET /sync/pipelines.
-func (s *Server) syncPipelines(w http.ResponseWriter, _ *http.Request) {
-	if rt := s.syncRuntime(w); rt != nil {
-		writeJSON(w, http.StatusOK, map[string]any{"pipelines": rt.Status()})
+func (api adminAPI) syncPipelines(w http.ResponseWriter, _ *http.Request) {
+	if rt := api.syncRuntime(w); rt != nil {
+		adminapi.WriteJSON(w, http.StatusOK, map[string]any{"pipelines": rt.Status()})
 	}
 }
 
 // syncPipeline answers GET /sync/pipelines/{name}.
-func (s *Server) syncPipeline(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncPipeline(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -104,7 +124,7 @@ func (s *Server) syncPipeline(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // syncActionBody is the body of POST /sync/pipelines/{name}.
@@ -114,17 +134,17 @@ type syncActionBody struct {
 }
 
 // syncAction answers POST /sync/pipelines/{name}.
-func (s *Server) syncAction(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncAction(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
 	var a syncActionBody
-	if !s.readSyncBody(w, r, &a) {
+	if !adminapi.ReadJSON(w, r, api.host.MaxBody(), &a) {
 		return
 	}
 	name := r.PathValue("name")
-	var st fitsync.Status
+	var st Status
 	var err error
 	switch a.Action {
 	case "pause":
@@ -134,25 +154,25 @@ func (s *Server) syncAction(w http.ResponseWriter, r *http.Request) {
 	case "snapshot":
 		st, err = rt.Snapshot(name, a.Confirm)
 	default:
-		writeError(w, http.StatusBadRequest, "the action is pause, resume or snapshot, not "+strconv.Quote(a.Action))
+		adminapi.WriteError(w, http.StatusBadRequest, "the action is pause, resume or snapshot, not "+strconv.Quote(a.Action))
 		return
 	}
 	if err != nil {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // checkpointBody is a checkpoint's answer: the file, null when none was
 // saved yet.
 type checkpointBody struct {
-	Checkpoint *fitsync.Checkpoint `json:"checkpoint"`
+	Checkpoint *Checkpoint `json:"checkpoint"`
 }
 
 // syncCheckpoint answers GET /sync/pipelines/{name}/checkpoint.
-func (s *Server) syncCheckpoint(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncCheckpoint(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -161,7 +181,7 @@ func (s *Server) syncCheckpoint(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, checkpointBody{c})
+	adminapi.WriteJSON(w, http.StatusOK, checkpointBody{c})
 }
 
 // setCheckpointBody is the body of PUT /sync/pipelines/{name}/checkpoint.
@@ -171,35 +191,35 @@ type setCheckpointBody struct {
 }
 
 // syncSetCheckpoint answers PUT /sync/pipelines/{name}/checkpoint.
-func (s *Server) syncSetCheckpoint(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncSetCheckpoint(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
 	var b setCheckpointBody
-	data, ok := s.readBody(w, r, "application/json")
+	data, ok := adminapi.ReadBody(w, r, api.host.MaxBody(), "application/json")
 	if !ok {
 		return
 	}
 	if err := json.Unmarshal(data, &b); err != nil {
-		writeError(w, http.StatusBadRequest, "the body: "+err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, "the body: "+err.Error())
 		return
 	}
 	c, err := rt.SetCheckpoint(r.PathValue("name"), b.Position, b.Confirm)
 	switch {
 	case err == nil:
-		writeJSON(w, http.StatusOK, checkpointBody{c})
-	case errors.Is(err, fitsync.ErrNoPipeline), errors.Is(err, fitsync.ErrConfirm):
+		adminapi.WriteJSON(w, http.StatusOK, checkpointBody{c})
+	case errors.Is(err, ErrNoPipeline), errors.Is(err, ErrConfirm):
 		syncError(w, err)
 	default:
 		// The position is what is wrong.
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 	}
 }
 
 // syncResetCheckpoint answers DELETE /sync/pipelines/{name}/checkpoint.
-func (s *Server) syncResetCheckpoint(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncResetCheckpoint(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -209,12 +229,12 @@ func (s *Server) syncResetCheckpoint(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	adminapi.WriteJSON(w, http.StatusOK, st)
 }
 
 // syncTestRunning answers POST /sync/pipelines/{name}/test.
-func (s *Server) syncTestRunning(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncTestRunning(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -223,13 +243,13 @@ func (s *Server) syncTestRunning(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, testBody(res))
+	adminapi.WriteJSON(w, http.StatusOK, testBody(res))
 }
 
 // testBody is a connection test's answer: ok when every connector tested
 // passed.
-func testBody(res []fitsync.TestResult) map[string]any {
-	return map[string]any{"ok": fitsync.Passed(res), "results": res}
+func testBody(res []TestResult) map[string]any {
+	return map[string]any{"ok": Passed(res), "results": res}
 }
 
 // dryRunBody is the body of a dry run.
@@ -244,12 +264,12 @@ type dryRunBody struct {
 	From string `json:"from,omitempty"`
 }
 
-func (b *dryRunBody) options(w http.ResponseWriter) (fitsync.DryRunOptions, bool) {
-	o := fitsync.DryRunOptions{Limit: b.Limit}
+func (b *dryRunBody) options(w http.ResponseWriter) (DryRunOptions, bool) {
+	o := DryRunOptions{Limit: b.Limit}
 	if b.Timeout != "" {
 		d, err := time.ParseDuration(b.Timeout)
-		if err != nil || d <= 0 || d > fitsync.MaxDryRunTimeout {
-			writeError(w, http.StatusBadRequest, "timeout is a duration up to "+fitsync.MaxDryRunTimeout.String()+", as 5s, not "+strconv.Quote(b.Timeout))
+		if err != nil || d <= 0 || d > MaxDryRunTimeout {
+			adminapi.WriteError(w, http.StatusBadRequest, "timeout is a duration up to "+MaxDryRunTimeout.String()+", as 5s, not "+strconv.Quote(b.Timeout))
 			return o, false
 		}
 		o.Timeout = d
@@ -259,24 +279,24 @@ func (b *dryRunBody) options(w http.ResponseWriter) (fitsync.DryRunOptions, bool
 	case "start":
 		o.FromStart = true
 	default:
-		writeError(w, http.StatusBadRequest, "from is checkpoint or start, not "+strconv.Quote(b.From))
+		adminapi.WriteError(w, http.StatusBadRequest, "from is checkpoint or start, not "+strconv.Quote(b.From))
 		return o, false
 	}
-	if b.Limit < 0 || b.Limit > fitsync.MaxDryRunRecords {
-		writeError(w, http.StatusBadRequest, "limit is from 1 to "+strconv.Itoa(fitsync.MaxDryRunRecords))
+	if b.Limit < 0 || b.Limit > MaxDryRunRecords {
+		adminapi.WriteError(w, http.StatusBadRequest, "limit is from 1 to "+strconv.Itoa(MaxDryRunRecords))
 		return o, false
 	}
 	return o, true
 }
 
 // syncDryRunRunning answers POST /sync/pipelines/{name}/dry-run.
-func (s *Server) syncDryRunRunning(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncDryRunRunning(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
 	var b dryRunBody
-	if !s.readSyncBody(w, r, &b) {
+	if !adminapi.ReadJSON(w, r, api.host.MaxBody(), &b) {
 		return
 	}
 	o, ok := b.options(w)
@@ -288,18 +308,18 @@ func (s *Server) syncDryRunRunning(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	adminapi.WriteJSON(w, http.StatusOK, d)
 }
 
 // postedPipeline decodes the pipeline a body names, or answers 400.
 func postedPipeline(w http.ResponseWriter, b *dryRunBody) *config.SyncPipeline {
 	if len(b.Pipeline) == 0 {
-		writeError(w, http.StatusBadRequest, "name the pipeline's config: {\"pipeline\": {...}}")
+		adminapi.WriteError(w, http.StatusBadRequest, "name the pipeline's config: {\"pipeline\": {...}}")
 		return nil
 	}
-	p, err := fitsync.ParsePipeline(b.Pipeline)
+	p, err := ParsePipeline(b.Pipeline)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 		return nil
 	}
 	return p
@@ -307,28 +327,28 @@ func postedPipeline(w http.ResponseWriter, b *dryRunBody) *config.SyncPipeline {
 
 // syncTestConfig answers POST /sync/test: the connections of a pipeline's
 // config, which need not be applied, tested with its modules loaded anew.
-func (s *Server) syncTestConfig(w http.ResponseWriter, r *http.Request) {
+func (api adminAPI) syncTestConfig(w http.ResponseWriter, r *http.Request) {
 	var b dryRunBody
-	if !s.readSyncBody(w, r, &b) {
+	if !adminapi.ReadJSON(w, r, api.host.MaxBody(), &b) {
 		return
 	}
 	p := postedPipeline(w, &b)
 	if p == nil {
 		return
 	}
-	res, err := fitsync.TestPipeline(r.Context(), p, s.configs.env.Engine)
+	res, err := TestPipeline(r.Context(), p, api.host.Engine())
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, testBody(res))
+	adminapi.WriteJSON(w, http.StatusOK, testBody(res))
 }
 
 // syncDryRunConfig answers POST /sync/dry-run: a dry run of a pipeline's
 // config, which need not be applied, from its source's start.
-func (s *Server) syncDryRunConfig(w http.ResponseWriter, r *http.Request) {
+func (api adminAPI) syncDryRunConfig(w http.ResponseWriter, r *http.Request) {
 	var b dryRunBody
-	if !s.readSyncBody(w, r, &b) {
+	if !adminapi.ReadJSON(w, r, api.host.MaxBody(), &b) {
 		return
 	}
 	p := postedPipeline(w, &b)
@@ -336,7 +356,7 @@ func (s *Server) syncDryRunConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b.From == "checkpoint" {
-		writeError(w, http.StatusBadRequest, "a pipeline's config has no checkpoint: it is read from its start")
+		adminapi.WriteError(w, http.StatusBadRequest, "a pipeline's config has no checkpoint: it is read from its start")
 		return
 	}
 	b.From = "start"
@@ -344,17 +364,17 @@ func (s *Server) syncDryRunConfig(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := fitsync.DryRunPipeline(r.Context(), p, nil, s.configs.env.Engine, o)
+	d, err := DryRunPipeline(r.Context(), p, nil, api.host.Engine(), o)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		adminapi.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, d)
+	adminapi.WriteJSON(w, http.StatusOK, d)
 }
 
 // syncDeadLetters answers GET /sync/pipelines/{name}/dead-letters.
-func (s *Server) syncDeadLetters(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncDeadLetters(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -363,15 +383,15 @@ func (s *Server) syncDeadLetters(w http.ResponseWriter, r *http.Request) {
 	if v := q.Get("after"); v != "" {
 		var err error
 		if after, err = strconv.ParseUint(v, 10, 64); err != nil {
-			writeError(w, http.StatusBadRequest, "after is a dead letter's id, not "+strconv.Quote(v))
+			adminapi.WriteError(w, http.StatusBadRequest, "after is a dead letter's id, not "+strconv.Quote(v))
 			return
 		}
 	}
 	limit := 0
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > fitsync.MaxDeadLetterPage {
-			writeError(w, http.StatusBadRequest, "limit is from 1 to "+strconv.Itoa(fitsync.MaxDeadLetterPage))
+		if err != nil || n < 1 || n > MaxDeadLetterPage {
+			adminapi.WriteError(w, http.StatusBadRequest, "limit is from 1 to "+strconv.Itoa(MaxDeadLetterPage))
 			return
 		}
 		limit = n
@@ -381,7 +401,7 @@ func (s *Server) syncDeadLetters(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, page)
+	adminapi.WriteJSON(w, http.StatusOK, page)
 }
 
 // replayBody is the body of POST /sync/pipelines/{name}/dead-letters/replay.
@@ -391,21 +411,21 @@ type replayBody struct {
 }
 
 // syncReplay answers POST /sync/pipelines/{name}/dead-letters/replay.
-func (s *Server) syncReplay(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncReplay(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
 	var b replayBody
-	if !s.readSyncBody(w, r, &b) {
+	if !adminapi.ReadJSON(w, r, api.host.MaxBody(), &b) {
 		return
 	}
 	switch {
 	case b.All && len(b.IDs) > 0:
-		writeError(w, http.StatusBadRequest, "give ids or all, not both")
+		adminapi.WriteError(w, http.StatusBadRequest, "give ids or all, not both")
 		return
 	case !b.All && len(b.IDs) == 0:
-		writeError(w, http.StatusBadRequest, "name the dead letters to replay: {\"ids\": [...]}, or {\"all\": true}")
+		adminapi.WriteError(w, http.StatusBadRequest, "name the dead letters to replay: {\"ids\": [...]}, or {\"all\": true}")
 		return
 	}
 	res, err := rt.ReplayDeadLetters(r.Context(), r.PathValue("name"), b.IDs)
@@ -415,12 +435,12 @@ func (s *Server) syncReplay(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	adminapi.WriteJSON(w, http.StatusOK, res)
 }
 
 // syncDropDeadLetters answers DELETE /sync/pipelines/{name}/dead-letters.
-func (s *Server) syncDropDeadLetters(w http.ResponseWriter, r *http.Request) {
-	rt := s.syncRuntime(w)
+func (api adminAPI) syncDropDeadLetters(w http.ResponseWriter, r *http.Request) {
+	rt := api.syncRuntime(w)
 	if rt == nil {
 		return
 	}
@@ -430,17 +450,17 @@ func (s *Server) syncDropDeadLetters(w http.ResponseWriter, r *http.Request) {
 	for _, v := range q["id"] {
 		id, err := strconv.ParseUint(v, 10, 64)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, "id is a dead letter's id, not "+strconv.Quote(v))
+			adminapi.WriteError(w, http.StatusBadRequest, "id is a dead letter's id, not "+strconv.Quote(v))
 			return
 		}
 		ids = append(ids, id)
 	}
 	switch {
 	case all && len(ids) > 0:
-		writeError(w, http.StatusBadRequest, "give id or all, not both")
+		adminapi.WriteError(w, http.StatusBadRequest, "give id or all, not both")
 		return
 	case !all && len(ids) == 0:
-		writeError(w, http.StatusBadRequest, "name the dead letters to drop: ?id=ID, or ?all=1")
+		adminapi.WriteError(w, http.StatusBadRequest, "name the dead letters to drop: ?id=ID, or ?all=1")
 		return
 	}
 	n, err := rt.DropDeadLetters(r.PathValue("name"), ids)
@@ -448,5 +468,5 @@ func (s *Server) syncDropDeadLetters(w http.ResponseWriter, r *http.Request) {
 		syncError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]int{"dropped": n})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]int{"dropped": n})
 }
