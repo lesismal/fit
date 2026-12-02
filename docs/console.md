@@ -324,11 +324,20 @@ features, and are removed in a later release.
   apply is the same bar as any page's.
 - **HTTP**, **TCP/UDP**, **TLS**: the protocol pages, each with a small tag in the menu: the reverse
   proxy's routes and upstreams and the cache (HTTP), the forward proxy's routes (HTTP CONNECT), the
-  layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME.
+  layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME. The cache page
+  edits the routes with the `cache` middleware too, and the certificates page each listener's `tls`.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
-  with a tag naming what it is. The streaming page points at the routes where its handlers (HLS,
-  HTTP-FLV, WHIP/WHEP) are set; the tunnel and LLM pages say their roles start when the config applies.
+  with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
+- **A module's routes are edited in its module** (I245): a module whose handlers are set on routes
+  has a page that edits those routes in place, as the routes page does, with a tab per handler,
+  **Add route** making one of the tab's handler, and the raw tabs holding every route: **Streaming
+  routes** (`hls`, `httpflv`, `stream_whip`, `stream_whep`), **WebRTC routes** (`whip`, `whep`,
+  `webrtc_proxy`), **Token routes** under Media auth (`media_tokens`), **Library routes** under Media
+  library (`vod`, `media_pages`), **Ingest routes** under Sync (`sync_ingest`), **Routes** under
+  BitTorrent (`bt_stream`, `bt_publish`), and the WebDAV page's **Share settings** (`webdav`; a
+  share's **Edit** opens its form). A save's problems at such a route link to its module's page, and
+  the routes page still shows every route but the forward proxy's.
 - **Media library** (tagged VOD / channels), beside Streaming and Media auth: the
   [media library](media-library.md) track's pages. **Libraries** lists each library's items from the
   Admin API, searched, filtered by codec, resolution and problems, and paged, with the scan's state and
@@ -354,8 +363,8 @@ features, and are removed in a later release.
   (bytes and hit rate), each `vod` handler's viewers, requests and bytes a second and segment cache,
   each policy's sessions and 403s by reason, and each channel's state, players and push targets
   (`GET /media/stats`, beside fit's `/metrics`). The config pages are **Library config**
-  (`media_library`), **VOD routes** (the routes whose handler is `vod`; the raw tabs hold every
-  route), **Channels config** (`streaming.channels` and `streaming.push`; the raw tabs hold
+  (`media_library`), **Library routes** (the routes whose handler is `vod` or `media_pages`; the raw
+  tabs hold every route), **Channels config** (`streaming.channels` and `streaming.push`; the raw tabs hold
   `streaming`) and **URL signing** (each policy's `url_signing`; the raw tabs hold `media_auth`); a
   save's problems at those members link here, whichever page saved. The preview needs the route's
   `cors` (the page says so when it is missing), as the console's origin is not the listener's; the
@@ -382,8 +391,8 @@ features, and are removed in a later release.
 
 The **Engine** menu is that same view in the menu, one submenu per listener port, in the order the
 config and HTTPS by default make them: a port opens to its handlers (static, respond, FastCGI, media
-tokens, media pages — each linking to the routes page filtered to it), its reverse-proxy and
-forward-proxy routes, its cache (the zones page and the routes page) and other middleware, the
+tokens, media pages — each linking to the page that edits its routes), its reverse-proxy and
+forward-proxy routes, its cache (the cache page, which edits the cached routes too) and other middleware, the
 streaming handlers (the streaming page, each handler's filtered routes, its `vod` routes and the
 channels its HLS, HTTP-FLV or WHEP routes play), the WebRTC handlers (the WebRTC page and their routes),
 its layer 4 services, SOCKS, TLS certificates, ACME, HTTPS by default and
@@ -392,7 +401,8 @@ written one (and the ports HTTPS by default made when the config writes none), a
 carries its tags: PROXY protocol, HTTP/3, on-demand and client certificates, and VOD when it serves
 `vod` routes. The Listeners page edits
 the listeners themselves and says the features are in the Engine menu. A link to a handler's routes
-opens the routes page filtered to that handler.
+opens its module's page for them (I245), or the routes page filtered to that handler when no module
+has one.
 
 The config's pages are forms made from fit's JSON Schema, embedded in the binary: every object,
 list and module typed by its schema, with each field's doc, and a checkbox for each member that may

@@ -280,7 +280,9 @@
     });
     return out;
   }
-  function routeHref(module) { return '#/gw.reverse/routes?handler=' + encodeURIComponent(module); }
+  // routeHref is the page that edits a handler's routes: its module's page, else the Routes page (I245).
+  // routeHref 为编辑某处理器路由的页面：其模块的页面，否则为路由页（I245）。
+  function routeHref(module) { return C.homeOf(module); }
   function otherHandlers(by) {
     return Object.keys(by).filter(function (m) {
       return HANDLERS.indexOf(m) < 0 && m !== 'proxy' && m !== 'forward_proxy' && m !== 'vod' &&
@@ -313,7 +315,7 @@
     });
     if (cache.length) {
       add(t('e.zones'), '#/gw.cache/zones', 'disk');
-      add(t('e.cached'), '#/gw.reverse/routes', 'route', cache.length, null, cache);
+      add(t('e.cached'), '#/gw.cache/zones', 'route', cache.length, null, cache);
     }
     var mwRoutes = [], mwMods = {};
     routes.forEach(function (r) {

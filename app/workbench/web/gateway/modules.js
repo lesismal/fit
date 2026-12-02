@@ -41,9 +41,14 @@
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
-    ['c.note', 'The certificates the listeners serve now, files and ACME alike. Set a listener\'s tls on the Listeners page; ACME and automatic HTTPS have their own pages.',
-      '各监听当前提供的证书（文件证书与 ACME 证书）。监听的 tls 在“监听”页设置；ACME 与自动 HTTPS 各有单独页面。'],
+    ['c.note', 'The certificates the listeners serve now, files and ACME alike, and each listener\'s tls, edited here as on the Listeners page; ACME and automatic HTTPS have their own pages.',
+      '各监听当前提供的证书（文件证书与 ACME 证书），以及各监听的 tls（在此编辑，与“监听”页相同）；ACME 与自动 HTTPS 各有单独页面。'],
+    ['c.tls', 'Listener TLS', '监听的 TLS'], ['c.nolisteners', 'No listener yet: add one on the Listeners page.', '还没有监听：请在“监听”页添加。'],
+    ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
     // cache / 缓存
+    ['z.routes', 'Cached routes', '缓存的路由'],
+    ['z.routes.note', 'Routes with the cache middleware: its zone, sizes and rules are set in each route\'s middleware.', '带 cache 中间件的路由：缓存区、大小与规则在各路由的中间件中设置。'],
+    ['z.routes.none', 'No route has the cache middleware.', '没有带 cache 中间件的路由。'],
     ['z.zone', 'Zone', '缓存区'], ['z.keys', 'Keys', '键'], ['z.bytes', 'Memory', '内存'], ['z.disk', 'Disk entries', '磁盘条目'],
     ['z.diskbytes', 'Disk', '磁盘'], ['z.path', 'Disk path', '磁盘路径'], ['z.none', 'No cache zone is in use: add the cache middleware to a route.', '没有使用中的缓存区：在路由中添加 cache 中间件。'],
     ['z.purge', 'Purge', '清除'], ['z.purgeall', 'Purge all', '全部清除'], ['z.anyzone', 'Every zone', '所有缓存区'],
@@ -89,6 +94,7 @@
   }
 
   function isForward(r) { return !!(r && r.handler && r.handler.module === 'forward_proxy'); }
+  function isCached(r) { return !!(r && (r.middleware || []).some(function (m) { return m && m.module === 'cache'; })); }
   function uniqueName(list, base) {
     var names = {};
     (list || []).forEach(function (x) { if (x && x.name) names[x.name] = 1; });
@@ -105,7 +111,7 @@
       if (!m) return null;
       var sec = m[1], i = m[2];
       switch (sec) {
-        case 'listeners': return '#/gw.listeners/listeners';
+        case 'listeners': return /^listeners\[\d+\]\.tls\b/.test(path) ? '#/gw.tls/certs' : '#/gw.listeners/listeners';
         case 'routes': return i != null && isForward((d.routes || [])[+i]) ? '#/gw.forward/routes' : '#/gw.reverse/routes';
         case 'upstreams': return '#/gw.reverse/upstreams';
         case 'services': return '#/gw.l4/services';
@@ -355,15 +361,27 @@
     nav: [{ id: 'certs', icon: 'shield', label: 's.certs' }, { id: 'auto_https', icon: 'lock', label: 's.auto_https' }, { id: 'acme', icon: 'key', label: 's.acme' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
+      // certs shows the certificates served, then each listener's tls, edited in place (I245). / 显示所提供的证书，
+      // 然后是各监听的 tls，就地编辑（I245）。
       function certs() {
-        var el = sh.page('certs', t('s.certs'));
         var box = h('div');
-        UI.mount(el, h('div.callout', UI.icon('info'), ' ', t('c.note')), UI.card(t('s.certs'), box, null, true));
+        var status = UI.card(t('s.certs'), box, null, true);
         function load() {
           UI.api('GET', '/api/status').then(function (st) { UI.mount(box, FitConfig.certTable(UI, st.certificates || [])); }).catch(UI.fail);
         }
         load();
         UI.every(30000, load);
+        edit(UI, sh, 'certs', t('s.certs'), function (body) {
+          var C = FitConfig.with(UI);
+          body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
+          body.appendChild(status);
+          var ls = C.draft.listeners || [];
+          var forms = ls.map(function (l, i) {
+            return h('div.stack', h('b', (l && l.name) || '#' + (i + 1), ' ', h('code.small', (l && l.address) || '')),
+              C.subsection('listeners[' + i + '].tls', { noDoc: i > 0 }));
+          });
+          body.appendChild(UI.card(t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
+        }, { members: ['listeners'], rawNote: t('c.raw.note') });
       }
       function sec(name) {
         return function () {
@@ -399,9 +417,25 @@
             if (ok) UI.busy(go, purge(req).then(load)).catch(UI.fail);
           });
         }, 'danger');
-        UI.mount(el, UI.card(t('s.zones'), box, UI.btn(t('refresh'), 'refresh', function () { load(); }, 'ghost sm'), true),
-          UI.card(t('z.purge'), h('div.form', UI.field(t('z.zone'), zoneSel), UI.field(t('z.urls'), urls), UI.field(t('z.tags'), tags),
-            h('label.check', all, h('span', t('z.all'))), h('div.btn-row', go))));
+        var zonesCard = UI.card(t('s.zones'), box, UI.btn(t('refresh'), 'refresh', function () { load(); }, 'ghost sm'), true);
+        var purgeCard = UI.card(t('z.purge'), h('div.form', UI.field(t('z.zone'), zoneSel), UI.field(t('z.urls'), urls), UI.field(t('z.tags'), tags),
+          h('label.check', all, h('span', t('z.all'))), h('div.btn-row', go)));
+        // The routes with the cache middleware are edited here too (I245). / 带 cache 中间件的路由也在此编辑（I245）。
+        var C = FitConfig.with(UI);
+        places(C);
+        C.page(el, sh, function (body) {
+          body.appendChild(zonesCard);
+          body.appendChild(purgeCard);
+          body.appendChild(UI.card(t('z.routes'), h('div.stack', h('div.muted.small', t('z.routes.note')), C.routes({
+            key: 'cache', filter: isCached, addLabel: t('r.add'), empty: t('z.routes.none'),
+            make: function () {
+              var ups = C.draft.upstreams || [];
+              return { handler: { module: 'proxy', params: ups.length && ups[0].name ? { upstream: ups[0].name } : {} },
+                middleware: [{ module: 'cache', params: { zone: 'default' } }] };
+            },
+            chips: function (r) { return routeChips(UI, r); }
+          })), null, true));
+        }, { members: ['routes'], rawNote: t('r.raw.note') });
         function load() {
           return UI.api('GET', '/api/cache').then(function (zs) {
             zs = zs || [];
