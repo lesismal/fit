@@ -92,7 +92,7 @@ func (c *clusterClient) call(method, path string, body any, v any) ([]byte, erro
 	if body != nil {
 		data, _ = json.Marshal(body) // the request types marshal
 	}
-	out, status, err := c.api.do(method, cluster.AdminAPIPrefix+path, data, "")
+	out, status, err := c.api.Do(method, cluster.AdminAPIPrefix+path, data, "")
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (c *clusterClient) call(method, path string, body any, v any) ([]byte, erro
 		return nil, errors.New("the fit the config names manages no members: its admin sets no cluster")
 	}
 	if status < 200 || status > 299 {
-		return nil, c.api.refused(status, out)
+		return nil, c.api.Refused(status, out)
 	}
 	if v != nil {
 		if err := json.Unmarshal(out, v); err != nil {
@@ -183,7 +183,7 @@ func runCluster(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	defer c.api.close()
+	defer c.api.Close()
 	var code int
 	var err error
 	switch cmd {
@@ -220,7 +220,7 @@ func runCluster(args []string, stdout, stderr io.Writer) int {
 
 // client reaches the Admin API the bootstrap config names.
 func (f *clusterFlags) client(cmd string, stderr io.Writer) (*clusterClient, bool) {
-	paths := f.cfgPaths.orDefault()
+	paths := f.cfgPaths.OrDefault()
 	set, _, err := loadSet(paths)
 	if err != nil {
 		printConfigError(stderr, "fit cluster", strings.Join(paths, ", "), err)
@@ -649,7 +649,7 @@ func runClusterRollout(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	defer c.api.close()
+	defer c.api.Close()
 	var code int
 	var err error
 	switch sub {

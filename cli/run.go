@@ -84,7 +84,7 @@ func serve(ctx context.Context, stopSignals func(), reload <-chan struct{}, args
 	}
 	started := time.Now()
 
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	cfgName := strings.Join(paths, ", ")
 	// The config files, a .store among them aside, and the store that goes
 	// with them: the one admin.store names, a .store given with -c, or the

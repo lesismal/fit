@@ -291,7 +291,7 @@ func runStore(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, storeUsage)
 		return 2
 	}
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	set, _, spec, err := loadBoot(paths, len(cfgPaths) > 0, false)
 	if err != nil {
 		printConfigError(stderr, cmd, strings.Join(paths, ", "), err)

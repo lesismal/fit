@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -84,7 +83,7 @@ func newBTFlags(cmd string, stderr io.Writer) *btFlags {
 
 // api reaches the Admin API the bootstrap config names.
 func (f *btFlags) api(stderr io.Writer) (*checkAPI, bool) {
-	paths := f.cfgPaths.orDefault()
+	paths := f.cfgPaths.OrDefault()
 	set, _, err := loadSet(paths)
 	if err != nil {
 		printConfigError(stderr, "fit bt", strings.Join(paths, ", "), err)
@@ -245,7 +244,7 @@ func runBT(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	defer api.close()
+	defer api.Close()
 	b := &btCmd{api: api, cmd: cmd, stdout: stdout, stderr: stderr, asJSON: *f.asJSON}
 	switch cmd {
 	case "ls":
@@ -371,9 +370,9 @@ type btCmd struct {
 // call sends a request and returns its answer's body, or reports why it
 // failed.
 func (b *btCmd) call(method, path string, body []byte, contentType string) ([]byte, bool) {
-	out, status, err := b.api.send(method, path, body, contentType)
+	out, status, err := b.api.Send(method, path, body, contentType)
 	if err == nil && (status < 200 || status > 299) {
-		err = b.api.refused(status, out)
+		err = b.api.Refused(status, out)
 	}
 	if err != nil {
 		fmt.Fprintf(b.stderr, "fit bt %s: %v\n", b.cmd, err)
@@ -506,39 +505,6 @@ func readTorrentFile(path string) ([]byte, error) {
 		return nil, errors.New(path + " is empty")
 	}
 	return data, nil
-}
-
-// send sends a request with body of contentType to the Admin API and
-// returns its answer's body, whatever its status.
-func (api *checkAPI) send(method, path string, body []byte, contentType string) ([]byte, int, error) {
-	var in io.Reader
-	if body != nil {
-		in = bytes.NewReader(body)
-	}
-	req, err := http.NewRequest(method, api.baseURL+path, in)
-	if err != nil {
-		return nil, 0, err
-	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", contentType)
-	}
-	if api.token != "" {
-		req.Header.Set("Authorization", "Bearer "+api.token)
-	}
-	resp, err := api.client.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, checkMaxBytes+1))
-	if err != nil {
-		return nil, 0, fmt.Errorf("reading the Admin API's answer: %w", err)
-	}
-	if int64(len(data)) > checkMaxBytes {
-		return nil, 0, fmt.Errorf("the Admin API's answer is larger than %d bytes", checkMaxBytes)
-	}
-	return data, resp.StatusCode, nil
 }
 
 // rateText writes a rate in bytes per second.

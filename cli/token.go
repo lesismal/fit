@@ -60,7 +60,7 @@ func newTokenFlags(name string, stderr io.Writer) *tokenFlags {
 
 // api reaches the Admin API the bootstrap config names.
 func (f *tokenFlags) api(stderr io.Writer) (*checkAPI, bool) {
-	paths := f.cfgPaths.orDefault()
+	paths := f.cfgPaths.OrDefault()
 	set, _, err := loadSet(paths)
 	if err != nil {
 		printConfigError(stderr, "fit token", strings.Join(paths, ", "), err)
@@ -126,7 +126,7 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	defer api.close()
+	defer api.Close()
 	role := url.PathEscape(*f.role)
 	var method, path string
 	var body any
@@ -149,9 +149,9 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 	if body != nil {
 		data, _ = json.Marshal(body) // strings and numbers: cannot fail
 	}
-	out, status, err := api.do(method, path, data, "")
+	out, status, err := api.Do(method, path, data, "")
 	if err == nil && status != http.StatusOK {
-		err = api.refused(status, out)
+		err = api.Refused(status, out)
 	}
 	if err != nil {
 		fmt.Fprintf(stderr, "fit token %s: %v\n", cmd, err)

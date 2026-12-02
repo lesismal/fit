@@ -30,8 +30,8 @@ func TestCheckAPIUnspecifiedIPv6(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if api.baseURL != "http://[::1]:2019" {
-		t.Errorf("base URL %q", api.baseURL)
+	if api.BaseURL() != "http://[::1]:2019" {
+		t.Errorf("base URL %q", api.BaseURL())
 	}
 }
 
@@ -69,26 +69,6 @@ func TestCheckJSONNoNewline(t *testing.T) {
 	code, out, stderr := runFitCheck(t, "", "-c", f.boot(t, ""), "-json")
 	if code != 0 || stderr != "" || out != string(data)+"\n" {
 		t.Errorf("%d %q %q", code, out, stderr)
-	}
-}
-
-// TestCheckRequestErrors: a base URL no request can be made to, and an
-// answer cut short of the length it gave.
-func TestCheckRequestErrors(t *testing.T) {
-	bad := &checkAPI{client: &http.Client{}, baseURL: "http://bad host"}
-	if _, _, err := bad.check(); err == nil || !strings.Contains(err.Error(), "invalid character") {
-		t.Errorf("bad URL: %v", err)
-	}
-
-	cut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Length", "100")
-		_, _ = w.Write([]byte(`{"version":`))
-	}))
-	t.Cleanup(cut.Close)
-	api := &checkAPI{client: &http.Client{Timeout: 5 * time.Second}, baseURL: cut.URL}
-	defer api.close()
-	if _, _, err := api.check(); err == nil || !strings.Contains(err.Error(), "reading the Admin API's answer") {
-		t.Errorf("cut answer: %v", err)
 	}
 }
 

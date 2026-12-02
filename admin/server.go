@@ -4,12 +4,10 @@ import (
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log"
-	"mime"
 	"net"
 	"net/http"
 	"net/netip"
@@ -20,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lesismal/fib"
 	"github.com/lesismal/fit/access"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/internal/nettcp"
@@ -27,6 +26,7 @@ import (
 	"github.com/lesismal/fit/login"
 	"github.com/lesismal/fit/medialib"
 	"github.com/lesismal/fit/module"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
 // The Admin API's timeouts: for a request's header, its whole body, writing
@@ -423,10 +423,24 @@ func (s *Server) routes() *http.ServeMux {
 	// What module packages linked into this fit add (module.RegisterAdmin).
 	for _, ext := range module.AdminExtensions() {
 		for _, ep := range ext.Endpoints {
-			mux.Handle(ep.Pattern, ep.Handler(s.configs.env.Engine))
+			mux.Handle(ep.Pattern, ep.Handle(serverHost{s}))
 		}
 	}
 	return mux
+}
+
+// serverHost is the module.AdminHost of the endpoints module packages add
+// to s.
+type serverHost struct{ s *Server }
+
+func (h serverHost) Engine() *fib.Engine      { return h.s.configs.env.Engine }
+func (h serverHost) MaxBody() int64           { return h.s.maxBody }
+func (h serverHost) Config() *config.Config   { return h.s.configs.running() }
+func (h serverHost) Closing() <-chan struct{} { return h.s.closing }
+func (h serverHost) Audit(user, op string, args any, err error) {
+	if h.s.audit != nil {
+		h.s.audit(user, op, args, err)
+	}
 }
 
 // removeStaleSocket removes a socket left at path by a process that is gone,
@@ -574,26 +588,7 @@ func writeConfig(w http.ResponseWriter, v *Version) {
 // readBody reads a request's body, which must be one of types and no larger
 // than max_config_bytes. It answers the request itself when it cannot.
 func (s *Server) readBody(w http.ResponseWriter, r *http.Request, types ...string) ([]byte, bool) {
-	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || !slices.Contains(types, mt) {
-		writeError(w, http.StatusUnsupportedMediaType, "the body must be sent as "+strings.Join(types, " or "))
-		return nil, false
-	}
-	if r.ContentLength > s.maxBody {
-		writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the body is larger than max_config_bytes, %d", s.maxBody))
-		return nil, false
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.maxBody))
-	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			writeError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the body is larger than max_config_bytes, %d", s.maxBody))
-			return nil, false
-		}
-		writeError(w, http.StatusBadRequest, "reading the body: "+err.Error())
-		return nil, false
-	}
-	return data, true
+	return adminapi.ReadBody(w, r, s.maxBody, types...)
 }
 
 // isDryRun reports whether r asks for a dry run: ?dry_run=1 or true. Any
@@ -854,18 +849,11 @@ func problems(errs config.Errors) []problem {
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, errorBody{Error: msg})
+	adminapi.WriteError(w, status, msg)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
-	data, err := json.Marshal(v)
-	if err != nil {
-		status, data = http.StatusInternalServerError, []byte(`{"error":"encoding the answer failed"}`)
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)+1))
-	w.WriteHeader(status)
-	_, _ = w.Write(append(data, '\n'))
+	adminapi.WriteJSON(w, status, v)
 }
 
 // limitListener counts the connections it accepts (login.Slots): past its
