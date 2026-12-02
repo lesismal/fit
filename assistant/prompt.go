@@ -109,6 +109,8 @@ type promptParts struct {
 	summary, proposal string
 	// pageGet and pageEdit say the page tools are offered (I154).
 	pageGet, pageEdit bool
+	// pageFill says page_fill is offered: the page shows a form.
+	pageFill bool
 	// cluster says this fit is a manager of other fits (I153).
 	cluster bool
 }

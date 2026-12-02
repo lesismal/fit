@@ -215,6 +215,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 .tree__d2 svg { width: 14px; height: 14px; }
 .shell.is-mini { grid-template-columns: 56px minmax(0, 1fr); }
 .shell.is-mini .brand { padding: 0; justify-content: center; }
+.brand__home { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; color: inherit; text-decoration: none; border-radius: 8px; }
+.brand__home:hover .brand__name { color: var(--primary); }
+.brand__home:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.shell.is-mini .brand__home { flex: none; }
 .shell.is-mini .brand__logo { display: none; }
 .shell.is-mini .brand__text, .shell.is-mini .sidebar__tools, .shell.is-mini .nav__item > span, .shell.is-mini .nav__label,
 .shell.is-mini .sidebar__user > span, .shell.is-mini .sidebar__foot .wb-legacy { display: none; }
@@ -601,3 +605,26 @@ html.is-dragging-files .drop-target:not(.is-over) { outline: 1px dashed color-mi
 @media (max-width: 900px) {
   .brand .wb-fold, .tree__search > kbd, .ai-side kbd, .topbar__sep { display: none; }
 }
+
+/* ---- Review before saving / 保存前审核 ---- */
+.rv { display: flex; flex-direction: column; gap: 12px; }
+.rv-what { color: var(--text-2); font-size: 13px; display: flex; align-items: center; gap: 4px; }
+.rv-what svg { width: 14px; height: 14px; }
+.rv-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 550; }
+.rv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; }
+.rv-item { border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--radius-xs); padding: 8px 10px; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.rv-item--added { border-left-color: var(--ok); } .rv-item--removed { border-left-color: var(--danger); } .rv-item--changed { border-left-color: var(--warn); }
+.rv-item__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rv-path { font-size: 12.5px; word-break: break-all; }
+.rv-vals { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+.rv-vals > svg { width: 14px; height: 14px; margin-top: 4px; color: var(--muted); flex: none; }
+.rv-val { font-family: var(--mono); font-size: 12px; padding: 3px 7px; border-radius: 5px; white-space: pre-wrap; word-break: break-all; max-width: 100%; }
+.rv-val--old { background: var(--danger-soft); color: var(--text); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.rv-val--new { background: var(--ok-soft); color: var(--text); }
+.rv-text > summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.rv-diff { margin: 6px 0 0; max-height: 40vh; overflow: auto; font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-xs); padding: 6px 0; }
+.rv-line { padding: 0 10px; white-space: pre; }
+.rv-line.is-add { background: var(--ok-soft); } .rv-line.is-del { background: var(--danger-soft); }
+
+/* A field the assistant filled (page_fill), until the page is left. / 助手填写的字段（page_fill）。 */
+.ai-filled { outline: 2px solid color-mix(in srgb, var(--ai, #8b5cf6) 70%, transparent) !important; outline-offset: 1px; background-color: color-mix(in srgb, var(--ai, #8b5cf6) 8%, transparent); }

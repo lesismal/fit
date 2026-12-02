@@ -120,8 +120,13 @@
             label: t('pp.add'), kind: 'primary', onclick: function () {
               if (!tok.value.trim() && !p.value) { tok.focus(); UI.toast(t('pp.cred_need'), 'error'); return false; }
               var req = { addr: a.value.trim(), token: tok.value.trim(), password: p.value, role: role.value, pin: pin.value.trim(), ca_file: ca.value.trim(), server_name: sn.value.trim() };
-              return act(call('/mesh/dial', req), function (r) {
-                return (r.targets || []).some(function (x) { return x.addr === req.addr && x.role === req.role; });
+              // Reviewed first (token and password listed, not shown); Back keeps this dialog open.
+              // 先审核（令牌与密码只列出不显示）；返回时保持本对话框打开。
+              return UI.review({ what: t('pp.add_title'), before: {}, after: req }).then(function (ok) {
+                if (!ok) return false;
+                return act(call('/mesh/dial', req), function (r) {
+                  return (r.targets || []).some(function (x) { return x.addr === req.addr && x.role === req.role; });
+                });
               });
             }
           }]
@@ -137,6 +142,9 @@
         var clr = h('input', { type: 'checkbox' });
         var cf = h('input.input.mono', { autocomplete: 'off', spellcheck: 'false', value: ls.cert_file || '' });
         var kf = h('input.input.mono', { autocomplete: 'off', spellcheck: 'false', value: ls.key_file || '' });
+        // The listener as the dialog opened, shaped like the request (an empty password keeps the current one).
+        // 打开时的监听设置，与请求同形（密码留空表示保留当前密码）。
+        var before = { addr: ls.addr || '', password: '', clear_passwords: false, self_signed: !!ls.self_signed, cert_file: ls.cert_file || '', key_file: ls.key_file || '' };
         UI.modal({
           title: t('pp.listen_edit'),
           body: h('div.form', UI.field(t('pp.listen_addr'), a, t('pp.listen_addr_hint')), UI.field(t('pp.listen_pw'), p, t('pp.listen_pw_hint')),
@@ -149,8 +157,11 @@
               // 监听的 TLS 设置随请求整体提交：已生成的自签名证书会被保留。
               var req = { addr: a.value.trim(), password: clr.checked ? '' : p.value, clear_passwords: clr.checked, self_signed: ss.checked,
                 cert_file: cf.value.trim(), key_file: kf.value.trim() };
-              return act(call('/mesh/listen', req), function (r) { return (r.listen || {}).addr === req.addr && !(r.listen || {}).error; })
-                .then(function () { UI.toast(t('saved')); });
+              return UI.review({ what: t('pp.listen_edit'), before: before, after: req }).then(function (ok) {
+                if (!ok) return false;
+                return act(call('/mesh/listen', req), function (r) { return (r.listen || {}).addr === req.addr && !(r.listen || {}).error; })
+                  .then(function () { UI.toast(t('saved')); });
+              });
             }
           }]
         });

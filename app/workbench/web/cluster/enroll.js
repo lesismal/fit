@@ -42,7 +42,7 @@
     ['ce.refused', 'Last refused: {reason}', '最近被拒：{reason}'],
     ['ce.access', 'Linked out, by enrollment', '主动连接（注册）'],
     ['ce.cred', 'Credential', '凭据'], ['ce.cred.set', 'enrolled', '已注册'], ['ce.cred.none', 'not enrolled', '未注册'],
-    ['ce.edit', 'Edit {name}', '编辑 {name}'],
+    ['ce.edit', 'Edit {name}', '编辑 {name}'], ['ce.what', 'the member {name}', '成员 {name}'],
     ['nd.a.node.enroll_token', 'enrollment token made', '生成注册令牌'], ['nd.a.node.enrolled', 'enrolled', '已注册'],
     ['k.not_linked', 'Not linked', '未连接'],
     ['k.not_linked.hint', 'The member links out to the manager and has no link now: it has not enrolled yet, or it links again, with backoff, once it reaches the manager.',
@@ -94,14 +94,20 @@
             var body = { ttl: ttl.value.trim(), url: url.value.trim() === (info.url || '') ? '' : url.value.trim() };
             if (!name) { body.name = nm.value.trim(); body.labels = FC.parseLabels(labels.value); }
             var path = name ? FC.nodePath(name) + '/enroll' : '/api/enroll';
-            return FC.call(UI, 'POST', path, body).then(function (r) {
-              if (done) done();
-              shown(UI, r.body || {});
-            }, function (e) {
-              err.hidden = false;
-              err.textContent = e.message;
-              return false;
-            });
+            function make() {
+              return FC.call(UI, 'POST', path, body).then(function (r) {
+                if (done) done();
+                shown(UI, r.body || {});
+              }, function (e) {
+                err.hidden = false;
+                err.textContent = e.message;
+                return false;
+              });
+            }
+            // A new member is reviewed before it is added; a new token for one is an action of its own.
+            // 新成员在添加前审核；为已有成员生成新令牌是单独的操作。
+            if (name) return make();
+            return FC.reviewSave(UI, { what: t('ce.what', { name: body.name }), after: body }, make);
           }
         }]
       });
@@ -114,19 +120,22 @@
     var nm = h('input.input', { name: 'link-name', value: mem.name, autocomplete: 'off', spellcheck: 'false' });
     var labels = h('input.input', { name: 'link-labels', value: FC.labelsText(mem.labels), autocomplete: 'off', spellcheck: 'false' });
     var err = h('div.callout.callout--danger', { hidden: true });
+    var before = FC.clone({ name: mem.name, labels: mem.labels || {}, access: 'link' });
     UI.modal({
       title: t('ce.edit', { name: mem.name }),
       body: h('div.form', h('div.form-row', UI.field(t('ce.name'), nm), UI.field(t('ce.labels'), labels)), err),
       actions: [{ label: t('cancel') }, {
         label: t('save'), kind: 'primary', onclick: function () {
           var body = { name: nm.value.trim(), labels: FC.parseLabels(labels.value), access: 'link' };
-          return FC.call(UI, 'PUT', FC.nodePath(mem.name), body, o.etag).then(function (r) {
-            if (o.then) o.then(r.body);
-          }, function (e) {
-            if (e.status === 412 && o.reload) o.reload();
-            err.hidden = false;
-            err.textContent = e.message;
-            return false;
+          return FC.reviewSave(UI, { what: t('ce.what', { name: body.name || mem.name }), before: before, after: body }, function () {
+            return FC.call(UI, 'PUT', FC.nodePath(mem.name), body, o.etag).then(function (r) {
+              if (o.then) o.then(r.body);
+            }, function (e) {
+              if (e.status === 412 && o.reload) o.reload();
+              err.hidden = false;
+              err.textContent = e.message;
+              return false;
+            });
           });
         }
       }]

@@ -350,6 +350,14 @@
     }
     // keepOpen turns call's answer into a modal action's: false keeps it open. / 把 call 的结果转为弹窗操作的结果：false 保持打开。
     function keepOpen(p) { return p.then(function (ok) { return ok ? undefined : false; }); }
+    // reviewOpen shows the review of a modal's save and runs save() (call's Promise) once it is confirmed: Back, like
+    // a failed save, keeps the modal open. / 弹窗保存前先审核，确认后执行 save()（call 的 Promise）；返回或保存失败时保持弹窗打开。
+    function reviewOpen(o, save) { return UI.review(o).then(function (ok) { return ok ? keepOpen(save()) : false; }); }
+    // svcList is a list of services as the editor reads them, for the review. / 与编辑器读取格式相同的服务列表，供审核。
+    function svcList(list) {
+      return (list || []).map(function (sv) { return { name: (sv.name || '').trim(), address: (sv.address || '').trim(), description: (sv.description || '').trim() }; })
+        .filter(function (sv) { return sv.name || sv.address; });
+    }
 
     function configNote(role) { return h('div.callout', UI.icon('info'), ' ', t('tk.config.note', { role: role })); }
 
@@ -392,7 +400,10 @@
       UI.modal({
         title: title, wide: true,
         body: h('div.stack', ed.el, h('div', UI.btn(t('tk.add_service'), 'plus', function () { ed.add({}); }, 'sm'))),
-        actions: [{ label: t('cancel') }, { label: t('tk.save_node'), kind: 'primary', onclick: function () { return keepOpen(save(ed.read())); } }]
+        actions: [{ label: t('cancel') }, { label: t('tk.save_node'), kind: 'primary', onclick: function () {
+          var after = ed.read();
+          return reviewOpen({ what: title, before: { services: svcList(list) }, after: { services: after } }, function () { return save(after); });
+        } }]
       });
     }
 
@@ -414,6 +425,10 @@
       };
       var eps = ((st && st.endpoints) || []).slice();
       ['wss', 'tls', 'quic', 'ws', 'tcp'].forEach(function (p) { if (!eps.some(function (e) { return e.protocol === p; })) eps.push({ protocol: p, address: '', enabled: false }); });
+      // The hub as the dialog opened, shaped like the request; passwords and the token are never shown.
+      // 打开时的 hub，与请求同形；密码与令牌不显示。
+      var before = st ? { name: st.name || '', endpoints: eps.filter(function (e) { return e.address; }).map(function (e) { return { protocol: e.protocol, address: e.address, enabled: !!e.enabled }; }),
+        token: '', password: '', body_password: '', pool_size: st.pool_size || 0, pin: st.pin || st.quic_pin || '', quic_insecure: !!st.quic_insecure, clear_body_password: false } : {};
       var tbody = h('tbody');
       eps.forEach(function (e) {
         var tr = h('tr', { 'data-proto': e.protocol },
@@ -453,9 +468,13 @@
             }).filter(function (e) { return e.address; });
             var hub = { name: f.name.value.trim(), endpoints: endpoints, token: f.token.value.trim(), password: f.password.value, body_password: f.body.value,
               pool_size: +f.pool.value || 0, pin: f.pin.value.trim(), quic_insecure: f.insecure.checked };
-            var p = st ? call('/api/hubs/update', { name: st.name, hub: hub, clear_body_password: f.clearBody.checked }, t('tk.hub_saved'))
-              : call('/api/hubs', hub, t('tk.hub_saved'));
-            return keepOpen(p.then(function (ok) { if (ok && onSaved) onSaved(); return ok; }));
+            var after = Object.assign({}, hub);
+            if (st) after.clear_body_password = f.clearBody.checked;
+            return reviewOpen({ what: st ? t('tk.hub_n', { name: st.name }) : t('tk.add_a_hub'), before: before, after: after }, function () {
+              var p = st ? call('/api/hubs/update', { name: st.name, hub: hub, clear_body_password: f.clearBody.checked }, t('tk.hub_saved'))
+                : call('/api/hubs', hub, t('tk.hub_saved'));
+              return p.then(function (ok) { if (ok && onSaved) onSaved(); return ok; });
+            });
           }
         }]
       });
@@ -582,7 +601,7 @@
       return { open: open, refresh: refresh };
     }
 
-    return { call: call, keepOpen: keepOpen, configNote: configNote, services: services, servicesModal: servicesModal,
+    return { call: call, keepOpen: keepOpen, reviewOpen: reviewOpen, svcList: svcList, configNote: configNote, services: services, servicesModal: servicesModal,
       hubEditor: hubEditor, delHub: delHub, flow: flow };
   }
 

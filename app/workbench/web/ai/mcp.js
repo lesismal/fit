@@ -86,8 +86,11 @@
             if (idle.value.trim()) m.session_idle_timeout = idle.value.trim();
             s.mcp = m;
           }
-          return UI.api('PUT', '/api/settings', { settings: s, keys: {}, version: cur.version });
-        })).then(function () { UI.toast(t('mc.saved')); mcpPage(UI, sh); }, function (e) {
+          // The person reviews what the save changes in the settings first. / 先审核本次保存对设置的变更。
+          return UI.reviewed({ what: t('n.mcp') + ' · ' + t('mc.settings'), before: cur.settings || {}, after: s }, function () {
+            return UI.api('PUT', '/api/settings', { settings: s, keys: {}, version: cur.version }).then(function () { UI.toast(t('mc.saved')); mcpPage(UI, sh); });
+          });
+        })).then(null, function (e) {
           errBox.textContent = e.message; errBox.hidden = false;
         });
       }
@@ -108,8 +111,12 @@
       var tokAllow = h('input.input', { placeholder: '127.0.0.1, 10.0.0.0/8' });
       function make(b) {
         var list = tokAllow.value.split(/[\s,]+/).filter(function (x) { return x; });
-        return UI.busy(b, UI.api('POST', '/api/mcp/tokens', { name: name.value, level: level.value, days: Number(days.value), allow: list }))
+        var req = { name: name.value, level: level.value, days: Number(days.value), allow: list };
+        // Reviewed first: the new token's name, level, days and addresses (its value does not exist yet).
+        // 先审核：新令牌的名称、级别、天数与地址（令牌值尚未生成）。
+        return UI.busy(b, UI.reviewed({ what: t('mc.make'), before: undefined, after: req }, function () { return UI.api('POST', '/api/mcp/tokens', req); }))
           .then(function (r) {
+            if (r === undefined) return;
             var cmd = claudeCommand(v.endpoint, r.token);
             UI.modal({ title: t('mc.shown'), wide: true, onclose: function () { mcpPage(UI, sh); }, body: h('div',
               h('div.callout.callout--warn', UI.icon('alert'), ' ', t('mc.once')),

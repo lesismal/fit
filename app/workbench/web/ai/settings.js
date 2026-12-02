@@ -168,11 +168,16 @@
             ['params', 'limits', 'data'].forEach(function (k) { pruneEmpty(out, k); });
             if (out.users && !out.users.length) delete out.users;
             var body = { settings: out, keys: state.keys, version: v.version };
-            UI.busy(saveBtn, put(body)).then(function (nv) {
-              state = { view: nv, S: clone(nv.settings || {}), keys: {}, dirty: false };
-              UI.toast(t('s.saved'));
-              draw();
-            }, function (e) { showError(err, e); });
+            // The person reviews what the save changes first; a key typed is listed, never shown. / 先审核变更；输入的密钥只列出不显示。
+            var pts = UI.changes(v.settings || {}, out);
+            Object.keys(state.keys).forEach(function (k) { pts.push({ path: 'keys.' + k, kind: state.keys[k] ? 'changed' : 'removed', secret: true }); });
+            UI.busy(saveBtn, UI.reviewed({ what: t('n.settings'), changes: pts }, function () {
+              return put(body).then(function (nv) {
+                state = { view: nv, S: clone(nv.settings || {}), keys: {}, dirty: false };
+                UI.toast(t('s.saved'));
+                draw();
+              }, function (e) { showError(err, e); });
+            }));
           };
           UI.mount(el, h('div.stack', src,
             UI.card(t('c.providers'), providersCard(), UI.btn(t('p.add'), 'plus', function () { editProvider(-1); }, 'sm')),

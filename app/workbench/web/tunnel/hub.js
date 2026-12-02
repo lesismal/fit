@@ -295,8 +295,10 @@
             label: t('save'), kind: 'primary', onclick: function () {
               if (!addr.value.trim()) { addr.focus(); return false; }
               var nl = { protocol: proto.value, address: addr.value.trim(), path: path.value.trim() };
-              var p = l ? K.call('/api/listeners/update', { old: listenerKey(l), new: nl }, t('listener_saved')) : K.call('/api/listeners', nl, t('listener_saved'));
-              return K.keepOpen(p.then(function (ok) { if (ok) setTimeout(reload, 200); return ok; }));
+              return K.reviewOpen({ what: l ? t('edit_listener') : t('add_listener'), before: l ? listenerKey(l) : {}, after: nl }, function () {
+                var p = l ? K.call('/api/listeners/update', { old: listenerKey(l), new: nl }, t('listener_saved')) : K.call('/api/listeners', nl, t('listener_saved'));
+                return p.then(function (ok) { if (ok) setTimeout(reload, 200); return ok; });
+              });
             }
           }]
         });
@@ -361,12 +363,16 @@
             socketAddr: h('input.input.mono', { value: set.socket_address || '', placeholder: t('set.socket_ph') })
           };
           var save = h('button.btn.btn--primary', { type: 'submit' }, UI.icon('save'), t('set.save'));
+          // Passwords are never shown: an empty one keeps the one set. / 密码不显示：留空则保持原值。
+          var before = { password: '', clear_password: false, body_password: '', clear_body_password: false,
+            socket_password: '', clear_socket_password: false, socket_address: set.socket_address || '' };
           UI.mount(form, h('form.form', {
             onsubmit: function (e) {
               e.preventDefault();
-              UI.busy(save, K.call('/api/settings', { password: f.password.value, clear_password: f.clearPassword.checked,
+              var req = { password: f.password.value, clear_password: f.clearPassword.checked,
                 body_password: f.body.value, clear_body_password: f.clearBody.checked,
-                socket_password: f.socket.value, clear_socket_password: f.clearSocket.checked, socket_address: f.socketAddr.value.trim() }, t('set.saved')))
+                socket_password: f.socket.value, clear_socket_password: f.clearSocket.checked, socket_address: f.socketAddr.value.trim() };
+              UI.busy(save, UI.reviewed({ what: t('set.title'), before: before, after: req }, function () { return K.call('/api/settings', req, t('set.saved')); }))
                 .then(function (ok) { if (ok) setTimeout(load, 300); });
             }
           },

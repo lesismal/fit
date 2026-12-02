@@ -47,6 +47,7 @@
       'fit 配置的一部分，写法同配置文件：顶层成员整体拥有；listeners、routes、services、upstreams 按元素拥有，每个元素须有名称。字符串可使用 ${node.name}、${node.id}、${node.hostname}、${node.labels.<key>} 与分组的 ${<name>}；$${ 表示字面的 ${。[secret] 代表管理端保存的密钥。'],
     ['tp.ro', 'Only an admin of the whole cluster changes templates: this one is shown as it is.', '只有集群范围的管理员才能修改模板：此处按原样显示。'],
     ['tp.save', 'Save', '保存'], ['tp.saved', 'The template {name} saved.', '已保存模板 {name}。'], ['tp.added', 'The template {name} added.', '已添加模板 {name}。'],
+    ['tp.what', 'the template {name}', '模板 {name}'],
     ['tp.rm.ask', 'Remove the template {name}? Its members keep what it gave them; the manager no longer owns it there, and tells them so.',
       '删除模板 {name}？其成员保留模板给出的配置；管理端不再拥有这些部分，并会告知成员。'],
     ['tp.rm.done', 'The template {name} removed.', '已删除模板 {name}。'], ['tp.back', 'All templates', '全部模板'],
@@ -408,7 +409,7 @@
     var top = h('div.stack'), sync = h('div.stack');
     UI.mount(el, h('div.stack', h('div', h('a.small', { href: '#/cluster/templates' }, '← ' + t('tp.back'))), top, sync));
     UI.mount(top, h('div.row', h('span.spinner'), h('span.muted', t('loading'))));
-    var etag = '', tp = null, allGroups = [], S = null, model = {}, tab = 'ui', raw = { text: '', error: '', timer: null }, dirty = false;
+    var etag = '', tp = null, allGroups = [], S = null, model = {}, tab = 'ui', raw = { text: '', error: '', timer: null }, dirty = false, loaded;
     var fields = {};
 
     function fieldErr(key, msg) { Object.keys(fields).forEach(function (k) { fields[k].hidden = true; }); if (fields[key]) { fields[key].textContent = msg; fields[key].hidden = false; } }
@@ -490,16 +491,20 @@
       var saveBtn = UI.btn(t('tp.save'), 'save', function () {
         if (raw.error) { UI.toast(t('tp.raw.bad'), 'error'); return; }
         var body = { name: nameIn.value.trim(), description: descIn.value.trim(), order: Number(orderIn.value) || 0, groups: picked, config: model };
-        var p = isNew ? FC.call(UI, 'POST', '/api/templates', body, etag) : FC.call(UI, 'PUT', tplPath(name), body, etag);
-        UI.busy(saveBtn, p.then(function (r) {
-          dirty = false;
-          UI.toast(t(isNew ? 'tp.added' : 'tp.saved', { name: r.body.name }));
-          if (isNew || r.body.name !== name) location.hash = '#/cluster/template/' + encodeURIComponent(r.body.name);
-          else read();
-        }, function (e) {
-          if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); return; }
-          fieldErr(e.field || 'config', e.message);
-          UI.toast(e.message, 'error');
+        // Reviewed against the template as it was read, its config also as text. / 与读取时的模板比对审核，配置也以文本比对。
+        UI.busy(saveBtn, UI.reviewed({ what: t('tp.what', { name: body.name || name }), before: loaded, after: clone(body),
+          text: { before: pretty(loaded ? loaded.config : {}), after: pretty(body.config) } }, function () {
+          var p = isNew ? FC.call(UI, 'POST', '/api/templates', body, etag) : FC.call(UI, 'PUT', tplPath(name), body, etag);
+          return p.then(function (r) {
+            dirty = false;
+            UI.toast(t(isNew ? 'tp.added' : 'tp.saved', { name: r.body.name }));
+            if (isNew || r.body.name !== name) location.hash = '#/cluster/template/' + encodeURIComponent(r.body.name);
+            else read();
+          }, function (e) {
+            if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); return; }
+            fieldErr(e.field || 'config', e.message);
+            UI.toast(e.message, 'error');
+          });
         }));
       }, 'primary');
       saveBtn.disabled = !!(tp && tp.read_only);
@@ -562,6 +567,8 @@
         allGroups = (r[0].body && r[0].body.groups) || [];
         S = r[1];
         if (isNew) { etag = r[2].etag; tp = null; model = {}; } else { etag = r[2].etag; tp = r[2].body; model = clone(tp.config) || {}; }
+        // loaded is the template as read, in the shape Save sends: the before of its review. / 读取时的模板，形如保存所发送的内容：审核的“之前”。
+        loaded = tp ? clone({ name: tp.name, description: tp.description || '', order: tp.order || 0, groups: tp.groups || [], config: tp.config || {} }) : undefined;
         raw = { text: '', error: '', timer: null };
         draw();
         drawSync(null);
@@ -668,10 +675,13 @@
       actions: [{ label: t('cancel') }, { label: t('im.create'), kind: 'primary', onclick: function () {
         var paths = (parts || []).filter(function (p) { return p.box && p.box.checked; }).map(function (p) { return p.path; });
         if (!paths.length) { err.textContent = t('im.none'); err.hidden = false; return false; }
-        return FC.call(UI, 'POST', '/api/templates', { name: nameIn.value.trim(), groups: picked, from: { node: node, paths: paths } }).then(function (r) {
-          UI.toast(t('tp.added', { name: r.body.name }));
-          location.hash = '#/cluster/template/' + encodeURIComponent(r.body.name);
-        }, function (e) { err.textContent = e.message; err.hidden = false; return false; });
+        var req = { name: nameIn.value.trim(), groups: picked.slice(), from: { node: node, paths: paths } };
+        return FC.reviewSave(UI, { what: t('tp.what', { name: req.name }), after: req }, function () {
+          return FC.call(UI, 'POST', '/api/templates', req).then(function (r) {
+            UI.toast(t('tp.added', { name: r.body.name }));
+            location.hash = '#/cluster/template/' + encodeURIComponent(r.body.name);
+          }, function (e) { err.textContent = e.message; err.hidden = false; return false; });
+        });
       } }]
     });
   }

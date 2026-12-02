@@ -267,7 +267,13 @@
           }).catch(function (e) { UI.mount(box, h('div.callout.callout--danger', e.message)); });
         }
         function edit(x) {
+          var isNew = !x;
           x = x || { api: 'openai' };
+          // The dialog's values as a save sends them, for the review; the key is never shown. / 审核用的原值（与保存请求同形）；密钥不显示。
+          var before = isNew ? {} : {
+            name: x.name || '', api: x.api || '', base_url: x.base_url || '', upstream: x.upstream || '',
+            api_version: x.api === 'azure_openai' ? x.api_version || '' : '', api_key: '', max_inflight: x.max_inflight || 0, description: x.description || '', disabled: !!x.disabled
+          };
           var f = {
             name: h('input.input', { value: x.name || '', disabled: !!x.name }),
             api: h('select.select', ['openai', 'anthropic', 'gemini', 'azure_openai', 'ollama', 'cohere'].map(function (a) { return h('option', { value: a, selected: a === x.api }, a); })),
@@ -289,10 +295,15 @@
               h('label.check', f.disabled, ' ', t('m.disabled'))),
             actions: [{ label: t('cancel') }, {
               label: t('p.save'), kind: 'primary', onclick: function () {
-                return m.call('/node/model/save', {
+                var req = {
                   name: f.name.value.trim(), api: f.api.value, base_url: f.base.value.trim(), upstream: f.upstream.value.trim(),
                   api_version: f.api.value === 'azure_openai' ? f.ver.value.trim() : '', api_key: f.key.value, max_inflight: +f.max.value || 0, description: f.desc.value, disabled: f.disabled.checked
-                }).then(function () { UI.toast(t('m.saved')); load(); }).catch(function (e) { UI.fail(e); return false; });
+                };
+                // Back from the review keeps this dialog open. / 从审核返回时保持本对话框打开。
+                return UI.review({ what: isNew ? t('m.add') : t('m.edit'), before: before, after: req }).then(function (ok) {
+                  if (!ok) return false;
+                  return m.call('/node/model/save', req).then(function () { UI.toast(t('m.saved')); load(); }).catch(function (e) { UI.fail(e); return false; });
+                });
               }
             }]
           });
@@ -357,7 +368,10 @@
           key.addEventListener('change', onKey);
           onVendor();
           var b = UI.btn(t('gpu.apply'), 'zap', function () {
-            follow(m.call('/node/gpu/set', { vendor: vendor.value, index: +index.value, key: key.value, value: value ? value.value : '' }), b);
+            var req = { vendor: vendor.value, index: +index.value, key: key.value, value: value ? value.value : '' };
+            UI.review({ what: t('gpu.set'), before: {}, after: req }).then(function (ok) {
+              if (ok) follow(m.call('/node/gpu/set', req), b);
+            });
           }, 'primary');
           return UI.card(t('gpu.set'), h('div.form',
             h('div.form-row', UI.field(t('gpu.vendors'), vendor), UI.field(t('gpu.setting'), key), UI.field(t('gpu.index'), index)),
@@ -393,11 +407,14 @@
       function manageProfile(el, m, info, reload) {
         var name = h('input.input', { value: info.name || '' }), desc = h('input.input', { value: info.description || '' });
         var b = h('button.btn.btn--primary', { type: 'submit' }, t('p.save'));
+        var before = { name: (info.name || '').trim(), description: (info.description || '').trim() };
         UI.mount(el, UI.card(t('tab.profile'), h('form.form', {
           onsubmit: function (e) {
             e.preventDefault();
-            UI.busy(b, m.call('/node/profile/set', { name: name.value.trim(), description: desc.value.trim() }))
-              .then(function () { UI.toast(t('m.saved')); setTimeout(reload, 500); }).catch(UI.fail);
+            var req = { name: name.value.trim(), description: desc.value.trim() };
+            UI.busy(b, UI.reviewed({ what: t('tab.profile'), before: before, after: req }, function () {
+              return m.call('/node/profile/set', req).then(function () { UI.toast(t('m.saved')); setTimeout(reload, 500); });
+            })).catch(UI.fail);
           }
         }, UI.field(t('p.name'), name), UI.field(t('p.desc'), desc), h('div.btn-row', b))));
       }
@@ -502,9 +519,10 @@
             UI.card(t('set.profile'), h('form.form', {
               onsubmit: function (e) {
                 e.preventDefault();
-                UI.busy(b, UI.rpc('/hub/profile/set', { name: name.value.trim() })).then(function (self) {
-                  me.identity = self; UI.toast(t('set.saved'));
-                }).catch(UI.fail);
+                var req = { name: name.value.trim() };
+                UI.busy(b, UI.reviewed({ what: t('set.profile'), before: { name: ((me.identity && me.identity.name) || '').trim() }, after: req }, function () {
+                  return UI.rpc('/hub/profile/set', req).then(function (self) { me.identity = self; UI.toast(t('set.saved')); });
+                })).catch(UI.fail);
               }
             }, UI.field(t('p.name'), name), UI.kv([[t('id'), id.id], [t('version'), id.version], [t('host'), id.hostname]]), h('div.btn-row', b))),
             Settings.card({ title: t('set.hub'), get: '/hub/settings/get', set: '/hub/settings/set',

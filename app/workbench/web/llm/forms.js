@@ -57,12 +57,18 @@
             if (ok) UI.busy(rm, UI.rpc(o.set, o.remove.req)).then(function (r) { UI.toast(t('saved')); draw(r); if (o.onSaved) o.onSaved(r); }).catch(UI.fail);
           });
         }, 'danger') : null;
+        // What the form held when drawn, read the way a save reads it, so the review lists only what the person changed.
+        // 表单绘制时的值，按保存时的方式读取，审核只列出用户改动的部分。
+        var before = {};
+        o.fields.forEach(function (f) { before[f.key] = value(f, inputs[f.key]); });
         var form = h('form.form', {
           onsubmit: function (e) {
             e.preventDefault();
             var req = {};
             o.fields.forEach(function (f) { req[f.key] = value(f, inputs[f.key]); });
-            UI.busy(save, UI.rpc(o.set, req)).then(function (r) { UI.toast(t('saved')); draw(r); if (o.onSaved) o.onSaved(r); }).catch(UI.fail);
+            UI.busy(save, UI.reviewed({ what: o.title, before: before, after: req }, function () {
+              return UI.rpc(o.set, req).then(function (r) { UI.toast(t('saved')); draw(r); if (o.onSaved) o.onSaved(r); });
+            })).catch(UI.fail);
           }
         }, o.note ? h('div.small.muted', o.note) : null, h('div.form-row', fields), o.after ? o.after(cur) : null, h('div.btn-row', save, rm));
         UI.mount(body, form);

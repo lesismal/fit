@@ -95,7 +95,7 @@
     ['fm.http', 'http: no certificate to verify.', 'http：没有需要验证的证书。'],
     ['fm.add', 'Add a node', '添加节点'], ['fm.edit', 'Edit {name}', '编辑 {name}'],
     ['fm.test', 'Test', '测试'], ['fm.save', 'Save', '保存'], ['fm.testing', 'Testing…', '测试中…'],
-    ['fm.added', '{name} added.', '已添加 {name}。'], ['fm.saved', '{name} saved.', '已保存 {name}。'],
+    ['fm.added', '{name} added.', '已添加 {name}。'], ['fm.what', 'the node {name}', '节点 {name}'], ['fm.saved', '{name} saved.', '已保存 {name}。'],
     ['fm.stale', 'The members changed since this page read them: they were read again. Check and save again.',
       '本页读取后成员已变化：已重新读取。请检查后再次保存。'],
     // Tests and certificates / 测试与证书
@@ -386,6 +386,12 @@
     }
     access.addEventListener('change', sync); mode.addEventListener('change', sync); url.addEventListener('input', sync);
     sync();
+    // before is the member as the form opened with it, in the shape of draft, without credentials.
+    // before 为表单打开时的成员，形如 draft，不含凭据。
+    var before = editing ? { name: mem.name, labels: clone(mem.labels || {}), url: mem.url || '', access: mem.access || 'console',
+      username: mem.username || '', tls: {} } : undefined;
+    if (before && tls.ca) before.tls.ca = tls.ca;
+    if (before && tls.fingerprint) before.tls.fingerprint = tls.fingerprint;
 
     // draft is the member as the form has it: an empty password or token keeps the one saved.
     // draft 为表单中的成员：密码或令牌留空即保留已保存的。
@@ -442,21 +448,50 @@
       actions: [{ label: t('cancel') }, {
         label: t('fm.save'), kind: 'primary', onclick: function () {
           clearErrors();
-          var d = draft(), p = editing ? call(UI, 'PUT', nodePath(mem.name), d, o.etag) : call(UI, 'POST', '/api/nodes', d, o.etag);
-          return p.then(function (r) {
-            // What was written leaves the page with the form. / 写入的内容随表单离开页面。
-            password.value = ''; token.value = '';
-            UI.toast(t(editing ? 'fm.saved' : 'fm.added', { name: d.name || mem.name }));
-            if (o.then) o.then(r.body, r.etag);
-          }, function (e) {
-            if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); if (o.reload) o.reload(); return false; }
-            showError(e);
-            return false;
+          var d = draft(), after = clone(d);
+          delete after.password; delete after.token;
+          var pts = UI.changes(before, after);
+          // Credentials typed are listed without their values; empty ones keep those saved. / 输入的凭据只列出不显示值；留空则保留。
+          if (d.password) pts.push({ path: 'password', kind: editing && mem.password_set ? 'changed' : 'added', secret: true });
+          if (d.token) pts.push({ path: 'token', kind: editing && mem.token_set ? 'changed' : 'added', secret: true });
+          return reviewSave(UI, { what: t('fm.what', { name: d.name || mem.name }), changes: pts }, function () {
+            var p = editing ? call(UI, 'PUT', nodePath(mem.name), d, o.etag) : call(UI, 'POST', '/api/nodes', d, o.etag);
+            return p.then(function (r) {
+              // What was written leaves the page with the form. / 写入的内容随表单离开页面。
+              password.value = ''; token.value = '';
+              UI.toast(t(editing ? 'fm.saved' : 'fm.added', { name: d.name || mem.name }));
+              if (o.then) o.then(r.body, r.etag);
+            }, function (e) {
+              if (e.status === 412) { UI.toast(t('fm.stale'), 'error'); if (o.reload) o.reload(); return false; }
+              showError(e);
+              return false;
+            });
           });
         }
       }]
     });
   }
+
+  // ---- Reviewing a save / 保存前审核 ----
+  // clone is a deep copy of v, for the before of a review. / clone 深拷贝 v，用作审核的“之前”。
+  function clone(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+  // pickLike is src cut to the keys of like, a key src lacks given like's empty value, so that a review of an edit
+  // lists only what the form changed, not what the server adds or a field left unset. / pickLike 把 src 截取为 like 的
+  // 键，src 缺少的键取 like 同类型的空值，使编辑的审核只列出表单修改的内容。
+  function pickLike(src, like) {
+    src = src || {};
+    var out = {};
+    Object.keys(like).forEach(function (k) {
+      var v = src[k], l = like[k];
+      if (v === undefined || v === null) v = Array.isArray(l) ? [] : typeof l === 'string' ? '' : typeof l === 'number' ? 0 : typeof l === 'boolean' ? false : l && typeof l === 'object' ? {} : v;
+      out[k] = clone(v);
+    });
+    return out;
+  }
+  // reviewSave is UI.reviewed for a modal's action: going back to editing answers false, which keeps the dialog open.
+  // reviewSave 是用于对话框操作的 UI.reviewed：返回编辑时答 false，保持对话框打开。
+  // A confirmed save answers what save() does, as the action did before. / 确认后的保存返回 save() 的结果，与之前一致。
+  function reviewSave(UI, o, save) { return UI.review(o).then(function (ok) { return ok ? save() : false; }); }
 
   // inputOf is a saved member as PUT takes it: its credentials left empty, which keeps them.
   // inputOf 把已保存的成员转为 PUT 的输入：凭据留空，即保留。
@@ -512,6 +547,7 @@
     stateWord: stateWord, stateBadge: stateBadge, kindWord: kindWord, kindHint: kindHint, sec: sec, when: when,
     daysLeft: daysLeft, expiry: expiry, labelsText: labelsText, parseLabels: parseLabels, labelChips: labelChips,
     problemBox: problemBox, askMember: askMember, extras: extrasOf,
+    clone: clone, pickLike: pickLike, reviewSave: reviewSave,
     certCard: certCard, testResult: testResult, memberForm: memberForm, trustSaved: trustSaved, remove: remove, testSaved: testSaved,
     // addAction and rowExtra are the extension points above. / 见上文的扩展点。
     addAction: function (fn) { if (typeof fn === 'function') addActions.push(fn); },

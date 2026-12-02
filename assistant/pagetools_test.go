@@ -18,6 +18,12 @@ import (
 const routesPage = `{"module": "gw.http", "page": "routes", "title": "Routes",
 	"editable": {"members": ["routes"], "formats": ["conf", "yaml", "json"], "tab": "ui"}}`
 
+// formPage is the page context of a page that shows a form, not the
+// config: the fields page_fill may set.
+const formPage = `{"module": "llm.node", "page": "settings", "title": "Settings",
+	"editable": {"members": [], "form": "page", "fields": [{"field": "f1", "type": "text", "label": "Name", "value": "mac"},
+	{"field": "f2", "type": "checkbox", "label": "Enabled", "checked": false}, {"field": "f3", "type": "password", "label": "Key", "secret": true}]}}`
+
 // pageAnswers answers each page tool's call of a chat with answer, as the
 // open page does, and keeps the calls.
 type pageAnswers struct {
@@ -134,6 +140,7 @@ func TestPageToolsOffered(t *testing.T) {
 		{f.fixture, `{"module": "gw.overview", "page": "overview", "title": "Overview"}`, false, false, ""},
 		{f.fixture, `{"module": "x", "editable": {"members": ["admin"]}}`, false, false, ""},
 		{f.fixture, `{"module": "x", "editable": "nonsense"}`, false, false, ""},
+		{f.fixture, formPage, true, false, "Page forms:"},
 	} {
 		s := tc.who.chat(`{"message": "hi", "page": ` + tc.page + `}`)
 		if s.end == nil {
@@ -141,7 +148,8 @@ func TestPageToolsOffered(t *testing.T) {
 		}
 		reqs := f.model.Requests()
 		r := reqs[len(reqs)-1]
-		if fakeapi.HasTool(r, ToolPageGet) != tc.get || fakeapi.HasTool(r, ToolPageEdit) != tc.edits || fakeapi.HasTool(r, ToolPageRevert) != tc.edits {
+		fills := tc.page == formPage && tc.who == f.fixture
+		if fakeapi.HasTool(r, ToolPageGet) != tc.get || fakeapi.HasTool(r, ToolPageEdit) != tc.edits || fakeapi.HasTool(r, ToolPageRevert) != (tc.edits || fills) || fakeapi.HasTool(r, ToolPageFill) != fills {
 			t.Errorf("%s: tools %s", tc.page, r.Raw)
 		}
 		if sys := fakeapi.System(r); tc.prompt != "" && !strings.Contains(sys, tc.prompt) || tc.prompt == "" && strings.Contains(sys, "page_get") {
@@ -425,5 +433,51 @@ func TestPageRunEdges(t *testing.T) {
 		if _, err := checkPageEdit(&Call{Args: json.RawMessage(tc.args), Level: "edit", Page: page}); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v", tc.args, err)
 		}
+	}
+}
+
+// TestPageFillChecked: what fit refuses of a page_fill call before the page
+// gets it, each with why: no form, a field the page does not show, a secret
+// field (by its flag, its type or its label), a value that is not a scalar,
+// too many fields, and no summary; and what passes.
+func TestPageFillChecked(t *testing.T) {
+	page := &PageContext{Editable: json.RawMessage(`{"members": [], "fields": [{"field": "f1", "type": "text", "label": "Name"},
+		{"field": "f2", "type": "checkbox", "label": "Enabled"}, {"field": "f3", "type": "password", "label": "Key"},
+		{"field": "f4", "type": "text", "label": "API key"}, {"field": "f5", "type": "text", "secret": true}, {"field": "f1", "type": "text"}, {"field": ""}]}`)}
+	check := func(args string) error {
+		_, err := checkPageFill(&Call{Args: json.RawMessage(args), Level: "edit", Page: page})
+		return err
+	}
+	many := `{"summary": "s", "fields": [` + strings.Repeat(`{"field": "f1", "value": "x"},`, maxFill) + `{"field": "f1", "value": "x"}]}`
+	for _, tc := range []struct{ args, want string }{
+		{`{"summary": "s", "fields": [{"field": "f9", "value": "x"}]}`, `the page shows no field "f9"`},
+		{`{"summary": "s", "fields": [{"field": "f3", "value": "x"}]}`, "f3 holds a secret"},
+		{`{"summary": "s", "fields": [{"field": "f4", "value": "x"}]}`, "f4 holds a secret"},
+		{`{"summary": "s", "fields": [{"field": "f5", "value": "x"}]}`, "f5 holds a secret"},
+		{`{"summary": "s", "fields": [{"field": "f1", "value": {"a": 1}}]}`, "value is a string, a number, true or false"},
+		{`{"summary": "s", "fields": [{"field": "f1", "value": null}]}`, "value is a string, a number, true or false"},
+		{`{"summary": "s", "fields": [{"field": "f1"}]}`, "value is not JSON"},
+		{`{"summary": "s", "fields": []}`, "fields is empty"},
+		{`{"fields": [{"field": "f1", "value": "x"}]}`, "say in summary"},
+		{many, "fill at most"},
+		{`{"summary": "s", "fields": [{"field": "f1", "value": "` + strings.Repeat("x", maxFillValue) + `"}]}`, "over"},
+	} {
+		if err := check(tc.args); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%.80s: %v, want %q", tc.args, err, tc.want)
+		}
+	}
+	ok := `{"summary": "Name it and turn it on", "fields": [{"field": "f1", "value": "gpu"}, {"field": "f2", "value": true}, {"field": "f1", "value": 3}]}`
+	if out, err := checkPageFill(&Call{Args: json.RawMessage(ok), Level: "edit", Page: page}); err != nil || out != ok {
+		t.Errorf("%v %s", err, out)
+	}
+	if _, err := checkPageFill(&Call{Args: json.RawMessage(ok), Level: "edit", Page: &PageContext{Editable: json.RawMessage(`{"members": ["routes"]}`)}}); err == nil || !strings.Contains(err.Error(), "shows no form") {
+		t.Errorf("%v", err)
+	}
+	// A form page edits no config: page_edit is refused there.
+	if _, err := checkPageEdit(&Call{Args: json.RawMessage(`{"summary": "s", "members": {"routes": []}}`), Level: "edit", Page: page}); err == nil || !strings.Contains(err.Error(), "no open page edits the config") {
+		t.Errorf("%v", err)
+	}
+	if e := editableOf(page); e == nil || len(e.Fields) != 5 || len(e.Members) != 0 {
+		t.Errorf("%+v", e)
 	}
 }

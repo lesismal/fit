@@ -197,3 +197,8 @@ html.fit-ai-on .ai-askbtn { display: inline-flex; }
 @media (min-width: 1200px) {
   .shell.ai-open .ai-launch kbd, .shell.ai-open .prefs > .btn > span:last-child { display: none; }
 }
+
+/* A dialog opened while the panel is docked leaves the panel beside it, so the person reads and talks to the assistant
+   about it (a review, a form it fills). / 面板停靠时打开的对话框让出面板的位置，用户可边看对话框边与助手交流。 */
+html.ai-docked .ai-panel { z-index: 105; }
+@media (min-width: 760px) { html.ai-docked .modal { right: min(var(--ai-w, 440px), calc(100vw - 360px)); } }

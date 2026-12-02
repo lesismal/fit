@@ -58,6 +58,13 @@
       };
     }
 
+    // filled is r without its empty fields, as a review lists them. / r 去掉空字段，供审核列出。
+    function filled(r) {
+      var out = {};
+      Object.keys(r || {}).forEach(function (k) { if (r[k] !== '' && r[k] !== 0 && r[k] != null) out[k] = r[k]; });
+      return out;
+    }
+
     function mount(el, o) {
       var warn = h('div'), box = h('div');
       function showIssued(is) {
@@ -81,10 +88,16 @@
               var e = ex.read();
               if (!name.value.trim()) { name.focus(); return false; }
               if (!e) return false;
-              return o.create({ name: name.value.trim(), note: note.value.trim(), ttl: e.ttl, expires_at: e.expires_at }).then(function (is) {
-                load();
-                showIssued(is);
-              });
+              var req = { name: name.value.trim(), note: note.value.trim(), ttl: e.ttl, expires_at: e.expires_at };
+              // Reviewed first: the token's name, note and expiry, all new (its value does not exist yet); Back keeps
+              // the dialog open. / 先审核：令牌的名称、备注与过期时间均为新增（令牌值尚未生成）；返回编辑时弹窗保持打开。
+              return UI.reviewed({ what: t('lt.issue'), before: undefined, after: filled(req) }, function () {
+                return o.create(req).then(function (is) {
+                  load();
+                  showIssued(is);
+                  return true;
+                });
+              }).then(function (r) { return r === undefined ? false : r; });
             }
           }]
         });
@@ -98,7 +111,11 @@
             label: t('save'), kind: 'primary', onclick: function () {
               var e = ex.read();
               if (!e) return false;
-              return o.expiry(v.id, e).then(function () { UI.toast(t('lt.expiry_saved')); load(); });
+              // Reviewed first: the expiry as it is, against the one sent. / 先审核：当前过期时间与提交的过期时间。
+              var was = v.expires_at ? { expires_at: v.expires_at } : {};
+              return UI.reviewed({ what: t('lt.expiry_title', { name: v.name }), before: was, after: filled(e) }, function () {
+                return o.expiry(v.id, e).then(function () { UI.toast(t('lt.expiry_saved')); load(); return true; });
+              }).then(function (r) { return r === undefined ? false : r; });
             }
           }]
         });

@@ -32,6 +32,7 @@ const (
 	ToolPageGet    = "page_get"
 	ToolPageEdit   = "page_edit"
 	ToolPageRevert = "page_revert"
+	ToolPageFill   = "page_fill"
 )
 
 // The page tools' bounds.
@@ -41,6 +42,11 @@ const (
 	MaxDraftBytes = 256 << 10
 	// maxEditableMembers bounds the members a page declares it edits.
 	maxEditableMembers = 64
+	// maxFormFields bounds the form fields a page declares, and maxFill the
+	// fields one page_fill call sets; maxFillValue bounds a field's value.
+	maxFormFields = 200
+	maxFill       = 100
+	maxFillValue  = 64 << 10
 )
 
 // pageTimeout bounds the wait for the page's answer to a page tool's call.
@@ -56,11 +62,24 @@ const EventPageCall = "page_call"
 // hold, the text formats it has, the tab shown, and whether it holds
 // unsaved changes and the assistant's draft.
 type Editable struct {
-	Members        []string `json:"members"`
-	Formats        []string `json:"formats,omitempty"`
-	Tab            string   `json:"tab,omitempty"`
-	Unsaved        bool     `json:"unsaved,omitempty"`
-	AssistantDraft bool     `json:"assistant_draft,omitempty"`
+	Members        []string    `json:"members"`
+	Formats        []string    `json:"formats,omitempty"`
+	Tab            string      `json:"tab,omitempty"`
+	Unsaved        bool        `json:"unsaved,omitempty"`
+	AssistantDraft bool        `json:"assistant_draft,omitempty"`
+	Fields         []FormField `json:"fields,omitempty"`
+}
+
+// FormField is a field of a form the open page shows (its dialog when one
+// is open), which page_fill may set: its id on the page, its type (text,
+// number, checkbox, radio, select, textarea and the like), and whether it
+// holds a secret (a password field, or one named so), which it never sets.
+// The page sends its label, value and options with it for the model.
+type FormField struct {
+	Field  string `json:"field"`
+	Type   string `json:"type,omitempty"`
+	Label  string `json:"label,omitempty"`
+	Secret bool   `json:"secret,omitempty"`
 }
 
 // editableOf returns what page p edits, or nil when it edits nothing.
@@ -78,19 +97,37 @@ func editableOf(p *PageContext) *Editable {
 			ms = append(ms, m)
 		}
 	}
-	if len(ms) == 0 {
+	var fs []FormField
+	for _, f := range e.Fields {
+		if f.Field != "" && len(fs) < maxFormFields && !slices.ContainsFunc(fs, func(x FormField) bool { return x.Field == f.Field }) {
+			fs = append(fs, f)
+		}
+	}
+	if len(ms) == 0 && len(fs) == 0 {
 		return nil
 	}
-	e.Members = ms
+	e.Members, e.Fields = ms, fs
 	return &e
 }
 
 // withPage returns tools without the page tools when page p edits nothing.
+// page_edit stays only while the page edits members of the config, and
+// page_fill while it shows a form.
 func withPage(tools []*Tool, p *PageContext) []*Tool {
-	if editableOf(p) != nil {
-		return tools
-	}
-	return slices.DeleteFunc(slices.Clone(tools), func(t *Tool) bool { return t.Kind == KindPage })
+	ed := editableOf(p)
+	return slices.DeleteFunc(slices.Clone(tools), func(t *Tool) bool {
+		switch {
+		case t.Kind != KindPage:
+			return false
+		case ed == nil:
+			return true
+		case t.Name == ToolPageEdit:
+			return len(ed.Members) == 0
+		case t.Name == ToolPageFill:
+			return len(ed.Fields) == 0
+		}
+		return false
+	})
 }
 
 // pageTools returns the page tools of the plan's registry.
@@ -108,9 +145,69 @@ func pageTools() []*Tool {
 				`"text":{"type":"string","description":"the page's members as config text, written into its tab of format"},"format":{"type":"string","enum":["conf","yaml","json"]}},"required":["summary"]}`),
 			Run: checkPageEdit},
 		{Name: ToolPageRevert, Group: GroupPage, Level: config.AssistantEdit, Kind: KindPage,
-			Description: "Remove your drafts from the open page, as the person asks: the page returns to what it held before your first draft. Refused when the person has edited the page since; they then revert or discard on the page." + note,
+			Description: "Remove your drafts from the open page, as the person asks: the page returns to what it held before your first draft (or your fills). Refused when the person has edited the page since; they then revert or discard on the page." + note,
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`)},
+		{Name: ToolPageFill, Group: GroupPage, Level: config.AssistantEdit, Kind: KindPage,
+			Description: "Fill in the form the open page shows (its open dialog when there is one), as the person would: type into its fields, tick or untick its checkboxes, pick a select's option, by the ids page_context's editable.fields lists. Only those fields; never a secret or password field, which the person types. It never submits, saves or clicks a button: the person checks the marked fields, clicks Save, reviews the list of changes and confirms it.",
+			Parameters: json.RawMessage(`{"type":"object","properties":{"summary":{"type":"string","description":"what the fill does, in a few words, shown on the page"},` +
+				`"fields":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string","description":"a field's id from editable.fields"},"value":{"description":"the text to type, a number, true or false for a checkbox, or a select's option value or label"}},"required":["field","value"]}}},"required":["summary","fields"]}`),
+			Run: checkPageFill},
 	}
+}
+
+// pageFillArgs are page_fill's arguments.
+type pageFillArgs struct {
+	Summary string `json:"summary"`
+	Fields  []struct {
+		Field string          `json:"field"`
+		Value json.RawMessage `json:"value"`
+	} `json:"fields"`
+}
+
+// checkPageFill checks a page_fill call before the page gets it: the page
+// shows a form, each field is one it declares and holds no secret, and each
+// value is a string, a number or a boolean within maxFillValue. The page
+// checks again that each field is there, enabled and not a password.
+func checkPageFill(c *Call) (string, error) {
+	var args pageFillArgs
+	if err := c.Decode(&args); err != nil {
+		return "", err
+	}
+	ed := editableOf(c.Page)
+	if ed == nil || len(ed.Fields) == 0 {
+		return "", errors.New("the open page shows no form to fill: describe the change for the person to make, or draft it with page_edit on a page that edits the config")
+	}
+	switch {
+	case strings.TrimSpace(args.Summary) == "":
+		return "", errors.New("say in summary what the fill does")
+	case len(args.Fields) == 0:
+		return "", errors.New("fields is empty: name the fields to fill and their values")
+	case len(args.Fields) > maxFill:
+		return "", fmt.Errorf("%d fields: fill at most %d at a time", len(args.Fields), maxFill)
+	}
+	for n, f := range args.Fields {
+		i := slices.IndexFunc(ed.Fields, func(x FormField) bool { return x.Field == f.Field })
+		if i < 0 {
+			return "", fmt.Errorf("fields[%d]: the page shows no field %q: use the ids editable.fields lists, or read the page with page_get", n, f.Field)
+		}
+		d := ed.Fields[i]
+		if d.Secret || strings.EqualFold(d.Type, "password") || secretName(strings.ToLower(strings.ReplaceAll(d.Label, " ", "_"))) {
+			return "", fmt.Errorf("fields[%d]: %s holds a secret, which the assistant never writes: the person types it", n, f.Field)
+		}
+		if len(f.Value) > maxFillValue {
+			return "", fmt.Errorf("fields[%d]: the value is over %d bytes", n, maxFillValue)
+		}
+		var v any
+		if err := json.Unmarshal(f.Value, &v); err != nil || f.Value == nil {
+			return "", fmt.Errorf("fields[%d]: value is not JSON", n)
+		}
+		switch v.(type) {
+		case string, float64, bool:
+		default:
+			return "", fmt.Errorf("fields[%d]: value is a string, a number, true or false", n)
+		}
+	}
+	return string(c.Args), nil
 }
 
 // pageEditArgs are page_edit's arguments.
@@ -136,7 +233,7 @@ func checkPageEdit(c *Call) (string, error) {
 		return "", err
 	}
 	ed := editableOf(c.Page)
-	if ed == nil {
+	if ed == nil || len(ed.Members) == 0 {
 		return "", errors.New("no open page edits the config: " + elsewhere(c.Level))
 	}
 	if strings.TrimSpace(args.Summary) == "" {
@@ -448,7 +545,11 @@ func (a *Assistant) pageHandler(r *console.Request) {
 // page_edit is offered; pageGetPrompt while only page_get is.
 const pagePrompt = `
 
-Page drafts: the page the person is on edits the members of the config that page_context's editable.members lists, in its form and in its .conf, .yaml and .json tabs. When the person asks for a change those members hold, draft it there with page_edit: members set whole, ops at JSON pointers, or the page's part as text in one tab. The page writes it into its form or editor as an unsaved draft marked as yours; you never submit or save it, and nothing changes in fit until the person reviews it and clicks Save and apply on the page. Read the page first with page_get, change only what was asked, copy [redacted] values back where they were, and then say in a few words what you drafted and that it waits for the person's Save and apply. page_revert removes your drafts when the person asks. A change the page cannot hold (another member, a secret, admin, or a role's own settings) is not drafted: `
+Page drafts: the page the person is on edits the members of the config that page_context's editable.members lists, in its form and in its .conf, .yaml and .json tabs. When the person asks for a change those members hold, draft it there with page_edit: members set whole, ops at JSON pointers, or the page's part as text in one tab. The page writes it into its form or editor as an unsaved draft marked as yours; you never submit or save it, and nothing changes in fit until the person reviews it and clicks Save and apply on the page, which lists every change for them to review and confirm before it saves. Read the page first with page_get, change only what was asked, copy [redacted] values back where they were, and then say in a few words what you drafted and that it waits for the person's Save and apply. page_revert removes your drafts when the person asks. A change the page cannot hold (another member, a secret, admin, or a role's own settings) is not drafted: `
+
+const pageFillPrompt = `
+
+Page forms: the page the person is on shows a form (its open dialog when there is one), whose fields page_context's editable.fields lists with their ids, labels, types, values and options. When the person asks you to fill it in or change it, fill it with page_fill: type text, set numbers, tick or untick checkboxes, pick options, by field id. Read the page with page_get first when the fields' values matter. You never submit, save or click a button, and never fill a secret or password field: the person types those. The page marks what you filled; when the person clicks Save, the page lists every change for them to review and confirm before anything is saved. Say in a few words what you filled and that it waits for their Save and review.`
 
 const pageGetPrompt = `
 
@@ -456,6 +557,9 @@ page_get reads what the open page holds now, the person's unsaved edits included
 
 // writePage writes what the system prompt says of the page tools offered.
 func writePage(b *strings.Builder, p promptParts) {
+	if p.pageFill {
+		defer b.WriteString(pageFillPrompt)
+	}
 	switch {
 	case p.pageEdit:
 		b.WriteString(pagePrompt)
@@ -464,7 +568,7 @@ func writePage(b *strings.Builder, p promptParts) {
 		} else {
 			b.WriteString("describe it, and the page that edits it, for the person to make there.")
 		}
-	case p.pageGet:
+	case p.pageGet && !p.pageFill:
 		b.WriteString(pageGetPrompt)
 	}
 }
