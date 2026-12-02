@@ -21,7 +21,7 @@ func TestMainFunc(t *testing.T) {
 		t.Fatalf("%d %q %q", code, out.String(), errOut.String())
 	}
 	for _, flag := range []string{"-h", "-help", "--help"} {
-		if code, stdout, _ := runFit(flag); code != 0 || stdout != usage {
+		if code, stdout, _ := runFit(flag); code != 0 || stdout != usageText() {
 			t.Errorf("%s: %d %q", flag, code, stdout)
 		}
 	}

@@ -1,19 +1,174 @@
-package cli
+package fitsync
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 	"time"
 
-	fitsync "github.com/lesismal/fit/sync"
+	"github.com/lesismal/fit/cli/adminclient"
+	"github.com/lesismal/fit/config"
+	"github.com/lesismal/fit/logs"
+	"github.com/lesismal/fit/module"
 )
+
+// fit sync: a pipeline of the config run on its own (fit sync run), and a
+// running fit's pipelines seen and steered through its Admin API, added
+// to fit's command line with module.RegisterCommand.
+
+func init() {
+	module.RegisterCommand(module.Command{
+		Name: "sync",
+		Help: `run one pipeline of the config's sync on its own, as a job
+with --once, without serving anything else (fit sync run
+[-c config]... [--once] <pipeline>); and a running fit's
+pipelines, through its Admin API: status, pause, resume,
+snapshot, checkpoint, test and dry-run`,
+		Run: runSync,
+	})
+}
+
+const syncUsage = `Usage:
+
+	fit sync run [-c config]... [--once] <pipeline>
+
+Runs one pipeline of the config's sync, on its own, without serving the
+config's listeners or anything else, until it ends or SIGINT or SIGTERM
+stops it, its checkpoint saved. --once runs it as a job (mode once) even
+when the config says stream: its source is read to its end, a snapshot in
+chunks where the source splits one, and the command exits. A job that
+finished before starts anew; one interrupted goes on from its checkpoint.
+A schedule is not waited for. The log goes to stderr, and the job's
+progress to stdout at its end.
+
+Exits 0 when every record was written; 3 when the job ended but records
+failed (on_error skip or dead_letter), their count on stderr; 1 when the
+pipeline stopped (on_error stop, a source failing past retry.max_attempts)
+or was interrupted while a job; 2 when used wrongly.
+`
+
+// syncFailedExit is fit sync run's exit code when records failed.
+const syncFailedExit = 3
+
+func runSync(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, syncAdminUsage)
+		return 2
+	}
+	switch args[0] {
+	case "run":
+	case "status", "pause", "resume", "snapshot", "checkpoint", "test", "dry-run", "dead-letters":
+		return syncAdmin(args[0], args[1:], stdout, stderr)
+	case "-h", "-help", "--help", "help":
+		fmt.Fprint(stdout, syncAdminUsage)
+		return 0
+	default:
+		fmt.Fprintf(stderr, "fit sync: unknown command %q\n\n%s", args[0], syncAdminUsage)
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return syncRun(ctx, args[1:], stdout, stderr)
+}
+
+// syncRun is fit sync run, until ctx ends.
+func syncRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet("sync run", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	flags.Usage = func() { fmt.Fprint(stderr, syncUsage); flags.PrintDefaults() }
+	var cfgPaths adminclient.ConfigPaths
+	flags.Var(&cfgPaths, "c", fmt.Sprintf(adminclient.ConfigFlagUsage, "take the pipeline from"))
+	once := flags.Bool("once", false, "run the pipeline as a job, to its source's end, and exit")
+	var names []string
+	for rest := args; ; {
+		if err := flags.Parse(rest); err != nil {
+			return 2
+		}
+		if flags.NArg() == 0 {
+			break
+		}
+		names = append(names, flags.Arg(0))
+		rest = flags.Args()[1:]
+	}
+	if len(names) != 1 {
+		fmt.Fprintf(stderr, "fit sync run: name one pipeline, not %d\n", len(names))
+		return 2
+	}
+	name := names[0]
+	paths := cfgPaths.OrDefault()
+	file := strings.Join(paths, ", ")
+	set, _, err := adminclient.LoadSet(paths)
+	var c *config.Config
+	if err == nil {
+		c, err = config.Load(set.JSON)
+		err = set.MapErrors(err)
+	}
+	if err != nil {
+		adminclient.PrintConfigError(stderr, "fit sync run", file, err)
+		return 1
+	}
+	if c.Sync == nil {
+		fmt.Fprintf(stderr, "fit sync run: %s has no sync\n", file)
+		return 1
+	}
+	s := *c.Sync
+	s.Pipelines = append([]config.SyncPipeline(nil), s.Pipelines...)
+	for i := range s.Pipelines {
+		if p := &s.Pipelines[i]; p.Name == name && *once && !p.Once() {
+			p.Mode, p.Job = config.SyncOnce, nil
+		}
+	}
+	root, err := logs.New(nil, stderr, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "fit sync run: %v\n", err)
+		return 1
+	}
+	defer root.Close()
+	started := time.Now()
+	attempts := 0
+	for _, p := range s.Pipelines {
+		if p.Name == name {
+			attempts = p.Attempts()
+		}
+	}
+	st, err := RunPipeline(ctx, &s, name, Options{Log: root.Logger(config.LoggerSync), SourceAttempts: attempts, LLMProxy: llmProxyAPI(c)})
+	if err != nil {
+		adminclient.PrintConfigError(stderr, "fit sync run", file, set.MapErrors(err))
+		return 1
+	}
+	took := time.Since(started).Round(time.Millisecond)
+	if j := st.Job; j != nil {
+		chunks := ""
+		if len(j.Chunks) > 0 {
+			chunks = fmt.Sprintf(", %d of %d chunks", j.ChunksDone, len(j.Chunks))
+		}
+		fmt.Fprintf(stdout, "pipeline %s: %s: %d read, %d written, %d failed%s, in %s\n", name, st.State, j.Read, j.Written, j.Failed, chunks, took)
+	} else {
+		fmt.Fprintf(stdout, "pipeline %s: %s, in %s\n", name, st.State, took)
+	}
+	switch {
+	case st.State == "stopped":
+		fmt.Fprintf(stderr, "fit sync run: pipeline %s stopped: %s\n", name, st.Err)
+		return 1
+	case st.State == "finished" && st.Job != nil && st.Job.Failed > 0:
+		fmt.Fprintf(stderr, "fit sync run: %d records failed\n", st.Job.Failed)
+		return syncFailedExit
+	case st.State == "finished" || st.Job == nil:
+		return 0
+	}
+	fmt.Fprintf(stderr, "fit sync run: the job was interrupted; run it again to go on from its checkpoint\n")
+	return 1
+}
 
 const syncAdminUsage = `Usage: fit sync <command> [flags] [<pipeline>]
 
@@ -55,81 +210,35 @@ says where the Admin API is, -timeout, -json and the TLS flags of fit check.
 Exits 1 when the Admin API refuses, or a connection test fails.
 `
 
-// syncFlags are the flags every fit sync command of the Admin API takes.
-type syncFlags struct {
-	fs       *flag.FlagSet
-	cfgPaths configPaths
-	timeout  *time.Duration
-	tls      checkTLS
-	asJSON   *bool
-}
-
-func newSyncFlags(cmd string, stderr io.Writer) *syncFlags {
-	f := &syncFlags{fs: flag.NewFlagSet("sync "+cmd, flag.ContinueOnError)}
-	f.fs.SetOutput(stderr)
-	f.fs.Usage = func() { fmt.Fprint(stderr, syncAdminUsage) }
-	f.fs.Var(&f.cfgPaths, "c", "the bootstrap config file, or a directory of them, fit was started with, whose admin says where its Admin API is (fit.json when none is given); give -c again for more, which are merged")
-	f.timeout = f.fs.Duration("timeout", 90*time.Second, "how long fit sync waits for the Admin API")
-	f.fs.StringVar(&f.tls.CA, "ca", "", "with admin.cert_file, a PEM file with the CAs the Admin API's certificate is verified with")
-	f.fs.StringVar(&f.tls.ServerName, "server-name", "", "with admin.cert_file, the name the Admin API's certificate is verified for")
-	f.fs.StringVar(&f.tls.Cert, "cert", "", "with admin.client_ca_file, a PEM file with the client certificate fit sync presents")
-	f.fs.StringVar(&f.tls.Key, "key", "", "the private key of -cert")
-	f.asJSON = f.fs.Bool("json", false, "print the Admin API's answer as JSON")
-	return f
-}
-
-// api reaches the Admin API the bootstrap config names.
-func (f *syncFlags) api(stderr io.Writer) (*checkAPI, bool) {
-	paths := f.cfgPaths.OrDefault()
-	set, _, err := loadSet(paths)
-	if err != nil {
-		printConfigError(stderr, "fit sync", strings.Join(paths, ", "), err)
-		return nil, false
-	}
-	a, err := checkAdminOf(set.JSON)
-	if err == nil {
-		var api *checkAPI
-		if api, err = newCheckAPI(a, f.tls, *f.timeout); err == nil {
-			return api, true
-		}
-	}
-	fmt.Fprintf(stderr, "fit sync: %s\n", strings.ReplaceAll(err.Error(), "fit check", "fit sync"))
-	return nil, false
-}
-
 // syncAdmin runs the fit sync commands that go through the Admin API.
 func syncAdmin(cmd string, args []string, stdout, stderr io.Writer) int {
-	f := newSyncFlags(cmd, stderr)
+	fs := flag.NewFlagSet("sync "+cmd, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() { fmt.Fprint(stderr, syncAdminUsage) }
+	f := adminclient.AddFlags(fs, "fit sync", 90*time.Second)
 	confirm, set, reset, limit, wait, fromStart := new(bool), new(string), new(bool), new(int), new(time.Duration), new(bool)
 	after, replay, drop, all := new(uint64), new(bool), new(bool), new(bool)
 	switch cmd {
 	case "snapshot":
-		f.fs.BoolVar(confirm, "confirm", false, "read the source again although the sinks have its records")
+		fs.BoolVar(confirm, "confirm", false, "read the source again although the sinks have its records")
 	case "checkpoint":
-		f.fs.BoolVar(confirm, "confirm", false, "set or reset the checkpoint although that skips or replays records")
-		f.fs.StringVar(set, "set", "", "the position to set, JSON in the source's own form, as fit sync checkpoint shows it")
-		f.fs.BoolVar(reset, "reset", false, "remove the checkpoint: the source starts where its params say")
+		fs.BoolVar(confirm, "confirm", false, "set or reset the checkpoint although that skips or replays records")
+		fs.StringVar(set, "set", "", "the position to set, JSON in the source's own form, as fit sync checkpoint shows it")
+		fs.BoolVar(reset, "reset", false, "remove the checkpoint: the source starts where its params say")
 	case "dry-run":
-		f.fs.IntVar(limit, "limit", 0, fmt.Sprintf("how many source records to read (%d when 0, at most %d)", fitsync.DefaultDryRunRecords, fitsync.MaxDryRunRecords))
-		f.fs.DurationVar(wait, "wait", 0, fmt.Sprintf("how long to wait for them (%s when 0, at most %s)", fitsync.DefaultDryRunTimeout, fitsync.MaxDryRunTimeout))
-		f.fs.BoolVar(fromStart, "from-start", false, "read from where the source starts, not from the checkpoint")
+		fs.IntVar(limit, "limit", 0, fmt.Sprintf("how many source records to read (%d when 0, at most %d)", DefaultDryRunRecords, MaxDryRunRecords))
+		fs.DurationVar(wait, "wait", 0, fmt.Sprintf("how long to wait for them (%s when 0, at most %s)", DefaultDryRunTimeout, MaxDryRunTimeout))
+		fs.BoolVar(fromStart, "from-start", false, "read from where the source starts, not from the checkpoint")
 	case "dead-letters":
-		f.fs.Uint64Var(after, "after", 0, "list the dead letters after this id")
-		f.fs.IntVar(limit, "limit", 0, fmt.Sprintf("how many to list (%d when 0, at most %d)", fitsync.DefaultDeadLetterPage, fitsync.MaxDeadLetterPage))
-		f.fs.BoolVar(replay, "replay", false, "replay the dead letters named, or every one with -all")
-		f.fs.BoolVar(drop, "drop", false, "drop the dead letters named, or every one with -all")
-		f.fs.BoolVar(all, "all", false, "with -replay or -drop, every dead letter")
+		fs.Uint64Var(after, "after", 0, "list the dead letters after this id")
+		fs.IntVar(limit, "limit", 0, fmt.Sprintf("how many to list (%d when 0, at most %d)", DefaultDeadLetterPage, MaxDeadLetterPage))
+		fs.BoolVar(replay, "replay", false, "replay the dead letters named, or every one with -all")
+		fs.BoolVar(drop, "drop", false, "drop the dead letters named, or every one with -all")
+		fs.BoolVar(all, "all", false, "with -replay or -drop, every dead letter")
 	}
-	var names []string
-	for rest := args; ; {
-		if err := f.fs.Parse(rest); err != nil {
-			return 2
-		}
-		if f.fs.NArg() == 0 {
-			break
-		}
-		names = append(names, f.fs.Arg(0))
-		rest = f.fs.Args()[1:]
+	names, ok := adminclient.ParseArgs(fs, args)
+	if !ok {
+		return 2
 	}
 	var ids []uint64
 	if cmd == "dead-letters" && len(names) > 1 {
@@ -163,7 +272,7 @@ func syncAdmin(cmd string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fit sync checkpoint: -set %s is not JSON\n", *set)
 		return 2
 	}
-	api, ok := f.api(stderr)
+	api, ok := f.Connect(stderr, "fit sync")
 	if !ok {
 		return 2
 	}
@@ -244,7 +353,7 @@ func syncAdmin(cmd string, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fit sync %s: %v\n", cmd, err)
 		return 1
 	}
-	if *f.asJSON {
+	if *f.JSON {
 		_, _ = stdout.Write(out)
 		return 0
 	}
@@ -267,7 +376,7 @@ func printSync(cmd string, out []byte, stdout, stderr io.Writer) int {
 		printSyncStatus(stdout, out)
 	case "checkpoint":
 		var c struct {
-			Checkpoint *fitsync.Checkpoint `json:"checkpoint"`
+			Checkpoint *Checkpoint `json:"checkpoint"`
 			// A reset answers with the pipeline's state.
 			State string `json:"state"`
 		}
@@ -285,8 +394,8 @@ func printSync(cmd string, out []byte, stdout, stderr io.Writer) int {
 		}
 	case "test":
 		var t struct {
-			OK      bool                 `json:"ok"`
-			Results []fitsync.TestResult `json:"results"`
+			OK      bool         `json:"ok"`
+			Results []TestResult `json:"results"`
 		}
 		_ = json.Unmarshal(out, &t)
 		tw := tabwriter.NewWriter(stdout, 0, 4, 2, ' ', 0)
@@ -312,7 +421,7 @@ func printSync(cmd string, out []byte, stdout, stderr io.Writer) int {
 	case "dead-letters":
 		return printDeadLetters(out, stdout, stderr)
 	case "dry-run":
-		var d fitsync.DryRun
+		var d DryRun
 		_ = json.Unmarshal(out, &d)
 		for _, r := range d.Records {
 			fmt.Fprintf(stdout, "in   %s\n", r.In)
@@ -341,7 +450,7 @@ func printSync(cmd string, out []byte, stdout, stderr io.Writer) int {
 
 // syncStatus is what printing a pipeline's state reads of it.
 type syncStatus struct {
-	fitsync.Status
+	Status
 	Checkpoint json.RawMessage `json:"checkpoint"`
 }
 
@@ -415,12 +524,12 @@ func printSyncStatus(w io.Writer, raw []byte) {
 // drop's.
 func printDeadLetters(out []byte, stdout, stderr io.Writer) int {
 	var a struct {
-		Letters  []fitsync.DeadLetter     `json:"letters"`
-		Store    *fitsync.DeadLetterStore `json:"store"`
-		More     bool                     `json:"more"`
-		Replayed []uint64                 `json:"replayed"`
-		Failed   []fitsync.ReplayFailure  `json:"failed"`
-		Dropped  *int                     `json:"dropped"`
+		Letters  []DeadLetter     `json:"letters"`
+		Store    *DeadLetterStore `json:"store"`
+		More     bool             `json:"more"`
+		Replayed []uint64         `json:"replayed"`
+		Failed   []ReplayFailure  `json:"failed"`
+		Dropped  *int             `json:"dropped"`
 	}
 	_ = json.Unmarshal(out, &a)
 	switch {

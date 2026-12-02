@@ -35,8 +35,6 @@ var pendingDeps = []string{
 	"github.com/lesismal/fit/bittorrent/tracker",
 	"github.com/lesismal/fit/bittorrent/tracker/sharedstore",
 	"github.com/lesismal/fit/sync/redis/wire",
-	// Step 2, sync.
-	"github.com/lesismal/fit/sync",
 	// Step 3, media.
 	"github.com/lesismal/fit/handler/mediatokens",
 	"github.com/lesismal/fit/handler/vod",

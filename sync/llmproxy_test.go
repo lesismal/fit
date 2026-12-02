@@ -138,3 +138,13 @@ func TestLLMProxyMember(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestSyncLLMProxyAPI: fit sync run gives the modules the config's
+// llm.proxy, when it runs one.
+func TestSyncLLMProxyAPI(t *testing.T) {
+	api := &config.LLMProxyAPI{Address: "127.0.0.1:1"}
+	if llmProxyAPI(&config.Config{}) != nil || llmProxyAPI(&config.Config{LLM: &config.LLM{}}) != nil ||
+		llmProxyAPI(&config.Config{LLM: &config.LLM{Proxy: &config.LLMProxy{API: api}}}) != api {
+		t.Fatal("llmProxyAPI")
+	}
+}
