@@ -407,11 +407,11 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I234 | The static handler: open and fstat in place of lstat, the user-space cost of a request, no timer a request, opt-in `inline_disk` | I233 | done |
 | I235 | The static handler's `disk_io` (`pool`, `auto`): requests that need the disk served on fib's worker, a quarter of the CPUs at once, opt-in | I234 | done |
 | I236 | The file pool's work touches no Context the timeout has answered | I235 | done |
-| **WebDAV** ([design](webdav-design.zh-CN.md)) | | | |
+| **WebDAV** ([guide](webdav.md)) | | | |
 | I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |
 | I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, config warning | I237 | done |
 | I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | done |
-| I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | |
+| I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | done |
 | I241 | Phase 2: locks shared across cluster members | I240 | |
 | I242 | Phase 2: a media library served read-only over WebDAV | I240 | |
 | **Workbench** | | | |
@@ -10568,8 +10568,13 @@ handler fed by the Admin API or by a sync sink, for dashboards with no backend.
 
 ## WebDAV
 
-The [design](webdav-design.zh-CN.md) was approved on 2026-12-02: phase 1 is fib A105 and I237-I240,
-phase 2 I241-I242.
+The design was approved on 2026-12-02, with its five open points settled as proposed: phase 1 is
+fib A105 and I237-I240, phase 2 I241 (locks shared across cluster members) and I242 (a media
+library served read-only over WebDAV); `dotfiles` defaults to `allow`, for Finder, with the
+handler's own names always 403; `user_dirs` is in phase 1; the workbench has a share-a-directory
+wizard; `disk_io_timeout` defaults to 30s and `max_locks` to 10000. What the handler does, for
+users, is in [WebDAV](webdav.md); where the work departed from the design is in each item's
+decisions pending review. The design's own text, in Chinese, is in git history (removed in I240).
 
 ### I237 The `webdav` handler — done
 
@@ -10725,6 +10730,47 @@ phase 2 I241-I242.
      reach behind a proxy.
   8. **The save review shows the new user's `password_hash`** inside the added route: a bcrypt hash,
      but the review is meant to redact secrets; it is I243's code, left for its owner.
+
+### I240 Data-plane tests, real clients in CI, the WebDAV guide — done
+
+- **Why**: rule 13 (slow clients, slow upstreams, large bodies, connections cut midway) for the
+  handler as fit runs it, real clients against fit itself rather than fib alone, and a guide for
+  users in both languages.
+- **Done**: `test/e2e/webdav_test.go`, through the fit binary behind `basic_auth`, over HTTP/1.1
+  and h2c: 12 MiB uploads by length and chunked, range reads, uploads past `max_upload_bytes`
+  answered 413 with the target unchanged, a copy and a Depth-infinity PROPFIND
+  (`TestWebDAVLargeBodies`); a slow uploader and a slow downloader (16 KiB receive buffer) while
+  PROPFINDs are answered within 2s (`TestWebDAVSlowClients`); uploads cut after 1 MiB by length and
+  chunked, a download and a PROPFIND of 3000 entries cut after 32 KiB, no temporary file left and fit
+  serving on (`TestWebDAVCutConnections`); `user_dirs` behind `basic_auth`
+  (`TestWebDAVUserDirsThroughFit`). `test/e2e/webdav_clients_test.go` (`FIT_WEBDAV_CLIENTS=1`):
+  litmus, every suite, rclone and cadaver, on the shared directory and in a user's own; CI job
+  `webdav-clients`. The slow upstream is the disk: `handler/webdav` `TestSlowDisk` holds every
+  worker of the pool and checks that the requests past them are answered 503 with `Retry-After`
+  about `disk_io_timeout` after they came. That showed a gap the static handler shares: a queued
+  job was expired only when a worker took it, so with every worker held by a hung disk, requests
+  waited for the disk. `filepool.Pool` now arms a look in its timeout when a job waits; it does
+  nothing unless every worker it may have is in a job, and then expires the jobs past the timeout
+  and puts the others back (`TestExpiresWhileStuck`). The guide `docs/webdav.md` and
+  `docs/webdav.zh-CN.md`, linked from both READMEs; the design folded into this section and its
+  file removed.
+- **Tests**: as above; locally, litmus 104/104, rclone and cadaver pass through fit in a Linux
+  container (Debian's packages).
+- **Benchmark**: the WebDAV row's measurements stand. `filepool.Pool.Submit` is on the static
+  handler's path: with a job queued, it now loads one atomic more (and arms a timer once per timeout
+  while jobs queue); not measured, as rule 26 leaves it to a benchmark task (static's 20 KiB and 8 KiB
+  rows).
+- **Decisions pending review**:
+  1. **The pool's look at a stuck queue is in `filepool`**, for static, the cache's disk tier and
+     fastcgi too, not a timer per job in webdav: no cost while workers are free, and a request's
+     503 comes about the timeout after it was queued whatever the disk does.
+  2. **A job not yet past its timeout is put back behind those queued meanwhile** when the pool is
+     stuck, since a channel cannot be looked into: under a hung disk, order among waiting jobs is
+     not kept; one that finds the queue full then is refused.
+  3. **The client tests run in a job of their own** (`webdav-clients`), apart from the e2e tests of
+     the main job, as litmus, rclone and cadaver come from apt.
+  4. **The design document is removed**: its decisions are in this section, its user-facing parts in
+     the guide, and its text in git history.
 
 ## Workbench
 
