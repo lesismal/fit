@@ -38,11 +38,6 @@ Commands:
 	           and the other media handlers and roles
 	token      issue, list, change and revoke the link tokens a running fit's
 	           tunnel hub and LLM listeners take, through its Admin API
-	sync       run one pipeline of the config's sync on its own, as a job
-	           with --once, without serving anything else (fit sync run
-	           [-c config]... [--once] <pipeline>); and a running fit's
-	           pipelines, through its Admin API: status, pause, resume,
-	           snapshot, checkpoint, test and dry-run
 	bt         a running fit's BitTorrent client, through its Admin API: list,
 	           add, inspect, pause, resume and remove torrents, set their
 	           limits and switch the alternative rates
@@ -95,8 +90,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runToken(args[1:], stdout, stderr)
 	case "store":
 		return runStore(args[1:], stdout, stderr)
-	case "sync":
-		return runSync(args[1:], stdout, stderr)
 	case "cluster":
 		return runCluster(args[1:], stdout, stderr)
 	case "bt":

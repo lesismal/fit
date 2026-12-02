@@ -41,6 +41,12 @@ func (p *ConfigPaths) Set(v string) error {
 	return nil
 }
 
+// ConfigFlagUsage is the usage of a command's -c flag that reads a config,
+// with a %s for what the command does with it, as "check".
+const ConfigFlagUsage = "a config file, or a directory of them, to %s; give -c again for more, which are merged (fit.json when none is given). " +
+	"A file is fit's .conf format, YAML (.yaml, .yml) or JSON (comments and trailing commas allowed); " +
+	"a directory's are those, in its subdirectories too; an nginx config or a Caddyfile is converted with fit adapt -from first"
+
 // OrDefault returns the paths given, or fit.json.
 func (p ConfigPaths) OrDefault() []string {
 	if len(p) == 0 {
