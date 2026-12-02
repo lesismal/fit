@@ -20,6 +20,7 @@ import (
 	"github.com/lesismal/fit/assistant/mcp"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/login"
+	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/runtime"
 	"github.com/lesismal/fit/schema"
 )
@@ -213,10 +214,19 @@ func (cs *Console) routes(api *console.API) {
 	api.Handle("POST", "/api/account/password", cs.accountPassword)
 	api.Handle("POST", "/api/users/password", cs.userPassword)
 	api.HandlePrefix("PATCH", "/api/media/library/", cs.uploadChunk)
-	// The BitTorrent client's events stream on the console's connection
-	// (btconsole.go), which the proxy below, answering whole responses,
-	// cannot.
-	api.Handle("GET", "/api/bittorrent/events", cs.btConsoleEvents)
+	// What module packages serve on the console's connection themselves,
+	// as the BitTorrent client's event stream, which the proxy below,
+	// answering whole responses, cannot (module.AdminEndpoint.Console).
+	for _, ext := range module.AdminExtensions() {
+		for _, ep := range ext.Endpoints {
+			if ep.Console == nil {
+				continue
+			}
+			method, path, _ := strings.Cut(ep.Pattern, " ")
+			serve := ep.Console
+			api.Handle(method, "/api"+path, func(r *console.Request) { serve(cs.configs.env.Engine, r.Context) })
+		}
+	}
 	api.HandlePrefix("", "/api/", cs.proxy)
 }
 

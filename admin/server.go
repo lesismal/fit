@@ -162,14 +162,16 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            /bittorrent/events its events as
 //	                            server-sent events; /bittorrent/tracker/
 //	                            stats, .../torrents and .../passkey the
-//	                            tracker's (bittorrent.go, btevents.go);
+//	                            tracker's (packages bittorrent and
+//	                            bittorrent/tracker, when built in);
 //	                            /bittorrent/summary both roles in one
-//	                            small answer, for a manager (btsummary.go)
+//	                            small answer, for a manager
+//	                            (bittorrent/btadmin)
 //	                            /bittorrent/rss the RSS feeds and rules,
 //	                            .../items the items seen, POST .../feeds/
 //	                            <name>/poll polls one, PUT .../feeds/<name>
 //	                            and .../rules/<name> turn them on or off
-//	                            (btrss.go)
+//	                            (package bittorrent)
 //	GET    /dashboard/          read-only web pages of the GET endpoints,
 //	                            unless admin.disable_dashboard
 //	GET    /debug/pprof/        Go's runtime profiles, as net/http/pprof
@@ -395,31 +397,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /sync/pipelines/{name}/dead-letters", s.syncDeadLetters)
 	mux.HandleFunc("POST /sync/pipelines/{name}/dead-letters/replay", s.syncReplay)
 	mux.HandleFunc("DELETE /sync/pipelines/{name}/dead-letters", s.syncDropDeadLetters)
-	mux.HandleFunc("GET /bittorrent/summary", s.btSummary)
-	mux.HandleFunc("GET /bittorrent/torrents", s.btTorrents)
-	mux.HandleFunc("POST /bittorrent/torrents", s.btAdd)
-	mux.HandleFunc("GET /bittorrent/torrents/{id}", s.btTorrent)
-	mux.HandleFunc("POST /bittorrent/torrents/{id}", s.btAction)
-	mux.HandleFunc("PATCH /bittorrent/torrents/{id}", s.btPatch)
-	mux.HandleFunc("DELETE /bittorrent/torrents/{id}", s.btRemove)
-	mux.HandleFunc("GET /bittorrent/torrents/{id}/files", s.btFiles)
-	mux.HandleFunc("GET /bittorrent/torrents/{id}/peers", s.btPeers)
-	mux.HandleFunc("GET /bittorrent/torrents/{id}/trackers", s.btTrackers)
-	mux.HandleFunc("GET /bittorrent/alt_speed", s.btAltSpeed)
-	mux.HandleFunc("PUT /bittorrent/alt_speed", s.btSetAltSpeed)
-	mux.HandleFunc("GET /bittorrent/publish", s.btPublish)
-	mux.HandleFunc("GET /bittorrent/publish/{name}", s.btPublish)
-	mux.HandleFunc("GET /bittorrent/publish/{name}/torrents/{id}", s.btPublishedTorrent)
-	mux.HandleFunc("GET /bittorrent/events", s.btEvents)
-	mux.HandleFunc("GET /bittorrent/rss", s.btRSS)
-	mux.HandleFunc("GET /bittorrent/rss/items", s.btRSSItems)
-	mux.HandleFunc("POST /bittorrent/rss/feeds/{name}/poll", s.btRSSPoll)
-	mux.HandleFunc("PUT /bittorrent/rss/feeds/{name}", s.btRSSToggle(false))
-	mux.HandleFunc("PUT /bittorrent/rss/rules/{name}", s.btRSSToggle(true))
-	mux.HandleFunc("GET /bittorrent/tracker/stats", s.btTrackerStats)
-	mux.HandleFunc("GET /bittorrent/tracker/torrents", s.btTrackerTorrents)
-	mux.HandleFunc("GET /bittorrent/tracker/torrents/{hash}", s.btTrackerTorrent)
-	mux.HandleFunc("GET /bittorrent/tracker/passkey", s.btPasskey)
 	// What module packages linked into this fit add (module.RegisterAdmin).
 	for _, ext := range module.AdminExtensions() {
 		for _, ep := range ext.Endpoints {
