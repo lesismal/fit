@@ -133,12 +133,13 @@ const (
 	LoggerWebRTC     = "webrtc"
 	LoggerSync       = "sync"
 	LoggerBitTorrent = "bittorrent"
+	LoggerWebDAV     = "webdav"
 )
 
 // Loggers are the names of fit's loggers, which Log.Levels and Log.Loggers
 // may name.
 var Loggers = []string{LoggerServer, LoggerAdmin, LoggerTLS, LoggerProvider, LoggerTelemetry, LoggerAccessLog,
-	LoggerPlugin, LoggerFastCGI, LoggerEngine, LoggerLLM, LoggerTunnel, LoggerWebRTC, LoggerSync, LoggerBitTorrent}
+	LoggerPlugin, LoggerFastCGI, LoggerEngine, LoggerLLM, LoggerTunnel, LoggerWebRTC, LoggerSync, LoggerBitTorrent, LoggerWebDAV}
 
 // LevelOf returns the least level written of logger: the one Loggers or
 // Levels gives it, or Level, or info.

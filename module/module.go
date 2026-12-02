@@ -167,6 +167,10 @@ type Env struct {
 	// when it runs none: sync's embed transform calls it when given no
 	// URL of its own.
 	LLMProxy *config.LLMProxyAPI
+	// RoutePaths are the paths the route whose handler is being loaded
+	// matches, as its match.path writes them, or nil for a module of no
+	// route's handler.
+	RoutePaths []string
 }
 
 // Graph returns the hold a module takes on its config for a request that
@@ -251,6 +255,17 @@ func (c *Context) LLMProxy() *config.LLMProxyAPI {
 		return nil
 	}
 	return c.env.LLMProxy
+}
+
+// RoutePaths returns the paths the route the module is the handler of
+// matches, as its match.path writes them: exact, or ending in "*" for a
+// prefix. It is nil for a route that matches no paths of its own, by
+// path_regexp, expr or nothing, and for a module that is no route's handler.
+func (c *Context) RoutePaths() []string {
+	if c.env == nil {
+		return nil
+	}
+	return c.env.RoutePaths
 }
 
 // Load loads a module ref of the module's params names, in namespace ns,

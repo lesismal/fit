@@ -5778,3 +5778,12 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
 - **改动**：排队等文件池的请求保留任务需要的快照（路径、是否条件请求、Accept-Encoding）；任务开始时进入超时不会动的状态，在其中检查
   `c.Err()`，认领请求之前不读 Context 的任何内容。以前磁盘挂起、超时应答之后，任务可能通过被复用的 Context 读到下一个请求的数据。
 - **压测**（.51）：20 KiB −0.2%，8 KiB −0.5%，约为各轮之间的波动。
+
+### I237 `webdav` 处理器 — done
+
+- **改动**：`handler/webdav` 用 fib 的 `webdav` 包以 WebDAV 服务目录：所有文件系统调用在有界池上执行（fib A105 的
+  `Offload`，`disk_io_timeout` 30s），`read_only`、`dotfiles`（默认 `allow`，照顾 Finder）、`max_upload_bytes`、`browse`
+  以及锁与 PROPFIND 的各项限额，经 fib A106（`ReadOnly`、`Hide`、`MaxPutBytes`、`NoListing`）实现；`prefix` 取自路由路径。
+  fib 固定在 `dc1e3ca`。
+- **基准**：未跑（规则 26）；状态表的 WebDAV 行写明了要测什么。
+- **下一步**：I238（认证、`user_dirs`）与 I239（Admin API、指标、工作台向导），然后 I240。待审的决定见计划章节。

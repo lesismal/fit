@@ -170,6 +170,10 @@ func cases(e *env) []tc {
 		// handler/websockify's TestTargetDown and TestClientGoneWhileDialing
 		// drive.
 		{module: "websockify", handler: `{"module": "websockify", "params": {"address": "127.0.0.1:9"}}`, status: 426, inline: true},
+		// The file's stat and open run on the handler's disk pool, and its
+		// sending on fib's; handler/webdav's TestServe checks the work runs
+		// on the pool.
+		{module: "webdav", handler: `{"module": "webdav", "params": {"root": "` + e.root + `"}}`, status: 200, inline: true},
 		// The pages' files are in memory; the room API's waits, a bcrypt
 		// login and an event stream, are handler/mediapages' TestLogin and
 		// TestWatcherCutAndSlow.

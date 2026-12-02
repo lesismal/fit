@@ -8227,3 +8227,14 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   the timeout had answered a request stuck on a hung disk, the work could read the next request's
   data through the recycled Context.
 - **Benchmark** (.51): 20 KiB −0.2%, 8 KiB −0.5%, about what rounds vary by.
+
+### I237 The `webdav` handler — done
+
+- **Change**: `handler/webdav` serves a directory over WebDAV with fib's `webdav` package: every
+  file system call on a bounded pool (fib A105's `Offload`, `disk_io_timeout` 30s), `read_only`,
+  `dotfiles` (`allow` by default, for Finder), `max_upload_bytes`, `browse` and the lock and
+  PROPFIND limits, through fib A106 (`ReadOnly`, `Hide`, `MaxPutBytes`, `NoListing`); `prefix`
+  from the route's paths. fib pinned at `dc1e3ca`.
+- **Benchmark**: not run (rule 26); the status table's WebDAV row says what to measure.
+- **Next**: I238 (authentication, `user_dirs`) and I239 (Admin API, metrics, the workbench's
+  wizard), then I240. Decisions pending review in the plan section.

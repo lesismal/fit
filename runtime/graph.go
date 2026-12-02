@@ -582,7 +582,15 @@ func newRouter(routes []*Route) *router.Router[*Route] {
 
 func (g *Graph) compileRoute(rc config.Route, env *module.Env) (*Route, error) {
 	var errs config.Errors
-	m, err := module.Load(module.Handlers, rc.Handler, env)
+	henv := env
+	if rc.Match != nil && len(rc.Match.Path) > 0 {
+		// The handler is told the paths its route matches, as webdav
+		// takes its prefix from them.
+		e := *env
+		e.RoutePaths = rc.Match.Path
+		henv = &e
+	}
+	m, err := module.Load(module.Handlers, rc.Handler, henv)
 	var h module.Handler
 	if err != nil {
 		errs = append(errs, config.AsErrors(err)...)
