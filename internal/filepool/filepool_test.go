@@ -150,3 +150,56 @@ func TestHook(t *testing.T) {
 		t.Fatalf("hook ran %d times", hooked.Load())
 	}
 }
+
+// TestExpiresWhileStuck checks that a job waiting while every worker is held
+// in a job that does not end, as on a disk that hangs, is expired about the
+// timeout after it was queued, rather than once a worker is free; that a job
+// not yet past it is kept and runs once one is; and that a pool not stuck is
+// left alone.
+func TestExpiresWhileStuck(t *testing.T) {
+	withProcs(t, 2)
+	const timeout = 100 * time.Millisecond
+	p := New(2, 8, timeout)
+	release := make(chan struct{})
+	var held sync.WaitGroup
+	for range 2 {
+		held.Add(1)
+		p.Submit(func() { held.Done(); <-release }, nil)
+	}
+	held.Wait()
+	waitFor(t, "a stuck pool", p.stuck)
+
+	expired := make(chan time.Duration, 1)
+	queued := time.Now()
+	p.Submit(func() { t.Error("an expired job ran") }, func() { expired <- time.Since(queued) })
+	select {
+	case d := <-expired:
+		if d < timeout || d > timeout+time.Second {
+			t.Fatalf("expired after %v, want about %v", d, timeout)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("not expired while every worker is held")
+	}
+
+	// A job queued later than the last look waits for its own timeout, and
+	// runs if a worker frees first.
+	ran := make(chan struct{})
+	p.Submit(func() { close(ran) }, func() { t.Error("expired, though a worker freed in time") })
+	time.Sleep(timeout / 4)
+	close(release)
+	select {
+	case <-ran:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the job did not run once workers were free")
+	}
+
+	// Not stuck: jobs run, none is expired.
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Add(1)
+		if !p.Submit(func() { time.Sleep(time.Millisecond); wg.Done() }, func() { t.Error("expired in a pool not stuck"); wg.Done() }) {
+			wg.Done()
+		}
+	}
+	wg.Wait()
+}

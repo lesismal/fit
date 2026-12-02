@@ -561,6 +561,47 @@ jobs:
           FIT_LIBTORRENT: '1'
         run: go test -race -count=1 -timeout 20m -v ./...
 
+  # The webdav handler against real clients through this checkout's fit
+  # binary, behind basic_auth, under a prefix and in a user's own
+  # directory (I240): litmus, every suite; rclone's webdav backend; and
+  # cadaver, scripted (test/e2e/webdav_clients_test.go).
+  webdav-clients:
+    name: WebDAV clients (litmus, rclone, cadaver)
+    if: ${{ !(github.event_name == 'pull_request' || inputs.scope == 'quick' || startsWith(github.ref_name, 'ci-quick-')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Install litmus, rclone and cadaver
+        # As the libtorrent install above: a public resolver when the
+        # runner's DNS does not resolve Ubuntu's mirror, each try bounded.
+        timeout-minutes: 15
+        run: |
+          if ! getent hosts archive.ubuntu.com >/dev/null; then
+            echo "::warning::the runner's DNS does not resolve archive.ubuntu.com; trying 1.1.1.1 and 8.8.8.8"
+            printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' | sudo tee /etc/resolv.conf >/dev/null
+          fi
+          ok=
+          for i in 1 2 3; do
+            if timeout 120 sudo apt-get update &&
+              timeout 120 sudo apt-get install -y --no-install-recommends litmus rclone cadaver; then
+              ok=1
+              break
+            fi
+            sleep 20
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::litmus, rclone and cadaver could not be installed from Ubuntu's mirrors (see apt's errors above)"
+            exit 1
+          fi
+      - name: Test against litmus, rclone and cadaver
+        env:
+          FIT_WEBDAV_CLIENTS: '1'
+        run: go test -race -count=1 -timeout 15m -v -run '^TestWebDAVClients$' ./test/e2e
+
   # The README's CI and coverage badges, shields.io endpoints read from the
   # badges branch: they show the last run that was not a pull request's,
   # whatever started it (a v* or ci-* tag, or a run by hand), on whatever
@@ -570,7 +611,7 @@ jobs:
   badges:
     name: Badges
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    needs: [lint, test, coverage, m2-exit, m3-exit, kubernetes, conformance, examples, mcp-sdk, wasm-guests, sync-interop, packaging, helm, fuzz, bittorrent-interop]
+    needs: [lint, test, coverage, m2-exit, m3-exit, kubernetes, conformance, examples, mcp-sdk, wasm-guests, sync-interop, packaging, helm, fuzz, bittorrent-interop, webdav-clients]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

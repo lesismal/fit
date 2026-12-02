@@ -5804,3 +5804,11 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   “共享目录”向导与锁。fib A108（`Handler.OnPut`、`MemLS.SetMaxLocks`/`Len`），固定在 `f571691`。
 - **基准**：不需要（每个请求一次计数）。
 - **下一步**：I240（经 fit 的数据面测试、CI 中的 litmus/rclone/cadaver、英文文档）。待审的决定见计划章节。
+
+### I240 WebDAV 数据面测试、CI 中的真实客户端、说明 — done
+
+- **改动**：经 fit 二进制的规则 13 测试（大正文、慢客户端、中途断开、`user_dirs`），卡住的磁盘在 `disk_io_timeout` 内应答 503（`TestSlowDisk`），
+  CI 新任务 `webdav-clients` 对 fit 运行 litmus、rclone 与 cadaver，以及 `docs/webdav.md` 与其中文版。卡住磁盘的测试发现 `filepool` 只在工作者取到任务时
+  才让排队任务过期；现在所有工作者都被占着时也会按时过期，static 处理器同样受益。
+- **基准**：未跑（规则 26）；`filepool.Submit` 在任务排队时多一次原子读取。
+- **下一步**：WebDAV 第一阶段完成；第二阶段为 I241（集群共享锁）与 I242（以 WebDAV 提供媒体库）。待审的决定见计划章节。

@@ -50,6 +50,9 @@ trails in the [2026-11-06 load test](bench/results/plan-2026-11-06/report.md), a
   with fit as the media server, and other media servers behind fit's one HTTP endpoint and UDP port.
 - [Streaming](docs/streaming.md): a stream published once over RTMP, RTSP, SRT or WHIP and played over
   those, HTTP-FLV, HLS and WHEP, on fib's media hub, each protocol behind a `media_auth` policy.
+- [WebDAV](docs/webdav.md): a directory shared over WebDAV for Finder, Windows Explorer, Linux file
+  managers, rclone and sync apps, behind the route's authentication, with a directory per user,
+  read-only users, locks kept across reloads, and every disk call off fib's workers.
 - [Media library](docs/media-library.md): directories of film and episode files catalogued, without
   transcoding, their renditions, audio, subtitles and posters grouped, scanned off fib's workers, and
   served as video on demand over HLS, fMP4 or MPEG-TS segments cut from the files as they are, to

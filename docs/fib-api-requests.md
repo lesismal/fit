@@ -2916,7 +2916,7 @@ HTTP/1.1, HTTP/2 or HTTP/3 is a `RelaySide`. Benchmarked with fit:
 ## A105: WebDAV's FileSystem work off fib's workers
 
 **Status.** Requested and done on 2026-12-02 in fib (`webdav`), for fit's `webdav` handler
-([design](webdav-design.zh-CN.md), I237–I240).
+([WebDAV](webdav.md), I237–I240).
 
 **Problem.** fib's `webdav.Handler` called its `FileSystem` (Stat, Open, Readdir, Rename, writes) on
 the goroutine serving the request, which is a fib worker (rule 1); a streamed PUT wrote each piece

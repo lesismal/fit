@@ -397,11 +397,11 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I234 | 静态处理器：以 open+fstat 取代 lstat、请求的用户态开销、去掉每请求的定时器、可选的 `inline_disk` | I233 | done |
 | I235 | 静态处理器的 `disk_io`（`pool`、`auto`）：可选在 fib worker 上处理需要访问磁盘的请求，同时最多 CPU 数的四分之一 | I234 | done |
 | I236 | 文件池的任务不再访问已被超时应答的 Context | I235 | done |
-| **WebDAV**（[设计](webdav-design.zh-CN.md)） | | | |
+| **WebDAV**（[说明](webdav.zh-CN.md)） | | | |
 | I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |
 | I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、配置警告 | I237 | done |
 | I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | done |
-| I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | |
+| I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | done |
 | I241 | 第二阶段：集群成员间共享锁 | I240 | |
 | I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
 | **工作台** | | | |
@@ -7374,7 +7374,10 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 
 ## WebDAV
 
-[设计](webdav-design.zh-CN.md)于 2026-12-02 审核通过：第一阶段为 fib A105 与 I237-I240，第二阶段为 I241-I242。
+设计于 2026-12-02 审核通过，五个待定点均按提议：第一阶段为 fib A105 与 I237-I240，第二阶段为 I241（集群成员间共享锁）与 I242
+（以 WebDAV 只读提供媒体库）；`dotfiles` 默认 `allow`（照顾 Finder），处理器自己的名字始终 403；`user_dirs` 在第一阶段；工作台提供
+“共享目录”向导；`disk_io_timeout` 默认 30s，`max_locks` 默认 10000。面向用户的说明见 [WebDAV](webdav.zh-CN.md)；实现与设计不同之处见
+各项的“待审的决定”。设计原文（中文）保留在 git 历史中（I240 时删除）。
 
 ### I237 `webdav` 处理器 — done
 
@@ -7473,6 +7476,30 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
      已有路由匹配其中之一时拒绝。
   7. **挂载地址由路由及其监听推算**（TLS 或 `auto_https` 即 https；取第一个精确主机名，否则用页面自身的主机），并提示经代理时改用客户端实际访问的地址。
   8. **保存审核会显示新用户的 `password_hash`**（在新增的路由中）：虽然只是 bcrypt 哈希，但审核本应隐藏机密；这是 I243 的代码，留给其负责人处理。
+
+### I240 数据面测试、CI 中的真实客户端、WebDAV 说明 — done
+
+- **原因**：按 fit 实际运行的方式对处理器做规则 13 的测试（慢客户端、慢上游、大正文、中途断开），用真实客户端测试 fit 本身而不只是 fib，
+  并为用户提供中英文说明。
+- **完成**：`test/e2e/webdav_test.go`，经 `basic_auth` 之后的 fit 二进制，在 HTTP/1.1 与 h2c 上：按长度与 chunked 上传 12 MiB、范围读取、
+  超过 `max_upload_bytes` 的上传应答 413 且目标不变、一次复制与一次 Depth infinity 的 PROPFIND（`TestWebDAVLargeBodies`）；慢上传与慢下载
+  （16 KiB 接收缓冲）期间 PROPFIND 在 2s 内应答（`TestWebDAVSlowClients`）；按长度与 chunked 的上传在 1 MiB 后断开、一次下载与 3000 个条目的
+  PROPFIND 在 32 KiB 后断开，不留临时文件且 fit 继续服务（`TestWebDAVCutConnections`）；`basic_auth` 之后的 `user_dirs`
+  （`TestWebDAVUserDirsThroughFit`）。`test/e2e/webdav_clients_test.go`（`FIT_WEBDAV_CLIENTS=1`）：litmus 全部测试集、rclone 与 cadaver，
+  在共享目录与用户自己的目录上；CI 任务 `webdav-clients`。慢上游即磁盘：`handler/webdav` 的 `TestSlowDisk` 占满池的所有工作者，检查超出的请求在
+  到达后约 `disk_io_timeout` 时应答 503 并带 `Retry-After`。这暴露了一个 static 处理器同样存在的缺口：排队的任务只在工作者取到时才过期，
+  所有工作者都被卡住的磁盘占着时，请求会一直等磁盘。现在 `filepool.Pool` 在有任务排队时设置一次超时后的检查；除非它可能拥有的所有工作者都在执行任务，
+  否则什么也不做，在那种情况下让超时的任务过期，其余放回队列（`TestExpiresWhileStuck`）。说明 `docs/webdav.md` 与 `docs/webdav.zh-CN.md`，
+  两个 README 都已链接；设计并入本节，其文件删除。
+- **测试**：如上；本地在 Linux 容器中（Debian 的软件包）经 fit 运行 litmus 104/104，rclone 与 cadaver 均通过。
+- **基准**：WebDAV 行要测的内容不变。`filepool.Pool.Submit` 在 static 处理器的路径上：有任务排队时多一次原子读取（任务排队期间每个超时周期设置一次定时器）；
+  未测量，按规则 26 留给基准任务（static 的 20 KiB 与 8 KiB 行）。
+- **待审的决定**：
+  1. **池对卡住队列的检查放在 `filepool`**，static、缓存的磁盘层与 fastcgi 都受益，而不是在 webdav 里给每个任务一个定时器：工作者空闲时没有开销，
+     且无论磁盘如何，请求都会在排队约超时后得到 503。
+  2. **池卡住时，未超时的任务放回到其间新排队任务之后**，因为无法查看通道内部：磁盘卡住时等待任务之间的顺序不保持；放回时遇到队列已满则拒绝。
+  3. **客户端测试单独成一个任务**（`webdav-clients`），与主任务的 e2e 测试分开，因为 litmus、rclone、cadaver 来自 apt。
+  4. **删除设计文档**：其决定在本节，面向用户的部分在说明里，原文在 git 历史中。
 
 ## 工作台
 

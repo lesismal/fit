@@ -8261,3 +8261,14 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: none needed (a counter per request).
 - **Next**: I240 (data-plane tests through fit, litmus/rclone/cadaver in CI, English docs).
   Decisions pending review in the plan section.
+
+### I240 WebDAV data-plane tests, real clients in CI, the guide — done
+
+- **Change**: rule 13 tests through the fit binary (large bodies, slow clients, cut connections,
+  `user_dirs`), a hung disk answered 503 in `disk_io_timeout` (`TestSlowDisk`), litmus, rclone and
+  cadaver against fit in CI's new `webdav-clients` job, and `docs/webdav.md` with its Chinese twin.
+  The hung-disk test found that `filepool` expired queued jobs only when a worker took them; it now
+  expires them on time while every worker is held, which the static handler gains too.
+- **Benchmark**: not run (rule 26); `filepool.Submit` gained an atomic load while jobs queue.
+- **Next**: phase 1 of WebDAV is done; phase 2 is I241 (shared locks in a cluster) and I242 (a
+  media library over WebDAV). Decisions pending review in the plan section.
