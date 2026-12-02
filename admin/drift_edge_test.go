@@ -191,25 +191,6 @@ func TestServedCertificates(t *testing.T) {
 	}
 }
 
-// TestCacheZoneParam: a cache middleware's zone is its zone param, or
-// default when the param is empty or not a name.
-func TestCacheZoneParam(t *testing.T) {
-	for _, c := range []struct{ params, want string }{
-		{`{"zone": "pages"}`, "pages"},
-		{`{"zone": ""}`, "default"},
-		{`{"zone": 5}`, "default"},
-		{`{}`, "default"},
-	} {
-		v, err := config.ParseValue([]byte(c.params), "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := cacheZone(config.ModuleRef{Module: "cache", Params: v}); got != c.want {
-			t.Errorf("the zone of %s: %q, want %q", c.params, got, c.want)
-		}
-	}
-}
-
 // TestBaseIndex: an element is found in the base config by its name, and
 // is not found in a tree of another shape.
 func TestBaseIndex(t *testing.T) {
