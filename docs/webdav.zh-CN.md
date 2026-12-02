@@ -68,7 +68,26 @@ fib 的 worker 从不等待磁盘：请求的每个文件系统调用都在大�
 锁保存在内存中，按所服务的目录归属：服务同一目录的各路由共享锁，只要仍有配置服务该目录，锁就跨配置重载保留。最多持有 `max_locks` 个，
 每个不刷新最长 `max_lock_timeout`（1h）。工作台的 WebDAV 页面会列出它们，并能移除崩溃的客户端留下的锁。
 
-在集群中，每个成员各自保存锁：多个成员服务同一目录（如 NFS 上）时，请用会话粘滞把一个客户端的写入固定到一个成员。跨成员共享锁已在计划中（I241）。
+每个实例默认各自保存锁。多个 fit 实例在负载均衡之后服务同一目录（如 NFS 上）时，用 `shared_locks` 把锁保存在 Redis 中，
+使客户端经一个实例锁住的文件无法经另一个实例修改：
+
+```json
+{"module": "webdav", "params": {"root": "/mnt/nfs/dav", "shared_locks": {
+  "name": "team-dav", "redis": {"address": "10.0.0.5:6379", "password_file": "/etc/fit/redis.pw"}
+}}}
+```
+
+- **Redis 6.2 或更新版本，或 Valkey**，单机或主节点，不支持 Redis Cluster。每次锁操作（LOCK、UNLOCK、刷新，或修改所做的检查）
+  是一次 Lua 脚本执行，因此跨实例原子；锁按 Redis 的时钟过期，与各实例的时钟无关。其 `maxmemory-policy` 须为 `noeviction`；
+  `max_locks` 约束所有实例的锁之和。
+- **`name`** 指明这些锁属于哪个目录：服务该目录的每个实例设置相同的值。不设置时为 root 的绝对路径，所有实例把目录挂载在同一路径时即可。
+  键以 `prefix`（`fit/webdav/`）开头，后接 name。
+- **Redis 无法访问时**（在 `request_timeout`（2s）内），修改、LOCK、UNLOCK 与刷新应答 503 并带 `Retry-After`，绝不当作没有锁来服务；
+  GET 与 PROPFIND 照常（此时 PROPFIND 不显示锁）。失败后实例等一秒再访问 Redis，期间立即应答 503，而不是让每个请求都等到超时。
+- **一个实例上已在进行的修改**，在另一实例授予锁时会完成，如同它恰在加锁前结束；检查与修改在每个实例内是一步，跨实例则不是。
+
+不用 `shared_locks` 时，请用会话粘滞把一个客户端的写入固定到一个实例。无论哪种方式，fit 集群的管理端都不参与：锁属于数据面，
+在各实例与 Redis 之间。
 
 ## 运维
 
@@ -76,18 +95,20 @@ Admin API（受其令牌保护）：
 
 | 方法与路径 | 作用 |
 | --- | --- |
-| `GET /webdav` | 所服务的目录：路由数、锁及其上限、按方法的请求数、上传与下载字节、成功替换目标与失败的上传，以及因磁盘繁忙拒绝的请求 |
+| `GET /webdav` | 所服务的目录：路由数、锁及其上限（`locks_in` 为 `memory` 或 `redis`，后者计数为所有实例的）、按方法的请求数、上传与下载字节、成功替换目标与失败的上传，以及因磁盘繁忙拒绝的请求 |
 | `GET /webdav/locks[?root=]` | 当前持有的锁：路径、令牌、深度、范围、用户、所有者与到期时间 |
 | `DELETE /webdav/locks/{token}` | 移除一个锁，无论谁持有 |
 | `POST /hash-password` | 密码的 bcrypt 哈希，供工作台的共享向导使用 |
 
 指标（按 `root`）：`fit_webdav_requests_total`（按 `method`）、`fit_webdav_bytes_total`（按 `direction`：`upload` 与 `download`）、
-`fit_webdav_puts_total`（按 `result`：`ok` 与 `failed`）、`fit_webdav_locks`、`fit_webdav_overloaded_total`；以及按池的
+`fit_webdav_puts_total`（按 `result`：`ok` 与 `failed`）、`fit_webdav_locks`（使用 `shared_locks` 时为所有实例的，取最近一次锁操作所见）、`fit_webdav_overloaded_total`；以及按池的
 `disk_io_timeout` 的 `fit_webdav_pool_queued`。每个请求也会记入访问日志，方法按客户端发送的原样（PROPFIND、MOVE 等）。
 
 ## 测试
 
-处理器的测试覆盖前缀下的每个方法、用户、用户目录、只读用户、各项限额，以及卡住的磁盘（在超时内应答 503）。经运行中的 fit
+处理器的测试覆盖前缀下的每个方法、用户、用户目录、只读用户、各项限额，以及卡住的磁盘（在超时内应答 503）。借助 Docker 中的 Redis：
+共享锁经两个实例轮流操作，应答与 fib 的内存锁一致；服务同一目录的两个处理器相互保护被锁的文件；Redis 停止应答时在超时内应答 503，
+恢复后锁仍在。经运行中的 fit
 （`test/e2e/webdav_test.go`）：HTTP/1.1 与 h2c 上按长度和 chunked 上传 12 MiB；超过上限的上传应答 413，目标保持原样；慢上传与慢下载期间
 其他请求照常服务；上传、下载和 3000 个条目的 PROPFIND 中途断开，不留临时文件。CI 的 `webdav-clients` 任务对 fit 二进制运行 litmus
 （全部测试集）、rclone 与 cadaver（`FIT_WEBDAV_CLIENTS=1 go test -run TestWebDAVClients ./test/e2e`，三者需在 PATH 中）。

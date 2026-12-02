@@ -8272,3 +8272,15 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: not run (rule 26); `filepool.Submit` gained an atomic load while jobs queue.
 - **Next**: phase 1 of WebDAV is done; phase 2 is I241 (shared locks in a cluster) and I242 (a
   media library over WebDAV). Decisions pending review in the plan section.
+
+### I241 WebDAV locks shared across instances — done
+
+- **Change**: `webdav`'s `shared_locks` keeps a share's locks in Redis, one Lua script run per lock
+  operation on Redis's clock, so instances serving one directory behind a load balancer guard each
+  other's locked files; while Redis cannot be reached, changes, LOCK and UNLOCK are answered 503 with
+  `Retry-After`, never served as if unlocked. fib A109 (`LookupErrer`, `ErrLockSystemUnavailable`,
+  UNLOCK in `Offload`'s work), pinned at `eee2f72`.
+- **Benchmark**: not run (rule 26); measure PUT and LOCK/UNLOCK with `shared_locks` against
+  in-memory locks.
+- **Next**: I242 (a media library served read-only over WebDAV). Decisions pending review in the
+  plan section.

@@ -35,6 +35,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -87,6 +88,7 @@ type WebDAV struct {
 	Browse                *bool            `json:"browse,omitempty" fit:"common" default:"true" doc:"Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out."`
 	UserDirs              bool             `json:"user_dirs,omitempty" fit:"common" doc:"Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:\"|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503."`
 	ReadOnlyUsers         []string         `json:"read_only_users,omitempty" doc:"Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username."`
+	SharedLocks           *SharedLocks     `json:"shared_locks,omitempty" doc:"Keep the locks in Redis rather than in this instance's memory, so that the instances of fit serving one directory, on NFS say, through a load balancer, see each other's: a file one client locked through one instance cannot be changed by another through another. max_locks then bounds all of theirs together. A lock operation that cannot reach Redis is answered 503 with Retry-After."`
 	WriteUsers            []string         `json:"write_users,omitempty" doc:"When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users."`
 
 	dir  *fibwebdav.Dir
@@ -98,7 +100,7 @@ type WebDAV struct {
 	readOnly, writers map[string]bool
 	// locks are the locks of every Handler of the webdav, those of each
 	// home among them under the home's name.
-	locks *fibwebdav.MemLS
+	locks shareLocks
 	// homes serve each user with user_dirs, keyed by the lowered name.
 	homesMu sync.Mutex
 	homes   map[string]*home
@@ -171,7 +173,17 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 	if w.MaxLocks > 0 {
 		maxLocks = w.MaxLocks
 	}
-	w.share = takeShare(ctx.Engine(), root, maxLocks)
+	if sl := w.SharedLocks; sl != nil {
+		if err := checkSharedLocks(ctx, sl); err != nil {
+			_ = dir.Close()
+			return err
+		}
+	}
+	w.share, err = takeShare(ctx.Engine(), root, w.SharedLocks, maxLocks)
+	if err != nil {
+		_ = dir.Close()
+		return ctx.Errorf("shared_locks", "%v", err)
+	}
 	w.share.pool.Store(&poolRef{pool: w.pool, timeout: timeout})
 	w.locks = w.share.locks
 	w.settings = fibwebdav.Handler{
@@ -458,14 +470,50 @@ func (s scopedLocks) Unlock(now time.Time, token string) error {
 }
 
 func (s scopedLocks) Lookup(now time.Time, name string, deep bool) []fibwebdav.Lock {
-	locks := s.ls.Lookup(now, s.full(name), deep)
+	locks, _ := s.LookupErr(now, name, deep)
+	return locks
+}
+
+// LookupErr is fib's LookupErrer, failing as the locks of every home do.
+func (s scopedLocks) LookupErr(now time.Time, name string, deep bool) ([]fibwebdav.Lock, error) {
+	locks, err := lookupLocks(s.ls, now, s.full(name), deep)
 	kept := locks[:0]
 	for _, l := range locks {
 		if l, ok := s.own(l); ok {
 			kept = append(kept, l)
 		}
 	}
-	return kept
+	return kept, err
+}
+
+// checkSharedLocks checks shared_locks' settings.
+func checkSharedLocks(ctx *module.Context, sl *SharedLocks) error {
+	at := ctx.Params.Field("shared_locks")
+	r := sl.Redis
+	if r == nil {
+		return at.Field("redis").Errorf("required: the Redis the locks are kept in")
+	}
+	rat := at.Field("redis")
+	if r.Address != "" {
+		if _, _, err := net.SplitHostPort(r.Address); err != nil {
+			return rat.Field("address").Errorf("%q is not a host and port", r.Address)
+		}
+	}
+	switch {
+	case r.DB < 0:
+		return rat.Field("db").Errorf("must be 0 or more")
+	case r.Username != "" && r.PasswordFile == "":
+		return rat.Field("username").Errorf("username needs password_file")
+	case !r.TLS && (r.CAFile != "" || r.CertFile != "" || r.KeyFile != ""):
+		return rat.Errorf("ca_file, cert_file and key_file need tls")
+	case (r.CertFile == "") != (r.KeyFile == ""):
+		return rat.Errorf("cert_file and key_file go together")
+	case sl.RequestTimeout != nil && sl.RequestTimeout.Std() <= 0:
+		return at.Field("request_timeout").Errorf("must be more than 0")
+	case sl.Name != "" && strings.ContainsAny(sl.Name, "\x00\r\n"):
+		return at.Field("name").Errorf("holds a control character")
+	}
+	return nil
 }
 
 // routePrefix is the prefix a route's paths share: each with its * and

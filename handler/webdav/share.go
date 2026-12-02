@@ -3,6 +3,7 @@ package webdav
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -25,11 +26,30 @@ import (
 // routes that serve one directory, one read-only, say, see each other's
 // locks, as they lock the same files.
 
-// shareKey is what a share is kept by: the fit, by its engine, and the
-// root's absolute path.
+// shareKey is what a share is kept by: the fit, by its engine, the root's
+// absolute path, and where its locks are kept, "" for in memory and the
+// shared_locks settings otherwise, so that a config that changes them
+// starts a share of its own.
 type shareKey struct {
 	engine *fib.Engine
 	root   string
+	store  string
+}
+
+// shareLocks is a share's locks: a fib MemLS, or the redisLocks of
+// shared_locks.
+type shareLocks interface {
+	fibwebdav.LockSystem
+	SetMaxLocks(n int)
+	Len(now time.Time) int
+}
+
+// lookupLocks is ls.Lookup, with the error of a LockSystem that can fail.
+func lookupLocks(ls fibwebdav.LockSystem, now time.Time, name string, deep bool) ([]fibwebdav.Lock, error) {
+	if le, ok := ls.(fibwebdav.LookupErrer); ok {
+		return le.LookupErr(now, name, deep)
+	}
+	return ls.Lookup(now, name, deep), nil
 }
 
 // methods are the methods counted apart; the last counts the others.
@@ -48,7 +68,9 @@ type share struct {
 	// maxLocks is locks' bound, the latest config's; under sharesMu.
 	maxLocks int
 	// locks are the share's, as every handler of it takes them.
-	locks *fibwebdav.MemLS
+	locks shareLocks
+	// redis is locks when they are kept in Redis, closed with the share.
+	redis *redisLocks
 	// pool is the disk pool of the handler provisioned last.
 	pool atomic.Pointer[poolRef]
 
@@ -87,21 +109,34 @@ func init() {
 	})
 }
 
-// takeShare returns the share of root on engine, made when no config
-// serves it yet, with maxLocks as its bound: the latest config's.
-func takeShare(engine *fib.Engine, root string, maxLocks int) *share {
+// takeShare returns the share of root on engine with its locks kept as sl
+// says, in memory when it is nil, made when no config serves it so yet,
+// with maxLocks as its bound: the latest config's.
+func takeShare(engine *fib.Engine, root string, sl *SharedLocks, maxLocks int) (*share, error) {
 	sharesMu.Lock()
 	defer sharesMu.Unlock()
-	k := shareKey{engine, root}
+	k := shareKey{engine: engine, root: root}
+	if sl != nil {
+		k.store = sl.identity(root)
+	}
 	st := shares[k]
 	if st == nil {
-		st = &share{key: k, locks: fibwebdav.NewMemLS()}
+		st = &share{key: k}
+		if sl == nil {
+			st.locks = fibwebdav.NewMemLS()
+		} else {
+			r, err := newRedisLocks(sl, root)
+			if err != nil {
+				return nil, err
+			}
+			st.locks, st.redis = r, r
+		}
 		shares[k] = st
 	}
 	st.refs++
 	st.maxLocks = maxLocks
 	st.locks.SetMaxLocks(maxLocks)
-	return st
+	return st, nil
 }
 
 // giveShare gives back a hold on st; once none is left, the share, its locks
@@ -111,6 +146,9 @@ func giveShare(st *share) {
 	defer sharesMu.Unlock()
 	if st.refs--; st.refs == 0 {
 		delete(shares, st.key)
+		if st.redis != nil {
+			st.redis.close()
+		}
 	}
 }
 
@@ -142,7 +180,10 @@ func (st *share) put(_ string, n int64, err error) {
 
 // ShareStats is what a share holds and did, as GET /webdav answers.
 type ShareStats struct {
-	Root            string            `json:"root"`
+	Root string `json:"root"`
+	// LocksIn is where the locks are kept: "memory", or "redis" with
+	// shared_locks, Locks then counting every instance's.
+	LocksIn         string            `json:"locks_in"`
 	Handlers        int               `json:"handlers"`
 	Locks           int               `json:"locks"`
 	MaxLocks        int               `json:"max_locks"`
@@ -175,9 +216,12 @@ func Shares(engine *fib.Engine) []ShareStats {
 	now := time.Now()
 	var out []ShareStats
 	for _, st := range engineShares(engine) {
-		s := ShareStats{Root: st.key.root, Locks: st.locks.Len(now), Requests: map[string]uint64{},
+		s := ShareStats{Root: st.key.root, LocksIn: "memory", Locks: st.locks.Len(now), Requests: map[string]uint64{},
 			UploadedBytes: st.uploaded.Load(), DownloadedBytes: st.downloaded.Load(),
 			Puts: st.puts.Load(), PutsFailed: st.putsFailed.Load(), Overloaded: st.overloaded.Load()}
+		if st.redis != nil {
+			s.LocksIn = "redis"
+		}
 		sharesMu.Lock()
 		s.Handlers, s.MaxLocks = st.refs, st.maxLocks
 		sharesMu.Unlock()
@@ -210,15 +254,20 @@ type LockInfo struct {
 }
 
 // Locks returns the locks of engine's shares, of the one whose root is root
-// when it is not empty, by root and path.
-func Locks(engine *fib.Engine, root string) []LockInfo {
+// when it is not empty, by root and path; with shared_locks, every
+// instance's. It fails when the Redis of shared_locks cannot be reached.
+func Locks(engine *fib.Engine, root string) ([]LockInfo, error) {
 	now := time.Now()
 	out := []LockInfo{}
 	for _, st := range engineShares(engine) {
 		if root != "" && st.key.root != root {
 			continue
 		}
-		for _, l := range st.locks.Lookup(now, "/", true) {
+		locks, err := lookupLocks(st.locks, now, "/", true)
+		if err != nil {
+			return nil, fmt.Errorf("the locks of %s: %w", st.key.root, err)
+		}
+		for _, l := range locks {
 			li := LockInfo{Root: st.key.root, Path: l.Root, Token: l.Token, Depth: "infinity", Scope: "exclusive",
 				Principal: l.Principal, Owner: l.OwnerXML}
 			if l.ZeroDepth {
@@ -240,7 +289,7 @@ func Locks(engine *fib.Engine, root string) []LockInfo {
 		}
 		return strings.Compare(a.Path, b.Path)
 	})
-	return out
+	return out, nil
 }
 
 // errNoLock is ForceUnlock's for a token no share holds.
@@ -250,11 +299,19 @@ var errNoLock = errors.New("no webdav lock has that token")
 // whoever holds it: one a client that crashed left, say.
 func ForceUnlock(engine *fib.Engine, token string) error {
 	now := time.Now()
+	var failed error
 	for _, st := range engineShares(engine) {
-		if err := st.locks.Unlock(now, token); err == nil {
+		err := st.locks.Unlock(now, token)
+		if err == nil {
 			log.Infof("webdav %s: lock %s removed through the Admin API", st.key.root, token)
 			return nil
 		}
+		if errors.Is(err, fibwebdav.ErrLockSystemUnavailable) && failed == nil {
+			failed = err
+		}
+	}
+	if failed != nil {
+		return failed
 	}
 	return errNoLock
 }
@@ -279,7 +336,12 @@ func listShares(engine *fib.Engine) http.HandlerFunc {
 // listLocks serves GET /webdav/locks[?root=]: the locks held.
 func listLocks(engine *fib.Engine) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, Locks(engine, r.URL.Query().Get("root")))
+		locks, err := Locks(engine, r.URL.Query().Get("root"))
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, locks)
 	}
 }
 
@@ -287,7 +349,11 @@ func listLocks(engine *fib.Engine) http.HandlerFunc {
 func forceUnlock(engine *fib.Engine) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := ForceUnlock(engine, r.PathValue("token")); err != nil {
-			writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+			status := http.StatusNotFound
+			if errors.Is(err, fibwebdav.ErrLockSystemUnavailable) {
+				status = http.StatusServiceUnavailable
+			}
+			writeJSON(w, status, map[string]string{"error": err.Error()})
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

@@ -2984,3 +2984,21 @@ given up when its client goes are known only inside the `Handler`'s PUT. And fit
 reached its temporary file ends, with the body bytes it took and nil or why it ended; it takes the
 name, not the `Context`, which may be another request's by then. `MemLS.SetMaxLocks` changes the
 bound under the `MemLS`'s lock; `MemLS.Len` counts its live locks.
+
+## A109: A WebDAV LockSystem that can fail, and called only off the worker
+
+**Status.** Requested and done on 2026-12-03 in fib (`webdav`, `eee2f72`), for fit's locks shared
+through Redis (I241).
+
+**Problem.** fit keeps a share's locks in Redis when several instances serve one directory. A
+`LockSystem` call is then a round trip that can fail, but `Lookup` returns no error, so a store that
+cannot be reached could only answer "no locks", letting a change through a lock another instance
+holds. And UNLOCK called the `LockSystem` on the serving goroutine, a fib worker.
+
+**Change.** `LookupErrer` (`LookupErr(now, name, deep) ([]Lock, error)`), which the `Handler` calls
+in `Lookup`'s place, and `ErrLockSystemUnavailable`, which a `LockSystem` wraps in its other errors:
+every change, LOCK, a refresh and UNLOCK whose lookup or lock operation fails is answered 503 with
+`Retry-After`; GET and PROPFIND are served, `lockdiscovery` showing none; locks a DELETE or MOVE
+could not drop are left to expire and told to `Logger`. With `Offload` set and a `LockSystem` given,
+UNLOCK runs in `work` too, so no `LockSystem` call is made on the serving goroutine. A 503 without
+its own `Retry-After` gets one of 5 seconds.

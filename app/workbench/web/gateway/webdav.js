@@ -57,6 +57,7 @@
     ['r.failed', 'What the shares do could not be read: {e}', '无法读取共享的状态：{e}'],
     ['r.none', 'No webdav route runs. A share added here runs once the config is saved.', '没有正在运行的 webdav 路由。在此添加的共享在配置保存后运行。'],
     ['r.handlers', 'Routes', '路由数'], ['r.locks', 'Locks', '锁'], ['r.requests', 'Requests', '请求'],
+    ['r.redis', 'Shared in Redis by every instance serving the directory (shared_locks)', '由服务该目录的所有实例共享于 Redis（shared_locks）'],
     ['r.up', 'Uploaded', '上传'], ['r.down', 'Downloaded', '下载'], ['r.puts', 'Uploads ok / failed', '上传成功 / 失败'],
     ['r.busy', 'Refused, disk busy', '磁盘繁忙拒绝'],
     ['l.title', 'Locks', '锁'], ['l.none', 'No locks are held.', '当前没有锁。'],
@@ -293,7 +294,10 @@
           var stats = UI.table([
             { label: t('w.root'), render: function (s) { return h('code.small', s.root); } },
             { label: t('r.handlers'), cls: 'num', render: function (s) { return s.handlers; } },
-            { label: t('r.locks'), cls: 'num', render: function (s) { return s.locks + ' / ' + s.max_locks; } },
+            { label: t('r.locks'), cls: 'num', render: function (s) {
+              var n = s.locks + ' / ' + s.max_locks;
+              return s.locks_in === 'redis' ? h('span', { title: t('r.redis') }, n, ' ', UI.badge('Redis', 'info')) : n;
+            } },
             { label: t('r.requests'), cls: 'num', render: function (s) {
               return h('span', { title: Object.keys(s.requests || {}).map(function (k) { return k + ' ' + s.requests[k]; }).join(', ') }, UI.fmtNum(sum(s.requests)));
             } },

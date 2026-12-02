@@ -5812,3 +5812,11 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   才让排队任务过期；现在所有工作者都被占着时也会按时过期，static 处理器同样受益。
 - **基准**：未跑（规则 26）；`filepool.Submit` 在任务排队时多一次原子读取。
 - **下一步**：WebDAV 第一阶段完成；第二阶段为 I241（集群共享锁）与 I242（以 WebDAV 提供媒体库）。待审的决定见计划章节。
+
+### I241 WebDAV 实例间共享锁 — done
+
+- **改动**：`webdav` 的 `shared_locks` 把共享的锁保存在 Redis，每次锁操作是一次在 Redis 时钟上执行的 Lua 脚本，使负载均衡后服务同一目录的实例相互保护
+  被锁的文件；Redis 无法访问时，修改、LOCK 与 UNLOCK 应答 503 并带 `Retry-After`，绝不当作未加锁执行。fib A109（`LookupErrer`、
+  `ErrLockSystemUnavailable`、UNLOCK 在 `Offload` 的 work 中执行），固定为 `eee2f72`。
+- **基准**：未跑（规则 26）；应测 `shared_locks` 与内存锁下的 PUT 与 LOCK/UNLOCK。
+- **下一步**：I242（以 WebDAV 只读提供媒体库）。待审的决定见计划章节。

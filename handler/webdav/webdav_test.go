@@ -86,6 +86,16 @@ type client struct {
 // with the body read.
 func (c *client) expect(status int, method, target string, header map[string]string, body string) (*stdhttp.Response, string) {
 	c.t.Helper()
+	resp, data := c.do(method, target, header, body)
+	if resp.StatusCode != status {
+		c.t.Fatalf("%s %s: status %d, want %d; body %q", method, target, resp.StatusCode, status, data)
+	}
+	return resp, data
+}
+
+// do sends a request and returns its response with the body read.
+func (c *client) do(method, target string, header map[string]string, body string) (*stdhttp.Response, string) {
+	c.t.Helper()
 	var r io.Reader
 	if body != "" {
 		r = strings.NewReader(body)
@@ -106,9 +116,6 @@ func (c *client) expect(status int, method, target string, header map[string]str
 	if err != nil {
 		c.t.Fatalf("%s %s: reading body: %v", method, target, err)
 	}
-	if resp.StatusCode != status {
-		c.t.Fatalf("%s %s: status %d, want %d; body %q", method, target, resp.StatusCode, status, data)
-	}
 	return resp, string(data)
 }
 
@@ -126,6 +133,12 @@ func TestProvisionErrors(t *testing.T) {
 		{`{"root": ` + quote(dir) + `, "disk_io_timeout": "0s"}`, "more than 0"},
 		{`{"root": ` + quote(dir) + `, "dotfiles": "hide"}`, "dotfiles"},
 		{`{"root": ` + quote(dir) + `, "max_locks": -1}`, "max_locks"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {}}`, "redis"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"address": "nowhere"}}}`, "not a host and port"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"username": "u"}}}`, "password_file"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"ca_file": "x"}}}`, "need tls"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"tls": true, "cert_file": "x"}}}`, "go together"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {}, "request_timeout": "0s"}}`, "more than 0"},
 	} {
 		_, err := load(t, tc.params)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

@@ -1992,7 +1992,7 @@ In JSON:
 
 ### `acme.shared_storage.redis`
 
-Also at `bittorrent.tracker.store.redis`.
+Also at `bittorrent.tracker.store.redis`, `shared_locks.redis`.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -5912,7 +5912,19 @@ In JSON:
 | `browse` | boolean | `true` | Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out. |
 | `user_dirs` | boolean |  | Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:"\|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503. |
 | `read_only_users` | list of string |  | Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username. |
+| `shared_locks` | [object](#webdav-sharedlocks) |  | Keep the locks in Redis rather than in this instance's memory, so that the instances of fit serving one directory, on NFS say, through a load balancer, see each other's: a file one client locked through one instance cannot be changed by another through another. max_locks then bounds all of theirs together. A lock operation that cannot reach Redis is answered 503 with Retry-After. |
 | `write_users` | list of string |  | When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users. |
+
+<a id="webdav-sharedlocks"></a>
+
+### `shared_locks` in `webdav`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `redis` | [object](#config-redisstorage) |  | Required. The Redis the locks are kept in: Redis 6.2 or later (or Valkey), a standalone server or a primary (not Redis Cluster). Each lock operation is one Lua script run, on Redis's clock. Its maxmemory-policy must not evict keys (noeviction): max_locks bounds them instead. |
+| `prefix` | string | `"fit/webdav/"` | What the keys start with, before name. fit/webdav/ when left out. |
+| `name` | string |  | Which directory's locks these are: the instances that serve one directory set the same name, and those that serve another a different one. The root's absolute path when left out, which is enough when every instance mounts the directory at the same path. |
+| `request_timeout` | duration | `"2s"` | How long a lock operation may wait for Redis, connecting included; past it, or while Redis cannot be reached, the request is answered 503 with Retry-After rather than served as if nothing were locked. 2s when left out. |
 
 <a id="http-handlers-webrtc_proxy"></a>
 

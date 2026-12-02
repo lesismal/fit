@@ -402,7 +402,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、配置警告 | I237 | done |
 | I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | done |
 | I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | done |
-| I241 | 第二阶段：集群成员间共享锁 | I240 | |
+| I241 | 第二阶段：实例间共享锁（`shared_locks`，Redis） | I240 | done |
 | I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
 | **工作台** | | | |
 | I243 | 每次保存在发送前先审核（`UI.review`，可让 AI 用 `change-review` 审核）；助手填写表单与对话框（`page_fill`），从不保存 | I154 | done |
@@ -7378,7 +7378,7 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 
 ## WebDAV
 
-设计于 2026-12-02 审核通过，五个待定点均按提议：第一阶段为 fib A105 与 I237-I240，第二阶段为 I241（集群成员间共享锁）与 I242
+设计于 2026-12-02 审核通过，五个待定点均按提议：第一阶段为 fib A105 与 I237-I240，第二阶段为 I241（实例间共享锁）与 I242
 （以 WebDAV 只读提供媒体库）；`dotfiles` 默认 `allow`（照顾 Finder），处理器自己的名字始终 403；`user_dirs` 在第一阶段；工作台提供
 “共享目录”向导；`disk_io_timeout` 默认 30s，`max_locks` 默认 10000。面向用户的说明见 [WebDAV](webdav.zh-CN.md)；实现与设计不同之处见
 各项的“待审的决定”。设计原文（中文）保留在 git 历史中（I240 时删除）。
@@ -7505,6 +7505,39 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   2. **池卡住时，未超时的任务放回到其间新排队任务之后**，因为无法查看通道内部：磁盘卡住时等待任务之间的顺序不保持；放回时遇到队列已满则拒绝。
   3. **客户端测试单独成一个任务**（`webdav-clients`），与主任务的 e2e 测试分开，因为 litmus、rclone、cadaver 来自 apt。
   4. **删除设计文档**：其决定在本节，面向用户的部分在说明里，原文在 git 历史中。
+
+### I241 实例间共享锁 — done
+
+- **原因**：多个 fit 实例在负载均衡之后服务同一目录（如 NFS 上）时，各自保存锁，客户端经一个实例锁住的文件仍可经另一个实例修改；第一阶段只能建议会话粘滞。
+- **完成**：fib A109（`LookupErrer`、`ErrLockSystemUnavailable`、给出 `LockSystem` 时 UNLOCK 在 `Offload` 的 work 中执行），已推送到 fib `main`
+  并固定为 `eee2f72`。`webdav` 的 `shared_locks`（`redis`、`prefix`、`name`、`request_timeout`）：共享的锁保存在 Redis
+  （`handler/webdav/redislocks.go`），一个令牌到锁的哈希、一个按名字查找的 `<root>\0<token>` 有序集合和一个到期有序集合；每次操作是一次在 Redis
+  时钟上执行的 Lua 脚本，按 fib `MemLS` 的规则检查冲突（独占与共享、深度 0 与无限、上方与下方），用 `max_locks` 约束所有实例的锁，并最多移除
+  100 个过期锁；每个共享最多 16 个连接，超时 2s，失败后一秒内的操作立即应答不可用。共享按根目录与锁的存放位置保存，因此修改 `shared_locks`
+  的重载会开始一个新共享；`user_dirs` 的各用户目录像对 `MemLS` 一样划分共享锁。Redis 无法访问时 Admin API 的 `/webdav/locks` 应答 503，
+  `GET /webdav` 新增 `locks_in`；工作台标出 Redis 共享的锁；说明、参考、模板与工作台的中文描述。
+- **测试**：`TestLockConformance`（同一组操作分别作用于 `MemLS` 与轮流经两个实例的 Redis 锁，比较每次查找；Get、刷新为无限、Unlock、
+  按 Redis 时钟过期、跨实例的 `max_locks`、不同 name 相互独立）；`TestSharedLocksAcrossInstances`（两个处理器服务同一目录：经另一实例 423、
+  只认持有者的令牌、lockdiscovery、UNLOCK 403/204、集合的深度锁、DELETE 对两边都移除锁、Admin API 列出并移除另一实例的锁）；
+  `TestSharedLocksRedisDown`（`docker pause`：修改、LOCK、UNLOCK 在超时内应答 503 并带 `Retry-After`，GET 与 PROPFIND 照常，Redis 恢复后锁仍在）；
+  `TestScopedLocksLookupErr`；`TestProvisionErrors` 中的 `shared_locks` 错误；fib 的 `TestLockSystemUnavailable`。Redis 测试与其他共享存储的一样
+  需要 Docker，没有则跳过。
+- **基准**：未测（规则 26）。不用 `shared_locks` 时数据路径只有 UNLOCK 变化，现在在磁盘池上执行。使用时，每个修改与 LOCK 至少一次 Redis 往返
+  （`If` 头带令牌的修改：头一次，每个检查的名字一次）。应测：`shared_locks` 与内存锁下 WebDAV PUT 与 LOCK/UNLOCK 的速率，Redis 在同一主机与跨链路两种情况。
+- **待审的决定**：
+  1. **用 Redis，而不是集群成员链路。** 设计写的是集群成员链路；fit 集群的管理端管理成员，不在其数据路径上，而 fit 已经通过 Redis 共享数据面状态
+     （BitTorrent tracker），ACME 通过 `shared_storage`。备选：由管理端持有锁，那会让它成为每次写入的依赖。
+  2. **只支持 Redis**，与 tracker 的存储一样，以便用原子的多键脚本；etcd 与 Consul 之后可用事务实现。
+  3. **`shared_locks` 按处理器配置**，而不是顶层的 `shared_storage`（ACME 的），使每个共享指定自己的 Redis、前缀与 name。备选：复用 `shared_storage` 加开关。
+  4. **失败即关闭**：Redis 无法访问时所有修改、LOCK、刷新与 UNLOCK 应答 503，GET 与 PROPFIND 照常但不显示锁。备选：退回本实例内存，
+     那会让修改穿过另一实例的锁。
+  5. **以 Redis 的时钟决定过期**，使时钟有偏差的实例意见一致；客户端看到的剩余时间按实例时钟与 Redis 的到期时间计算。
+  6. **`name` 默认为根目录的绝对路径**（去掉开头的斜杠）；把目录挂载在别处的实例需设置它。
+  7. **往返失败后退避一秒**，期间立即应答 503，使卡住的 Redis 最多占用一个超时时长的池工作者。
+  8. **检查与修改在每个实例内原子，跨实例则不是**（fib 的命名空间持有属于一个 `Handler`）：另一实例授予 LOCK 时已通过锁检查的修改会完成，
+     如同恰在加锁前结束。已写入文档；不做跨实例持有。
+  9. **指标与 `GET /webdav` 中的计数是所有实例的**，取本实例最近一次操作所见，抓取时不访问 Redis。
+  10. **只要给处理器一个 `LockSystem`，UNLOCK 就在磁盘池上执行**，fit 现在总会给（共享的锁），不只 Redis 时如此：规则统一，且 UNLOCK 很少。
 
 ## 工作台
 
