@@ -406,6 +406,8 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
 | **工作台** | | | |
 | I243 | 每次保存在发送前先审核（`UI.review`，可让 AI 用 `change-review` 审核）；助手填写表单与对话框（`page_fill`），从不保存 | I154 | done |
+| **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
+| I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
 ## 压测与优化状态
 
@@ -7501,3 +7503,53 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
      所有表单。代价是字段以其标签识别；它填写的不会超出用户自己能输入的内容，结果也会在审核中列出。
   7. **从不填写机密**：按类型（密码框）或标签、名称（password、secret、token、key、密码、密钥、令牌）判断，fit 与页面各检查一次。
   8. **助手自己的设置页与账户页也可填写**：在那里填写仍需用户保存并审核，用户的级别只由 `admin.assistant` 或已保存的设置决定。
+
+## 模块结构
+
+### I244 模块代码只随模块链接 — 已完成
+
+- **原因**：用户（2026-12-02）问 `main.go` 能否挑选 fit 的模块，随后要求拆分代码使之可行，只改结构、不影响性能。
+  只含 `handler/static` 和 `handler/proxy` 的 `main` 有 39.2 MB：`cli` 和 `admin` 直接 import 了 BitTorrent 角色、
+  sync、媒体库、media_auth、流媒体频道、vod、websockify、mediatokens、cache 中间件和 AI 助手
+  （[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)）。
+- **完成**：
+  - `module` 中的注册表：`AdminEndpoint.Serve` 与 `AdminHost`（引擎、请求体上限、运行中配置、关闭信号、审计），
+    `AdminEndpoint.Console`（在控制台连接上直接服务的端点）；`RegisterCommand`；`RegisterConfigCheck`；
+    `RegisterDriftCheck`（`/config/check` 的差异）；`RegisterConsole`（控制台路由、流式请求体、CSP 源）；
+    `RegisterAssistant`。共用的辅助在 `module/adminapi` 与 `cli/adminclient`。
+  - 连同测试搬走：BitTorrent 的端点、控制台事件流和 `fit bt` 到 `bittorrent`、`bittorrent/tracker` 与新的
+    `bittorrent/btadmin`（`/bittorrent/summary`）；sync 的端点和 `fit sync` 到 `sync`；媒体、media_auth、
+    流媒体端点及控制台的媒体部分到新的 `streaming/mediaadmin`；`fit media-token` 及其 validate 检查到
+    `mediaauth`；vod、websockify 的指标到各自包；`/cache`、`/cache/purge` 和 cache 漂移检查到
+    `middleware/cache`；AI 助手经 `assistant/attach` 接入，由 `app/standard` import。
+  - `cli` 的 `TestNoOptionalDeps` 在 `cli` 再次链接可选包时失败。
+- **结果**：static+proxy 的 `main` 31.3 MB（原 39.2）；标准 fit 55.4 MB。剩下的都是核心：fib 的协议、配置适配器、
+  工作台页面、cluster、l4。
+- **测试**：搬走的测试断言不变；`TestNoOptionalDeps`；`module/console_test.go`、`assistant/attach`、
+  `medialib/served_test.go`、`middleware/cache/admin_test.go`、`bittorrent/tracker/admin_test.go`。
+- **压测**：未压测。数据路径代码未改；注册表只在 Admin API、控制台、命令行启动和抓取 `/metrics` 时读取。
+  应测量：HttpArena HTTP/1 对比 3e244e9b，因为代码搬动改变了函数在二进制中的位置。
+- **行为变化（模块编译进来时）**：`fit help` 把 `bt`、`sync`、`media-token` 列在 `cluster` 之后、`help` 之前，
+  文字不变；`GET /node` 的 capabilities 新增 `vod`、`websockify`、`bittorrent.tracker_api`；`/metrics` 按
+  vod、webdav、websockify 顺序输出（原 vod、websockify、webdav）。缺少模块时，其 Admin API 路径答 404，
+  命令未知。
+- **待审决定**：
+  1. **代码放在模块自己的包里**，在 `init` 注册，模块链接时它才链接；两角色共用的放在两者都 import 的子包
+     （`bittorrent/btadmin`、`streaming/mediaadmin`）。备选：由 standard 汇总包 import 的胶水包，自定义 `main` 可能漏掉。
+  2. **`/bittorrent/summary`** 由 `btadmin` 服务，两个角色在 `init` 里各自接入；只编入一个角色时另一部分为 `null`。
+     备选：两个角色都在才提供。
+  3. **沿用 capability 名**（`bittorrent`、`bittorrent.summary`、`sync`、`media`、`cache`、`cache.prefix`）；
+     新增 `bittorrent.tracker_api`（不用角色 ID `bittorrent.tracker`）、`vod`、`websockify`。工作台的 `built`
+     列表跳过已作为角色列出的 capability。
+  4. **媒体端点随 streaming 角色提供**（`streaming` import `mediaadmin`），因为预览、统计、用量跨越 medialib、
+     media_auth 和频道。只有 `handler/vod` 而无 streaming 角色的 `main` 没有 `/media/...` 端点。`mediaadmin`
+     以 JSON 读取 vod 和 media_tokens 参数，经 `medialib.ServedStats` 取 vod 计数，因此 streaming 角色不链接这些 handler。
+  5. **两个控制台挂钩**：`AdminEndpoint.Console`（BitTorrent 事件流）和 `RegisterConsole`（媒体：路由、流式上传、
+     CSP 源）。可以合并为一个；两者都小，暂保持。
+  6. **AI 助手**经 `assistant/attach` 用 `module.RegisterAssistant` 注册，由 `app/standard` import；
+     `admin.ConsoleExtras.Cluster` 为 `any`，由测试检查其实现 `assistant.Cluster`。配置了 `admin.assistant` 但构建
+     中没有助手时，控制台记录一行日志。
+  7. **漂移检查**返回 module 层的差异类型，唯一的修复是 reapply；需要补丁修复的模块再扩展它。
+  8. **测试放在其测试夹具所在处**：sync 和媒体的 Admin API 测试留在 `admin`（空白 import）；BitTorrent 和 cache
+     的搬到各自包，用小夹具或假 `AdminHost`。
+  9. **`cli/adminclient` 用 encoding/json 读取 `admin`**，而非 admin 的解码器，以免链接 `admin`；错误文字与原来相同。
