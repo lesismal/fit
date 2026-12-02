@@ -403,7 +403,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | done |
 | I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | done |
 | I241 | 第二阶段：实例间共享锁（`shared_locks`，Redis） | I240 | done |
-| I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | |
+| I242 | 第二阶段：媒体库以只读 WebDAV 提供 | I240 | done |
 | **工作台** | | | |
 | I243 | 每次保存在发送前先审核（`UI.review`，可让 AI 用 `change-review` 审核）；助手填写表单与对话框（`page_fill`），从不保存 | I154 | done |
 | I245 | 模块的路由在模块内编辑（`FitConfig.routes`）：WebDAV、流媒体、WebRTC、媒体令牌、媒体库、同步接收、BitTorrent；缓存页编辑缓存的路由，证书页编辑监听的 `tls` | — | done |
@@ -7538,6 +7538,34 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
      如同恰在加锁前结束。已写入文档；不做跨实例持有。
   9. **指标与 `GET /webdav` 中的计数是所有实例的**，取本实例最近一次操作所见，抓取时不访问 Redis。
   10. **只要给处理器一个 `LockSystem`，UNLOCK 就在磁盘池上执行**，fit 现在总会给（共享的锁），不只 Redis 时如此：规则统一，且 UNLOCK 很少。
+
+### I242 媒体库以只读 WebDAV 提供 — done
+
+- **原因**：Infuse、Kodi、VLC 经 WebDAV 浏览网络共享；`media_library` 已知道哪些文件是媒体（来自多个根目录）、其字幕与海报、哪些探测成功；
+  直接提供它，省去对同一目录再建一个共享。
+- **完成**：`webdav` 的 `library`（`handler/webdav/library.go`），代替 `root`：媒体库目录（catalog）的 fib `FileSystem`，可服务条目的文件
+  （各清晰度、音频、字幕、海报；不含 sidecar）位于各自根目录下的路径，多个根目录合并，同一路径取第一个根目录的；每个 catalog 构建一次目录树，
+  保留到扫描生成新的；Stat、列表与 PROPFIND 来自内存；文件用 `Library.OpenFile` 打开（其检查：扫描后已改变 → 404，通向根目录之外 → 403），
+  经新增的 `medialib.Handle.OSFile` 用 SendFile 发送，并按 catalog 描述，使 ETag 与 PROPFIND 一致；fib 的 `ReadOnly` 处理器（`DAV: 1`，所有修改 405）；
+  `Offload` 用媒体库自己的文件池；媒体库加载或首次扫描完成前应答 503 并带 `Retry-After`。工作台的 WebDAV 页面把媒体库路由显示为只读，目录一栏显示媒体库。
+  顺带发现：媒体库的文件池与 I240 之前的 `filepool` 一样，只在工作者取到排队任务时才让其过期，磁盘卡住时 vod 与此视图的请求会一直等；
+  现在它在超时时检查卡住的队列，让等待超时的任务过期（`medialib.Pool.reap`）。
+- **测试**：`TestLibraryView`（两个根目录合并；无 sidecar、非媒体文件与损坏条目；GET、Range、ETag 与 PROPFIND 一致、304；所有修改 405 与 `DAV: 1`；
+  改变的海报在重新扫描前 404，之后为新内容；删除的目录在下次扫描后消失）；`TestLibraryNotReady`；`TestLibraryPoolBusy`（文件池被占满：
+  `file_timeout` 内 503，队列已满 503，空闲后恢复）；`TestLibraryParams`；`medialib` 的 `TestPoolExpiresWhileStuck`（含卡住时关闭）。
+- **基准**：未测（规则 26）。`medialib.Pool.Submit` 多一次原子读取，所有工作者忙时每个超时周期设置一次定时器；vod 的分片与文件行可反映。
+  应测：经 `library` GET 媒体库文件与 vod 的文件路由对比，以及大媒体库的 PROPFIND。
+- **待审的决定**：
+  1. **作为 `webdav` 的 `library` 参数**（设计中的名字），而不是单独的处理器：前缀、browse、PROPFIND 上限、Admin API 计数与工作台页面随之可用。
+     会写入或加锁的参数与之同时设置时报错，而不是忽略。
+  2. **目录树就是文件的存放方式**（各自根目录下的路径），而不是按标题给每个条目一个目录：Infuse 与 Kodi 按文件与文件夹名匹配，媒体库不改动它们。
+     备选：用 sidecar 的标题生成 `<标题>/<文件>`。
+  3. **不含 sidecar**（fit 自己的元数据）；字幕与海报保留在视频旁边，Kodi 与 Infuse 在那里找它们。
+  4. **列表来自 catalog**：PROPFIND 不访问磁盘，且只列出媒体库会提供的内容；上次扫描后新增的文件在下次扫描（`scan_interval` 或 Admin API 的 rescan）后出现，而不是立即出现。
+  5. **扫描后已改变的文件应答 404**，与 vod 相同，且不触发扫描，以免仍在写入的文件引发整个媒体库的反复扫描。
+  6. **用媒体库自己的文件池与 `file_timeout`**，与 vod 相同，而不是 webdav 的磁盘池；`disk_io_timeout` 与 `library` 同时设置时报错。
+  7. **媒体库路由不给认证警告**，因为只读；能否读取由路由的中间件决定，与任何共享一样；不使用 `media_auth`，因为 WebDAV 客户端发送 Basic。
+  8. **从 `filepool` 移植媒体库文件池的回收**，而不是用 `filepool` 替换它：保留固定工作者数、统计与测试钩子；过期回调在释放锁之后执行。
 
 ## 工作台
 

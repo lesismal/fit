@@ -21,6 +21,10 @@ func (h *Handle) ReadAt(p []byte, off int64) (int, error) { return h.f.ReadAt(p,
 // Close closes the file.
 func (h *Handle) Close() error { return h.f.Close() }
 
+// OSFile returns the file opened, for a handler that sends it as it is,
+// with fib's SendFile; closing it closes the Handle.
+func (h *Handle) OSFile() *os.File { return h.f }
+
 // openFile opens f: refused with ErrOutside when its path now leads out of
 // its root and follow is false, with ErrChanged when it is gone or is not
 // as the catalog has it, of the same size and time. It blocks.

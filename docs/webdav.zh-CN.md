@@ -40,6 +40,25 @@ Kodi、VLC 浏览。它在 HTTP/1.1、HTTP/2 和 HTTP/3 上应答全部 WebDAV �
   以 `.davprops`（死属性）和 `.fib-webdav-`（临时文件）开头的名字是处理器自己的，无论如何都应答 403。
 - **`browse: false`** 对浏览器 GET 目录应答 403；WebDAV 客户端用 PROPFIND 列目录，不受影响。
 
+## 媒体库
+
+`library` 代替 `root`，以只读方式提供一个 `media_library`，供 Infuse、Kodi、VLC 等经 WebDAV 浏览和播放：
+
+```json
+{"match": {"path": ["/media", "/media/*"]},
+ "middleware": [{"module": "basic_auth", "params": {"users": [{"username": "tv", "password_hash": "$2a$14$..."}]}}],
+ "handler": {"module": "webdav", "params": {"library": "films"}}}
+```
+
+- **内容**：可服务条目的文件（各清晰度、音频、字幕与海报），位于各自根目录下的路径，多个根目录合并为一棵树（两个根目录有同一路径时取第一个根目录的）。
+  sidecar、媒体库不列出的文件和探测失败的条目都不在其中。
+- **列表来自目录（catalog）**而非磁盘：PROPFIND 或目录列表不触碰磁盘，树随每次扫描结束而变化。文件在媒体库的文件池上读取，打开方式与 vod 处理器相同：
+  扫描后已改变的文件在下次扫描前应答 404，路径现在通向根目录之外的应答 403。文件池在 `file_timeout` 内无法接手读取时（队列已满，或工作者都被卡住的磁盘占着），
+  请求应答 503 并带 `Retry-After`，媒体库首次扫描结束之前也是如此。
+- **只读**：OPTIONS、GET、HEAD 与 PROPFIND，并报告 `DAV: 1`，客户端因此以只读方式挂载。只有 `prefix`、`read_only`、`dotfiles`、`browse`
+  以及 PROPFIND 与 XML 的上限适用；与之同时设置 `root`、`user_dirs`、用户列表、`shared_locks`、锁与上传的上限或 `disk_io_timeout` 会被拒绝。
+- 提供媒体库的路由不修改任何东西，没有认证也不会在加载时警告；谁能读这个媒体库由路由决定，与任何共享一样。
+
 ## 客户端
 
 | 客户端 | 地址 | 说明 |
@@ -110,5 +129,6 @@ Admin API（受其令牌保护）：
 共享锁经两个实例轮流操作，应答与 fib 的内存锁一致；服务同一目录的两个处理器相互保护被锁的文件；Redis 停止应答时在超时内应答 503，
 恢复后锁仍在。经运行中的 fit
 （`test/e2e/webdav_test.go`）：HTTP/1.1 与 h2c 上按长度和 chunked 上传 12 MiB；超过上限的上传应答 413，目标保持原样；慢上传与慢下载期间
-其他请求照常服务；上传、下载和 3000 个条目的 PROPFIND 中途断开，不留临时文件。CI 的 `webdav-clients` 任务对 fit 二进制运行 litmus
+其他请求照常服务；上传、下载和 3000 个条目的 PROPFIND 中途断开，不留临时文件。媒体库视图（`library_test.go`）：两个根目录合并后的目录树、带 Range 的读取与 PROPFIND 给出的 ETag、所有修改 405、
+已改变的文件在下次扫描前 404、已删除的随扫描消失、文件池被占满时在 `file_timeout` 内应答 503。CI 的 `webdav-clients` 任务对 fit 二进制运行 litmus
 （全部测试集）、rclone 与 cadaver（`FIT_WEBDAV_CLIENTS=1 go test -run TestWebDAVClients ./test/e2e`，三者需在 PATH 中）。

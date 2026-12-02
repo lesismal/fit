@@ -122,7 +122,12 @@ resolved again, so a file swapped for a link out of the root after the scan is r
 
 Past `max_items`, `max_catalog_bytes` or `max_files` the catalog lacks the rest and says why in
 `truncated`; at most 256 problems are listed and the rest counted. Nothing touches the disk on a
-fib worker: what does runs on the file pool, and a request waits for it retained.
+fib worker: what does runs on the file pool, and a request waits for it retained. A job waiting while
+every worker is held, by a disk that hangs, is given up about `file_timeout` after it was queued,
+not once a worker is free, so its request is answered 503 on time.
+
+The `webdav` handler's `library` serves a library read-only over WebDAV, for Infuse, Kodi and VLC
+to browse and play its files; see [WebDAV](webdav.md#a-media-library).
 
 ## Reloads
 

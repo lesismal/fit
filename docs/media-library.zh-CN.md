@@ -100,7 +100,10 @@ ID 由字母、数字、`.`、`_`、`~` 和 `-` 组成的若干段以 `/` 连接
 | `file_queue`、`file_timeout` | 4096、10s | 等待文件池的作业数，以及每个作业可等待的时长 |
 
 超过 `max_items`、`max_catalog_bytes` 或 `max_files` 时，目录缺少其余部分，并在 `truncated` 中说明原因；问题最多列出 256 个，
-其余只计数。fib 的 worker 上从不访问磁盘：访问磁盘的工作在文件池上进行，请求在 retain 状态下等待它。
+其余只计数。fib 的 worker 上从不访问磁盘：访问磁盘的工作在文件池上进行，请求在 retain 状态下等待它。所有工作者都被卡住的磁盘占着时，等待的作业在排队约 `file_timeout`
+后放弃，而不是等到有工作者空闲，因此其请求按时应答 503。
+
+`webdav` 处理器的 `library` 以只读方式经 WebDAV 提供媒体库，供 Infuse、Kodi、VLC 浏览和播放其文件；见 [WebDAV](webdav.zh-CN.md#媒体库)。
 
 ## 重载
 
