@@ -44,8 +44,6 @@ var pendingDeps = []string{
 	"github.com/lesismal/fit/mediaauth",
 	"github.com/lesismal/fit/medialib",
 	"github.com/lesismal/fit/streaming/channels",
-	// Step 4, cache.
-	"github.com/lesismal/fit/middleware/cache",
 	// Step 5, the assistant.
 	"github.com/lesismal/fit/assistant",
 	"github.com/lesismal/fit/assistant/mcp",

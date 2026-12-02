@@ -8,6 +8,7 @@ import (
 
 	"github.com/lesismal/fit/admin"
 	"github.com/lesismal/fit/internal/certpin"
+	"github.com/lesismal/fit/middleware/cache"
 )
 
 func TestInputChecks(t *testing.T) {
@@ -171,7 +172,7 @@ func TestHelpers(t *testing.T) {
 // member's Admin API lists.
 func TestCapabilities(t *testing.T) {
 	if capStatus != admin.CapStatus || capCheck != admin.CapDrift || capReload != admin.CapReload || capVersions != admin.CapVersions ||
-		capCache != admin.CapCache || capCachePrefix != admin.CapCachePrefix {
+		capCache != cache.Capability || capCachePrefix != cache.CapabilityPrefix {
 		t.Error("the capabilities differ from package admin's")
 	}
 }
