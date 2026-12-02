@@ -6965,9 +6965,27 @@
           "description": "Serve the directory without changing it: OPTIONS, GET, HEAD and PROPFIND are served, and every other method, LOCK included, is answered 405. OPTIONS then reports WebDAV class 1 alone, with which macOS and Windows mount the share read-only.",
           "type": "boolean"
         },
+        "read_only_users": {
+          "description": "Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "root": {
           "description": "The directory served. No request reaches outside it, by .. or by a symbolic link that leads out. It must exist.",
           "type": "string"
+        },
+        "user_dirs": {
+          "description": "Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:\"|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503.",
+          "type": "boolean"
+        },
+        "write_users": {
+          "description": "When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         }
       },
       "required": [

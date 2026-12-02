@@ -5787,3 +5787,12 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   fib 固定在 `dc1e3ca`。
 - **基准**：未跑（规则 26）；状态表的 WebDAV 行写明了要测什么。
 - **下一步**：I238（认证、`user_dirs`）与 I239（Admin API、指标、工作台向导），然后 I240。待审的决定见计划章节。
+
+### I238 WebDAV 认证联动：锁的主体、`user_dirs`、用户列表 — done
+
+- **改动**：锁以路由上的中间件放行的用户名义持有；`read_only_users` 与 `write_users` 决定谁能写；`user_dirs` 把 `root/<user>`
+  作为每个用户的整个共享，在其首次请求时于磁盘池中建立，各自的锁互相隔离（fib A107 `Dir.Sub`，固定在 `00b2b58`）。路由上没有做认证的中间件
+  而 webdav 人人可写时，加载配置会给出警告（`fit validate`、`fit run`、Admin API），经新增的 `module.AuthenticationAdvised` 与
+  `config.Value.Warnf` 实现。
+- **基准**：不需要（每个请求一次 map 查找）。
+- **下一步**：I239（Admin API、指标、工作台向导），然后 I240。待审的决定见计划章节。

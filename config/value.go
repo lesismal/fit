@@ -83,6 +83,18 @@ func (v Value) Errorf(format string, args ...any) *Error {
 	return &Error{Path: v.path, Line: line, Col: col, Msg: fmt.Sprintf(format, args...)}
 }
 
+// Warnf records a warning about v, at its path and position, among the
+// config's Warnings, which fit validate, fit run and the Admin API print
+// beside the deprecations: something legal that is likely a mistake. It does
+// nothing for a Value built in Go, which belongs to no loaded config.
+func (v Value) Warnf(format string, args ...any) {
+	n := v.anchor()
+	if n == nil || n.src == nil {
+		return
+	}
+	n.src.warn(v.Errorf(format, args...))
+}
+
 // Decode decodes v into dst, a non-nil pointer, as Load decodes a whole
 // config: unknown fields, values of the wrong type and missing required
 // fields are all reported, each with its path. An absent v decodes as an

@@ -26,15 +26,30 @@ other method `405`. Locks are held in memory, at most `max_locks` (10000), for a
 An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
 it for larger files, and bound this handler's alone with `max_upload_bytes`.
 
-The handler authenticates nobody itself: put `basic_auth`, `client_cert` or `forward_auth` before it.
-Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP.
+The handler authenticates nobody itself: put `basic_auth`, `client_cert`, `forward_auth` or `jwt`
+before it. Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP. A
+route of a webdav that is not `read_only`, or has `user_dirs`, without one of them is legal (an open
+share on a LAN) but loaded with a warning, which `fit validate` prints.
+
+The user the middleware let in is who the handler serves: locks are taken in their name, so that
+another user can neither unlock one nor write under it with its token. `read_only_users` are served
+as `read_only` serves everyone; with `write_users`, only they may write, and everyone else, a request
+no middleware authenticated included, is served read-only. With `user_dirs`, each user is given
+`root/<user>` as the whole share, made on their first request: they reach nothing of anyone else's,
+locks included, and a request with no user is answered `403`, as is a user whose name cannot be a
+directory's on every platform, or differs only in case from one served before (on macOS and Windows
+the two would share a directory). At most 10000 users are given a directory for the life of a
+config.
 
 ```json route
 {
   "match": {"path": ["/dav", "/dav/*"]},
   "middleware": [{"module": "basic_auth", "params": {
-    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
+    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"},
+              {"username": "guest", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
   }}],
-  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "max_upload_bytes": 10737418240}}
+  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "user_dirs": true, "read_only_users": ["guest"],
+    "max_upload_bytes": 10737418240}}
 }
 ```
+

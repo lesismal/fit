@@ -5808,8 +5808,20 @@ other method `405`. Locks are held in memory, at most `max_locks` (10000), for a
 An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
 it for larger files, and bound this handler's alone with `max_upload_bytes`.
 
-The handler authenticates nobody itself: put `basic_auth`, `client_cert` or `forward_auth` before it.
-Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP.
+The handler authenticates nobody itself: put `basic_auth`, `client_cert`, `forward_auth` or `jwt`
+before it. Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP. A
+route of a webdav that is not `read_only`, or has `user_dirs`, without one of them is legal (an open
+share on a LAN) but loaded with a warning, which `fit validate` prints.
+
+The user the middleware let in is who the handler serves: locks are taken in their name, so that
+another user can neither unlock one nor write under it with its token. `read_only_users` are served
+as `read_only` serves everyone; with `write_users`, only they may write, and everyone else, a request
+no middleware authenticated included, is served read-only. With `user_dirs`, each user is given
+`root/<user>` as the whole share, made on their first request: they reach nothing of anyone else's,
+locks included, and a request with no user is answered `403`, as is a user whose name cannot be a
+directory's on every platform, or differs only in case from one served before (on macOS and Windows
+the two would share a directory). At most 10000 users are given a directory for the life of a
+config.
 
 In a .conf file:
 
@@ -5821,8 +5833,17 @@ route {
 			username alice
 			password_hash $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
 		}
+		users {
+			username guest
+			password_hash $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
+		}
 	}
-	handler webdav { root /srv/dav; max_upload_bytes 10GiB }
+	handler webdav {
+		root /srv/dav
+		user_dirs true
+		read_only_users guest
+		max_upload_bytes 10GiB
+	}
 }
 ```
 
@@ -5839,10 +5860,15 @@ middleware:
       users:
         - username: alice
           password_hash: $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
+        - username: guest
+          password_hash: $2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG
 handler:
   module: webdav
   params:
     root: /srv/dav
+    user_dirs: true
+    read_only_users:
+      - guest
     max_upload_bytes: 10737418240
 ```
 
@@ -5852,9 +5878,11 @@ In JSON:
 {
   "match": {"path": ["/dav", "/dav/*"]},
   "middleware": [{"module": "basic_auth", "params": {
-    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
+    "users": [{"username": "alice", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"},
+              {"username": "guest", "password_hash": "$2a$14$Zkx19XLiW6VYouLHR5NmfOFU0z2GTNmpkT/5qqR7hx4IjWJPDhjvG"}]
   }}],
-  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "max_upload_bytes": 10737418240}}
+  "handler": {"module": "webdav", "params": {"root": "/srv/dav", "user_dirs": true, "read_only_users": ["guest"],
+    "max_upload_bytes": 10737418240}}
 }
 ```
 
@@ -5872,6 +5900,9 @@ In JSON:
 | `max_xml_bytes` | integer, 0 or more | `1048576` | The largest XML body of a PROPFIND, PROPPATCH or LOCK, in bytes; a larger one is answered 413. 1 MiB when left out or 0. |
 | `disk_io_timeout` | duration | `"30s"` | How long a request's disk work may wait for a worker of the pool it runs on before the request is answered 503 with Retry-After, as when the disk is too slow for the requests that keep coming. Once taken up, the work runs as long as the disk takes. 30s when left out. |
 | `browse` | boolean | `true` | Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out. |
+| `user_dirs` | boolean |  | Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:"\|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503. |
+| `read_only_users` | list of string |  | Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username. |
+| `write_users` | list of string |  | When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users. |
 
 <a id="http-handlers-webrtc_proxy"></a>
 

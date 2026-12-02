@@ -130,6 +130,17 @@ type NeedsAuthentication interface {
 	NeedsAuthentication()
 }
 
+// AuthenticationAdvised is implemented by a handler that may serve callers
+// no middleware authenticated, as is legal, but likely a mistake: as webdav,
+// which lets anyone who reaches it change the files it serves unless it is
+// read-only. AuthenticationAdvised says why the handler wants authenticating,
+// as configured, or "" when it does not; a route whose handler says why,
+// without a middleware that is an Authenticator and Authenticates, is
+// compiled with a warning about its handler.
+type AuthenticationAdvised interface {
+	AuthenticationAdvised() string
+}
+
 // Holder is a hold on the config a module belongs to: a module whose
 // requests outlive its handler's return takes one for each with Retain, and
 // gives it back with Release when the request is over, so that the config

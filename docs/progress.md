@@ -8238,3 +8238,15 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: not run (rule 26); the status table's WebDAV row says what to measure.
 - **Next**: I238 (authentication, `user_dirs`) and I239 (Admin API, metrics, the workbench's
   wizard), then I240. Decisions pending review in the plan section.
+
+### I238 WebDAV authentication: the lock principal, `user_dirs`, user lists — done
+
+- **Change**: locks are taken in the name of the user the route's middleware let in;
+  `read_only_users` and `write_users` say who may write; `user_dirs` gives each user `root/<user>`
+  as the whole share, made on their first request on the disk pool, their locks apart (fib A107
+  `Dir.Sub`, pinned at `00b2b58`). A webdav that lets anyone write, on a route with no middleware
+  that authenticates, loads with a warning (`fit validate`, `fit run`, the Admin API), through the
+  new `module.AuthenticationAdvised` and `config.Value.Warnf`.
+- **Benchmark**: none needed (a map lookup per request).
+- **Next**: I239 (Admin API, metrics, the workbench's wizard), then I240. Decisions pending review
+  in the plan section.

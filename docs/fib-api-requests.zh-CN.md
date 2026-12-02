@@ -2271,3 +2271,13 @@ chunked PUT，都只能包装每个 `File`，那会丢掉 `SendFile`（A105）�
 **改动。** `Handler.ReadOnly` 只服务 OPTIONS、GET、HEAD、PROPFIND，其他方法答 405 并报 `DAV: 1`；`Handler.Hide func(name string) bool`
 隐藏成员名（路径经过它答 404，作为目标答 403，PROPFIND 和列表不列出）；`Handler.MaxPutBytes` 按 Content-Length 立即答 413，
 流式正文一超出就答 413 并删除临时文件；`Handler.NoListing` 对 GET 集合答 403。待审的决定见 fib `docs/webdav.md`。
+
+## A107：把 WebDAV Dir 下的一个目录当作独立的根服务
+
+**状态。** 2026-12-02 在 fib（`webdav`，`00b2b58`）提出并完成，供 fit 的 `webdav` 处理器的 `user_dirs`（I238）使用。
+
+**问题。** `user_dirs` 把 `root/<user>` 作为每个用户的整个共享。在 fit 里包一层 `FileSystem` 给每个名字加上用户前缀，会丢掉
+`Handler` 只对 `Dir` 才有的能力（不打开文件读取死属性、创建时间）；而为每个家目录打开一个 `Dir` 会让每个用户占用一个文件描述符。
+
+**改动。** `Dir.Sub(name)` 返回一个以 `Dir` 下的目录 `name` 为根的 `Dir`：共用 `os.Root`，因此与 `Dir` 一样受限；共用旁路属性锁和写入时间戳，
+两者可以同时服务同一批文件；不做 I/O，其 `Close` 什么也不做。待审的决定见 fib `docs/webdav.md`。

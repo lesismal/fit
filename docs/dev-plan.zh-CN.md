@@ -399,7 +399,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I236 | 文件池的任务不再访问已被超时应答的 Context | I235 | done |
 | **WebDAV**（[设计](webdav-design.zh-CN.md)） | | | |
 | I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |
-| I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、`fit check` 警告 | I237 | |
+| I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、配置警告 | I237 | done |
 | I239 | Admin API（锁列表、强制解锁）、指标、工作台“共享目录”向导与挂载地址 | I237 | |
 | I240 | 规则 13 数据面测试、经 fit 的 litmus/rclone/cadaver CI、文档、配置参考 | I237-I239 | |
 | I241 | 第二阶段：集群成员间共享锁 | I240 | |
@@ -7408,6 +7408,37 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   7. **上传仍受 `limits.max_body_bytes` 限制**（16 MiB，作用于所有监听器），与设计“受全局限制”一致：fib 的 `LimitBody`
      只能调低。按路由调高需要 fib 提供允许处理器放宽流式正文上限的 API，尚未提出。
   8. **Windows 上会打开别的文件或设备的名字**（`x::$DATA`、`nul.txt`、结尾的点）无论 `dotfiles` 如何都答 404，同 static。
+
+### I238 认证联动：锁的主体、`user_dirs`、用户列表 — done
+
+- **原因**：WebDAV 共享实际上按用户区分：锁是谁的、谁能写、家目录式共享里请求服务的是谁的目录。handler 不认证任何人，
+  只读取路由上的中间件放行的用户。
+- **完成**：fib A107（`Dir.Sub`：把 `Dir` 下的一个目录当作独立的根服务，共用 `os.Root`、旁路属性和写入时间戳，不做 I/O），
+  已推到 fib `main` 并固定在 `00b2b58`。`handler/webdav`：用户取自 `observe.Entry.User`，作为 `Principal` 交给 fib，锁归其用户。
+  `read_only_users` 与 `write_users`（同一用户在两个列表中是配置错误）：请求由两个 fib Handler 之一服务，可写的或只读的，共用根和锁。
+  `user_dirs`：每个用户一个基于 `Dir.Sub("/<user>")` 的 fib Handler，在其首次请求时于磁盘池中建立（请求经 `Context.Async` 在那里继续），
+  在配置生效期间保留，最多 10000 个；各家目录的锁在同一个 `MemLS` 中，各自加上目录名（`scopedLocks`），因此 `max_locks` 约束全部；
+  没有用户、用户名不能在所有平台上作目录名、或与此前服务过的用户只差大小写，应答 403。路由警告：新增 `module.AuthenticationAdvised`
+  与 `config.Value.Warnf`（把警告记入配置的 `Warnings`，由 `fit validate`、`fit run` 和 Admin API 打印）；可写、或设了 `user_dirs`
+  或 `write_users` 的 webdav，所在路由没有做认证的中间件时，编译会给出警告。schema、章节、模板、翻译。
+- **测试**：`handler/webdav`：`TestUserDirs`（家目录的建立与隔离、锁的隔离、`..`、各种 403）、`TestUserDirsNotADirectory`、
+  `TestUserLists`（有无 `user_dirs`）、`TestUserListErrors`、`TestPrincipal`、`TestAuthenticationAdvised`、`TestScopedLocks`、
+  `TestRouteAuthenticationWarning`（警告的文本、路径与位置；有 `basic_auth` 或 `read_only` 时没有警告）。fib：`TestDirSub`。
+- **基准**：不需要：`user_dirs` 每个请求一次加锁的 map 查找，列表是一次集合查找。
+- **待审的决定**：
+  1. **警告由 `fit validate` 给出，而不是设计里说的 `fit check`**：`fit check` 比较运行中的 fit 与其配置；配置的警告与弃用提示打印在同一处，
+     即 `fit validate`、`fit run` 和 Admin API 的配置应答。机制是通用的（`AuthenticationAdvised`、`Value.Warnf`），其他 handler 也可使用。
+  2. **`user_dirs` 每个用户一个 fib Handler**，基于 `Dir.Sub` 视图，而不是在一个 Handler 里给名字加上用户前缀：家目录的根就是根
+     （不能删除或移动，`..` 到此为止，href 无需改写），fib 的 Handler 不变。配置生效期间不丢弃用户的 Handler，因为它的命名空间
+     持有保证一次修改与其锁检查是一步；因此每份配置限 10000 个用户，超出后新用户应答 503，直到下次重载。
+  3. **`Dir.Sub` 是视图，不用 `os.Root.OpenRoot`**：不为每个用户占用文件描述符，并共用父 `Dir` 的属性锁与写入时间戳。
+  4. **家目录按 MKCOL 的权限建立**（0777 去掉 umask），在用户的首个请求时建立，不论方法，PROPFIND 和 OPTIONS 也算，因为客户端的
+     第一个请求就是它们之一。名字被文件占用时应答 500 并在日志中警告，文件保留。
+  5. **用户名必须在所有平台上都能作目录名**，不论 fit 运行在哪里：不含 `/`、`\`、控制字符、`<>:"|?*`，不以点开头，不以点或空格结尾，
+     不是设备名；这样配置在 Linux 与 Windows 之间迁移时服务的用户相同。
+  6. **只差大小写的用户**：先服务的保留目录，另一个在所有平台上都应答 403，因为在 macOS 和 Windows 上两者会共享文件而锁却分开。
+  7. **只读用户看到 `DAV: 1`**，与 `read_only` 相同，其客户端以只读方式挂载。
+  8. **`read_only` 可以与列表同时设置**，并以 `read_only` 为准：可以临时设置而不必删掉列表。
 
 ## 工作台
 

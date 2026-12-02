@@ -409,7 +409,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I236 | The file pool's work touches no Context the timeout has answered | I235 | done |
 | **WebDAV** ([design](webdav-design.zh-CN.md)) | | | |
 | I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |
-| I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, `fit check` warning | I237 | |
+| I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, config warning | I237 | done |
 | I239 | Admin API (locks, forced unlock), metrics, the workbench's share-a-directory wizard and mount addresses | I237 | |
 | I240 | Rule 13 data plane tests, litmus/rclone/cadaver through fit in CI, docs, configuration reference | I237-I239 | |
 | I241 | Phase 2: locks shared across cluster members | I240 | |
@@ -10617,6 +10617,57 @@ phase 2 I241-I242.
      would need a fib API that lets a handler allow a larger streamed body; not requested yet.
   8. **On Windows, names Windows opens another file or a device for** (`x::$DATA`, `nul.txt`,
      trailing dots) are 404 whatever `dotfiles` says, as in the static handler.
+
+### I238 Authentication: the lock principal, `user_dirs`, user lists — done
+
+- **Why**: a WebDAV share is per user in practice: whose locks they are, who may write, and, for a
+  share of homes, whose directory a request is served. The handler authenticates nobody; it reads
+  who the route's middleware let in.
+- **Done**: fib A107 (`Dir.Sub`: a directory of a `Dir` served as a root of its own, sharing the
+  `os.Root`, the sidecar properties and the write stamps, with no I/O), pushed to fib `main` and
+  pinned at `00b2b58`. `handler/webdav`: the user is `observe.Entry.User`, given to fib as
+  `Principal`, so a lock is its user's. `read_only_users` and `write_users` (a user in both is a
+  config error): a request is served by one of two fib Handlers, writable or read-only, sharing
+  the root and the locks. `user_dirs`: each user gets a fib Handler on `Dir.Sub("/<user>")`, made
+  on their first request on the disk pool (the request goes on there through `Context.Async`) and
+  kept for the life of the config, at most 10000; the homes' locks are one `MemLS`, each home's
+  under its name (`scopedLocks`), so `max_locks` bounds them all; no user, or a name that cannot
+  be a directory on every platform or differs only in case from one served before, is 403. A route
+  warning: the new `module.AuthenticationAdvised`, and `config.Value.Warnf`, which records a
+  warning among the config's `Warnings` (printed by `fit validate`, `fit run` and the Admin API);
+  a webdav that is writable, or has `user_dirs` or `write_users`, on a route with no middleware
+  that authenticates, compiles with one. Schema, chapter, templates, translations.
+- **Tests**: `handler/webdav`: `TestUserDirs` (homes made, apart, locks apart, `..`, 403s),
+  `TestUserDirsNotADirectory`, `TestUserLists` (with and without `user_dirs`), `TestUserListErrors`,
+  `TestPrincipal`, `TestAuthenticationAdvised`, `TestScopedLocks`,
+  `TestRouteAuthenticationWarning` (the warning's text, path and position; none with `basic_auth`
+  or `read_only`). fib: `TestDirSub`.
+- **Benchmark**: none needed: a map lookup under a mutex per request with `user_dirs`, a set
+  lookup with the lists.
+- **Decisions pending review**:
+  1. **The warning is `fit validate`'s, not `fit check`'s** as the design said: `fit check`
+     compares a running fit with its config; the warnings of a config are printed where its
+     deprecations are, by `fit validate`, `fit run` and the Admin API's config answers. It is a
+     general mechanism (`AuthenticationAdvised`, `Value.Warnf`) another handler can use.
+  2. **One fib Handler per user with `user_dirs`**, on a `Dir.Sub` view, rather than names with the
+     user in front inside one Handler: the home's root is then a root (it cannot be deleted or
+     moved, `..` stops at it, hrefs need no rewriting), with fib's Handler unchanged. A user's
+     Handler is never dropped while the config lives, since its namespace holds keep a change and
+     its lock check one step; hence the bound of 10000 users per config, past which a new user is
+     answered 503 until the next reload.
+  3. **`Dir.Sub` is a view, not `os.Root.OpenRoot`**: no descriptor per user, and the parent's
+     property lock and write stamps are shared.
+  4. **A home is made with the permissions of MKCOL** (0777 less the umask), on the user's first
+     request whatever its method, PROPFIND and OPTIONS included, as a client's first request is
+     one of those. A name taken by a file is a 500 and a warning in the log, the file left.
+  5. **A user's name must be a directory's on every platform**, whatever fit runs on: no `/`, `\`,
+     control characters, `<>:"|?*`, leading dot, trailing dot or space, device names; so that a
+     config moved between Linux and Windows serves the same users.
+  6. **Users differing only in case**: the first served keeps the directory, the other is 403, on
+     every platform, since on macOS and Windows the two would share files with locks apart.
+  7. **Read-only users see `DAV: 1`** like `read_only`, so their clients mount read-only.
+  8. **`read_only` with lists is allowed**, and wins: it can be set for a while without removing
+     them.
 
 ## Workbench
 

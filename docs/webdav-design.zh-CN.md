@@ -1,8 +1,8 @@
 # fit WebDAV 设计
 
-> 状态：**2026-12-02 已审核通过**（§11 五点均按本文倾向）。fib A105、A106 已完成（见
-> [fib-api-requests.md](fib-api-requests.md#a105-webdavs-filesystem-work-off-fibs-workers)），I237 已完成；
-> 各项已拆进 [dev-plan](dev-plan.md#webdav)，I237 与本文不同之处见其“待审的决定”。I238–I240 待做，
+> 状态：**2026-12-02 已审核通过**（§11 五点均按本文倾向）。fib A105、A106、A107 已完成（见
+> [fib-api-requests.md](fib-api-requests.md#a105-webdavs-filesystem-work-off-fibs-workers)），I237、I238 已完成；
+> 各项已拆进 [dev-plan](dev-plan.md#webdav)，I237、I238 与本文不同之处见其“待审的决定”。I239、I240 待做，
 > I240 时补英文版、`docs/webdav.md` 和配置参考，本文件随之并入 dev-plan。
 
 ## 1. 目标与场景
