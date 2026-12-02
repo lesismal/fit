@@ -59,7 +59,7 @@ func runAdapt(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fit adapt: -to %q: json, yaml or fit\n", *to)
 		return 2
 	}
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	name := strings.Join(paths, ", ")
 	var set *adapter.Set
 	var err error

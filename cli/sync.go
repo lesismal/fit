@@ -83,7 +83,7 @@ func syncRun(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	name := names[0]
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	file := strings.Join(paths, ", ")
 	set, _, err := loadSet(paths)
 	var c *config.Config

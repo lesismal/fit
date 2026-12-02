@@ -8,6 +8,7 @@ import (
 
 	fib "github.com/lesismal/fib"
 
+	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/observe"
 )
 
@@ -25,8 +26,41 @@ type AdminEndpoint struct {
 	Pattern string
 	// Handler returns what serves it, for the fit whose fib engine is
 	// engine: what the module's handlers of that engine do, apart from
-	// those of another fit in the same process, as in tests.
+	// those of another fit in the same process, as in tests. An endpoint
+	// sets Handler or Serve.
 	Handler func(engine *fib.Engine) http.Handler
+	// Serve, set in Handler's place, returns what serves it on the Admin
+	// API host is: one that needs more of the API than the engine, as its
+	// body limit or its shutdown.
+	Serve func(host AdminHost) http.Handler
+}
+
+// AdminHost is what an Admin API gives the endpoints a module's package
+// adds: package admin implements it, so that the package need not import
+// admin. The methods are called while a request is served, never on fit's
+// data path.
+type AdminHost interface {
+	// Engine is the fib engine of the fit the API serves.
+	Engine() *fib.Engine
+	// MaxBody is the most a request's body may be, max_config_bytes.
+	MaxBody() int64
+	// Config is the config the fit runs now.
+	Config() *config.Config
+	// Closing is closed when the API shuts down, ending what streams; it is
+	// nil, never closed, for the console's API, whose server ends them.
+	Closing() <-chan struct{}
+	// Audit writes a change a request made to the assistant's audit log,
+	// as user's (the console's user, or admin-api): op and args are what
+	// was asked, err how it ended. It does nothing where no log is kept.
+	Audit(user, op string, args any, err error)
+}
+
+// Handle returns what serves ep on host.
+func (ep AdminEndpoint) Handle(host AdminHost) http.Handler {
+	if ep.Serve != nil {
+		return ep.Serve(host)
+	}
+	return ep.Handler(host.Engine())
 }
 
 // AdminExtension is what a module's package adds to the Admin API.
@@ -47,10 +81,16 @@ var (
 )
 
 // RegisterAdmin adds a package's endpoints and metrics to the Admin API. It
-// is called from the package's init; a capability registered twice panics.
+// is called from the package's init; a capability registered twice, or an
+// endpoint with neither or both of Handler and Serve, panics.
 func RegisterAdmin(ext AdminExtension) {
 	adminMu.Lock()
 	defer adminMu.Unlock()
+	for _, ep := range ext.Endpoints {
+		if (ep.Handler == nil) == (ep.Serve == nil) {
+			panic("module: RegisterAdmin: " + ext.Capability + " " + ep.Pattern + " sets neither or both of Handler and Serve")
+		}
+	}
 	if ext.Capability == "" || slices.ContainsFunc(adminExts, func(e AdminExtension) bool { return e.Capability == ext.Capability }) {
 		panic("module: RegisterAdmin: no capability, or " + ext.Capability + " registered twice")
 	}

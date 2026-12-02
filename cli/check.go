@@ -3,24 +3,17 @@ package cli
 import (
 	"bufio"
 	"bytes"
-	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/lesismal/fit/admin"
-	"github.com/lesismal/fit/config"
+	"github.com/lesismal/fit/cli/adminclient"
 )
 
 // checkResult is GET /config/check's answer, the parts fit check reads: the
@@ -91,172 +84,27 @@ type checkError struct {
 	Error string `json:"error"`
 }
 
-// checkAdminOf returns where the bootstrap config data, standard JSON, says
-// the Admin API listens, the token file its requests carry a token from,
-// and its TLS files.
-func checkAdminOf(data []byte) (config.Admin, error) {
-	adminJSON, _, err := admin.SplitAdmin(data)
-	if err != nil {
-		return config.Admin{}, err
-	}
-	if adminJSON == nil {
-		return config.Admin{}, errors.New("the config sets no admin: fit check reaches a running fit through its Admin API")
-	}
-	// Only the address, the token file and the TLS files are read: the rest
-	// of admin has fields whose JSON is fit's own (console durations and the
-	// like), which plain encoding/json does not read, and fit check has no
-	// use for them.
-	var a struct {
-		Address      string `json:"address"`
-		TokenFile    string `json:"token_file"`
-		CertFile     string `json:"cert_file"`
-		KeyFile      string `json:"key_file"`
-		ClientCAFile string `json:"client_ca_file"`
-	}
-	if err := json.Unmarshal(adminJSON, &a); err != nil {
-		return config.Admin{}, fmt.Errorf("admin: %w", err)
-	}
-	return config.Admin{Address: a.Address, TokenFile: a.TokenFile, CertFile: a.CertFile, KeyFile: a.KeyFile, ClientCAFile: a.ClientCAFile}, nil
-}
+// checkTLS, checkAPI and the helpers are the Admin API client's: package
+// adminclient, shared with the commands modules add.
+type (
+	checkTLS = adminclient.TLS
+	checkAPI = adminclient.Client
+)
 
-// checkTLS is how fit check verifies an Admin API served over TLS, and the
-// certificate it presents to one that asks for it: the -ca, -server-name,
-// -cert and -key flags.
-type checkTLS struct {
-	CA, ServerName, Cert, Key string
-}
-
-// set says whether any of the flags is given.
-func (o checkTLS) set() bool { return o != checkTLS{} }
-
-// config returns the TLS config fit check reaches a's Admin API with, over
-// TLS 1.2 or later: the server's certificate is verified with the CAs of
-// o.CA or, without it, the system's and the certificates of a's own
-// cert_file, when fit check can read it, as on the host fit runs on; for
-// o.ServerName or, without it, the address's host, localhost when that is
-// unspecified, as in ":2019" or "0.0.0.0:2019".
-func (o checkTLS) config(a config.Admin, host string) (*tls.Config, error) {
-	tc := &tls.Config{MinVersion: tls.VersionTLS12, ServerName: o.ServerName}
-	if tc.ServerName == "" {
-		tc.ServerName = strings.Trim(host, "[]")
-		if ip, err := netip.ParseAddr(tc.ServerName); tc.ServerName == "" || err == nil && ip.IsUnspecified() {
-			tc.ServerName = "localhost"
-		}
-	}
-	if o.CA != "" {
-		data, err := os.ReadFile(o.CA)
-		if err != nil {
-			return nil, fmt.Errorf("-ca: %w", err)
-		}
-		tc.RootCAs = x509.NewCertPool()
-		if !tc.RootCAs.AppendCertsFromPEM(data) {
-			return nil, fmt.Errorf("-ca %s: no PEM certificate found", o.CA)
-		}
-	} else if data, err := os.ReadFile(a.CertFile); err == nil {
-		// The certificate fit serves, trusted as it is: verified against
-		// itself, for the name asked for.
-		if tc.RootCAs, err = x509.SystemCertPool(); err != nil {
-			tc.RootCAs = x509.NewCertPool()
-		}
-		tc.RootCAs.AppendCertsFromPEM(data)
-	}
-	if (o.Cert == "") != (o.Key == "") {
-		return nil, errors.New("-cert and -key go together")
-	}
-	if o.Cert != "" {
-		cert, err := tls.LoadX509KeyPair(o.Cert, o.Key)
-		if err != nil {
-			return nil, fmt.Errorf("-cert and -key: %w", err)
-		}
-		tc.Certificates = []tls.Certificate{cert}
-	} else if a.ClientCAFile != "" {
-		return nil, errors.New("admin.client_ca_file asks for a client certificate: give it with -cert and -key")
-	}
-	return tc, nil
-}
-
-// checkMaxBytes bounds an answer fit check reads.
-const checkMaxBytes = 64 << 20
-
-// checkAPI is the Admin API fit check talks to: its base URL, the client
-// that reaches it and the token every request carries.
-type checkAPI struct {
-	client  *http.Client
-	baseURL string
-	token   string
-}
-
-// newCheckAPI returns the client fit check reaches a's Admin API with: HTTP
-// over TCP, or HTTPS, verified as o says, when admin sets cert_file; or, for
-// an address under config.AdminUnixPrefix, plain HTTP over the Unix socket
-// it names.
-func newCheckAPI(a config.Admin, o checkTLS, timeout time.Duration) (*checkAPI, error) {
-	api := &checkAPI{client: &http.Client{Timeout: timeout}}
-	network, address := a.Network()
-	if o.set() && (network == "unix" || !a.TLS()) {
-		return nil, errors.New("-ca, -server-name, -cert and -key are for an Admin API served over TLS, and admin sets no cert_file")
-	}
-	if a.TokenFile != "" {
-		data, err := os.ReadFile(a.TokenFile)
-		if err != nil {
-			return nil, fmt.Errorf("admin.token_file: %w", err)
-		}
-		api.token = strings.TrimSpace(string(data))
-		if api.token == "" {
-			return nil, fmt.Errorf("admin.token_file %s is empty", a.TokenFile)
-		}
-	}
-	if network != "unix" {
-		host, port, _ := net.SplitHostPort(address)
-		if ip, err := netip.ParseAddr(host); host == "" || err == nil && ip.IsUnspecified() {
-			// Every address, as ":2019": reached on loopback, as not every
-			// system dials an unspecified address.
-			loopback := "127.0.0.1"
-			if err == nil && ip.Is6() {
-				loopback = "::1"
-			}
-			address = net.JoinHostPort(loopback, port)
-		}
-		if !a.TLS() {
-			api.baseURL = "http://" + address
-			return api, nil
-		}
-		tc, err := o.config(a, host)
-		if err != nil {
-			return nil, err
-		}
-		api.baseURL = "https://" + address
-		api.client.Transport = &http.Transport{
-			TLSClientConfig:     tc,
-			TLSHandshakeTimeout: timeout,
-			MaxIdleConns:        1,
-		}
-		return api, nil
-	}
-	api.baseURL = "http://unix"
-	api.client.Transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		var d net.Dialer
-		return d.DialContext(ctx, "unix", address)
-	}}
-	return api, nil
-}
-
-// close lets go of the connections the check kept.
-func (api *checkAPI) close() {
-	if transport, ok := api.client.Transport.(*http.Transport); ok {
-		transport.CloseIdleConnections()
-	}
-}
+var (
+	checkAdminOf = adminclient.AdminOf
+	newCheckAPI  = adminclient.New
+)
 
 // check makes GET /config/check and returns its answer with the body it came
 // in.
-func (api *checkAPI) check() (*checkResult, []byte, error) {
-	data, status, err := api.do(http.MethodGet, "/config/check", nil, "")
+func apiCheck(api *checkAPI) (*checkResult, []byte, error) {
+	data, status, err := api.Do(http.MethodGet, "/config/check", nil, "")
 	if err != nil {
 		return nil, nil, err
 	}
 	if status != http.StatusOK {
-		return nil, nil, api.refused(status, data)
+		return nil, nil, api.Refused(status, data)
 	}
 	var res checkResult
 	if err := json.Unmarshal(data, &res); err != nil {
@@ -271,12 +119,12 @@ var errCheckChanged = errors.New("the running config changed since the check, so
 
 // reconcile sends the fixes chosen to POST /config/reconcile, with etag as
 // the config they were chosen from.
-func (api *checkAPI) reconcile(etag string, fixes []checkFix) (*checkApplied, error) {
+func apiReconcile(api *checkAPI, etag string, fixes []checkFix) (*checkApplied, error) {
 	// Strings only: marshalling them cannot fail.
 	body, _ := json.Marshal(struct {
 		Fixes []checkFix `json:"fixes"`
 	}{fixes})
-	data, status, err := api.do(http.MethodPost, "/config/reconcile", body, etag)
+	data, status, err := api.Do(http.MethodPost, "/config/reconcile", body, etag)
 	if err != nil {
 		return nil, err
 	}
@@ -284,65 +132,13 @@ func (api *checkAPI) reconcile(etag string, fixes []checkFix) (*checkApplied, er
 		return nil, errCheckChanged
 	}
 	if status != http.StatusOK {
-		return nil, api.refused(status, data)
+		return nil, api.Refused(status, data)
 	}
 	var applied checkApplied
 	if err := json.Unmarshal(data, &applied); err != nil {
 		return nil, fmt.Errorf("the Admin API's answer is not an applied config: %w", err)
 	}
 	return &applied, nil
-}
-
-// refused returns the error the Admin API answered a request with.
-func (api *checkAPI) refused(status int, body []byte) error {
-	var e checkError
-	if json.Unmarshal(body, &e) == nil && e.Error != "" {
-		return fmt.Errorf("the Admin API answered %d: %s", status, e.Error)
-	}
-	msg := strings.TrimSpace(string(body))
-	if msg == "" {
-		msg = http.StatusText(status)
-	}
-	return fmt.Errorf("the Admin API answered %d: %s", status, msg)
-}
-
-// do sends a request to the Admin API and returns the body of its answer,
-// whatever its status.
-func (api *checkAPI) do(method, path string, body []byte, ifMatch string) ([]byte, int, error) {
-	var in io.Reader
-	if body != nil {
-		in = bytes.NewReader(body)
-	}
-	req, err := http.NewRequest(method, api.baseURL+path, in)
-	if err != nil {
-		return nil, 0, err
-	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if api.token != "" {
-		req.Header.Set("Authorization", "Bearer "+api.token)
-	}
-	if ifMatch != "" {
-		req.Header.Set("If-Match", ifMatch)
-	}
-	resp, err := api.client.Do(req)
-	if err != nil {
-		if errors.As(err, new(*tls.CertificateVerificationError)) {
-			err = fmt.Errorf("%w: give the CA the Admin API's certificate chains to with -ca, or the name it is for with -server-name", err)
-		}
-		return nil, 0, err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, checkMaxBytes+1))
-	if err != nil {
-		return nil, 0, fmt.Errorf("reading the Admin API's answer: %w", err)
-	}
-	if int64(len(data)) > checkMaxBytes {
-		return nil, 0, fmt.Errorf("the Admin API's answer is larger than %d bytes", checkMaxBytes)
-	}
-	return data, resp.StatusCode, nil
 }
 
 // runCheck asks the running fit the bootstrap config's admin names, through
@@ -374,7 +170,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	name := strings.Join(paths, ", ")
 	set, _, err := loadSet(paths)
 	if err != nil {
@@ -391,9 +187,9 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "fit check: %v\n", err)
 		return 2
 	}
-	defer api.close()
+	defer api.Close()
 
-	res, raw, err := api.check()
+	res, raw, err := apiCheck(api)
 	if err != nil {
 		fmt.Fprintf(stderr, "fit check: %v\n", err)
 		return 2
@@ -419,7 +215,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "fit check: no fix was chosen: the config was not changed")
 		return 1
 	}
-	applied, err := api.reconcile(res.ETag, chosen)
+	applied, err := apiReconcile(api, res.ETag, chosen)
 	if err != nil {
 		fmt.Fprintf(stderr, "fit check: %v\n", err)
 		return 1
@@ -428,7 +224,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	for _, w := range applied.Warnings {
 		fmt.Fprintf(stderr, "fit check: warning: %s\n", w)
 	}
-	res, _, err = api.check()
+	res, _, err = apiCheck(api)
 	if err != nil {
 		fmt.Fprintf(stderr, "fit check: checking again: %v\n", err)
 		return 2

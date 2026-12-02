@@ -80,7 +80,7 @@ func newSyncFlags(cmd string, stderr io.Writer) *syncFlags {
 
 // api reaches the Admin API the bootstrap config names.
 func (f *syncFlags) api(stderr io.Writer) (*checkAPI, bool) {
-	paths := f.cfgPaths.orDefault()
+	paths := f.cfgPaths.OrDefault()
 	set, _, err := loadSet(paths)
 	if err != nil {
 		printConfigError(stderr, "fit sync", strings.Join(paths, ", "), err)
@@ -167,7 +167,7 @@ func syncAdmin(cmd string, args []string, stdout, stderr io.Writer) int {
 	if !ok {
 		return 2
 	}
-	defer api.close()
+	defer api.Close()
 	path := "/sync/pipelines"
 	if len(names) == 1 {
 		path += "/" + url.PathEscape(names[0])
@@ -233,9 +233,9 @@ func syncAdmin(cmd string, args []string, stdout, stderr io.Writer) int {
 	if body != nil {
 		data, _ = json.Marshal(body) // strings, numbers and JSON already checked
 	}
-	out, status, err := api.do(method, path, data, "")
+	out, status, err := api.Do(method, path, data, "")
 	if err == nil && status != http.StatusOK {
-		err = api.refused(status, out)
+		err = api.Refused(status, out)
 		if status == http.StatusConflict {
 			err = fmt.Errorf("%w; give -confirm to go ahead", err)
 		}

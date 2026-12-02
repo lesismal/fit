@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,8 +12,10 @@ import (
 	"strings"
 
 	"github.com/lesismal/fit/adapter"
+	"github.com/lesismal/fit/cli/adminclient"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/mediaauth"
+	"github.com/lesismal/fit/module"
 	fitruntime "github.com/lesismal/fit/runtime"
 	"github.com/lesismal/fit/schema"
 )
@@ -32,7 +33,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	name := strings.Join(paths, ", ")
 	set, _, err := loadSet(paths)
 	var c *config.Config
@@ -43,7 +44,7 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 			var g *fitruntime.Graph
 			if g, err = fitruntime.Compile(c, fitruntime.Env{}); err == nil {
 				g.Release()
-				err = checkMediaAuth(c)
+				err = errors.Join(checkMediaAuth(c), moduleChecks(c))
 			}
 		}
 		err = set.MapErrors(err)
@@ -56,6 +57,16 @@ func runValidate(args []string, stdout, stderr io.Writer) int {
 	printDeprecated(stderr, set, c.Warnings())
 	fmt.Fprintf(stdout, "%s: valid\n", name)
 	return 0
+}
+
+// moduleChecks runs the checks module packages added
+// (module.RegisterConfigCheck).
+func moduleChecks(c *config.Config) error {
+	var errs []error
+	for _, mc := range module.ConfigChecks() {
+		errs = append(errs, mc.Check(c))
+	}
+	return errors.Join(errs...)
 }
 
 // checkMediaAuth compiles every media_auth policy as the role does when the
@@ -94,26 +105,8 @@ func printDeprecated(stderr io.Writer, set *adapter.Set, ws config.Errors) {
 }
 
 // printConfigError prints why the config in file could not be loaded or
-// compiled: each error with its position, in the file it names or in file,
-// or why the file could not be read.
-func printConfigError(stderr io.Writer, cmd, file string, err error) {
-	var pathErr *fs.PathError
-	if errors.As(err, &pathErr) {
-		fmt.Fprintf(stderr, "%s: %v\n", cmd, err)
-		return
-	}
-	for _, e := range config.AsErrors(err) {
-		if e.File != "" {
-			fmt.Fprintln(stderr, e)
-			continue
-		}
-		sep := ":"
-		if e.Line == 0 {
-			sep = ": "
-		}
-		fmt.Fprintf(stderr, "%s%s%s\n", file, sep, e)
-	}
-}
+// compiled (adminclient.PrintConfigError).
+var printConfigError = adminclient.PrintConfigError
 
 func runSchema(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("schema", flag.ContinueOnError)

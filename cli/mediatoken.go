@@ -58,7 +58,7 @@ func runMediaToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "fit media-token: -ttl is negative")
 		return 2
 	}
-	paths := cfgPaths.orDefault()
+	paths := cfgPaths.OrDefault()
 	name := strings.Join(paths, ", ")
 	set, _, err := loadSet(paths)
 	var c *config.Config

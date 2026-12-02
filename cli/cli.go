@@ -7,6 +7,9 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
+
+	"github.com/lesismal/fit/module"
 )
 
 const usage = `fit is a reverse proxy, static file server and API gateway built on fib.
@@ -59,8 +62,15 @@ func Main(args []string, stdout, stderr io.Writer) int {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		fmt.Fprint(stderr, usageText())
 		return 2
+	}
+	if args[0] == "help" || args[0] == "-h" || args[0] == "-help" || args[0] == "--help" {
+		fmt.Fprint(stdout, usageText())
+		return 0
+	}
+	if c, ok := moduleCommand(args[0]); ok {
+		return c.Run(args[1:], stdout, stderr)
 	}
 	switch args[0] {
 	case "run":
@@ -91,11 +101,38 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runCluster(args[1:], stdout, stderr)
 	case "bt":
 		return runBT(args[1:], stdout, stderr)
-	case "help", "-h", "-help", "--help":
-		fmt.Fprint(stdout, usage)
-		return 0
 	default:
-		fmt.Fprintf(stderr, "fit: unknown command %q\n\n%s", args[0], usage)
+		fmt.Fprintf(stderr, "fit: unknown command %q\n\n%s", args[0], usageText())
 		return 2
 	}
+}
+
+// moduleCommand is the command module packages added under name
+// (module.RegisterCommand).
+func moduleCommand(name string) (module.Command, bool) {
+	for _, c := range module.Commands() {
+		if c.Name == name {
+			return c, true
+		}
+	}
+	return module.Command{}, false
+}
+
+// usageText is fit's help: its own commands and those module packages
+// added, in the order of their names, before help.
+func usageText() string {
+	const helpLine = "\thelp       print this help\n"
+	var b strings.Builder
+	for _, c := range module.Commands() {
+		lines := strings.Split(strings.TrimRight(c.Help, "\n"), "\n")
+		if len(c.Name) <= 9 {
+			fmt.Fprintf(&b, "\t%-10s %s\n", c.Name, lines[0])
+		} else {
+			fmt.Fprintf(&b, "\t%s\n\t           %s\n", c.Name, lines[0])
+		}
+		for _, l := range lines[1:] {
+			fmt.Fprintf(&b, "\t           %s\n", l)
+		}
+	}
+	return strings.Replace(usage, helpLine, b.String()+helpLine, 1)
 }
