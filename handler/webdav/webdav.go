@@ -104,6 +104,9 @@ type WebDAV struct {
 	homes   map[string]*home
 	// settings are what every Handler of the webdav shares.
 	settings fibwebdav.Handler
+	// share is the root's locks and counters, which every route serving it
+	// shares, kept across reloads (share.go).
+	share *share
 }
 
 // home is a user's directory with user_dirs, and the Handler that serves it.
@@ -164,11 +167,13 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 	}
 	w.dir = dir
 	w.pool = sharedPool(timeout)
-	w.locks = fibwebdav.NewMemLS()
-	w.locks.MaxLocks = fibwebdav.DefaultMaxLocks
+	maxLocks := fibwebdav.DefaultMaxLocks
 	if w.MaxLocks > 0 {
-		w.locks.MaxLocks = w.MaxLocks
+		maxLocks = w.MaxLocks
 	}
+	w.share = takeShare(ctx.Engine(), root, maxLocks)
+	w.share.pool.Store(&poolRef{pool: w.pool, timeout: timeout})
+	w.locks = w.share.locks
 	w.settings = fibwebdav.Handler{
 		Prefix:                prefix,
 		MaxXMLBytes:           w.MaxXMLBytes,
@@ -181,7 +186,8 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 		Logger: func(c *fibhttp.Context, err error) {
 			log.Warnf("webdav %s %s: %v", c.Request.Method, c.Request.URL.Path, err)
 		},
-		Offload: offload(w.pool, ctx.Graph()),
+		Offload: offload(w.pool, ctx.Graph(), w.share),
+		OnPut:   w.share.put,
 	}
 	if w.MaxLockTimeout != nil {
 		w.settings.MaxLockTimeout = w.MaxLockTimeout.Std()
@@ -210,6 +216,7 @@ func (w *WebDAV) handler(fs fibwebdav.FileSystem, ls fibwebdav.LockSystem, readO
 		Logger:                s.Logger,
 		Principal:             s.Principal,
 		Offload:               s.Offload,
+		OnPut:                 s.OnPut,
 		ReadOnly:              readOnly,
 		Hide:                  s.Hide,
 		MaxPutBytes:           s.MaxPutBytes,
@@ -236,11 +243,17 @@ func (w *WebDAV) AuthenticationAdvised() string {
 func (w *WebDAV) Cleanup() {
 	if w.dir != nil {
 		_ = w.dir.Close()
+		w.dir = nil
+	}
+	if w.share != nil {
+		giveShare(w.share)
+		w.share = nil
 	}
 }
 
 // ServeHTTP serves a WebDAV request.
 func (w *WebDAV) ServeHTTP(c *fibhttp.Context) {
+	w.share.count(c)
 	user := userOf(c)
 	if !w.UserDirs {
 		if w.mayWrite(user) {
@@ -495,9 +508,9 @@ var (
 
 // offload is fib's Handler.Offload on pool: the work runs on a worker of
 // the pool, or is refused when the queue is full or the work waited past
-// the pool's timeout. The config is held while work is queued or running,
-// so that the root stays open for it.
-func offload(pool *filepool.Pool, graph module.Holder) func(work func(error)) {
+// the pool's timeout, which st counts. The config is held while work is
+// queued or running, so that the root stays open for it.
+func offload(pool *filepool.Pool, graph module.Holder, st *share) func(work func(error)) {
 	return func(work func(error)) {
 		graph.Retain()
 		ok := pool.Submit(func() {
@@ -505,10 +518,12 @@ func offload(pool *filepool.Pool, graph module.Holder) func(work func(error)) {
 			work(nil)
 		}, func() {
 			defer graph.Release()
+			st.overloaded.Add(1)
 			work(fmt.Errorf("%w (%v)", errPoolTimeout, pool.Timeout()))
 		})
 		if !ok {
 			graph.Release()
+			st.overloaded.Add(1)
 			work(errPoolFull)
 		}
 	}

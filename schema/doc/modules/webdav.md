@@ -23,6 +23,16 @@ leaves them out of listings. `read_only` serves OPTIONS, GET, HEAD and PROPFIND 
 other method `405`. Locks are held in memory, at most `max_locks` (10000), for at most
 `max_lock_timeout` (1h).
 
+Locks are kept by the root, in memory: the routes that serve one directory share them, and they
+outlive a reload while a config still serves it. The Admin API lists the roots served, with their
+locks and counters (`GET /webdav`), and the locks held (`GET /webdav/locks?root=`), and removes one a
+crashed client left (`DELETE /webdav/locks/{token}`); the workbench's WebDAV page shows them, and
+shares a directory in a few steps, with the addresses Finder, Windows and Linux mount it at. The
+metrics `fit_webdav_requests_total` (by `method`), `fit_webdav_bytes_total` (by `direction`, `upload`
+and `download`), `fit_webdav_puts_total` (by `result`, `ok` and `failed`, a failed one given up or
+refused by the disk), `fit_webdav_locks` and `fit_webdav_overloaded_total` (answered 503 by the disk
+pool) carry the label `root`; `fit_webdav_pool_queued` the pool's `disk_io_timeout`.
+
 An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
 it for larger files, and bound this handler's alone with `max_upload_bytes`.
 

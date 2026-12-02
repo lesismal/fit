@@ -265,7 +265,8 @@ func TestOffloadRefuses(t *testing.T) {
 	pool := filepool.New(1, 1, 50*time.Millisecond)
 	var held atomic.Int32
 	graph := holder{&held}
-	run := offload(pool, graph)
+	st := &share{}
+	run := offload(pool, graph, st)
 	release := make(chan struct{})
 	started := make(chan struct{})
 	run(func(err error) {
@@ -292,6 +293,9 @@ func TestOffloadRefuses(t *testing.T) {
 		}
 	case <-time.After(testTimeout):
 		t.Fatal("the queued work was never answered")
+	}
+	if n := st.overloaded.Load(); n != 2 {
+		t.Fatalf("overloaded %d, want 2", n)
 	}
 	deadline := time.Now().Add(testTimeout)
 	for held.Load() != 0 {

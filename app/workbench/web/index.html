@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="gateway/features.css">
   <link rel="stylesheet" href="gateway/engine.css">
   <link rel="stylesheet" href="gateway/logs.css">
+  <link rel="stylesheet" href="gateway/webdav.css">
   <link rel="stylesheet" href="gateway/media.css">
   <link rel="stylesheet" href="ai/ai.css">
   <link rel="stylesheet" href="cluster/cluster.css">
@@ -41,6 +42,10 @@
   <script src="gateway/media.js"></script>
   <!-- The gateway's features on pages of their own: streaming, media auth, WebRTC, the tunnel and LLM roles. / 网关功能各自成页：流媒体、媒体认证、WebRTC、隧道与 LLM 角色。 -->
   <script src="gateway/features.js"></script>
+  <!-- WebDAV: the config's shares with their mount addresses, the share-a-directory wizard, and what each served root
+       holds and did, its locks removable by hand (I239). / WebDAV：配置中的共享及其挂载地址、“共享目录”向导，以及各服务根目录的
+       状态与计数，其锁可以手动移除（I239）。 -->
+  <script src="gateway/webdav.js"></script>
   <!-- The Sync menu: the sync role's pipelines, their state, lag and throughput, a pipeline's editor made from the schema with
        Test connection and Dry run, its checkpoint and its dead letters (I190). /
        同步菜单：sync 角色的管道、状态、延迟与吞吐，由 schema 生成的管道编辑器（含测试连接与试运行）、检查点与死信（I190）。 -->

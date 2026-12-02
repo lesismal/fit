@@ -22,6 +22,7 @@ import (
 	"github.com/lesismal/fit/admin/store"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/internal/buildinfo"
+	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/schema"
 )
 
@@ -81,6 +82,8 @@ const (
 	CapStatusRequests = "status.requests"
 	// CapReload: POST /reload.
 	CapReload = "config.reload"
+	// CapHashPassword: POST /hash-password.
+	CapHashPassword = "hash_password"
 	// CapCache: GET /cache and POST /cache/purge.
 	CapCache = "cache"
 	// CapCachePrefix: POST /cache/purge takes "prefixes".
@@ -316,7 +319,7 @@ type nodeBody struct {
 // capabilities lists what this fit's Admin API offers, sorted.
 func (cs *Configs) capabilities() []string {
 	caps := []string{CapNode, CapIfMatch, CapDryRun, CapText, CapEffective, CapDrift, CapVersions, CapTransfer,
-		CapReload, CapStatus, CapMetrics, CapCache, CapCachePrefix, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapSync, CapBitTorrent, CapBTSummary}
+		CapReload, CapStatus, CapMetrics, CapCache, CapCachePrefix, CapLogs, CapLogsRecent, CapTokens, CapMedia, CapSchema, CapManaged, CapSync, CapBitTorrent, CapBTSummary, CapHashPassword}
 	if cs.Sealer() != nil {
 		caps = append(caps, CapStore)
 	}
@@ -326,6 +329,9 @@ func (cs *Configs) capabilities() []string {
 	}
 	if cs.console.Load() {
 		caps = append(caps, CapConsole)
+	}
+	for _, ext := range module.AdminExtensions() {
+		caps = append(caps, ext.Capability)
 	}
 	slices.Sort(caps)
 	return caps

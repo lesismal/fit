@@ -95,6 +95,8 @@ These were renamed for 1.0, so that every size in bytes ends in `_bytes` and eve
 | `GET /status` | The listeners, connections, upstreams and their health, and certificates |
 | `GET /metrics` | Metrics in Prometheus's text format |
 | `GET /cache`, `POST /cache/purge` | The cache's zones, and purges by URL, URL prefix, tag or zone |
+| `POST /hash-password` | The bcrypt hash of a password, as `fit hash-password` makes it, for a page that writes `basic_auth`'s users |
+| `GET /webdav`, `GET /webdav/locks`, `DELETE /webdav/locks/{token}` | The roots webdav routes serve, with their locks and counters; the locks held; removing one by hand. Added by the `webdav` handler's package, present when the binary has it (capability `webdav`) |
 | `GET /tokens`, `GET`, `POST /tokens/{role}`, `PATCH`, `DELETE /tokens/{role}/{id}` | The link tokens the tunnel hub's and the LLM roles' listeners issue: list, issue, change the expiry of, revoke |
 | `GET /media/library`, `GET /media/library/{name}`, `GET /media/library/{name}/items/{id}`, `POST /media/library/{name}/rescan` | The media libraries: their scans, a page of a library's items, an item, and a rescan |
 | `GET`, `POST /media/library/{name}/uploads`, `HEAD`, `GET`, `PATCH`, `DELETE /media/library/{name}/uploads/{id}`, `GET /media/library/{name}/dirs`, `GET /media/library/{name}/usage`, `POST /media/library/{name}/rename`, `move`, `delete`, `GET`, `PUT /media/library/{name}/sidecar` | A library's files: resumable uploads, rename, move and delete, what plays an item, and its sidecar |
