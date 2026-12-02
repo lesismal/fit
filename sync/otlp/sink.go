@@ -51,9 +51,9 @@ var warnf = func(format string, args ...any) { logs.Named(config.LoggerSync).War
 // Sink is the sink otlp_logs.
 type Sink struct {
 	URLs            []string          `json:"urls" fit:"required" doc:"The receiver's OTLP/HTTP address, as http://collector:4318, with or without the path /v1/logs, which goes after it when it is not there. The one that answered last is used, and the next in turn when one fails to (a connection's error, a timeout, a 502, 503 or 504)."`
-	Username        string            `json:"username,omitempty" doc:"The user for basic authentication, with password_env; none when left out."`
-	PasswordEnv     string            `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads."`
-	BearerTokenEnv  string            `json:"bearer_token_env,omitempty" doc:"The environment variable holding a token sent as Authorization: Bearer, in place of username."`
+	Username        string            `json:"username,omitempty" fit:"common" doc:"The user for basic authentication, with password_env; none when left out."`
+	PasswordEnv     string            `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding username's password, read when the pipeline loads."`
+	BearerTokenEnv  string            `json:"bearer_token_env,omitempty" fit:"common" doc:"The environment variable holding a token sent as Authorization: Bearer, in place of username."`
 	HeadersFile     string            `json:"headers_file,omitempty" doc:"A file of headers sent with every export, one \"Name: value\" a line, # starting a comment, as telemetry's headers_file, for a vendor's API key kept out of the config. Read when the pipeline loads."`
 	CAFile          string            `json:"ca_file,omitempty" doc:"A PEM file of the certificates the receiver's is checked against over https, in place of the system's roots, for a CA of its own. The check cannot be turned off."`
 	CertFile        string            `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, presented to a receiver that asks for one; needs key_file."`
@@ -62,7 +62,7 @@ type Sink struct {
 	Timeout         config.Duration   `json:"timeout,omitempty" default:"\"60s\"" doc:"How long one export may take, from connecting to the end of its answer. 60s when left out or 0."`
 	Encoding        string            `json:"encoding,omitempty" enum:"protobuf,json" default:"\"protobuf\"" doc:"How an export is sent: protobuf (application/x-protobuf) or JSON (application/json), OTLP/HTTP's two. protobuf when left out."`
 	Compression     string            `json:"compression,omitempty" enum:"gzip,none" default:"\"gzip\"" doc:"How an export's body is compressed: gzip, or none. gzip when left out."`
-	ServiceName     string            `json:"service_name,omitempty" default:"\"fit\"" doc:"The resource's service.name. fit when left out, as fit's telemetry has it."`
+	ServiceName     string            `json:"service_name,omitempty" fit:"common" default:"\"fit\"" doc:"The resource's service.name. fit when left out, as fit's telemetry has it."`
 	Resource        map[string]string `json:"resource,omitempty" doc:"More attributes of the resource, the name to a template of the value: text with {name}, a field of the row (after, or before when after is null), and {$namespace}, {$op}, {$source} and {$key}, the record's; {{ is a brace. Records whose resources come out the same are exported under one. Empty values are left out. service.name and service.version are the sink's. None when left out."`
 	Attributes      map[string]string `json:"attributes,omitempty" doc:"Each log record's attributes, the name to a template as resource has them; empty values are left out. {\"fit.namespace\": \"{$namespace}\", \"fit.op\": \"{$op}\"} when left out."`
 	Body            string            `json:"body,omitempty" enum:"line,row" default:"\"line\"" doc:"What a log record's body is: line, the text its codec makes; row, the record's row as a map of its fields, typed (ints, floats, booleans, bytes, arrays and maps as OTLP has them; times, dates and decimals as text). line when left out."`

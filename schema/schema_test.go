@@ -74,3 +74,37 @@ func TestSchemaShape(t *testing.T) {
 		t.Fatal("the middleware ref is not defined")
 	}
 }
+
+// TestCommonFields: an object of many fields marks the few most configs set
+// (fit:"common"), so that the console shows them and folds the rest under
+// More settings; it never marks them all, which would fold nothing.
+func TestCommonFields(t *testing.T) {
+	out, err := Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Defs map[string]struct {
+			Required   []string                  `json:"required"`
+			Properties map[string]map[string]any `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(out, &s); err != nil {
+		t.Fatal(err)
+	}
+	const many = 9
+	for name, d := range s.Defs {
+		common := 0
+		for _, p := range d.Properties {
+			if p[CommonKeyword] == true {
+				common++
+			}
+		}
+		if len(d.Properties) >= many && common+len(d.Required) == 0 {
+			t.Errorf("%s has %d fields and none common or required: tag the few most configs set fit:\"common\"", name, len(d.Properties))
+		}
+		if common > 0 && common == len(d.Properties) {
+			t.Errorf("%s marks every field common", name)
+		}
+	}
+}

@@ -40,14 +40,14 @@ const (
 // Sink is the sink qdrant.
 type Sink struct {
 	URL             string          `json:"url" fit:"required" doc:"Qdrant's REST endpoint, as http://qdrant:6333. fib's client does not follow redirects."`
-	APIKeyEnv       string          `json:"api_key_env,omitempty" doc:"The environment variable holding an API key, sent as the api-key header, read when the pipeline loads."`
+	APIKeyEnv       string          `json:"api_key_env,omitempty" fit:"common" doc:"The environment variable holding an API key, sent as the api-key header, read when the pipeline loads."`
 	CAFile          string          `json:"ca_file,omitempty" doc:"A PEM file of the certificates the server's is checked against, in place of the system's roots. The check cannot be turned off."`
 	CertFile        string          `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, presented to a server that asks for one; needs key_file."`
 	KeyFile         string          `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName      string          `json:"server_name,omitempty" doc:"The name the server's certificate must have, and the TLS server name sent; the URL's host when left out."`
 	Timeout         config.Duration `json:"timeout,omitempty" default:"\"30s\"" doc:"How long one request may take, from connecting to the end of its answer. 30s when left out or 0."`
 	Collection      string          `json:"collection" fit:"required" doc:"The collection a record's point goes to, which must exist: text with placeholders, {namespace} (or {$namespace}, as record templates write it) the record's namespace and {name} the row's field name; {{ is a brace."`
-	VectorField     string          `json:"vector_field,omitempty" default:"\"embedding\"" doc:"The row's field holding the point's vector: an array of numbers, or JSON of one, as the embed transform makes. A record without it fails. embedding when left out."`
+	VectorField     string          `json:"vector_field,omitempty" fit:"common" default:"\"embedding\"" doc:"The row's field holding the point's vector: an array of numbers, or JSON of one, as the embed transform makes. A record without it fails. embedding when left out."`
 	VectorName      string          `json:"vector_name,omitempty" doc:"The collection's named vector the vector is, for a collection of several; its one unnamed vector when left out."`
 	Payload         []string        `json:"payload,omitempty" doc:"The row's fields kept in the point's payload; every field but vector_field when left out."`
 	MaxRequestBytes int64           `json:"max_request_bytes,omitempty" min:"0" default:"8388608" doc:"The most bytes of one request; a batch larger is sent in several, and a point larger fails its record. Below Qdrant's service.max_request_size_mb (32 MiB). 8 MiB when left out or 0."`

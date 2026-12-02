@@ -9,15 +9,15 @@ import (
 // Telemetry is where fit sends its traces and metrics, over OTLP/HTTP, and
 // which requests it traces.
 type Telemetry struct {
-	Endpoint    string         `json:"endpoint,omitempty" default:"\"http://127.0.0.1:4318\"" doc:"The OTLP/HTTP receiver: http:// or https:// and a host and port, as of an OpenTelemetry Collector; traces go to its /v1/traces and metrics to /v1/metrics, as JSON. http://127.0.0.1:4318 when left out."`
+	Endpoint    string         `json:"endpoint,omitempty" fit:"common" default:"\"http://127.0.0.1:4318\"" doc:"The OTLP/HTTP receiver: http:// or https:// and a host and port, as of an OpenTelemetry Collector; traces go to its /v1/traces and metrics to /v1/metrics, as JSON. http://127.0.0.1:4318 when left out."`
 	HeadersFile string         `json:"headers_file,omitempty" doc:"A file of header fields sent with each export, one \"Name: value\" a line, as an API key a receiver asks for; read when fit starts. None when left out."`
 	CAFile      string         `json:"ca_file,omitempty" doc:"A PEM file with the CAs the receiver's certificate is verified with, over https; the system's when left out."`
 	CertFile    string         `json:"cert_file,omitempty" doc:"A PEM file with the client certificate sent over https; with key_file."`
 	KeyFile     string         `json:"key_file,omitempty" doc:"A PEM file with cert_file's private key."`
-	ServiceName string         `json:"service_name,omitempty" default:"\"fit\"" doc:"The service.name of the resource traces and metrics are about. fit when left out."`
+	ServiceName string         `json:"service_name,omitempty" fit:"common" default:"\"fit\"" doc:"The service.name of the resource traces and metrics are about. fit when left out."`
 	Timeout     Duration       `json:"timeout,omitempty" default:"\"10s\"" doc:"How long an export may take, connecting included; a batch not sent by then is dropped and counted. 10s when left out."`
-	Traces      *TracesExport  `json:"traces,omitempty" doc:"Trace requests: a server span for each one sampled, and its context sent on to upstreams in traceparent. No traces when left out."`
-	Metrics     *MetricsExport `json:"metrics,omitempty" doc:"Export the metrics the Admin API's /metrics serves, requests counted included, every interval. No metrics over OTLP when left out."`
+	Traces      *TracesExport  `json:"traces,omitempty" fit:"common" doc:"Trace requests: a server span for each one sampled, and its context sent on to upstreams in traceparent. No traces when left out."`
+	Metrics     *MetricsExport `json:"metrics,omitempty" fit:"common" doc:"Export the metrics the Admin API's /metrics serves, requests counted included, every interval. No metrics over OTLP when left out."`
 
 	At Value `json:"-" fit:"self"`
 }

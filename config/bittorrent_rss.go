@@ -72,10 +72,10 @@ type BitTorrentRSSFeed struct {
 // BitTorrentRSSRule is a rule that adds the torrents of some items.
 type BitTorrentRSSRule struct {
 	Name       string   `json:"name" fit:"required" doc:"The rule's name, which the Admin API and data_dir/rss.json know it by. Letters, digits, '_', '.' and '-'."`
-	Feeds      []string `json:"feeds,omitempty" doc:"The feeds whose items the rule looks at, by name. Every feed when left out."`
-	Patterns   []string `json:"patterns,omitempty" doc:"Patterns an item's title must match one of, in any case: a glob matching the whole title, where * matches any run of characters and ? one, as *Show Name*1080p*; or, after re:, a regular expression (Go's syntax) found anywhere in it, as re:S0[1-3]E\\d+. Every title when left out. At most 32."`
+	Feeds      []string `json:"feeds,omitempty" fit:"common" doc:"The feeds whose items the rule looks at, by name. Every feed when left out."`
+	Patterns   []string `json:"patterns,omitempty" fit:"common" doc:"Patterns an item's title must match one of, in any case: a glob matching the whole title, where * matches any run of characters and ? one, as *Show Name*1080p*; or, after re:, a regular expression (Go's syntax) found anywhere in it, as re:S0[1-3]E\\d+. Every title when left out. At most 32."`
 	Exclude    []string `json:"exclude,omitempty" doc:"Patterns, as patterns writes them, of titles the rule leaves out, as *720p* or re:(?:cam|ts)\\b. None when left out. At most 32."`
-	Category   string   `json:"category,omitempty" doc:"The category the torrents are added in, one of categories. None, download_dir, when left out."`
+	Category   string   `json:"category,omitempty" fit:"common" doc:"The category the torrents are added in, one of categories. None, download_dir, when left out."`
 	Paused     bool     `json:"paused,omitempty" doc:"Add the torrents paused."`
 	MinSize    int64    `json:"min_size,omitempty" min:"0" doc:"The least size of an item's content, in bytes, from its torrent:contentLength, or its enclosure's length. An item whose size the feed does not give passes. No bound when left out or 0."`
 	MaxSize    int64    `json:"max_size,omitempty" min:"0" doc:"The most size of an item's content, in bytes, as min_size reads it. No bound when left out or 0."`

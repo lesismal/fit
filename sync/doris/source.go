@@ -30,18 +30,18 @@ const (
 
 // Source is the source doris.
 type Source struct {
-	Address       string          `json:"address,omitempty" default:"\"127.0.0.1:9030\"" doc:"A frontend's MySQL query port, host and port: Doris's and StarRocks's query_port. 127.0.0.1:9030 when left out."`
+	Address       string          `json:"address,omitempty" fit:"common" default:"\"127.0.0.1:9030\"" doc:"A frontend's MySQL query port, host and port: Doris's and StarRocks's query_port. 127.0.0.1:9030 when left out."`
 	Username      string          `json:"username" fit:"required" doc:"The user to read as, which needs SELECT on the table, or on what the query reads."`
-	PasswordEnv   string          `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads; none when left out."`
-	Database      string          `json:"database,omitempty" doc:"The connection's default database, of a table named without one and of the query's. None when left out."`
+	PasswordEnv   string          `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding username's password, read when the pipeline loads; none when left out."`
+	Database      string          `json:"database,omitempty" fit:"common" doc:"The connection's default database, of a table named without one and of the query's. None when left out."`
 	TLS           bool            `json:"tls,omitempty" doc:"Connect over TLS, required: a server that does not offer it is refused. The server's certificate is checked against the system's roots or ca_file's; the check cannot be turned off."`
 	CAFile        string          `json:"ca_file,omitempty" doc:"A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own; needs tls."`
 	CertFile      string          `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, presented to a server that asks for one; needs tls and key_file."`
 	KeyFile       string          `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName    string          `json:"server_name,omitempty" doc:"The name the server's certificate must have, and the TLS server name sent; address's host when left out."`
 	Timeout       config.Duration `json:"timeout,omitempty" default:"\"60s\"" doc:"How long connecting, and each query, may take. 60s when left out or 0."`
-	Table         string          `json:"table,omitempty" doc:"The table read, as db.table or a table of database. Either table or query."`
-	Query         string          `json:"query,omitempty" doc:"A SELECT whose rows are read, as SELECT * FROM shop.orders WHERE region = 'eu': the source reads from it as a subquery, adding its own WHERE, ORDER BY and LIMIT, so it has the key's and the cursor's columns and no ORDER BY or LIMIT of its own. Either table or query."`
+	Table         string          `json:"table,omitempty" fit:"common" doc:"The table read, as db.table or a table of database. Either table or query."`
+	Query         string          `json:"query,omitempty" fit:"common" doc:"A SELECT whose rows are read, as SELECT * FROM shop.orders WHERE region = 'eu': the source reads from it as a subquery, adding its own WHERE, ORDER BY and LIMIT, so it has the key's and the cursor's columns and no ORDER BY or LIMIT of its own. Either table or query."`
 	Key           []string        `json:"key" fit:"required" doc:"The columns that identify a row, in order, never null: the records' key, and what rows are ordered by after the cursor, so that rows with the same cursor value are read once each."`
 	Cursor        string          `json:"cursor,omitempty" doc:"A column whose value grows as rows are written or changed (an update time, a version), never null, polled by: rows past the position's are read every poll_interval. A row written later with a value at or below one already read is not seen. Without it the source reads the rows once by the key and ends."`
 	DeletedColumn string          `json:"deleted_column,omitempty" doc:"A column (a boolean or a number) whose true or non-zero value makes the row a delete rather than an insert. None when left out."`

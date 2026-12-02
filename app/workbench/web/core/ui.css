@@ -549,6 +549,8 @@ html.is-dragging-files .drop-target:not(.is-over) { outline: 1px dashed color-mi
 .cf-node[open] { border-color: var(--border-2); }
 .cf-node > summary:hover { background: var(--hover); }
 .cf-node.is-error { border-color: var(--danger); }
+.cf-form > .cf-node.cf-more { border-style: dashed; }
+.cf-form > .cf-node.cf-more > summary .cf-label { color: var(--text-2); }
 .cf-node > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; flex-wrap: wrap; }
 .cf-node > summary::-webkit-details-marker { display: none; }
 .cf-chev { display: inline-flex; color: var(--muted); }

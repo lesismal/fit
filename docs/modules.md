@@ -43,6 +43,7 @@ the rest, and become the module's part of the JSON Schema (`fit schema`):
 | `min:"0"`, `max:"599"` | bounds of a number |
 | `enum:"a,b,c"` | the values a string may take |
 | `fit:"required"` | the param must be set |
+| `fit:"common"` | most configs set it: the console shows it at once and folds the params that are neither common, required nor set under **More settings**; `fit:"required,common"` combines both. A module of 9 params or more marks a few (`TestCommonFields`) |
 
 Unexported fields hold what the module builds from its params.
 

@@ -40,6 +40,7 @@ struct tag 说明，并成为该模块在 JSON Schema（`fit schema`）中的部
 | `min:"0"`、`max:"599"` | 数字的上下界 |
 | `enum:"a,b,c"` | 字符串可取的值 |
 | `fit:"required"` | 必须设置该参数 |
+| `fit:"common"` | 多数配置都会设置：控制台直接显示它，把既非常用、非必填、也未设置的参数折叠到 **更多设置** 下；`fit:"required,common"` 两者兼有。9 个参数以上的模块要标出几个（`TestCommonFields`） |
 
 非导出字段保存模块根据参数构建的内容。
 

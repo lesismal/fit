@@ -67,7 +67,7 @@ type BitTorrent struct {
 type BitTorrentClient struct {
 	Listen         string               `json:"listen" fit:"required" doc:"The host and port peers reach the client at, the same port for TCP and UDP (uTP, the DHT and UDP trackers share it), as in \":6881\". Port 0 picks one free for both. A change makes a new client: the torrents are saved, the client closed, and the torrents added to the new one, resuming without a check."`
 	DataDir        string               `json:"data_dir" fit:"required" doc:"The directory the client's state is kept in: torrents.json, the list of torrents with their sources, directories, file priorities and whether they are paused; torrents/, their .torrent files; and resume/, their resume data, so that a restart resumes without hashing what is on disk again. Each file is written to a temporary file, synced and renamed into place. Made when missing. A state file that does not read, or is larger than its bound, keeps the role from starting, rather than being overwritten. A change makes a new client, which starts from the state in the new directory, as a restart would; the old directory is left as it was saved."`
-	DownloadDir    string               `json:"download_dir,omitempty" doc:"The directory torrents added from now on download into, each torrent's files below it, their names made safe for the system; no path of a torrent leads out of it. A torrent keeps the directory it was added with when this changes. <data_dir>/downloads when left out."`
+	DownloadDir    string               `json:"download_dir,omitempty" fit:"common" doc:"The directory torrents added from now on download into, each torrent's files below it, their names made safe for the system; no path of a torrent leads out of it. A torrent keeps the directory it was added with when this changes. <data_dir>/downloads when left out."`
 	Encryption     string               `json:"encryption,omitempty" enum:"allow,prefer,require" default:"\"prefer\"" doc:"How peer connections use Message Stream Encryption: prefer dials with it and again in plaintext when a peer refuses, accepting both; allow dials in plaintext first, accepting both; require dials and accepts only encrypted connections. prefer when left out. A change makes a new client."`
 	DHT            *bool                `json:"dht,omitempty" default:"true" doc:"Find peers through the mainline DHT (BEP 5), bootstrapping from the public routers. On when left out. A change makes a new client."`
 	PEX            *bool                `json:"pex,omitempty" default:"true" doc:"Exchange peers with connected peers (BEP 11). On when left out. A change makes a new client."`
@@ -84,7 +84,7 @@ type BitTorrentClient struct {
 	URLTimeout     Duration             `json:"url_timeout,omitempty" default:"\"30s\"" doc:"How long the download of a .torrent file by its URL may take in all, connecting, redirects (at most 5) and the body (at most 32 MiB) included; at most 4 run at once. 30s when left out."`
 	AltSpeed       *BitTorrentAltSpeed  `json:"alt_speed,omitempty" doc:"Alternative rates, in place of limits' upload_rate and download_rate while one of their schedules holds, or while the API turns them on. None when left out."`
 	Access         *Access              `json:"access,omitempty" doc:"The peer addresses the client deals with, deciding before the global access: a peer it refuses is closed as soon as it connects over TCP, has its uTP connection ignored, is never dialed, and as a DHT node gets no answers. Trackers and web seeds are URLs, not peers, and are not asked about. A change applies at once, closing the connected peers it now refuses. Every address when left out, unless the global access says otherwise."`
-	Console        *RoleConsole         `json:"console,omitempty" doc:"The client's web pages; none when left out."`
+	Console        *RoleConsole         `json:"console,omitempty" fit:"common" doc:"The client's web pages; none when left out."`
 
 	// RSS is I208's, in bittorrent_rss.go.
 	RSS *BitTorrentRSS `json:"rss,omitempty" doc:"RSS auto-download: feeds polled on their intervals, and rules adding the torrents of the items they pick (magnet links, .torrent enclosures or links) in a category, with size bounds and each episode once. What was seen is kept in data_dir/rss.json. A change applies in place. None when left out."`
@@ -98,8 +98,8 @@ type BitTorrentClient struct {
 // BitTorrentLimits are the BitTorrent client's limits, which change while it
 // runs.
 type BitTorrentLimits struct {
-	UploadRate         int      `json:"upload_rate,omitempty" min:"0" doc:"The most bytes per second uploaded, payload of all torrents together. Unlimited when left out or 0."`
-	DownloadRate       int      `json:"download_rate,omitempty" min:"0" doc:"The most bytes per second downloaded, payload of all torrents together. Unlimited when left out or 0."`
+	UploadRate         int      `json:"upload_rate,omitempty" fit:"common" min:"0" doc:"The most bytes per second uploaded, payload of all torrents together. Unlimited when left out or 0."`
+	DownloadRate       int      `json:"download_rate,omitempty" fit:"common" min:"0" doc:"The most bytes per second downloaded, payload of all torrents together. Unlimited when left out or 0."`
 	MaxConns           int      `json:"max_conns,omitempty" min:"0" default:"200" doc:"The most peer connections of the client at once. 200 when left out or 0."`
 	MaxConnsPerTorrent int      `json:"max_conns_per_torrent,omitempty" min:"0" default:"50" doc:"The most peer connections of one torrent at once. 50 when left out or 0."`
 	MaxHalfOpen        int      `json:"max_half_open,omitempty" min:"0" default:"32" doc:"The most dials to peers in flight at once. 32 when left out or 0."`

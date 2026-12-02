@@ -46,9 +46,9 @@ var systemDBs = []string{"mysql", "sys", "information_schema", "performance_sche
 
 // Source is the source mysql.
 type Source struct {
-	Address             string              `json:"address,omitempty" default:"\"127.0.0.1:3306\"" doc:"The server's host and port: MySQL 5.7 or later, or MariaDB 10.11 or later, with the binlog on (log_bin), binlog_format ROW and binlog_row_image FULL. 127.0.0.1:3306 when left out."`
+	Address             string              `json:"address,omitempty" fit:"common" default:"\"127.0.0.1:3306\"" doc:"The server's host and port: MySQL 5.7 or later, or MariaDB 10.11 or later, with the binlog on (log_bin), binlog_format ROW and binlog_row_image FULL. 127.0.0.1:3306 when left out."`
 	Username            string              `json:"username" fit:"required" doc:"The user to log in as, which needs REPLICATION SLAVE, REPLICATION CLIENT and SELECT on the tables read (information_schema tells the source the columns' names and keys)."`
-	PasswordEnv         string              `json:"password_env,omitempty" doc:"The environment variable holding username's password, read when the pipeline loads; none when left out."`
+	PasswordEnv         string              `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding username's password, read when the pipeline loads; none when left out."`
 	TLS                 bool                `json:"tls,omitempty" doc:"Connect over TLS, required: a server that does not offer it is refused, never spoken to in plain text. The server's certificate is checked against the system's roots or ca_file's; the check cannot be turned off."`
 	CAFile              string              `json:"ca_file,omitempty" doc:"A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own; needs tls."`
 	CertFile            string              `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, presented to a server that asks for one; needs tls and key_file."`
@@ -58,7 +58,7 @@ type Source struct {
 	ServerPublicKeyFile string              `json:"server_public_key_file,omitempty" doc:"A PEM file of the server's RSA public key, with which caching_sha2_password and sha256_password send the password without TLS. Without it and without TLS, a user of those plugins logs in only through the server's cache."`
 	Timeout             config.Duration     `json:"timeout,omitempty" default:"\"60s\"" doc:"How long connecting, and each wait for the server, may take; above heartbeat. 60s when left out or 0."`
 	ServerID            uint32              `json:"server_id" fit:"required" doc:"The replica's server ID, unique among the server's replicas and the servers of its topology: a second replica connecting with the same ID cuts the first one off. Not 0."`
-	Tables              []string            `json:"tables,omitempty" doc:"The tables read, as db.table globs (* and ? within a name, [ranges]): shop.orders, shop.*. Every table of every database but mysql, sys, information_schema and performance_schema when left out."`
+	Tables              []string            `json:"tables,omitempty" fit:"common" doc:"The tables read, as db.table globs (* and ? within a name, [ranges]): shop.orders, shop.*. Every table of every database but mysql, sys, information_schema and performance_schema when left out."`
 	Exclude             []string            `json:"exclude,omitempty" doc:"Tables left out of those tables names, as db.table globs."`
 	Keys                map[string][]string `json:"keys,omitempty" doc:"The key's columns of tables, by db.table, in place of the primary key: for a table without one, or to key by a unique key. A table with neither key nor primary key has records without a key."`
 	Heartbeat           config.Duration     `json:"heartbeat,omitempty" default:"\"10s\"" doc:"How long the server waits, when it has nothing to send, before it sends a heartbeat, which tells the source that it is caught up and the connection alive; below timeout. 10s when left out or 0."`

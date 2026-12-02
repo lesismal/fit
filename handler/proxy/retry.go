@@ -16,8 +16,8 @@ import (
 
 // Retry is when a proxy sends a request again.
 type Retry struct {
-	Attempts           int      `json:"attempts,omitempty" default:"2" min:"1" max:"10" doc:"How many times a request may be sent again after the first; 2 when left out."`
-	Statuses           []int    `json:"statuses,omitempty" doc:"Statuses of the upstream's, 5xx ones, that have a request of an idempotent method sent again, as 502, 503 and 504; none when left out, so that only requests that got no response are."`
+	Attempts           int      `json:"attempts,omitempty" fit:"common" default:"2" min:"1" max:"10" doc:"How many times a request may be sent again after the first; 2 when left out."`
+	Statuses           []int    `json:"statuses,omitempty" fit:"common" doc:"Statuses of the upstream's, 5xx ones, that have a request of an idempotent method sent again, as 502, 503 and 504; none when left out, so that only requests that got no response are."`
 	BudgetRatio        *float64 `json:"budget_ratio,omitempty" default:"0.2" min:"0" max:"1" doc:"Retries may add at most this share of the requests the proxy takes, so that retries cannot multiply the load on an upstream already failing; 0.2 when left out."`
 	BudgetMinPerSecond *float64 `json:"budget_min_per_second,omitempty" default:"10" min:"0" doc:"Retries allowed each second beyond budget_ratio, so that a proxy taking few requests may still retry; 10 when left out."`
 }

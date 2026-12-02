@@ -289,9 +289,9 @@ func kvPrefixOr(p string) string {
 // <tag_prefix>.routes.web.host=example.com, say. It follows the catalog
 // and the health checks with blocking queries.
 type ConsulProvider struct {
-	Endpoint        string   `json:"endpoint,omitempty" default:"\"http://127.0.0.1:8500\"" doc:"Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out."`
+	Endpoint        string   `json:"endpoint,omitempty" fit:"common" default:"\"http://127.0.0.1:8500\"" doc:"Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out."`
 	Datacenter      string   `json:"datacenter,omitempty" doc:"The datacenter whose catalog is read; the agent's when left out."`
-	TokenFile       string   `json:"token_file,omitempty" doc:"A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the services and nodes served."`
+	TokenFile       string   `json:"token_file,omitempty" fit:"common" doc:"A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the services and nodes served."`
 	CAFile          string   `json:"ca_file,omitempty" doc:"A PEM file with the CAs Consul's certificate is verified with, over https; the system's when left out."`
 	CertFile        string   `json:"cert_file,omitempty" doc:"A PEM file with the client certificate sent over https, as Consul's verify_incoming asks for; with key_file."`
 	KeyFile         string   `json:"key_file,omitempty" doc:"A PEM file with cert_file's private key."`
@@ -333,13 +333,13 @@ func (c *ConsulProvider) Timeout() time.Duration { return timeoutOr(c.RequestTim
 // provides them together, in the order of their keys. It follows them with
 // blocking queries.
 type ConsulKVProvider struct {
-	Endpoint        string   `json:"endpoint,omitempty" default:"\"http://127.0.0.1:8500\"" doc:"Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out."`
+	Endpoint        string   `json:"endpoint,omitempty" fit:"common" default:"\"http://127.0.0.1:8500\"" doc:"Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out."`
 	Datacenter      string   `json:"datacenter,omitempty" doc:"The datacenter whose KV store is read; the agent's when left out."`
-	TokenFile       string   `json:"token_file,omitempty" doc:"A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the keys under prefix."`
+	TokenFile       string   `json:"token_file,omitempty" fit:"common" doc:"A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the keys under prefix."`
 	CAFile          string   `json:"ca_file,omitempty" doc:"A PEM file with the CAs Consul's certificate is verified with, over https; the system's when left out."`
 	CertFile        string   `json:"cert_file,omitempty" doc:"A PEM file with the client certificate sent over https, as Consul's verify_incoming asks for; with key_file."`
 	KeyFile         string   `json:"key_file,omitempty" doc:"A PEM file with cert_file's private key."`
-	Prefix          string   `json:"prefix,omitempty" default:"\"fit/\"" doc:"The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out."`
+	Prefix          string   `json:"prefix,omitempty" fit:"common" default:"\"fit/\"" doc:"The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out."`
 	MaxKeys         int      `json:"max_keys,omitempty" min:"0" default:"1000" doc:"The most keys taken; past it, the rest, by key, are left out and reported. 1000 when left out or 0."`
 	RefreshInterval Duration `json:"refresh_interval,omitempty" default:"\"30s\"" doc:"How often what the keys provide is sent again whether or not it changed, so that a part refused because of the rest of the config is tried again. 30s when left out."`
 	RequestTimeout  Duration `json:"request_timeout,omitempty" default:"\"10s\"" doc:"How long each request to Consul may take, connecting included, beyond the five minutes a blocking query waits for a change. 10s when left out."`
@@ -369,13 +369,13 @@ func (c *ConsulKVProvider) Timeout() time.Duration { return timeoutOr(c.RequestT
 // together, in the order of their keys. It follows them with a watch,
 // through etcd's JSON gateway to its v3 API.
 type EtcdProvider struct {
-	Endpoints       []string `json:"endpoints,omitempty" default:"[\"http://127.0.0.1:2379\"]" doc:"Where etcd's client API is: http:// or https:// and a host and port, for each member to try, in turn when one fails. http://127.0.0.1:2379 when left out."`
-	Username        string   `json:"username,omitempty" doc:"The user to authenticate as, with password_file, when etcd's authentication is on; none when left out."`
-	PasswordFile    string   `json:"password_file,omitempty" doc:"A file holding username's password, read each time a watch starts."`
+	Endpoints       []string `json:"endpoints,omitempty" fit:"common" default:"[\"http://127.0.0.1:2379\"]" doc:"Where etcd's client API is: http:// or https:// and a host and port, for each member to try, in turn when one fails. http://127.0.0.1:2379 when left out."`
+	Username        string   `json:"username,omitempty" fit:"common" doc:"The user to authenticate as, with password_file, when etcd's authentication is on; none when left out."`
+	PasswordFile    string   `json:"password_file,omitempty" fit:"common" doc:"A file holding username's password, read each time a watch starts."`
 	CAFile          string   `json:"ca_file,omitempty" doc:"A PEM file with the CAs etcd's certificate is verified with, over https; the system's when left out."`
 	CertFile        string   `json:"cert_file,omitempty" doc:"A PEM file with the client certificate sent over https, as etcd's client-cert-auth asks for; with key_file."`
 	KeyFile         string   `json:"key_file,omitempty" doc:"A PEM file with cert_file's private key."`
-	Prefix          string   `json:"prefix,omitempty" default:"\"fit/\"" doc:"The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out."`
+	Prefix          string   `json:"prefix,omitempty" fit:"common" default:"\"fit/\"" doc:"The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out."`
 	MaxKeys         int      `json:"max_keys,omitempty" min:"0" default:"1000" doc:"The most keys taken; past it, the rest, by key, are left out and reported. 1000 when left out or 0."`
 	RefreshInterval Duration `json:"refresh_interval,omitempty" default:"\"30s\"" doc:"How often the keys are read again whether or not a watch event came. 30s when left out."`
 	RequestTimeout  Duration `json:"request_timeout,omitempty" default:"\"10s\"" doc:"How long each request to etcd may take, connecting included, and a watch to start; a watch then lasts until it fails. 10s when left out."`
@@ -421,10 +421,10 @@ var controllerPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-
 // routes, and each TLSRoute, TCPRoute and UDPRoute a service, to upstreams
 // of the Services they name. With ingress, it serves Ingresses as well.
 type KubernetesProvider struct {
-	Kubeconfig        string             `json:"kubeconfig,omitempty" doc:"A kubeconfig file to reach the cluster with: its server, CA, client certificate, token or token file. When left out, the pod's service account, inside the cluster, or else $KUBECONFIG or ~/.kube/config. Exec and auth-provider plugins are not supported."`
+	Kubeconfig        string             `json:"kubeconfig,omitempty" fit:"common" doc:"A kubeconfig file to reach the cluster with: its server, CA, client certificate, token or token file. When left out, the pod's service account, inside the cluster, or else $KUBECONFIG or ~/.kube/config. Exec and auth-provider plugins are not supported."`
 	Context           string             `json:"context,omitempty" doc:"The kubeconfig's context to use; its current-context when left out."`
-	ControllerName    string             `json:"controller_name,omitempty" default:"\"lesismal.github.io/fit\"" doc:"The controllerName of the GatewayClasses whose Gateways fit serves. lesismal.github.io/fit when left out."`
-	Namespaces        []string           `json:"namespaces,omitempty" doc:"The namespaces whose Gateways and routes are served; every namespace when left out. Resources are watched across the cluster either way, so fit's account needs to list and watch them cluster-wide, Secrets of type kubernetes.io/tls among them, and to patch the status of GatewayClasses, Gateways and routes."`
+	ControllerName    string             `json:"controller_name,omitempty" fit:"common" default:"\"lesismal.github.io/fit\"" doc:"The controllerName of the GatewayClasses whose Gateways fit serves. lesismal.github.io/fit when left out."`
+	Namespaces        []string           `json:"namespaces,omitempty" fit:"common" doc:"The namespaces whose Gateways and routes are served; every namespace when left out. Resources are watched across the cluster either way, so fit's account needs to list and watch them cluster-wide, Secrets of type kubernetes.io/tls among them, and to patch the status of GatewayClasses, Gateways and routes."`
 	ListenHost        string             `json:"listen_host,omitempty" doc:"The IP address Gateway listeners are bound on, each on its port; every address when left out."`
 	AllowExternalName bool               `json:"allow_external_name_services,omitempty" doc:"Send requests to the backends of ExternalName Services, to the host name each names, refusing one that is loopback, link-local (169.254.169.254, the metadata service of most clouds, among them), unspecified or multicast, by address or by the address the name resolves to, or the host's own: whoever may create a Service could otherwise point a route at fit's Admin API or the cloud's metadata service. Off when left out: a backend that is an ExternalName Service is not resolved, and its route says so in its status."`
 	Backends          string             `json:"backends,omitempty" enum:"endpoints,cluster_ip" default:"\"endpoints\"" doc:"Where requests to a Service go: endpoints, to its ready endpoints from its EndpointSlices, balanced by fit; or cluster_ip, to its cluster IP, balanced by the cluster. endpoints when left out."`

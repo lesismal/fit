@@ -75,11 +75,13 @@
         "directory": {
           "default": "https://acme-v02.api.letsencrypt.org/directory",
           "description": "The URL of the CA's ACME directory. Let's Encrypt's when left out; https://acme-staging-v02.api.letsencrypt.org/directory is its staging CA, for tests.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "email": {
           "description": "The address the CA may write to about the account's certificates; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_concurrent": {
           "default": 2,
@@ -103,7 +105,8 @@
         },
         "storage": {
           "description": "The directory accounts, keys and certificates are kept in, which instances of fit may share. $XDG_DATA_HOME/fit, or ~/.local/share/fit, when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "10m",
@@ -209,7 +212,8 @@
         "address": {
           "default": "127.0.0.1:2019",
           "description": "Where the Admin API listens: a host and port, or \"unix/\" and the path of a Unix socket, as in \"unix//run/fit/admin.sock\". A host that is not a loopback address or localhost needs token_file, cert_file and key_file, so that only holders of the token reach the API and the token never crosses a network in the clear. 127.0.0.1:2019 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "assistant": {
           "$ref": "#/$defs/config.Assistant",
@@ -233,7 +237,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.Console",
-          "description": "Serve the console, web pages behind a user name and password from which the whole config, admin aside, is read and changed; off when left out."
+          "description": "Serve the console, web pages behind a user name and password from which the whole config, admin aside, is read and changed; off when left out.",
+          "x-fit-common": true
         },
         "disable_dashboard": {
           "description": "Do not serve the dashboard, the read-only web pages at /dashboard/ that show the routes, services, upstreams and their health, certificates and config versions from the Admin API's GET endpoints; served when left out or false.",
@@ -275,7 +280,8 @@
         },
         "token_file": {
           "description": "A file holding a token that every request must carry, as \"Authorization: Bearer <token>\"; no token is asked for when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -549,7 +555,8 @@
       "properties": {
         "api_key_env": {
           "description": "An environment variable holding the API key, read when a call is made; a key the Settings page keeps in the store comes first.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "api_version": {
           "description": "The api-version of an azure_openai provider's calls, as 2024-10-21; needed for it, and for no other kind.",
@@ -557,7 +564,8 @@
         },
         "base_url": {
           "description": "The API's base URL, as https://api.openai.com/v1; the vendor's when left out, and needed for openai_compatible and azure_openai. Not for llm_proxy. A key is sent only over https, or to a loopback host.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "connect_timeout": {
           "default": "10s",
@@ -603,7 +611,8 @@
           "items": {
             "$ref": "#/$defs/config.AssistantModel"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "name": {
           "description": "The provider's name, which default_model and the Settings page name it by: letters, digits, '_', '.' and '-'.",
@@ -768,7 +777,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The client's web pages; none when left out."
+          "description": "The client's web pages; none when left out.",
+          "x-fit-common": true
         },
         "data_dir": {
           "description": "The directory the client's state is kept in: torrents.json, the list of torrents with their sources, directories, file priorities and whether they are paused; torrents/, their .torrent files; and resume/, their resume data, so that a restart resumes without hashing what is on disk again. Each file is written to a temporary file, synced and renamed into place. Made when missing. A state file that does not read, or is larger than its bound, keeps the role from starting, rather than being overwritten. A change makes a new client, which starts from the state in the new directory, as a restart would; the old directory is left as it was saved.",
@@ -793,7 +803,8 @@
         },
         "download_dir": {
           "description": "The directory torrents added from now on download into, each torrent's files below it, their names made safe for the system; no path of a torrent leads out of it. A torrent keeps the directory it was added with when this changes. <data_dir>/downloads when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "encryption": {
           "default": "prefer",
@@ -880,7 +891,8 @@
         "download_rate": {
           "description": "The most bytes per second downloaded, payload of all torrents together. Unlimited when left out or 0.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "max_active_downloads": {
           "description": "The most torrents downloading at once: past it, torrents queue, paused by the client, in the order of the list (which the API's queue position changes), and the first of them starts when one finishes, is paused or removed. A torrent fetching a magnet link's metadata counts as downloading. No queue when left out or 0.",
@@ -936,7 +948,8 @@
         "upload_rate": {
           "description": "The most bytes per second uploaded, payload of all torrents together. Unlimited when left out or 0.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "upload_slots": {
           "default": 4,
@@ -955,7 +968,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "check_interval": {
           "default": "10s",
@@ -1026,7 +1040,8 @@
         },
         "web_seed": {
           "description": "The http or https URL at which dir is served, as by a static route whose root is dir, put in every torrent as its web seed (BEP 19): a file's own URL in mode per_file, and in mode whole_dir the URL's parent, so the URL's last element must be dir's last element then. None when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -1130,7 +1145,8 @@
       "properties": {
         "category": {
           "description": "The category the torrents are added in, one of categories. None, download_dir, when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "enabled": {
           "default": true,
@@ -1153,7 +1169,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "max_per_poll": {
           "default": 5,
@@ -1181,7 +1198,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "paused": {
           "description": "Add the torrents paused.",
@@ -1276,7 +1294,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The tracker's web pages: its statistics, read-only. None when left out."
+          "description": "The tracker's web pages: its statistics, read-only. None when left out.",
+          "x-fit-common": true
         },
         "interval": {
           "default": "30m",
@@ -1286,7 +1305,8 @@
         },
         "listen": {
           "description": "The host and port the tracker answers UDP announces and scrapes on (BEP 15), as \":6969\". Announces over HTTP and HTTPS come through a route whose handler is bt_tracker, on fit's listeners. No UDP when left out. A change moves the UDP port, keeping the swarms.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_numwant": {
           "default": 200,
@@ -1540,7 +1560,8 @@
         "address": {
           "default": "127.0.0.1:2020",
           "description": "The host and port the console listens on. A host that is not a loopback address needs cert_file and key_file, so that passwords never cross a network in the clear. 127.0.0.1:2020 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cert_file": {
           "description": "A PEM file with the console's certificate, followed by any intermediates; with key_file, the console is served over TLS.",
@@ -1627,7 +1648,8 @@
         "endpoint": {
           "default": "http://127.0.0.1:8500",
           "description": "Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "A PEM file with cert_file's private key.",
@@ -1642,7 +1664,8 @@
         "prefix": {
           "default": "fit/",
           "description": "The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "refresh_interval": {
           "default": "30s",
@@ -1658,7 +1681,8 @@
         },
         "token_file": {
           "description": "A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the keys under prefix.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -1681,7 +1705,8 @@
         "endpoint": {
           "default": "http://127.0.0.1:8500",
           "description": "Where Consul's HTTP API is, as of the local agent: http:// or https:// and a host and port. http://127.0.0.1:8500 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "expose_all": {
           "description": "Take every service in the catalog; only those tagged <tag_prefix>.enable=true when left out or false. An instance tagged <tag_prefix>.enable=false is never taken.",
@@ -1716,7 +1741,8 @@
         },
         "token_file": {
           "description": "A file holding the ACL token to send, read each time a watch starts; none when left out. The token needs to read the services and nodes served.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -1810,7 +1836,8 @@
           "description": "How many event loops each engine waits for its connections' events on, which spread the waits, accepts and wake-ups over cores; the connections' work runs on the workers either way. fib's default when left out or 0: 1 on up to 4 CPUs, 2 on up to 16, and the CPUs divided by 8 on more. Windows has one loop whatever this says.",
           "maximum": 1024,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "kernel_tls_offload": {
           "description": "Hand the encryption of what each TLS listener's connection sends to the kernel's TLS (kTLS) right after its handshake, for a network card that encrypts TLS records itself, such as NVIDIA (Mellanox) ConnectX-6 Dx and later with tls-hw-tx-offload on (ethtool -K <nic> tls-hw-tx-offload on; TlsTxDevice in /proc/net/tls_stat counts what the card took). Without such a card the kernel encrypts small responses at more CPU than fit does, so it is off by default, and a connection then hands its encryption to the kernel only when it sends a large file, which goes by sendfile. Linux, AES-GCM suites of TLS 1.2 and 1.3, though the card takes TLS 1.2 connections only, Linux's offload having none for 1.3: the kernel encrypts TLS 1.3 ones itself (TlsTxSw), so a listener meant for the card sets tls.max_version 1.2. ChaCha20-Poly1305 and other systems keep the encryption in fit. Receiving stays in fit either way. A listener's tls.kernel_tls_offload, when set, decides for that listener instead. Listeners only: the console, the tunnel and the other TLS servers fit runs keep the default.",
@@ -1851,7 +1878,8 @@
         "workers": {
           "description": "The most workers each engine's pool runs connections' reads and callbacks on at once. 100 for each CPU fit may use, and at least min_workers, when left out or 0.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "write_watermark": {
           "description": "The bytes a connection may have waiting to be written before it stops reading until they drain, the backpressure on one connection; limits.max_pending_bytes bounds them all together. When left out or 0, fib sizes it from read_buffer_size and the machine: four read buffers, at least 64 KiB and at most 256 KiB, so 256 KiB at the default 64 KiB read buffer on a machine with enough memory.",
@@ -1880,7 +1908,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "A PEM file with cert_file's private key.",
@@ -1894,12 +1923,14 @@
         },
         "password_file": {
           "description": "A file holding username's password, read each time a watch starts.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "prefix": {
           "default": "fit/",
           "description": "The keys read are those starting with it. Each holds a JSON object of listeners, routes, upstreams and services, as a config holds them; keys ending in '/' and empty ones are passed over, and a key whose value is not such an object is left out and reported. fit/ when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "refresh_interval": {
           "default": "30s",
@@ -1915,7 +1946,8 @@
         },
         "username": {
           "description": "The user to authenticate as, with password_file, when etcd's authentication is on; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -2031,7 +2063,8 @@
           "default": "5s",
           "description": "How long from the start of one probe of an address to the start of the next; 5s when left out.",
           "pattern": "^\\+?(0|(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+)$",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "jitter": {
           "description": "Up to how much longer than interval each wait between probes may be, chosen at random each time, so that probes from many upstreams spread out; a tenth of interval when left out. Less than interval.",
@@ -2047,7 +2080,8 @@
         "path": {
           "default": "/",
           "description": "With http: the path, and query, the probe asks for; / when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "port": {
           "description": "The port probes go to, in place of each address's own.",
@@ -2068,7 +2102,8 @@
             "http",
             "tcp"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -2147,7 +2182,8 @@
         "controller_name": {
           "default": "lesismal.github.io/fit",
           "description": "The controllerName of the GatewayClasses whose Gateways fit serves. lesismal.github.io/fit when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ingress": {
           "$ref": "#/$defs/config.KubernetesIngress",
@@ -2155,7 +2191,8 @@
         },
         "kubeconfig": {
           "description": "A kubeconfig file to reach the cluster with: its server, CA, client certificate, token or token file. When left out, the pod's service account, inside the cluster, or else $KUBECONFIG or ~/.kube/config. Exec and auth-provider plugins are not supported.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "listen_host": {
           "description": "The IP address Gateway listeners are bound on, each on its port; every address when left out.",
@@ -2172,7 +2209,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "request_timeout": {
           "default": "10s",
@@ -2210,7 +2248,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The hub's web pages; none when left out."
+          "description": "The hub's web pages; none when left out.",
+          "x-fit-common": true
         },
         "id": {
           "description": "The hub's stable ID, which its peers know it by. Made when left out, and written back here.",
@@ -2222,7 +2261,8 @@
         },
         "listen": {
           "$ref": "#/$defs/config.LLMListen",
-          "description": "Where the hub takes links from nodes and proxies; none when left out. Its pages change it."
+          "description": "Where the hub takes links from nodes and proxies; none when left out. Its pages change it.",
+          "x-fit-common": true
         },
         "max_nodes": {
           "default": 1024,
@@ -2232,14 +2272,16 @@
         },
         "name": {
           "description": "The name the hub shows its peers; the host's name when left out. Its pages change it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "peers": {
           "description": "The nodes and proxies the hub dials. Its pages change them.",
           "items": {
             "$ref": "#/$defs/config.LLMPeer"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "tokens": {
           "description": "The tokens the hub's listener issued, which nodes and proxies link with in place of a password: each its own credential, of no role, kept as a hash, with an optional expiry. The pages, the Admin API module and fit token make, list, change and revoke them; not written by hand.",
@@ -2326,7 +2368,8 @@
         },
         "password": {
           "description": "The password of every role the listener links with that has no password of its own: peers prove they know it when they link, and it never crosses the network. Whoever holds it may link as any of those roles, so give each role its own instead. None when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "proxy_password": {
           "description": "The password proxies prove to link as a proxy, on a hub's or a node's listener; password when left out.",
@@ -2359,7 +2402,8 @@
         },
         "api_key": {
           "description": "The key sent upstream: as Authorization: Bearer for openai, ollama and cohere, as x-api-key for anthropic, x-goog-api-key for gemini, api-key for azure_openai. None when left out. The pages never show it whole.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "api_version": {
           "description": "The api-version query every call of an azure_openai model carries, as 2024-10-21: required for azure_openai, and only taken there.",
@@ -2389,7 +2433,8 @@
         },
         "upstream": {
           "description": "The model ID sent upstream in place of name: in the body's model, a form's model field, Gemini's path, or as an azure_openai model's deployment. name when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -2408,7 +2453,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The node's web pages; none when left out."
+          "description": "The node's web pages; none when left out.",
+          "x-fit-common": true
         },
         "description": {
           "description": "A note about the node its peers show. Its pages, and a hub that settings.allow_hub_manage lets, change it.",
@@ -2424,25 +2470,29 @@
         },
         "listen": {
           "$ref": "#/$defs/config.LLMListen",
-          "description": "Where the node takes links from hubs and proxies; none when left out. Its pages change it."
+          "description": "Where the node takes links from hubs and proxies; none when left out. Its pages change it.",
+          "x-fit-common": true
         },
         "models": {
           "description": "The models the node serves: each an upstream API endpoint. Its pages, and a hub that settings.allow_hub_manage lets, change them.",
           "items": {
             "$ref": "#/$defs/config.LLMModel"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "name": {
           "description": "The name the node shows its peers; the host's name when left out. Its pages, and a hub that settings.allow_hub_manage lets, change it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "peers": {
           "description": "The hubs and proxies the node dials. Its pages change them.",
           "items": {
             "$ref": "#/$defs/config.LLMPeer"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "proxy": {
           "$ref": "#/$defs/config.LLMNodeProxy",
@@ -2587,18 +2637,21 @@
         },
         "api": {
           "$ref": "#/$defs/config.LLMProxyAPI",
-          "description": "The API agents on this machine or the LAN call, /v1/chat/completions, /v1/messages, /v1beta/models/{model}:generateContent, /api/chat, /v2/chat and the rest; none when left out."
+          "description": "The API agents on this machine or the LAN call, /v1/chat/completions, /v1/messages, /v1beta/models/{model}:generateContent, /api/chat, /v2/chat and the rest; none when left out.",
+          "x-fit-common": true
         },
         "api_keys": {
           "description": "The keys agents call the API with, each kept as its SHA-256 alone. Its pages make and delete them.",
           "items": {
             "$ref": "#/$defs/config.LLMProxyKey"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The proxy's web pages; none when left out."
+          "description": "The proxy's web pages; none when left out.",
+          "x-fit-common": true
         },
         "id": {
           "description": "The proxy's stable ID, which its peers know it by. Made when left out, and written back here.",
@@ -2614,14 +2667,16 @@
         },
         "name": {
           "description": "The name the proxy shows its peers; the host's name when left out. Its pages change it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "peers": {
           "description": "The hubs and nodes the proxy dials. Its pages change them.",
           "items": {
             "$ref": "#/$defs/config.LLMPeer"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "tokens": {
           "description": "The tokens the proxy's listener issued, which hubs and nodes link with in place of a password: each its own credential, of no role, kept as a hash, with an optional expiry. The pages, the Admin API module and fit token make, list, change and revoke them; not written by hand.",
@@ -3038,7 +3093,8 @@
             ],
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "secret": {
           "description": "The key, at least 16 bytes, that tokens fit issues are signed with (HMAC-SHA256): fit media-token's and the media pages' logins. Tokens are good for this policy alone, until their expiry. When left out, a random key of the process's signs the pages' logins, which a restart forgets; fit media-token needs it. Or secret_file, one of the two, or keys.",
@@ -3059,7 +3115,8 @@
           "items": {
             "$ref": "#/$defs/config.MediaToken"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "url_signing": {
           "$ref": "#/$defs/config.URLSigning",
@@ -3070,7 +3127,8 @@
           "items": {
             "$ref": "#/$defs/config.MediaUser"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -3226,7 +3284,8 @@
         },
         "upload_dir": {
           "description": "A directory inside one of the roots, or a root itself, that files uploaded from the workbench, or the Admin API's /media/library/<name>/uploads, are written into: in pieces, resumable after a cut connection, to a temporary file named .fit-upload-*, renamed into place once whole and probed by the scan that follows. Made when missing. None when left out: no uploads; the files of the library are still renamed, moved and deleted from the workbench.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "upload_expiry": {
           "default": "24h",
@@ -3772,7 +3831,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "key_rotation": {
           "default": 10,
@@ -3788,7 +3848,8 @@
         "loop": {
           "default": true,
           "description": "Play items again from the first once the last has played. With loop off, the channel goes quiet after the last, staying published, until its next slot, or until the Admin API stops and starts it, which plays the list again from the first. On when left out.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "max_buffer_bytes": {
           "default": 16777216,
@@ -3831,7 +3892,8 @@
           "items": {
             "$ref": "#/$defs/config.ChannelSlot"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "time_zone": {
           "default": "UTC",
@@ -3939,7 +4001,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy RTSP requests must satisfy, by the stream's path: ANNOUNCE publish and DESCRIBE play on the stream their URL names, RECORD publish and PLAY play on the stream of the connection's session (one whose URL names another stream is refused with 455), and a SETUP play on its stream, or once a session is set up, play or publish on the session's. Credentials are a user with a plaintext password by Digest, a user by Basic when auth_methods offers it, or a token in the URL's query, as rtsp://host/live/cam?token=T. A refusal is 401 with the challenges, or 403. Everyone may publish and play when left out. A change applies to the next request.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "auth_methods": {
           "description": "The schemes a 401 offers for users: digest, which needs a user's plaintext password, and basic, which sends the password in the clear and is the only one a password_hash user can use. [\"digest\"] when left out.",
@@ -4130,19 +4193,23 @@
         },
         "rtmp": {
           "$ref": "#/$defs/config.StreamRTMP",
-          "description": "Take and play streams over RTMP, as rtmp://host/app/stream: OBS and ffmpeg publish, players play. None when left out."
+          "description": "Take and play streams over RTMP, as rtmp://host/app/stream: OBS and ffmpeg publish, players play. None when left out.",
+          "x-fit-common": true
         },
         "rtsp": {
           "$ref": "#/$defs/config.StreamRTSP",
-          "description": "Take and play streams over RTSP 1.0 with interleaved RTP (RTP/AVP/TCP), as rtsp://host/app/stream. None when left out."
+          "description": "Take and play streams over RTSP 1.0 with interleaved RTP (RTP/AVP/TCP), as rtsp://host/app/stream. None when left out.",
+          "x-fit-common": true
         },
         "srt": {
           "$ref": "#/$defs/config.StreamSRT",
-          "description": "Take and play streams over SRT, MPEG-TS on UDP, the stream named by the caller's stream ID. None when left out."
+          "description": "Take and play streams over SRT, MPEG-TS on UDP, the stream named by the caller's stream ID. None when left out.",
+          "x-fit-common": true
         },
         "webrtc": {
           "$ref": "#/$defs/config.StreamWebRTC",
-          "description": "The UDP port the PeerConnections of the stream_whip and stream_whep handlers share, which publish into the hub with WHIP and play from it with WHEP. Routes with those handlers answer 503 without it. None when left out."
+          "description": "The UDP port the PeerConnections of the stream_whip and stream_whep handlers share, which publish into the hub with WHIP and play from it with WHEP. Routes with those handlers answer 503 without it. None when left out.",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -4237,7 +4304,8 @@
             "stream",
             "once"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "name": {
           "description": "The pipeline's name, unique, which names its checkpoint file. Letters, digits, '_', '.' and '-'.",
@@ -4277,7 +4345,8 @@
           "items": {
             "$ref": "#/$defs/sync.transforms"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -4504,7 +4573,8 @@
         },
         "public_ip": {
           "description": "The address clients are told for their relayed sockets instead of relay_ip, for a server behind a 1:1 NAT that maps it to relay_ip. Of relay_ip's family. A change starts a new server.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "realm": {
           "description": "The realm of the credentials, sent in every challenge: clients derive their key from their name, the realm and their password. A change starts a new server, ending the allocations of the old one when they share an address and draining it otherwise.",
@@ -4516,7 +4586,8 @@
         },
         "secret": {
           "description": "The shared secret of time-limited credentials, as coturn's static-auth-secret (use-auth-secret) has it: a username \"<expiry in Unix seconds>:<anything>\" whose password is the base64 of HMAC-SHA1(secret, username), valid until the expiry. A web service that knows the secret hands them out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "stream_idle_timeout": {
           "default": "30s",
@@ -4539,7 +4610,8 @@
           "items": {
             "$ref": "#/$defs/config.TURNUser"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -4600,7 +4672,8 @@
         "endpoint": {
           "default": "http://127.0.0.1:4318",
           "description": "The OTLP/HTTP receiver: http:// or https:// and a host and port, as of an OpenTelemetry Collector; traces go to its /v1/traces and metrics to /v1/metrics, as JSON. http://127.0.0.1:4318 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "headers_file": {
           "description": "A file of header fields sent with each export, one \"Name: value\" a line, as an API key a receiver asks for; read when fit starts. None when left out.",
@@ -4612,12 +4685,14 @@
         },
         "metrics": {
           "$ref": "#/$defs/config.MetricsExport",
-          "description": "Export the metrics the Admin API's /metrics serves, requests counted included, every interval. No metrics over OTLP when left out."
+          "description": "Export the metrics the Admin API's /metrics serves, requests counted included, every interval. No metrics over OTLP when left out.",
+          "x-fit-common": true
         },
         "service_name": {
           "default": "fit",
           "description": "The service.name of the resource traces and metrics are about. fit when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "10s",
@@ -4627,7 +4702,8 @@
         },
         "traces": {
           "$ref": "#/$defs/config.TracesExport",
-          "description": "Trace requests: a server span for each one sampled, and its context sent on to upstreams in traceparent. No traces when left out."
+          "description": "Trace requests: a server span for each one sampled, and its context sent on to upstreams in traceparent. No traces when left out.",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -4764,7 +4840,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The hub's web pages; none when left out."
+          "description": "The hub's web pages; none when left out.",
+          "x-fit-common": true
         },
         "console_socket": {
           "$ref": "#/$defs/config.TunnelConsoleSocket",
@@ -4775,7 +4852,8 @@
           "items": {
             "$ref": "#/$defs/config.TunnelListener"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "max_links": {
           "default": 1024,
@@ -4815,7 +4893,8 @@
         },
         "name": {
           "description": "The name the hub tells the nodes and proxies that register. The host's name when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "password": {
           "description": "The password every node and proxy may register with, which they prove they know without sending it: deprecated for tokens, which give each member a credential of its own. Still taken in this release, with a warning on the pages while a member uses it; refused in the next. Without it, only tokens register.",
@@ -4836,7 +4915,8 @@
           "items": {
             "$ref": "#/$defs/config.LinkToken"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -4926,7 +5006,8 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The node's web pages; none when left out."
+          "description": "The node's web pages; none when left out.",
+          "x-fit-common": true
         },
         "dial_timeout": {
           "default": "5s",
@@ -4939,7 +5020,8 @@
           "items": {
             "$ref": "#/$defs/config.TunnelUplink"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "idle_timeout": {
           "default": "2h",
@@ -4962,14 +5044,16 @@
         },
         "name": {
           "description": "The node's name, which proxies name to reach its services. The host's name when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "services": {
           "description": "The services the node reaches, and the only addresses it opens tunnels to.",
           "items": {
             "$ref": "#/$defs/config.TunnelService"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -4983,21 +5067,24 @@
         },
         "console": {
           "$ref": "#/$defs/config.RoleConsole",
-          "description": "The proxy's web pages; none when left out."
+          "description": "The proxy's web pages; none when left out.",
+          "x-fit-common": true
         },
         "forwards": {
           "description": "Local addresses whose connections are tunneled to a node's service.",
           "items": {
             "$ref": "#/$defs/config.TunnelForward"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "hubs": {
           "description": "The hubs the proxy links to and registers with. None when left out: the console's pages add them.",
           "items": {
             "$ref": "#/$defs/config.TunnelUplink"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "idle_timeout": {
           "default": "2h",
@@ -5020,7 +5107,8 @@
         },
         "name": {
           "description": "The proxy's name, which the hubs and nodes show. The host's name when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "open_timeout": {
           "default": "20s",
@@ -5033,7 +5121,8 @@
           "items": {
             "$ref": "#/$defs/config.TunnelWebProxy"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -5092,7 +5181,8 @@
         },
         "name": {
           "description": "The hub's name here, which forwards and the pages name it by. The first endpoint's address when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "password": {
           "description": "The hub's shared password: deprecated for token, taken by hubs of this release with a warning, and refused by the next.",
@@ -5100,7 +5190,8 @@
         },
         "pin": {
           "description": "The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ping_interval": {
           "default": "5s",
@@ -5128,7 +5219,8 @@
         "quic_pin": {
           "deprecated": true,
           "description": "Renamed pin; the old name goes in config version 2.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "retry_interval": {
           "default": "3s",
@@ -5138,7 +5230,8 @@
         },
         "token": {
           "description": "The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -5233,7 +5326,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "session_idle": {
           "default": "2m",
@@ -5252,7 +5346,8 @@
           "default": "10m",
           "description": "How long a URL media_tokens' /urls issues is good for when the request names no ttl, and at most the route's max_ttl. 10m when left out.",
           "pattern": "^\\+?(0|(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+)$",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -5289,7 +5384,8 @@
         },
         "health_check": {
           "$ref": "#/$defs/config.HealthCheck",
-          "description": "Probe each address on a schedule, and take one that fails its probes out of rotation until it passes them again; no probes when left out. Probes and max_fails take an address out each on their own account."
+          "description": "Probe each address on a schedule, and take one that fails its probes out of rotation until it passes them again; no probes when left out. Probes and max_fails take an address out each on their own account.",
+          "x-fit-common": true
         },
         "idle_timeout": {
           "default": "60s",
@@ -5310,7 +5406,8 @@
             "header_hash",
             "cookie_hash"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_conns": {
           "default": 10000,
@@ -5348,7 +5445,8 @@
             "h2c",
             "h2"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "response_header_timeout": {
           "default": "60s",
@@ -5454,7 +5552,8 @@
           "items": {
             "$ref": "#/$defs/config.ICEServer"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "ice_timeout": {
           "default": "30s",
@@ -5507,7 +5606,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "turn_credential_ttl": {
           "default": "1h",
@@ -5520,7 +5620,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -5574,11 +5675,13 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "relay_ip": {
           "description": "The address the sockets toward the media servers leave from, one of the host's, for a firewall in front of them that admits one source address, or a host with several interfaces. Of the media servers' family: a media address of the other family is not relayed. The route's pick when left out. Applies to the next relay.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "session_timeout": {
           "default": "30s",
@@ -6084,7 +6187,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy every request must satisfy, play on the stream bt/<info hash>: a bearer token, Basic, the token query parameter or the fit_media_token cookie, or, with the policy's url_signing, a URL signed for <prefix><info hash>/. Adding a torrent by magnet link takes publish on the same stream as well. Everyone may play when left out; magnet needs it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cache_control": {
           "description": "Sent as Cache-Control with every file. None when left out.",
@@ -6102,7 +6206,8 @@
         },
         "magnet": {
           "description": "Lets a request add the torrent its path names when the role does not have it, from the magnet link in its magnet query parameter, which must be of that torrent: /bt/<info hash>/?magnet=<link>, escaped. Such torrents are temporary: they download only the files streamed, are bounded by max_temporary and max_temporary_bytes, and are removed with their data temporary_ttl after their last stream ended, and when fit starts. Needs auth, whose publish on bt/<info hash> the request must have. Off when left out.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "max_streams": {
           "default": 32,
@@ -6125,7 +6230,8 @@
         "prefix": {
           "default": "/bt/",
           "description": "The part of the path before a torrent's info hash: with /bt/, /bt/<info hash>/<file path> is a file of the torrent by its path as the torrent lists it, its name first, /bt/<info hash>/<n> its file of index n, and /bt/<info hash>/ its largest file. The info hash is the bittorrent.client role's torrent ID, 40 hex digits. /bt/ when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "read_timeout": {
           "default": "60s",
@@ -6191,7 +6297,8 @@
         "index": {
           "default": "index.php",
           "description": "The script a path ending in / runs; index.php when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_conns": {
           "default": 64,
@@ -6254,7 +6361,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -6317,7 +6425,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy every request, playlist and segment, must satisfy, play on the stream's path: a bearer token, Basic, the token query parameter or the fit_media_token cookie. A playlist fetched with a token in its query names its playlists, segments and parts with the token too, so that a player that sends no header (Safari, ffmpeg) plays on. With the policy's url_signing, a signed URL of the stream plays too, and its playlists hand what they name a grant of their own. Everyone may play when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cors": {
           "description": "Sent as Access-Control-Allow-Origin, as \"*\", for players on other origins. None when left out.",
@@ -6329,7 +6438,8 @@
             "fmp4",
             "ts"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "idle_timeout": {
           "default": "30s",
@@ -6362,7 +6472,8 @@
         },
         "prefix": {
           "description": "The part of the path before the stream's: with /hls/, /hls/live/cam/index.m3u8 is the playlist of live/cam. / when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "target_duration": {
           "default": "2s",
@@ -6401,7 +6512,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy the room API checks, and the pages' login and tokens belong to: joining a room and following it needs play on <room>-*, announcing that one publishes publish on <room>-<name>, as the WHIP and WHEP endpoints the pages use check with their own auth, which should name the same policy. Everyone may use the room API when left out, as the route's middleware allow.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cam_default": {
           "description": "Whether a member's camera is on when it joins a call in the pages: off when left out, for the member to switch on, and a publisher sends a frame with its name while it is off, so a switch never renegotiates. The URL's cam=0 or cam=1 overrides it.",
@@ -6443,7 +6555,8 @@
         },
         "login": {
           "description": "Show a login form for the users of the auth policy: a right password is answered with a token the policy signs, for its token_ttl, set as the HttpOnly cookie fit_media_token (SameSite=Strict, Secure over TLS), which the WHIP, WHEP and HLS requests of the pages carry, and handed to the page too. Without it the pages ask for a token instead, as fit media-token prints, when auth needs one.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "max_file_bytes": {
           "default": 5242880,
@@ -6490,7 +6603,8 @@
         "prefix": {
           "default": "/media",
           "description": "The path the pages are served under, which the route must match with what is below it, as /media/* beside /media; a request outside it gets 404. /media when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "stall_timeout": {
           "default": "30s",
@@ -6500,7 +6614,8 @@
         },
         "title": {
           "description": "The pages' title; fit media when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "vod": {
           "default": "/vod/{library}/{id}/index.m3u8",
@@ -6510,12 +6625,14 @@
         "whep": {
           "default": "/whep/{stream}",
           "description": "The URL streams are played from with WHEP, {stream} standing for the stream's name. /whep/{stream} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "whip": {
           "default": "/whip/{stream}",
           "description": "The URL streams are published to with WHIP, {stream} standing for the stream's name: a whip handler's, or stream_whip's for the streaming role, on this server or another. /whip/{stream} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -6525,7 +6642,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy that signs the tokens, as whip's auth names one: it must set secret_file, or a keyring whose keys each set secret_file, so that a revoke can rotate a secret file and outlive a restart.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_body_bytes": {
           "default": 65536,
@@ -6550,14 +6668,16 @@
         "prefix": {
           "default": "/media-tokens",
           "description": "The path the route serves under: the route must match it and what is below it, as /media-tokens and /media-tokens/*; a request outside it gets 404. /media-tokens when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "prefixes": {
           "description": "The stream-name prefixes this route may sign for: every publish and play pattern of a request must start with one of them, so that a token cannot be signed for a stream outside them, as mtg- for mtg-42-*. Any valid pattern when left out.",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "revoke_timeout": {
           "default": "10s",
@@ -6584,11 +6704,13 @@
       "properties": {
         "failover": {
           "description": "An upstream that takes the requests when none of the chosen upstream's backends is in rotation, for failing or for its health checks, and one of its own is.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "host_header": {
           "description": "The Host header sent upstream; the client's when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "mirror": {
           "$ref": "#/$defs/proxy.Mirror",
@@ -6596,7 +6718,8 @@
         },
         "retry": {
           "$ref": "#/$defs/proxy.Retry",
-          "description": "Send a request that failed again, to the backend the upstream picks next: one whose connection could not be made, whatever its method, and, for GET, HEAD, OPTIONS, TRACE, PUT and DELETE, one that failed before its response began or was answered with a status of statuses. A request whose body streams (past 64KB, or still arriving) is never sent again. No retries when left out."
+          "description": "Send a request that failed again, to the backend the upstream picks next: one whose connection could not be made, whatever its method, and, for GET, HEAD, OPTIONS, TRACE, PUT and DELETE, one that failed before its response began or was answered with a status of statuses. A request whose body streams (past 64KB, or still arriving) is never sent again. No retries when left out.",
+          "x-fit-common": true
         },
         "splice_uploads": {
           "default": true,
@@ -6623,14 +6746,16 @@
         },
         "upstream": {
           "description": "The name of the upstream requests go to; or upstreams.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "upstreams": {
           "description": "Upstreams requests are spread over at random by weight, as a canary release does, in place of upstream.",
           "items": {
             "$ref": "#/$defs/proxy.Split"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -6664,7 +6789,8 @@
       "properties": {
         "browse": {
           "description": "List a directory that has no index file, rather than answering 404. Files whose names start with a dot are left out.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "browse_max_entries": {
           "default": 10000,
@@ -6720,7 +6846,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "max_cache_bytes": {
           "default": 67108864,
@@ -6744,7 +6871,8 @@
             ],
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "root": {
           "description": "The directory files are served from. On a file system that folds case, as Windows' and macOS' do by default, a request whose path is not written as the names on disk are, or for a file whose extension a fastcgi handler's split_path names, in any case, is answered 404, so that a route matching names, as \\.php$, is not passed by.",
@@ -6752,14 +6880,16 @@
         },
         "strip_prefix": {
           "description": "A prefix removed from the request path before it is looked up under the root; a request whose path lacks it gets 404.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "try_files": {
           "description": "Paths tried in turn for a request, as nginx's try_files: {path} stands for the request's path, and one ending in / for a directory, served by its index file. The first that exists is served, and when none does the answer is 404; [\"{path}\", \"{path}/\", \"/index.html\"] serves a single-page app. A directory asked for without its slash is not redirected then.",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -6840,7 +6970,8 @@
       "properties": {
         "auth": {
           "description": "The media_auth policy every request, playlist, segment, subtitle and file, must satisfy, play on the stream vod/<library>/<id>: a bearer token, Basic, the token query parameter or the fit_media_token cookie. A playlist fetched with a token in its query names its playlists, segments and subtitles with the token too, so that a player that sends no header (Safari, ffmpeg) plays on. With the policy's url_signing, a signed URL of the item plays too, and its playlists hand what they name a grant of their own. Everyone may play when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cache_control": {
           "description": "Sent as Cache-Control with every playlist, segment, subtitle and file, so that a CDN keeps them, as \"public, max-age=86400\": they change only when their file does, which their ETag and Last-Modified say. None when left out.",
@@ -6853,7 +6984,8 @@
             "fmp4",
             "ts"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "cors": {
           "description": "Sent as Access-Control-Allow-Origin, as \"*\", for players on other origins. None when left out.",
@@ -6881,7 +7013,8 @@
         },
         "prefix": {
           "description": "The part of the path before an item's ID: with /vod/films/, /vod/films/films/bbb/index.m3u8 is the playlist of the item films/bbb. /vod/<library>/ when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "segment_duration": {
           "default": "4s",
@@ -6911,7 +7044,8 @@
         "browse": {
           "default": true,
           "description": "Answer a browser's GET of a directory with an HTML list of what is in it. False answers it 403, as nginx's autoindex off does; WebDAV clients list with PROPFIND, which is not affected. True when left out.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "disk_io_timeout": {
           "default": "30s",
@@ -6959,11 +7093,13 @@
         },
         "prefix": {
           "description": "The URL path the directory is served under, taken off each request's path and put in front of every href the handler answers with, as /dav. When left out, the route's own: the part before * of its match.path, when its paths all share it, as /dav for [\"/dav\", \"/dav/*\"]; / for a route matched otherwise, by path_regexp, expr or nothing.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "read_only": {
           "description": "Serve the directory without changing it: OPTIONS, GET, HEAD and PROPFIND are served, and every other method, LOCK included, is answered 405. OPTIONS then reports WebDAV class 1 alone, with which macOS and Windows mount the share read-only.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "read_only_users": {
           "description": "Users served as read_only serves everyone: OPTIONS, GET, HEAD and PROPFIND, and every other method answered 405. A user is who the middleware of the route authenticated, as basic_auth's username.",
@@ -6978,7 +7114,8 @@
         },
         "user_dirs": {
           "description": "Give each user a directory of their own, root/<user>, made on their first request: a user is who a middleware of the route authenticated the request as, and alice is served root/alice as the whole share, reaching nothing of anyone else's, their locks included. A request no middleware authenticated as a user is answered 403, and so is a user whose name cannot be a directory's: empty, starting with a dot, or holding a slash, a backslash, a control character or one of <>:\"|?*, or differing only in case from a user served before. At most 10000 users are served a directory for the life of a config; one past them is answered 503.",
-          "type": "boolean"
+          "type": "boolean",
+          "x-fit-common": true
         },
         "write_users": {
           "description": "When set, the only users who may change what they are served; everyone else, a request no middleware authenticated included, is served as read_only serves everyone. A user in read_only_users may not be in it. Anyone may write when left out, but read_only_users.",
@@ -7042,7 +7179,8 @@
       "properties": {
         "address": {
           "description": "The TCP service every WebSocket is bridged to, a host and a port, as \"127.0.0.1:5900\". One of address, upstream and tokens.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "connect_timeout": {
           "default": "10s",
@@ -7078,7 +7216,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "token_param": {
           "default": "token",
@@ -7090,11 +7229,13 @@
             "type": "string"
           },
           "description": "Targets by token, as websockify's token plugin keeps them, each a host and a port: {\"desk1\": \"10.0.0.5:5900\"}. The query parameter token_param names a request's token; a request without one, or with one not listed, is answered 403. One of address, upstream and tokens.",
-          "type": "object"
+          "type": "object",
+          "x-fit-common": true
         },
         "upstream": {
           "description": "The upstream whose addresses the WebSockets are bridged to, picked by its load_balancing; a connect that fails is tried on the next address, up to 3, and its connect_timeout, deny_internal, max_fails and health checks apply. One of address, upstream and tokens.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -7434,7 +7575,8 @@
         "default_ttl": {
           "description": "How long a response is fresh for when it gives no lifetime of its own (no s-maxage, max-age or Expires) and its status allows one to be assumed (200, 203, 300, 301, 308, 404, 405, 410, 414, 501): in place of a tenth of the time since its Last-Modified, at most a day, which is used when this is left out.",
           "pattern": "^\\+?(0|(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+)$",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "disable_lock": {
           "description": "Lets every request that misses fetch for itself. When left out, a request that misses while another fetches the same response waits for that fetch, up to lock_timeout, and is answered from what it keeps (a cache lock), so that many requests for a response not kept make one fetch.",
@@ -7442,7 +7584,8 @@
         },
         "disk": {
           "$ref": "#/$defs/cache.Disk",
-          "description": "A disk tier for the zone: every response kept in memory is written to disk too, on a pool of goroutines of its own, and one the memory no longer holds is read back from disk, on that pool, and kept in memory again. None when left out. Caches of one zone take the disk of the last one loaded."
+          "description": "A disk tier for the zone: every response kept in memory is written to disk too, on a pool of goroutines of its own, and one the memory no longer holds is read back from disk, on that pool, and kept in memory again. None when left out. Caches of one zone take the disk of the last one loaded.",
+          "x-fit-common": true
         },
         "lock_timeout": {
           "default": "5s",
@@ -7454,7 +7597,8 @@
           "default": 134217728,
           "description": "The most bytes the zone keeps in memory, bodies, fields and keys counted; past it the least recently used responses go. 128 MiB when left out or 0. Caches of one zone take the size of the last one loaded.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "max_entry_bytes": {
           "default": 1048576,
@@ -7474,7 +7618,8 @@
           "deprecated": true,
           "description": "Renamed max_bytes; the old name goes in config version 2.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "stale_if_error": {
           "description": "How long past its lifetime a response may still be answered when fetching it again fails, with no response or a 500, 502, 503 or 504, for a response that does not say how long itself (Cache-Control stale-if-error, RFC 5861). None when left out.",
@@ -7489,7 +7634,8 @@
         "zone": {
           "default": "default",
           "description": "The store responses are kept in. Caches of the same zone, in one route or several, share it, its size and its keys; it is kept across reloads while a cache uses it. default when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -7735,7 +7881,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "claims_headers": {
           "additionalProperties": {
@@ -7746,11 +7893,13 @@
         },
         "hmac_secret_file": {
           "description": "A file whose contents are the secret of tokens signed with HS256, HS384 or HS512; at least 32 bytes.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "issuer": {
           "description": "The iss a token must have; any when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "jwks_refresh": {
           "default": "1h",
@@ -7767,7 +7916,8 @@
         },
         "jwks_url": {
           "description": "The URL of a JWK set (RFC 7517) whose signing keys tokens are verified with.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "leeway": {
           "description": "How far exp and nbf may be off, for clocks that differ; none when left out.",
@@ -7779,7 +7929,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "token_from": {
           "default": "header",
@@ -7889,7 +8040,8 @@
       "properties": {
         "config": {
           "description": "A string the plugin reads, for settings of its own.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "instances": {
           "description": "How many instances of the plugin run calls at once, each with its own memory: the CPUs fit has, at most 16, when left out or 0.",
@@ -7928,7 +8080,8 @@
             "fail",
             "skip"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "path": {
           "description": "The plugin: a WebAssembly module that exports fit_on_request, as a WASI reactor; package plugin/wasm/guest builds one from Go with GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared.",
@@ -8025,7 +8178,8 @@
           "description": "How many times a request may be sent again after the first; 2 when left out.",
           "maximum": 10,
           "minimum": 1,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "budget_min_per_second": {
           "default": 10,
@@ -8045,7 +8199,8 @@
           "items": {
             "type": "integer"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -8818,7 +8973,8 @@
         },
         "database": {
           "description": "The database of a table named without one; the user's default when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "deleted_column": {
           "default": "_deleted",
@@ -8847,7 +9003,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "plain": {
           "description": "Write rows as they are, without the version and deleted columns, as for a log's MergeTree; deletes must then be delete or ignore. false when left out.",
@@ -8867,7 +9024,8 @@
         "table": {
           "default": "{namespace}",
           "description": "The table a record goes to: text with {namespace} (or {$namespace}, as record templates write it), the record's namespace; db.table names the database too. The table is not made: it is the user's, a ReplacingMergeTree(_version, _deleted) ordered by the key for updates and deletes, with non_replicated_deduplication_window set unless it is replicated, so that the deduplication token works. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -8884,7 +9042,8 @@
         },
         "username": {
           "description": "The user, sent with basic authentication; the server's default user when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "version_column": {
           "default": "_version",
@@ -8945,7 +9104,8 @@
         },
         "database": {
           "description": "The database of a table named without one. Needed unless every table is named as db.table.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "deletes": {
           "default": "sign",
@@ -8995,7 +9155,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "properties": {
           "additionalProperties": {
@@ -9011,7 +9172,8 @@
         "table": {
           "default": "{namespace}",
           "description": "The table a record goes to: text with {namespace} (or {$namespace}, as record templates write it), the record's namespace; db.table names the database too. The table is not made: it is the user's, of the unique key model (merge on write) on Doris or the primary key model on StarRocks for updates and deletes. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "time_zone": {
           "description": "The zone times are written in, as DATETIME text: UTC when left out, local, or an IANA name such as Asia/Shanghai.",
@@ -9055,7 +9217,8 @@
         },
         "api_key_env": {
           "description": "The environment variable holding an Elasticsearch API key as its create API key call returns it encoded (base64 of id:key), sent as Authorization: ApiKey, read when the pipeline loads. Not with username. OpenSearch has no API keys: it answers one with 401.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the cluster's is checked against, in place of the system's roots, for a CA of its own (Elasticsearch's http_ca.crt, OpenSearch's root-ca.pem). The check cannot be turned off.",
@@ -9068,7 +9231,8 @@
         "index": {
           "default": "{namespace}",
           "description": "The index a record goes to: text with placeholders, {namespace} the record's namespace and any other a date of the record's commit time (the time it is written when the source gives none) in time_zone, written with yyyy, yy, MM, dd and HH and the separators '.', '-' and '_': logs-{yyyy.MM.dd}; {{ is a brace. Index names are lowercase; one the cluster refuses fails its record. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -9082,7 +9246,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "pipeline": {
           "description": "The ingest pipeline inserts and updates go through. None when left out, or the index's default.",
@@ -9115,7 +9280,8 @@
         },
         "username": {
           "description": "The user for basic authentication, with password_env.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -9157,7 +9323,8 @@
       "properties": {
         "bearer_token_env": {
           "description": "The environment variable holding a token sent as Authorization: Bearer, read when the pipeline loads. Not with username.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the endpoint's is checked against, in place of the system's roots. The check cannot be turned off.",
@@ -9191,14 +9358,16 @@
             "ndjson",
             "json"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "headers": {
           "additionalProperties": {
             "type": "string"
           },
           "description": "Header fields every request carries, as an X-Tenant. Not Authorization, which username or bearer_token_env set, nor Content-Type or the idempotency header.",
-          "type": "object"
+          "type": "object",
+          "x-fit-common": true
         },
         "idempotency_header": {
           "default": "Idempotency-Key",
@@ -9226,7 +9395,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the endpoint's certificate must have, and the TLS server name sent; the URL's host when left out.",
@@ -9244,7 +9414,8 @@
         },
         "username": {
           "description": "The user for basic authentication, with password_env.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -9263,11 +9434,13 @@
             "v3",
             "v1"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "bucket": {
           "description": "The bucket api v2 writes to; required with it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots. The check cannot be turned off.",
@@ -9279,7 +9452,8 @@
         },
         "database": {
           "description": "The database api v3 and v1 write to; required with them.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "deletes": {
           "default": "skip",
@@ -9315,11 +9489,13 @@
         "measurement": {
           "default": "{namespace}",
           "description": "The measurement a record's point goes to: text with placeholders, {namespace} (or {$namespace}, as record templates write it) the record's namespace and {name} the row's field name (which the point still has as a field or tag); {{ is a brace. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "org": {
           "description": "The organization of api v2, its name or ID.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
@@ -9363,7 +9539,8 @@
         },
         "token_env": {
           "description": "The environment variable holding an API token, read when the pipeline loads: sent as Authorization: Token (v2, v1) or Bearer (v3). Not with username.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "url": {
           "description": "The server's HTTP endpoint, as http://influxdb:8086 (InfluxDB 2), http://influxdb3:8181 (InfluxDB 3). fib's client does not follow redirects.",
@@ -9414,7 +9591,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes a message's value of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record); canal_json or debezium for those formats."
+          "description": "What makes a message's value of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record); canal_json or debezium for those formats.",
+          "x-fit-common": true
         },
         "compression": {
           "default": "lz4",
@@ -9459,7 +9637,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the SASL password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "sasl": {
           "description": "The SASL mechanism to authenticate with, with username and password_env: PLAIN (over TLS, or the password goes in clear), SCRAM-SHA-256 or SCRAM-SHA-512. None when left out.",
@@ -9468,7 +9647,8 @@
             "SCRAM-SHA-256",
             "SCRAM-SHA-512"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the brokers' certificates must have; each broker's host when left out.",
@@ -9487,11 +9667,13 @@
         "topic": {
           "default": "{namespace}",
           "description": "The topic a record goes to: text with {namespace}, the record's namespace (a route transform can map namespaces to topics first). A record whose topic is not a name Kafka takes fails. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "username": {
           "description": "The SASL user.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -9536,7 +9718,8 @@
             "type": "string"
           },
           "description": "The stream's labels, the label's name to a template of its value: text with {name}, a field of the row (after, or before when after is null), and {$namespace}, {$op}, {$source} and {$key}, the record's; {{ is a brace. A label whose value comes out empty is left out. Name only fields of few values here: each set of values is a stream of Loki's. {\"job\": \"fit\", \"namespace\": \"{$namespace}\"} when left out.",
-          "type": "object"
+          "type": "object",
+          "x-fit-common": true
         },
         "max_request_bytes": {
           "default": 1048576,
@@ -9546,7 +9729,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; each URL's host when left out.",
@@ -9561,7 +9745,8 @@
         },
         "tenant": {
           "description": "The tenant the lines go to, sent as X-Scope-OrgID, for a Loki with auth_enabled; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "tenant_field": {
           "description": "A field of the row whose value is a record's tenant, in place of tenant for the records that have it: a batch is pushed in a request per tenant.",
@@ -9586,7 +9771,8 @@
         },
         "username": {
           "description": "The user for basic authentication, as a gateway asks for; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -9628,14 +9814,16 @@
         },
         "database": {
           "description": "The database of the collections; default when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "fields": {
           "description": "The row's fields written, the vector fields among them, beside the primary key; every field of the row when left out, which the collection takes when its schema has them or its dynamic field is on. Vectors are arrays of numbers, as the embed transform makes.",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -9668,7 +9856,8 @@
         },
         "token_env": {
           "description": "The environment variable holding a token, sent as Authorization: Bearer, read when the pipeline loads: an API key, or user:password. Not with username.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "url": {
           "description": "Milvus's RESTful endpoint, as http://milvus:19530 (Zilliz Cloud's cluster endpoint too). fib's client does not follow redirects.",
@@ -9702,7 +9891,8 @@
         },
         "collection": {
           "description": "The collection every record is written to. When left out, the record's namespace after its first '.', or the whole namespace when it has none and database is set.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "connect_timeout": {
           "default": "10s",
@@ -9712,7 +9902,8 @@
         },
         "database": {
           "description": "The database every record is written to. When left out, the record's namespace's part before its first '.', a namespace without one failing its record.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "hosts": {
           "description": "The servers to find the primary from, host or host:port (27017 when left out), in place of uri: a replica set's members (the others are learned from them), a standalone server, or mongos routers. The primary is found again after a failover.",
@@ -9745,7 +9936,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the user's password, read when the pipeline loads; needs a user, in username or uri.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "replica_set": {
           "description": "The replica set's name: a server of another set is not taken. Any set when left out.",
@@ -9767,11 +9959,13 @@
         },
         "uri": {
           "description": "The servers as a connection string, mongodb://[user@]host1[:port1][,host2...][/authdb][?options], as the MongoDB drivers take it, with the options replicaSet, authSource, authMechanism (SCRAM-SHA-256), tls, tlsCAFile, tlsCertificateKeyFile, connectTimeoutMS, socketTimeoutMS, serverSelectionTimeoutMS, maxPoolSize and appName; any other is refused, and so is a password in it: password_env holds it. mongodb+srv is not read. uri or hosts; the params below replace what it sets.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "username": {
           "description": "The user to authenticate as, with SCRAM-SHA-256 and password_env, in place of a user in uri; no authentication when neither names one.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "write_concern": {
           "description": "The write concern's w: majority, a number of members (1 or more; 0, unacknowledged writes, is refused), or a tag set's name. The server's default (majority on a replica set) when left out.",
@@ -9811,7 +10005,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes a message's payload of a record, as json for a JSON object. When left out, after's (or before's) payload field, its bytes or text as they are, or the record's canonical JSON when it has none; and, in version 5, the field content_type, and the map user_properties, become the message's properties, so that the source mqtt's records are published as they were read."
+          "description": "What makes a message's payload of a record, as json for a JSON object. When left out, after's (or before's) payload field, its bytes or text as they are, or the record's canonical JSON when it has none; and, in version 5, the field content_type, and the map user_properties, become the message's properties, so that the source mqtt's records are published as they were read.",
+          "x-fit-common": true
         },
         "content_type": {
           "description": "In version 5, the messages' content type, as application/json.",
@@ -9848,7 +10043,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password sent in CONNECT, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "qos": {
           "default": 1,
@@ -9885,7 +10081,8 @@
         "topic": {
           "default": "{namespace}",
           "description": "The topic a record goes to: text with {namespace}, the record's namespace, and {key}, its key's text (a route transform can map namespaces first). A record whose topic is empty or holds + or # fails. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "user_properties": {
           "additionalProperties": {
@@ -9896,7 +10093,8 @@
         },
         "username": {
           "description": "The user name sent in CONNECT.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "version": {
           "default": "5",
@@ -9923,7 +10121,8 @@
         "address": {
           "default": "127.0.0.1:1433",
           "description": "The server's host and port: SQL Server 2016 or later. 127.0.0.1:1433 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "auth": {
           "$ref": "#/$defs/syncmssql.Auth",
@@ -9955,7 +10154,8 @@
         },
         "database": {
           "description": "The database the tables are in; the login's default when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ddl": {
           "default": "report",
@@ -9982,7 +10182,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have; address's host when left out.",
@@ -9991,7 +10192,8 @@
         "table": {
           "default": "{namespace}",
           "description": "The table a record goes to: text with {namespace} (or {$namespace}, as record templates write it), the record's namespace; its parts, split at dots, are schema.table or db.schema.table (a MySQL source's shop.orders is the schema shop's table orders). The table is not made: it is the user's, with a primary key or unique index on the record's key columns. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -10019,7 +10221,8 @@
         },
         "username": {
           "description": "The SQL login, which needs SELECT, INSERT, UPDATE and DELETE on the tables written (and ALTER, with identity_insert); with auth, the Windows account (kerberos, ntlm). Needed but with auth's entra.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -10030,7 +10233,8 @@
         "address": {
           "default": "127.0.0.1:3306",
           "description": "The server's host and port: MySQL 5.7 or later, MariaDB 10.11 or later, or TiDB. 127.0.0.1:3306 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own; needs tls.",
@@ -10056,7 +10260,8 @@
         },
         "database": {
           "description": "The database of a table named without one.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ddl": {
           "default": "report",
@@ -10078,7 +10283,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; address's host when left out.",
@@ -10091,7 +10297,8 @@
         "table": {
           "default": "{namespace}",
           "description": "The table a record goes to: text with {namespace} (or {$namespace}, as record templates write it), the record's namespace; db.table names the database too. The table is not made: it is the user's, with a primary or unique key on the record's key columns, which the upserts rely on. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -10163,7 +10370,8 @@
             "jetstream",
             "core"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "name": {
           "default": "fit-sync",
@@ -10176,7 +10384,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the servers' certificates must have; each server's host when left out.",
@@ -10192,7 +10401,8 @@
         "subject": {
           "default": "{namespace}",
           "description": "The subject a record goes to: text with {namespace}, the record's namespace (a route transform can map namespaces to subjects first). A record whose subject is empty or holds a wildcard fails. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "10s",
@@ -10206,11 +10416,13 @@
         },
         "token_env": {
           "description": "The environment variable holding a token to authenticate with, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "username": {
           "description": "The user to authenticate as, with password_env.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -10230,7 +10442,8 @@
         },
         "bearer_token_env": {
           "description": "The environment variable holding a token sent as Authorization: Bearer, in place of username.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "body": {
           "default": "line",
@@ -10287,7 +10500,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "resource": {
           "additionalProperties": {
@@ -10303,7 +10517,8 @@
         "service_name": {
           "default": "fit",
           "description": "The resource's service.name. fit when left out, as fit's telemetry has it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "severity_field": {
           "description": "A field of the row whose value is the severity: text (trace, debug, info, warn or warning, error, fatal or critical, any case), kept as the severity text and numbered as OTLP numbers them, or a number from 1 to 24. None when left out.",
@@ -10336,7 +10551,8 @@
         },
         "username": {
           "description": "The user for basic authentication, with password_env; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -10350,7 +10566,8 @@
         "address": {
           "default": "127.0.0.1:5432",
           "description": "The server's host and port. 127.0.0.1:5432 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own.",
@@ -10402,7 +10619,8 @@
         },
         "database": {
           "description": "The database; the user's name when left out, as the server has it.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "key_columns": {
           "description": "The columns of the key the upserts conflict on and the deletes delete by, their values taken from the record's key, or from its row. The record's key's fields when left out, so that the key must then be a map of columns.",
@@ -10424,7 +10642,8 @@
         },
         "password_env": {
           "description": "The environment variable holding user's password, read when the pipeline loads; none when left out. SCRAM-SHA-256 is used; MD5 and cleartext passwords are refused.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; address's host when left out.",
@@ -10444,7 +10663,8 @@
         "table": {
           "default": "{namespace}",
           "description": "The table a record goes to: text with {namespace} (or {$namespace}, as record templates write it), the record's namespace; split at its first dot into the schema and the table (shop.orders is the table orders of the schema shop), a name without a dot found by the search_path. The table is not made: it must have a primary key or unique index on the key's columns. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -10484,7 +10704,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes a message's value of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record)."
+          "description": "What makes a message's value of a record: raw when left out, after's value field as it is, or the record's canonical JSON when it has none; json for the row as plain JSON (form plain) or the whole record (form record).",
+          "x-fit-common": true
         },
         "compression": {
           "default": "lz4",
@@ -10549,12 +10770,14 @@
         },
         "token_env": {
           "description": "The environment variable holding a token (a JWT) to authenticate with, read when the pipeline loads; no authentication when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "topic": {
           "default": "{namespace}",
           "description": "The topic a record goes to: text with {namespace}, the record's namespace (a route transform can map namespaces to topics first), a name (public/default's), tenant/namespace/name or persistent://tenant/namespace/name. A record whose topic is not a name Pulsar takes fails. The topic is not made by the sink, unless the brokers make topics when first used. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "url": {
           "description": "The service URL: pulsar://host:6650, or pulsar+ssl://host:6651 for TLS, the broker's certificate checked against the system's roots or ca_file's (the check cannot be turned off); several hosts separated by commas are tried in order.",
@@ -10571,7 +10794,8 @@
       "properties": {
         "api_key_env": {
           "description": "The environment variable holding an API key, sent as the api-key header, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots. The check cannot be turned off.",
@@ -10619,7 +10843,8 @@
         "vector_field": {
           "default": "embedding",
           "description": "The row's field holding the point's vector: an array of numbers, or JSON of one, as the embed transform makes. A record without it fails. embedding when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "vector_name": {
           "description": "The collection's named vector the vector is, for a collection of several; its one unnamed vector when left out.",
@@ -10669,7 +10894,8 @@
         },
         "exchange": {
           "description": "The exchange published to, which must exist; the default exchange when left out, which routes a message to the queue its routing key names.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "frame_max": {
           "default": 131072,
@@ -10695,12 +10921,14 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "routing_key": {
           "default": "{namespace}",
           "description": "The routing key of a record's message: text with {namespace}, the record's namespace, and {key}, its key (a string as it is, anything else as JSON). At most 255 bytes once made. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the nodes' certificates must have; each node's host when left out.",
@@ -10731,12 +10959,14 @@
         },
         "username": {
           "description": "The user, for PLAIN.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "vhost": {
           "default": "/",
           "description": "The virtual host. / when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -10750,7 +10980,8 @@
         "address": {
           "default": "127.0.0.1:6379",
           "description": "The server's host and port, a standalone server or a primary (not Redis Cluster). 127.0.0.1:6379 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own; needs tls.",
@@ -10786,7 +11017,8 @@
         "key": {
           "default": "{namespace}:{key}",
           "description": "With mode keys, the key a record is written to: text with {namespace}, the record's namespace, and {key}, its key's text, a key of several fields their values joined by ':'. A record without a key fails. {namespace}:{key} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -10811,7 +11043,8 @@
             "stream",
             "keys"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "op_field": {
           "description": "With mode stream and form fields, a field set to the record's operation (insert, update, delete, message) before the row's fields, so that a delete can be told from an insert. None when left out.",
@@ -10819,7 +11052,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads; no authentication when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "protocol": {
           "description": "The RESP version spoken, 2 or 3. When left out, 3 if the server knows HELLO (Redis 6 and later, Valkey), 2 otherwise.",
@@ -10834,7 +11068,8 @@
         "stream": {
           "default": "{namespace}",
           "description": "With mode stream, the stream's key: text with {namespace}, the record's namespace, and {key}, its key's text. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "10s",
@@ -10873,7 +11108,8 @@
       "properties": {
         "access_key_id": {
           "description": "The access key's ID, sent in each request's signature; with secret_access_key_env. Requests are not signed when both are left out, for a public bucket.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "addressing": {
           "description": "How the bucket is named in a request: path, as https://endpoint/bucket/key, which every compatible takes; virtual, as https://bucket.endpoint/key, as AWS prefers. virtual when endpoint is left out (AWS), path otherwise.",
@@ -10897,7 +11133,8 @@
         },
         "endpoint": {
           "description": "The server, as https://minio.internal:9000 or https://s3.eu-west-1.amazonaws.com, with no path: an S3 compatible's address, or AWS's endpoint of region. https://s3.<region>.amazonaws.com when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "gzip": {
           "description": "Gzip each object, its key ending in .gz through {ext}, with Content-Type application/gzip. false when left out.",
@@ -10906,7 +11143,8 @@
         "key": {
           "default": "{namespace}/{date}/{timestamp}-{position}{ext}",
           "description": "The objects' keys: text with placeholders, of the object's first record: {namespace} (a leading / dropped), {date} as 2006-01-02, {yyyy}, {mm}, {dd}, {hh}, {timestamp} as 20060102T150405.000000000Z, all from its commit time in UTC (or the time of the write, when it has none), {position}, 20 hex digits from its origin (a Kafka offset, a Pulsar message ID, a CDC transaction and place) or, without one, its position, and {ext}, the codec's extension (.txt for line, .jsonl for json, .csv for csv) and .gz when gzipped. It must have {position}, so that two objects do not have one name. {namespace}/{date}/{timestamp}-{position}{ext} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_object_bytes": {
           "default": 67108864,
@@ -10918,11 +11156,13 @@
         "region": {
           "default": "us-east-1",
           "description": "The region requests are signed for: the bucket's on AWS, and what the server is set to elsewhere (MinIO's and most compatibles' us-east-1, R2's auto). us-east-1 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "secret_access_key_env": {
           "description": "The environment variable holding access_key_id's secret, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; the endpoint's host when left out.",
@@ -10993,7 +11233,8 @@
         "measurement": {
           "default": "{namespace}",
           "description": "The super table a record's row goes to: text with placeholders, {namespace} (or {$namespace}, as record templates write it) the record's namespace and {name} the row's field name; {{ is a brace. {namespace} when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "mode": {
           "default": "schemaless",
@@ -11002,7 +11243,8 @@
             "schemaless",
             "sql"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
@@ -11468,11 +11710,13 @@
         },
         "cursor": {
           "description": "A column whose value grows as rows are written or changed (an update time, a version), not Nullable, polled by: rows past the position's are read every poll_interval. A row written later with a value at or below one already read is not seen. Without it the source reads the rows once by the key and ends.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "database": {
           "description": "The database of a table named without one, and the query's; the user's default when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "deleted_column": {
           "description": "A column (a Bool or a number) whose true or non-zero value makes the row a delete rather than an insert, as the sink's _deleted. None when left out.",
@@ -11502,7 +11746,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "poll_interval": {
           "default": "5s",
@@ -11512,7 +11757,8 @@
         },
         "query": {
           "description": "A SELECT whose rows are read, as SELECT * FROM shop.orders FINAL WHERE region = 'eu': the source reads from it as a subquery, adding its own WHERE, ORDER BY and LIMIT, so it has the key's and the cursor's columns and no ORDER BY, LIMIT, FORMAT or SETTINGS of its own. Either table or query.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; each URL's host when left out.",
@@ -11536,7 +11782,8 @@
         },
         "table": {
           "description": "The table read, as db.table or a table of database. Either table or query.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -11553,7 +11800,8 @@
         },
         "username": {
           "description": "The user, sent with basic authentication; the server's default user when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -11568,7 +11816,8 @@
         "address": {
           "default": "127.0.0.1:9030",
           "description": "A frontend's MySQL query port, host and port: Doris's and StarRocks's query_port. 127.0.0.1:9030 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots, for a CA of its own; needs tls.",
@@ -11584,7 +11833,8 @@
         },
         "database": {
           "description": "The connection's default database, of a table named without one and of the query's. None when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "deleted_column": {
           "description": "A column (a boolean or a number) whose true or non-zero value makes the row a delete rather than an insert. None when left out.",
@@ -11614,7 +11864,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "poll_interval": {
           "default": "5s",
@@ -11624,7 +11875,8 @@
         },
         "query": {
           "description": "A SELECT whose rows are read, as SELECT * FROM shop.orders WHERE region = 'eu': the source reads from it as a subquery, adding its own WHERE, ORDER BY and LIMIT, so it has the key's and the cursor's columns and no ORDER BY or LIMIT of its own. Either table or query.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; address's host when left out.",
@@ -11641,7 +11893,8 @@
         },
         "table": {
           "description": "The table read, as db.table or a table of database. Either table or query.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -11669,7 +11922,8 @@
       "properties": {
         "api_key_env": {
           "description": "The environment variable holding an Elasticsearch API key as its create API key call returns it encoded (base64 of id:key), sent as Authorization: ApiKey, read when the pipeline loads. Not with username. OpenSearch has no API keys.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the cluster's is checked against, in place of the system's roots. The check cannot be turned off.",
@@ -11687,7 +11941,8 @@
         },
         "cursor": {
           "description": "A field every document written or changed gets a later value of (an update time, a sequence number), of type date, date_nanos, a number or keyword: after the snapshot, documents whose cursor reaches past the last value read are polled for, ordered by it. Documents without the field are read by the snapshot only. None when left out: the snapshot is read and the source ends.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "delay": {
           "default": "2s",
@@ -11728,7 +11983,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "poll_interval": {
           "default": "5s",
@@ -11765,7 +12021,8 @@
         },
         "username": {
           "description": "The user for basic authentication, with password_env.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -11785,7 +12042,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes records of a line or an event: line when left out, a message record holding it as after's line."
+          "description": "What makes records of a line or an event: line when left out, a message record holding it as after's line.",
+          "x-fit-common": true
         },
         "fingerprint_bytes": {
           "default": 1024,
@@ -11948,7 +12206,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value."
+          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value.",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -11982,7 +12241,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the SASL password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "read_uncommitted": {
           "description": "Read transactional producers' messages before they commit, and those of aborted transactions; otherwise only committed ones, up to the last stable offset.",
@@ -11995,7 +12255,8 @@
             "SCRAM-SHA-256",
             "SCRAM-SHA-512"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the brokers' certificates must have; each broker's host when left out.",
@@ -12008,7 +12269,8 @@
             "earliest",
             "latest"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "30s",
@@ -12038,7 +12300,8 @@
         },
         "username": {
           "description": "The SASL user.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -12080,7 +12343,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "connect_timeout": {
           "default": "10s",
@@ -12090,7 +12354,8 @@
         },
         "database": {
           "description": "The database read. Every database but admin, config and local when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "full_document": {
           "default": "updateLookup",
@@ -12138,7 +12403,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the user's password, read when the pipeline loads; needs a user, in username or uri.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "replica_set": {
           "description": "The replica set's name: a server of another set is not taken. Any set when left out.",
@@ -12169,11 +12435,13 @@
         },
         "uri": {
           "description": "The servers as a connection string, mongodb://[user@]host1[:port1][,host2...][/authdb][?options], as the MongoDB drivers take it, with the options replicaSet, authSource, authMechanism (SCRAM-SHA-256), tls, tlsCAFile, tlsCertificateKeyFile, connectTimeoutMS, socketTimeoutMS, serverSelectionTimeoutMS, maxPoolSize and appName; any other is refused, and so is a password in it: password_env holds it. mongodb+srv is not read. uri or hosts; the params below replace what it sets.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "username": {
           "description": "The user to authenticate as, with SCRAM-SHA-256 and password_env, in place of a user in uri; no authentication when neither names one.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "type": "object"
@@ -12204,7 +12472,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes records of a message's payload, as json for a JSON object. When left out, a message record whose after holds topic, payload (bytes), qos, retain, and those of the MQTT 5 properties the message has: content_type, response_topic, correlation_data and user_properties (a map, a name sent more than once an array of its values)."
+          "description": "What makes records of a message's payload, as json for a JSON object. When left out, a message record whose after holds topic, payload (bytes), qos, retain, and those of the MQTT 5 properties the message has: content_type, response_topic, correlation_data and user_properties (a map, a name sent more than once an array of its values).",
+          "x-fit-common": true
         },
         "idle": {
           "default": "5s",
@@ -12235,7 +12504,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password sent in CONNECT, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "qos": {
           "default": 1,
@@ -12287,7 +12557,8 @@
         },
         "username": {
           "description": "The user name sent in CONNECT.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "version": {
           "default": "5",
@@ -12316,7 +12587,8 @@
         "address": {
           "default": "127.0.0.1:1433",
           "description": "The server's host and port: SQL Server 2016 or later. 127.0.0.1:1433 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "auth": {
           "$ref": "#/$defs/syncmssql.Auth",
@@ -12371,11 +12643,13 @@
             "cdc",
             "change_tracking"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "poll_interval": {
           "default": "500ms",
@@ -12402,7 +12676,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -12412,7 +12687,8 @@
         },
         "username": {
           "description": "The SQL login, which needs SELECT on the tables, and on the cdc schema (db_owner, or the role CDC was enabled with) or VIEW CHANGE TRACKING on them; with auth, the Windows account (kerberos, ntlm). Needed but with auth's entra.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "window_rows": {
           "default": 10000,
@@ -12440,7 +12716,8 @@
         "address": {
           "default": "127.0.0.1:3306",
           "description": "The server's host and port: MySQL 5.7 or later, or MariaDB 10.11 or later, with the binlog on (log_bin), binlog_format ROW and binlog_row_image FULL. 127.0.0.1:3306 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "batch_size": {
           "default": 1000,
@@ -12492,7 +12769,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_id": {
           "description": "The replica's server ID, unique among the server's replicas and the servers of its topology: a second replica connecting with the same ID cuts the first one off. Not 0.",
@@ -12522,7 +12800,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "60s",
@@ -12586,7 +12865,8 @@
         },
         "consumer": {
           "description": "The durable pull consumer the stream is read through; needed with mode jetstream. One pipeline a consumer. A consumer fit does not make is read from its acknowledgement floor, and needs ack policy explicit (none reads at most once).",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "create_consumer": {
           "description": "Make the consumer when it does not exist, and make it again when it is lost or a run finds it holding messages delivered and not acknowledged: from after the checkpoint's sequence (or its acknowledgement floor, when later), its ack policy all, its filter subjects, start, ack_wait and max_ack_pending these params'. A consumer that does not exist is an error when left out.",
@@ -12623,7 +12903,8 @@
             "jetstream",
             "core"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "name": {
           "default": "fit-sync",
@@ -12640,7 +12921,8 @@
         },
         "password_env": {
           "description": "The environment variable holding username's password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "queue": {
           "description": "With mode core, the queue group the subscriptions join, so that several fits share the messages.",
@@ -12668,14 +12950,16 @@
         },
         "stream": {
           "description": "The stream read; needed with mode jetstream.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "subjects": {
           "description": "With mode jetstream, the filter subjects of a consumer made (the whole stream when left out); with mode core, the subjects subscribed to, which are needed; * and > are wildcards.",
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "10s",
@@ -12693,7 +12977,8 @@
         },
         "username": {
           "description": "The user to authenticate as, with password_env.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -12707,7 +12992,8 @@
         "address": {
           "default": "127.0.0.1:5432",
           "description": "The server's host and port, the port 5432 when only a host is given. 127.0.0.1:5432 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates the server's is checked against, in place of the system's roots.",
@@ -12759,7 +13045,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "publication": {
           "description": "The publication read: the tables whose changes come, and which operations. With create, made FOR TABLE tables when it does not exist; it is never changed.",
@@ -12824,7 +13111,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "user": {
           "description": "The user to connect as: one with the REPLICATION attribute (or a superuser), allowed to read the published tables, and, with create, to create the publication.",
@@ -12852,7 +13140,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value."
+          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value.",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -12869,7 +13158,8 @@
             "reader",
             "subscription"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "namespace": {
           "description": "The records' namespace. The codec's (canal_json's db.table, say), or the topic as written in topics, when left out.",
@@ -12897,7 +13187,8 @@
         },
         "subscription": {
           "description": "The durable subscription's name, for mode subscription.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "subscription_type": {
           "default": "exclusive",
@@ -12916,7 +13207,8 @@
         },
         "token_env": {
           "description": "The environment variable holding a token (a JWT) to authenticate with, read when the pipeline loads; no authentication when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "tombstones": {
           "default": "delete",
@@ -13014,7 +13306,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "prefetch": {
           "default": 1000,
@@ -13028,7 +13321,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the nodes' certificates must have; each node's host when left out.",
@@ -13049,7 +13343,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "30s",
@@ -13063,12 +13358,14 @@
         },
         "username": {
           "description": "The user, for PLAIN.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "vhost": {
           "default": "/",
           "description": "The virtual host. / when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -13082,7 +13379,8 @@
         "address": {
           "default": "127.0.0.1:6379",
           "description": "The server's host and port, a standalone server or a primary (not Redis Cluster). 127.0.0.1:6379 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "block": {
           "default": "5s",
@@ -13129,7 +13427,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads; no authentication when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "protocol": {
           "description": "The RESP version spoken, 2 or 3. When left out, 3 if the server knows HELLO (Redis 6 and later, Valkey), 2 otherwise.",
@@ -13182,7 +13481,8 @@
       "properties": {
         "access_key_id": {
           "description": "The access key's ID, sent in each request's signature; with secret_access_key_env. Requests are not signed when both are left out, for a public bucket.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "addressing": {
           "description": "How the bucket is named in a request: path, as https://endpoint/bucket/key, which every compatible takes; virtual, as https://bucket.endpoint/key, as AWS prefers. virtual when endpoint is left out (AWS), path otherwise.",
@@ -13216,7 +13516,8 @@
         },
         "endpoint": {
           "description": "The server, as https://minio.internal:9000 or https://s3.eu-west-1.amazonaws.com, with no path: an S3 compatible's address, or AWS's endpoint of region. https://s3.<region>.amazonaws.com when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_line_bytes": {
           "default": 1048576,
@@ -13237,7 +13538,8 @@
         },
         "prefix": {
           "description": "The objects read are those whose keys begin with it, as logs/2026/; every object of the bucket when left out. Keys ending in / (folders' markers) are skipped.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "range_bytes": {
           "default": 8388608,
@@ -13249,11 +13551,13 @@
         "region": {
           "default": "us-east-1",
           "description": "The region requests are signed for: the bucket's on AWS, and what the server is set to elsewhere (MinIO's and most compatibles' us-east-1, R2's auto). us-east-1 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "secret_access_key_env": {
           "description": "The environment variable holding access_key_id's secret, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the server's certificate must have, and the TLS server name sent; the endpoint's host when left out.",
@@ -13285,7 +13589,8 @@
         "address": {
           "default": "127.0.0.1:4000",
           "description": "TiDB's MySQL host and port, for the snapshot and the tables' schemas. 127.0.0.1:4000 when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "ca_file": {
           "description": "A PEM file of the certificates TiDB's is checked against, in place of the system's roots; needs tls.",
@@ -13312,7 +13617,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the password, read when the pipeline loads; none when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "protocol": {
           "default": "canal-json",
@@ -13341,7 +13647,8 @@
           "items": {
             "type": "string"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "time_zone": {
           "default": "UTC",
@@ -13616,7 +13923,8 @@
       "properties": {
         "api_key_env": {
           "description": "The environment variable holding the API's key, sent as Authorization: Bearer, read when the pipeline loads: one of llm.proxy's api_keys for it. None when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "attempts": {
           "default": 3,
@@ -13657,7 +13965,8 @@
         "into": {
           "default": "embedding",
           "description": "The row's field the vector is set in, an array of floats, replacing what is there. embedding when left out.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "max_parallel": {
           "default": 4,
@@ -13692,7 +14001,8 @@
         },
         "url": {
           "description": "The API's base URL, to which /embeddings is added, as https://api.openai.com/v1 or http://ollama:11434/v1. This config's llm.proxy's api, on loopback, when left out; one or the other is needed.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -14013,7 +14323,8 @@
         },
         "codec": {
           "$ref": "#/$defs/sync.codecs",
-          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value."
+          "description": "What makes records of a message's value: raw when left out, a message record holding it as after's value.",
+          "x-fit-common": true
         },
         "key_file": {
           "description": "The PEM file of cert_file's private key.",
@@ -14047,7 +14358,8 @@
         },
         "password_env": {
           "description": "The environment variable holding the SASL password, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "read_uncommitted": {
           "description": "Read transactional producers' messages before they commit, and those of aborted transactions; otherwise only committed ones, up to the last stable offset.",
@@ -14060,7 +14372,8 @@
             "SCRAM-SHA-256",
             "SCRAM-SHA-512"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "server_name": {
           "description": "The name the brokers' certificates must have; each broker's host when left out.",
@@ -14073,7 +14386,8 @@
             "earliest",
             "latest"
           ],
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "timeout": {
           "default": "30s",
@@ -14103,7 +14417,8 @@
         },
         "username": {
           "description": "The SASL user.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         }
       },
       "required": [
@@ -14197,11 +14512,13 @@
         },
         "client_id": {
           "description": "With entra, the service principal's application (client) ID; with managed_identity, a user-assigned identity's client ID (the system-assigned identity when left out).",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "client_secret_env": {
           "description": "With entra, the environment variable holding the service principal's client secret, read when the pipeline loads.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "kdc": {
           "description": "With kerberos, the realm's KDCs, as host or host:port (88), tried in turn over TCP; krb5_conf's when left out.",
@@ -14242,7 +14559,8 @@
         },
         "tenant_id": {
           "description": "With entra, the service principal's directory (tenant) ID or domain.",
-          "type": "string"
+          "type": "string",
+          "x-fit-common": true
         },
         "token_env": {
           "description": "With entra, the environment variable holding an access token for https://database.windows.net/, read at each connection, for a token got elsewhere.",

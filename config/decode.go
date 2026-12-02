@@ -48,6 +48,11 @@ type Field struct {
 	Default string
 	// Renamed are the names the field had before, from its renamed tag.
 	Renamed []string
+	// Common marks a field most configs set, from the fit:"common" tag
+	// option: the console shows it at once and folds the others of an
+	// object that has common fields under More settings. It changes nothing
+	// in how the field is decoded.
+	Common bool
 }
 
 var fieldCache sync.Map // reflect.Type → []Field
@@ -77,6 +82,8 @@ func Fields(t reflect.Type) []Field {
 				f.Required = true
 			case "self":
 				f.Self = true
+			case "common":
+				f.Common = true
 			default:
 				panic(fmt.Sprintf("config: %s.%s: unknown fit tag option %q", t, sf.Name, opt))
 			}

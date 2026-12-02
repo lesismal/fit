@@ -37,10 +37,10 @@ var lagEvery = 10 * time.Second
 // Source is the source rabbitmq.
 type Source struct {
 	Addresses       []string          `json:"addresses" fit:"required" doc:"The nodes, host:port each (5672, or 5671 for TLS), tried in order until one answers."`
-	Vhost           string            `json:"vhost,omitempty" default:"\"/\"" doc:"The virtual host. / when left out."`
+	Vhost           string            `json:"vhost,omitempty" fit:"common" default:"\"/\"" doc:"The virtual host. / when left out."`
 	Auth            string            `json:"auth,omitempty" enum:"PLAIN,EXTERNAL" default:"\"PLAIN\"" doc:"How to authenticate: PLAIN, with username and password_env (over TLS, or the password goes in clear); EXTERNAL, with the TLS client certificate of cert_file, as the rabbitmq_auth_mechanism_ssl plugin takes it. PLAIN when left out."`
-	Username        string            `json:"username,omitempty" doc:"The user, for PLAIN."`
-	PasswordEnv     string            `json:"password_env,omitempty" doc:"The environment variable holding the password, read when the pipeline loads."`
+	Username        string            `json:"username,omitempty" fit:"common" doc:"The user, for PLAIN."`
+	PasswordEnv     string            `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding the password, read when the pipeline loads."`
 	TLS             bool              `json:"tls,omitempty" doc:"Connect over TLS, the nodes' certificates checked against the system's roots or ca_file's; the check cannot be turned off."`
 	CAFile          string            `json:"ca_file,omitempty" doc:"A PEM file of the certificates the nodes' are checked against, in place of the system's roots; needs tls."`
 	CertFile        string            `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it, for nodes that ask for one or for EXTERNAL; needs tls and key_file."`
@@ -50,8 +50,8 @@ type Source struct {
 	Heartbeat       config.Duration   `json:"heartbeat,omitempty" default:"\"30s\"" doc:"The heartbeat interval asked for, the broker's when lower: a connection silent for two of them is lost. 30s when left out or 0."`
 	FrameMax        int               `json:"frame_max,omitempty" min:"0" default:"131072" doc:"The largest frame asked for, the broker's when lower; larger messages come in several frames. 131072 when left out or 0."`
 	MaxMessageBytes int               `json:"max_message_bytes,omitempty" min:"0" default:"16777216" doc:"The largest message body taken: a larger one ends the connection, as a broken one would. 16 MiB when left out or 0."`
-	Queues          []string          `json:"queues,omitempty" doc:"The classic and quorum queues consumed, by name; they are not declared, and must exist. Their messages are acknowledged once every sink has them, so a restart delivers again what was not."`
-	Streams         []string          `json:"streams,omitempty" doc:"The stream queues consumed, by name, each from the offset after the last one in the checkpoint, or from stream_start without one. At least one of queues and streams."`
+	Queues          []string          `json:"queues,omitempty" fit:"common" doc:"The classic and quorum queues consumed, by name; they are not declared, and must exist. Their messages are acknowledged once every sink has them, so a restart delivers again what was not."`
+	Streams         []string          `json:"streams,omitempty" fit:"common" doc:"The stream queues consumed, by name, each from the offset after the last one in the checkpoint, or from stream_start without one. At least one of queues and streams."`
 	StreamStart     string            `json:"stream_start,omitempty" enum:"first,last,next" default:"\"first\"" doc:"Where a stream the checkpoint has no offset of starts: first, its oldest message kept; last, its last chunk; next, after its end, reading only what comes after. first when left out."`
 	Prefetch        int               `json:"prefetch,omitempty" min:"0" max:"65535" default:"1000" doc:"How many deliveries of each queue may be unacknowledged at once (basic.qos): bounds what the broker sends ahead of the sinks. 1000 when left out or 0."`
 	Codec           *config.ModuleRef `json:"codec,omitempty" module:"sync.codecs" doc:"What makes records of a message's body: raw when left out, a message record holding it as after's value."`

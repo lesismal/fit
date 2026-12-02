@@ -46,9 +46,9 @@ const (
 
 // Source is the source postgres.
 type Source struct {
-	Address          string          `json:"address,omitempty" default:"\"127.0.0.1:5432\"" doc:"The server's host and port, the port 5432 when only a host is given. 127.0.0.1:5432 when left out."`
+	Address          string          `json:"address,omitempty" fit:"common" default:"\"127.0.0.1:5432\"" doc:"The server's host and port, the port 5432 when only a host is given. 127.0.0.1:5432 when left out."`
 	User             string          `json:"user" fit:"required" doc:"The user to connect as: one with the REPLICATION attribute (or a superuser), allowed to read the published tables, and, with create, to create the publication."`
-	PasswordEnv      string          `json:"password_env,omitempty" doc:"The environment variable holding the password, read when the pipeline loads; none when left out."`
+	PasswordEnv      string          `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding the password, read when the pipeline loads; none when left out."`
 	Database         string          `json:"database" fit:"required" doc:"The database whose changes are read: a slot belongs to one database."`
 	SSLMode          string          `json:"sslmode,omitempty" enum:"disable,require,verify-ca,verify-full" default:"\"verify-full\"" doc:"TLS to the server: verify-full, the certificate and the host name checked against the system's roots or ca_file's; verify-ca, the certificate alone; require, TLS unchecked; disable, none. There is no prefer: a silent fall back to plain text is not offered. verify-full when left out."`
 	CAFile           string          `json:"ca_file,omitempty" doc:"A PEM file of the certificates the server's is checked against, in place of the system's roots."`
@@ -59,7 +59,7 @@ type Source struct {
 	ConnectTimeout   config.Duration `json:"connect_timeout,omitempty" default:"\"10s\"" doc:"How long connecting, TLS and authentication may take. 10s when left out or 0."`
 	Publication      string          `json:"publication" fit:"required" doc:"The publication read: the tables whose changes come, and which operations. With create, made FOR TABLE tables when it does not exist; it is never changed."`
 	Slot             string          `json:"slot" fit:"required" doc:"The logical replication slot read, of plugin pgoutput: lowercase letters, digits and underscores. With create, made when it does not exist; it is never dropped: drop it (pg_drop_replication_slot) when the pipeline is gone, or the server keeps its WAL for good."`
-	Tables           []string        `json:"tables,omitempty" doc:"The tables, schema.table or table (in public), the publication is made for with create; with a publication that exists, each must be in it. Required with create."`
+	Tables           []string        `json:"tables,omitempty" fit:"common" doc:"The tables, schema.table or table (in public), the publication is made for with create; with a publication that exists, each must be in it. Required with create."`
 	Create           bool            `json:"create,omitempty" doc:"Create the publication and the slot when they do not exist, rather than fail. With snapshot initial, the slot made exports the snapshot the tables are read from; with never, changes come from its creation on."`
 	Snapshot         string          `json:"snapshot,omitempty" enum:"initial,never" default:"\"initial\"" doc:"Where a pipeline without a checkpoint starts: initial, every row of the tables, read from a snapshot exported at the point the stream then starts from (the slot's own when create makes it, a temporary slot's otherwise), then the changes after it; never, the changes from the slot's position on. A job (mode once) reads the snapshot and stops, or, with never, the changes up to the server's end. initial when left out."`
 	SnapshotParallel int             `json:"snapshot_parallel,omitempty" min:"0" max:"64" default:"4" doc:"How many chunks of the snapshot are read at once, each on a connection of its own, before the stream; a job reads job.max_parallel at a time instead. 4 when left out or 0."`

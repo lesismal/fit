@@ -37,16 +37,16 @@ const (
 
 // Source is the source tidb.
 type Source struct {
-	Address     string           `json:"address,omitempty" default:"\"127.0.0.1:4000\"" doc:"TiDB's MySQL host and port, for the snapshot and the tables' schemas. 127.0.0.1:4000 when left out."`
+	Address     string           `json:"address,omitempty" fit:"common" default:"\"127.0.0.1:4000\"" doc:"TiDB's MySQL host and port, for the snapshot and the tables' schemas. 127.0.0.1:4000 when left out."`
 	Username    string           `json:"username,omitempty" doc:"The user to log in as; it needs SELECT on the tables. root when left out."`
-	PasswordEnv string           `json:"password_env,omitempty" doc:"The environment variable holding the password, read when the pipeline loads; none when left out."`
+	PasswordEnv string           `json:"password_env,omitempty" fit:"common" doc:"The environment variable holding the password, read when the pipeline loads; none when left out."`
 	TLS         bool             `json:"tls,omitempty" doc:"Connect over TLS, required and verified against the system's roots or ca_file's."`
 	CAFile      string           `json:"ca_file,omitempty" doc:"A PEM file of the certificates TiDB's is checked against, in place of the system's roots; needs tls."`
 	CertFile    string           `json:"cert_file,omitempty" doc:"A PEM file of a client certificate, and the chain after it; needs tls and key_file."`
 	KeyFile     string           `json:"key_file,omitempty" doc:"The PEM file of cert_file's private key."`
 	ServerName  string           `json:"server_name,omitempty" doc:"The name TiDB's certificate must have; address's host when left out."`
 	Timeout     config.Duration  `json:"timeout,omitempty" default:"\"60s\"" doc:"How long connecting and each statement of the snapshot may take. 60s when left out or 0."`
-	Tables      []string         `json:"tables,omitempty" doc:"The tables, as db.table, the snapshot reads and the changes are kept of; each needs a primary key. Every table the changefeed writes, with no snapshot, when left out."`
+	Tables      []string         `json:"tables,omitempty" fit:"common" doc:"The tables, as db.table, the snapshot reads and the changes are kept of; each needs a primary key. Every table the changefeed writes, with no snapshot, when left out."`
 	Snapshot    string           `json:"snapshot,omitempty" enum:"initial,never" default:"\"initial\"" doc:"What a pipeline without a checkpoint does first: initial, read tables at a timestamp, then the changes after it; never, only the changes, from the kafka source's start. initial when left out; it needs tables."`
 	PageRows    int              `json:"page_rows,omitempty" min:"0" max:"100000" default:"1000" doc:"The rows one SELECT of the snapshot reads. 1000 when left out or 0."`
 	Protocol    string           `json:"protocol,omitempty" enum:"canal-json,simple" default:"\"canal-json\"" doc:"The changefeed's protocol: canal-json (with enable-tidb-extension=true, for the commit TS) or simple. canal-json when left out."`

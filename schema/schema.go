@@ -22,6 +22,11 @@ const ID = "https://github.com/lesismal/fit/schema/fit.schema.json"
 
 type object = map[string]any
 
+// CommonKeyword marks, in a property's schema, a field most configs set (the
+// fit:"common" tag option): the console shows it at once and folds the other
+// fields of its object under More settings.
+const CommonKeyword = "x-fit-common"
+
 // Generate returns the schema, as indented JSON, for the modules registered
 // in the binary.
 func Generate() ([]byte, error) {
@@ -148,6 +153,11 @@ func (g *generator) structSchema(t reflect.Type) object {
 			var v any
 			_ = json.Unmarshal([]byte(f.Default), &v) // checked by config.Fields
 			s["default"] = v
+		}
+		if f.Common {
+			// An annotation of fit's own: the console folds an object's
+			// other fields under More settings. Validators ignore it.
+			s[CommonKeyword] = true
 		}
 		props[f.Name] = s
 		for _, old := range f.Renamed {
