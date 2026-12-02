@@ -24,7 +24,6 @@ import (
 	"github.com/lesismal/fit/internal/nettcp"
 	"github.com/lesismal/fit/listener"
 	"github.com/lesismal/fit/login"
-	"github.com/lesismal/fit/medialib"
 	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/module/adminapi"
 )
@@ -114,10 +113,10 @@ const DryRunHeader = "Fit-Dry-Run"
 //	GET    /media/library       the media libraries and their scans;
 //	                            /media/library/{name} one library, with a
 //	                            page of its items; .../items/{id} one item;
-//	                            POST .../rescan scans it again (medialib.go);
+//	                            POST .../rescan scans it again;
 //	                            .../uploads resumable uploads, and
 //	                            .../rename, move, delete and sidecar
-//	                            changes of its files (mediafiles.go)
+//	                            changes of its files
 //	POST   /media/preview       a short-lived URL of an item or a channel,
 //	                            signed for the console's user; GET
 //	                            /media/auth the media_auth policies, with
@@ -126,13 +125,14 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            ending one, .../rotate rotating keys and
 //	                            .../urls a test URL; GET /media/stats what
 //	                            the libraries, vod handlers, policies and
-//	                            channels counted (media.go)
+//	                            channels counted
 //	GET    /streaming/channels  the streaming role's channels: what each
 //	                            plays and what comes next; POST
 //	                            /streaming/channels/{name} starts, stops
 //	                            or skips one; /streaming/push the push
 //	                            targets, POST .../{name} starts, stops or
-//	                            restarts one (channels.go)
+//	                            restarts one: package streaming/mediaadmin
+//	                            adds them, with the media roles
 //	GET    /sync/pipelines      the sync role's pipelines: each one's state,
 //	                            checkpoint, queue, counts, throughput, lag
 //	                            and errors; /sync/pipelines/{name} one, and
@@ -210,8 +210,9 @@ type Server struct {
 	maxBody  int64
 	source   string // what the configs this server applies are from
 	// audit, when not nil, writes the changes of media files to the
-	// assistant's audit log: the console's server sets it.
-	audit auditFunc
+	// assistant's audit log (module.AdminHost's Audit): the console's
+	// server sets it.
+	audit func(user, op string, args any, err error)
 	// cluster serves /cluster/ on the Admin API of a manager of other
 	// fits (SetCluster).
 	cluster clusterSlot
@@ -354,34 +355,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /tokens/{role}", s.issueToken)
 	mux.HandleFunc("PATCH /tokens/{role}/{id}", s.tokenExpiry)
 	mux.HandleFunc("DELETE /tokens/{role}/{id}", s.revokeToken)
-	mux.HandleFunc("GET /media/library", s.libraries)
-	mux.HandleFunc("GET /media/library/{name}", s.libraryPage)
-	mux.HandleFunc("GET /media/library/{name}/items/{id...}", s.libraryItem)
-	mux.HandleFunc("POST /media/library/{name}/rescan", s.rescan)
-	mux.HandleFunc("GET /media/library/{name}/uploads", s.listUploads)
-	mux.HandleFunc("POST /media/library/{name}/uploads", s.createUpload)
-	mux.HandleFunc("GET /media/library/{name}/uploads/{id}", s.getUpload)
-	mux.HandleFunc("PATCH /media/library/{name}/uploads/{id}", s.patchUpload)
-	mux.HandleFunc("DELETE /media/library/{name}/uploads/{id}", s.cancelUpload)
-	mux.HandleFunc("GET /media/library/{name}/dirs", s.libraryDirs)
-	mux.HandleFunc("GET /media/library/{name}/usage", s.itemUsage)
-	mux.HandleFunc("POST /media/library/{name}/rename", s.changeItem(medialib.OpRename))
-	mux.HandleFunc("POST /media/library/{name}/move", s.changeItem(medialib.OpMove))
-	mux.HandleFunc("POST /media/library/{name}/delete", s.changeItem(medialib.OpDelete))
-	mux.HandleFunc("GET /media/library/{name}/sidecar", s.getSidecar)
-	mux.HandleFunc("PUT /media/library/{name}/sidecar", s.putSidecar)
-	mux.HandleFunc("POST /media/preview", s.preview)
-	mux.HandleFunc("GET /media/auth", s.mediaAuth)
-	mux.HandleFunc("GET /media/auth/{policy}/sessions", s.authSessions)
-	mux.HandleFunc("POST /media/auth/{policy}/sessions/end", s.endSession)
-	mux.HandleFunc("POST /media/auth/{policy}/rotate", s.rotateKeys)
-	mux.HandleFunc("POST /media/auth/{policy}/urls", s.testURL)
-	mux.HandleFunc("GET /media/stats", s.mediaStats)
-	mux.HandleFunc("GET /streaming/channels", s.listChannels)
-	mux.HandleFunc("GET /streaming/channels/{name...}", s.getChannel)
-	mux.HandleFunc("POST /streaming/channels/{name...}", s.channelAction)
-	mux.HandleFunc("GET /streaming/push", s.listPush)
-	mux.HandleFunc("POST /streaming/push/{name...}", s.pushAction)
 	mux.HandleFunc("GET /sync/pipelines", s.syncPipelines)
 	mux.HandleFunc("GET /sync/pipelines/{name}", s.syncPipeline)
 	mux.HandleFunc("POST /sync/pipelines/{name}", s.syncAction)

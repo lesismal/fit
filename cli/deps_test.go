@@ -37,19 +37,12 @@ var pendingDeps = []string{
 	"github.com/lesismal/fit/sync/redis/wire",
 	// Step 2, sync.
 	"github.com/lesismal/fit/sync",
-	// Step 3, media.
-	"github.com/lesismal/fit/handler/mediatokens",
-	"github.com/lesismal/fit/handler/vod",
-	"github.com/lesismal/fit/handler/websockify",
+	// Step 3, media: its code is out of cli and admin; these two are
+	// linked through the BitTorrent packages until step 1, and go then.
 	"github.com/lesismal/fit/mediaauth",
 	"github.com/lesismal/fit/medialib",
-	"github.com/lesismal/fit/streaming/channels",
 	// Step 4, cache.
 	"github.com/lesismal/fit/middleware/cache",
-	// Step 5, the assistant.
-	"github.com/lesismal/fit/assistant",
-	"github.com/lesismal/fit/assistant/mcp",
-	"github.com/lesismal/fit/assistant/model",
 }
 
 func goList(t *testing.T, args ...string) []string {

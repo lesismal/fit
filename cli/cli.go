@@ -33,9 +33,6 @@ Commands:
 	           print the bcrypt hash of a password, asked for twice, masked, on
 	           a terminal, or read from standard input, for basic_auth and the
 	           console's users
-	media-token
-	           print a token a media_auth policy's secret signs, for whip, whep
-	           and the other media handlers and roles
 	token      issue, list, change and revoke the link tokens a running fit's
 	           tunnel hub and LLM listeners take, through its Admin API
 	sync       run one pipeline of the config's sync on its own, as a job
@@ -89,8 +86,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runVersion(args[1:], stdout, stderr)
 	case "hash-password":
 		return runHashPassword(args[1:], stdout, stderr)
-	case "media-token":
-		return runMediaToken(args[1:], stdout, stderr)
 	case "token":
 		return runToken(args[1:], stdout, stderr)
 	case "store":

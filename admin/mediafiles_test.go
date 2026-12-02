@@ -466,11 +466,6 @@ func TestConsoleUploads(t *testing.T) {
 			t.Fatalf("the audit log lacks %s: %s", missing, body)
 		}
 	}
-	for _, p := range []string{"/media/library/x", "/media/library//uploads/x", "/media/library/a/uploads/", "/media/library/a/uploads/b/c", "/other"} {
-		if _, _, ok := uploadPath(p); ok {
-			t.Errorf("uploadPath(%q)", p)
-		}
-	}
 }
 
 // TestMediaFileUsage finds what plays an item: a channel playing it now,
@@ -551,26 +546,3 @@ func TestMediaUploadLarge(t *testing.T) {
 		t.Errorf("PUT sidecar, bad JSON: %d", code)
 	}
 }
-
-// TestFileStatus: what each error of a change answers.
-func TestFileStatus(t *testing.T) {
-	for err, want := range map[error]int{
-		medialib.ErrNoItem: 404, medialib.ErrNoUpload: 404, medialib.ErrNoUploads: 404, medialib.ErrRemoved: 404,
-		medialib.ErrBadPath: 400, medialib.ErrNotMedia: 400, medialib.ErrUploadSize: 400, medialib.ErrNoChange: 400, medialib.ErrBadSidecar: 400,
-		medialib.ErrOutside: 403, medialib.ErrExists: 409, medialib.ErrChanged: 409, medialib.ErrOffset: 409, medialib.ErrUploadBusy: 409,
-		medialib.ErrTooLarge: 413, medialib.ErrTooMany: 429, medialib.ErrBusy: 503, medialib.ErrNoSpace: 507, io.EOF: 500,
-	} {
-		if got := fileStatus(fmt.Errorf("x: %w", err)); got != want {
-			t.Errorf("%v: %d, want %d", err, got, want)
-		}
-	}
-	for _, err := range []error{medialib.ErrBusy, medialib.ErrUploadBusy} {
-		w := httptestRecorder()
-		writeFileError(w, err)
-		if w.header.Get("Retry-After") != "1" {
-			t.Errorf("%v: no Retry-After", err)
-		}
-	}
-}
-
-func httptestRecorder() *recorder { return &recorder{header: http.Header{}, status: http.StatusOK} }

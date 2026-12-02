@@ -51,6 +51,10 @@ import (
 func init() {
 	module.Register(module.Info{ID: module.Handlers + ".vod", New: func() any { return new(VOD) },
 		Doc: "Serves a media library's items as video on demand over HLS, fMP4 or MPEG-TS segments cut from the files as they are stored, and the files themselves with Range."})
+	// The Admin API's metrics and media stats count what the handlers
+	// served (docs/decisions/038).
+	module.RegisterAdmin(module.AdminExtension{Capability: "vod", Metrics: WriteMetrics})
+	medialib.SetServedStats(func(engine *fib.Engine) any { return Stats(engine) })
 }
 
 // The defaults and bounds of the params.
