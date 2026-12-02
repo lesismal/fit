@@ -14,7 +14,7 @@ import (
 )
 
 // The cluster's view of its members' BitTorrent roles (I206): each
-// member's GET /bittorrent/summary (admin.CapBTSummary), read through
+// member's GET /bittorrent/summary (btadmin.SummaryCapability), read through
 // Manager.Call as every read of a member is, at most max_concurrency
 // members at once, each call bounded by the calls' timeout. The reads are
 // made when a page or the assistant asks, not by the poller, and one read

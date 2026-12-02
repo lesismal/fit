@@ -396,7 +396,7 @@ API 还为 `bt_stream` 的临时种子提供了钩子：`AddTemporary`（受调�
 ## Admin API
 
 Admin API 在 `/bittorrent/` 下提供客户端和 tracker 的端点，与所有端点一样受其令牌和 `admin.access` 保护；控制台以
-`/api/m/admin/bittorrent/...` 转发它们（事件流由控制台自己的路由提供，见下）。`/node` 列出能力 `bittorrent`。角色 API 的每次调用都运行在请求自己的
+`/api/m/admin/bittorrent/...` 转发它们（事件流由控制台自己的路由提供，见下）。这些端点属于各角色的包，只在构建了它们的 fit 中提供：`/node` 为客户端的端点列出能力 `bittorrent`，为 tracker 的列出 `bittorrent.tracker_api`，为 `GET /bittorrent/summary` 列出 `bittorrent.summary`；未构建某角色的 fit 对其端点回答 404（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)）。角色 API 的每次调用都运行在请求自己的
 goroutine 上（Admin API 上是 net/http 的，控制台后面是控制台的池），从不在 fib worker 上。
 
 | 端点 | 作用 |

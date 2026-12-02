@@ -485,7 +485,10 @@ data), `TemporaryBytes` and `SetFilePriorities` (every file's priority, saved on
 
 The Admin API serves the client and the tracker under `/bittorrent/`, behind its token and
 `admin.access` as every endpoint, and the console passes them on as `/api/m/admin/bittorrent/...`
-(the event stream on a route of its own, below). `/node` lists the capability `bittorrent`. Each call of the role's
+(the event stream on a route of its own, below). The endpoints are the roles' packages', in a fit
+built with them: `/node` lists the capability `bittorrent` for the client's, `bittorrent.tracker_api`
+for the tracker's and `bittorrent.summary` for `GET /bittorrent/summary`, and a fit built without a
+role answers its endpoints 404 ([decision 038](decisions/038-optional-modules-link-alone.md)). Each call of the role's
 API runs on the request's goroutine (net/http's on the Admin API, the console's pool behind the
 console), never on a fib worker.
 

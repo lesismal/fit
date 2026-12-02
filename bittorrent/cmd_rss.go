@@ -1,4 +1,4 @@
-package cli
+package bittorrent
 
 import (
 	"encoding/json"
@@ -9,8 +9,6 @@ import (
 	"strconv"
 	"text/tabwriter"
 	"time"
-
-	"github.com/lesismal/fit/bittorrent"
 )
 
 // fit bt rss (I208): the RSS auto-download's feeds, rules and items,
@@ -89,7 +87,7 @@ func (b *btCmd) rss(names []string, f *btRSSFlags) int {
 			_, _ = b.stdout.Write(out)
 			return 0
 		}
-		var st bittorrent.RSSStatus
+		var st RSSStatus
 		_ = json.Unmarshal(out, &st)
 		printRSS(b.stdout, &st)
 		return 0
@@ -117,8 +115,8 @@ func (b *btCmd) rss(names []string, f *btRSSFlags) int {
 			return 0
 		}
 		var list struct {
-			Items []bittorrent.RSSItem `json:"items"`
-			Total int                  `json:"total"`
+			Items []RSSItem `json:"items"`
+			Total int       `json:"total"`
 		}
 		_ = json.Unmarshal(out, &list)
 		printRSSItems(b.stdout, list.Items, list.Total)
@@ -152,10 +150,10 @@ func (b *btCmd) rss(names []string, f *btRSSFlags) int {
 			continue
 		}
 		if sub == "poll" {
-			var res bittorrent.RSSPollResult
+			var res RSSPollResult
 			_ = json.Unmarshal(out, &res)
 			printRSSPoll(b.stdout, &res)
-			if res.Result == bittorrent.RSSResultError {
+			if res.Result == RSSResultError {
 				code = 1
 			}
 			continue
@@ -197,7 +195,7 @@ func onText(on, toggled bool) string {
 	return s
 }
 
-func printRSS(w io.Writer, st *bittorrent.RSSStatus) {
+func printRSS(w io.Writer, st *RSSStatus) {
 	if !st.Configured {
 		fmt.Fprintln(w, "the config has no rss")
 		return
@@ -241,7 +239,7 @@ func printRSS(w io.Writer, st *bittorrent.RSSStatus) {
 	}
 }
 
-func printRSSItems(w io.Writer, items []bittorrent.RSSItem, total int) {
+func printRSSItems(w io.Writer, items []RSSItem, total int) {
 	if len(items) == 0 {
 		fmt.Fprintln(w, "no items")
 		return
@@ -269,11 +267,11 @@ func printRSSItems(w io.Writer, items []bittorrent.RSSItem, total int) {
 	}
 }
 
-func printRSSPoll(w io.Writer, r *bittorrent.RSSPollResult) {
+func printRSSPoll(w io.Writer, r *RSSPollResult) {
 	switch r.Result {
-	case bittorrent.RSSResultError:
+	case RSSResultError:
 		fmt.Fprintf(w, "feed %s: error: %s\n", r.Feed, r.Error)
-	case bittorrent.RSSResultNotModified:
+	case RSSResultNotModified:
 		fmt.Fprintf(w, "feed %s: not modified\n", r.Feed)
 	default:
 		fmt.Fprintf(w, "feed %s: %d items, %d new, %d added, %d failed, %d left for the next poll\n", r.Feed, r.Items, r.New, r.Added, r.Failed, r.Deferred)

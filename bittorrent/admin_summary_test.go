@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"encoding/base64"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lesismal/fit/bittorrent/btadmin"
+	"github.com/lesismal/fit/bittorrent/tracker"
 	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/observe"
 	"github.com/lesismal/fit/runtime"
@@ -23,7 +25,7 @@ func TestBTSummary(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || strings.TrimSpace(body) != `{"client":null,"tracker":null}` {
 		t.Fatalf("without the roles: %d %s", resp.StatusCode, body)
 	}
-	if _, body := bare.get(t, "/node"); !strings.Contains(body, `"`+CapBTSummary+`"`) {
+	if _, body := bare.get(t, "/node"); !strings.Contains(body, `"`+btadmin.SummaryCapability+`"`) {
 		t.Errorf("/node: %s", body)
 	}
 
@@ -32,7 +34,10 @@ func TestBTSummary(t *testing.T) {
 	raw := btTorrentFile(t, films, "a.bin", 100000)
 	f.json(t, "POST", "/bittorrent/torrents", `{"torrent": "`+base64.StdEncoding.EncodeToString(raw)+`", "category": "films", "paused": true}`, http.StatusCreated)
 	_, body = f.get(t, "/bittorrent/summary")
-	var s BTSummary
+	var s struct {
+		Client  *btadmin.ClientSummary `json:"client"`
+		Tracker *tracker.Stats         `json:"tracker"`
+	}
 	if err := json.Unmarshal([]byte(body), &s); err != nil {
 		t.Fatal(err)
 	}

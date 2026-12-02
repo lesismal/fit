@@ -1,4 +1,4 @@
-package admin
+package bittorrent
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/lesismal/fit/bittorrent"
+	"github.com/lesismal/fit/module/adminapi"
 )
 
 // The Admin API's endpoints for the BitTorrent client's RSS auto-download
@@ -31,35 +31,35 @@ import (
 // never a fib worker; a poll waits for the feed and the adds.
 
 // rssOutcomes are the outcomes the items may be filtered by.
-var rssOutcomes = []string{bittorrent.RSSAdded, bittorrent.RSSExists, bittorrent.RSSDuplicate, bittorrent.RSSUnmatched,
-	bittorrent.RSSNoSource, bittorrent.RSSFailed}
+var rssOutcomes = []string{RSSAdded, RSSExists, RSSDuplicate, RSSUnmatched,
+	RSSNoSource, RSSFailed}
 
 // btRSS answers GET /bittorrent/rss.
-func (s *Server) btRSS(w http.ResponseWriter, _ *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btRSS(w http.ResponseWriter, _ *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
-	writeJSON(w, http.StatusOK, role.RSS())
+	adminapi.WriteJSON(w, http.StatusOK, role.RSS())
 }
 
 // btRSSItems answers GET /bittorrent/rss/items.
-func (s *Server) btRSSItems(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btRSSItems(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
 	q := r.URL.Query()
 	outcome := q.Get("outcome")
 	if outcome != "" && !slices.Contains(rssOutcomes, outcome) {
-		writeError(w, http.StatusBadRequest, "outcome is one of "+joinQuoted(rssOutcomes))
+		adminapi.WriteError(w, http.StatusBadRequest, "outcome is one of "+joinQuoted(rssOutcomes))
 		return
 	}
 	limit := 0
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 1 || n > 1000 {
-			writeError(w, http.StatusBadRequest, "limit is 1 to 1000")
+			adminapi.WriteError(w, http.StatusBadRequest, "limit is 1 to 1000")
 			return
 		}
 		limit = n
@@ -69,12 +69,12 @@ func (s *Server) btRSSItems(w http.ResponseWriter, r *http.Request) {
 		btRSSError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": total})
+	adminapi.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "total": total})
 }
 
 // btRSSPoll answers POST /bittorrent/rss/feeds/{name}/poll.
-func (s *Server) btRSSPoll(w http.ResponseWriter, r *http.Request) {
-	role := s.btRole(w)
+func (a *adminAPI) btRSSPoll(w http.ResponseWriter, r *http.Request) {
+	role := a.btRole(w)
 	if role == nil {
 		return
 	}
@@ -83,29 +83,29 @@ func (s *Server) btRSSPoll(w http.ResponseWriter, r *http.Request) {
 		btRSSError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	adminapi.WriteJSON(w, http.StatusOK, res)
 }
 
 // btRSSToggle answers PUT /bittorrent/rss/feeds/{name} and
 // /bittorrent/rss/rules/{name}: {"enabled"}.
-func (s *Server) btRSSToggle(rule bool) http.HandlerFunc {
+func (a *adminAPI) btRSSToggle(rule bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		role := s.btRole(w)
+		role := a.btRole(w)
 		if role == nil {
 			return
 		}
 		var b map[string]json.RawMessage
-		if !s.readBTBody(w, r, &b) {
+		if !a.readBTBody(w, r, &b) {
 			return
 		}
 		raw, ok := b["enabled"]
 		if !ok || len(b) != 1 {
-			writeError(w, http.StatusBadRequest, `the body is {"enabled": true | false | null}`)
+			adminapi.WriteError(w, http.StatusBadRequest, `the body is {"enabled": true | false | null}`)
 			return
 		}
 		var on *bool
 		if err := json.Unmarshal(raw, &on); err != nil {
-			writeError(w, http.StatusBadRequest, `enabled is true, false or null`)
+			adminapi.WriteError(w, http.StatusBadRequest, `enabled is true, false or null`)
 			return
 		}
 		name := r.PathValue("name")
@@ -123,30 +123,30 @@ func (s *Server) btRSSToggle(rule bool) http.HandlerFunc {
 		if rule {
 			for _, x := range st.Rules {
 				if x.Name == name {
-					writeJSON(w, http.StatusOK, x)
+					adminapi.WriteJSON(w, http.StatusOK, x)
 					return
 				}
 			}
 		} else {
 			for _, x := range st.Feeds {
 				if x.Name == name {
-					writeJSON(w, http.StatusOK, x)
+					adminapi.WriteJSON(w, http.StatusOK, x)
 					return
 				}
 			}
 		}
-		writeJSON(w, http.StatusOK, st)
+		adminapi.WriteJSON(w, http.StatusOK, st)
 	}
 }
 
 // btRSSError answers err, an error of the role's RSS API.
 func btRSSError(w http.ResponseWriter, err error) {
 	switch err {
-	case bittorrent.ErrRSSNoFeed, bittorrent.ErrRSSNoRule:
-		writeError(w, http.StatusNotFound, err.Error())
-	case bittorrent.ErrRSSBusy:
+	case ErrRSSNoFeed, ErrRSSNoRule:
+		adminapi.WriteError(w, http.StatusNotFound, err.Error())
+	case ErrRSSBusy:
 		w.Header().Set("Retry-After", "5")
-		writeError(w, http.StatusConflict, err.Error())
+		adminapi.WriteError(w, http.StatusConflict, err.Error())
 	default:
 		btError(w, err)
 	}
