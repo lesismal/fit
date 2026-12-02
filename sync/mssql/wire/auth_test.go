@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"strings"
@@ -298,6 +299,55 @@ func TestSSPIFailures(t *testing.T) {
 	cfg.SSPI = sspiOf(&scriptedSSPI{first: []byte("x"), out: [][]byte{bytes.Repeat([]byte{1}, 1<<16)}, failAt: -1})
 	if _, err := Dial(context.Background(), cfg); err == nil {
 		t.Fatal("logged in")
+	}
+}
+
+// TestSSPINothingToSend: a mechanism with nothing to answer the server's
+// token with (Kerberos's AP-REP checked) sends no SSPI message: SQL Server
+// goes on by itself to its answer, a refusal here, which the login returns,
+// whether the server waits for the client to leave or closes the connection
+// after its answer (sending an empty message then could fail the login with
+// a write error).
+func TestSSPINothingToSend(t *testing.T) {
+	for _, closing := range []bool{false, true} {
+		next := make(chan error, 1)
+		f := newFake(t)
+		f.login = func(s *session, body []byte) {
+			s.reply(tSSPI([]byte("ap-rep")))
+			s.reply(tError(tokError, 18452, 14, "Login failed. The login is from an untrusted domain."), tDone(tokDone, doneError, 0))
+			if closing {
+				s.nc.Close()
+				return
+			}
+			// What the client sent after the answer: nothing, its end.
+			typ, _, err := s.readMsg()
+			if err == nil {
+				err = fmt.Errorf("a message of type %#x after the server's last token", typ)
+			} else {
+				err = nil
+			}
+			next <- err
+		}
+		f.start()
+		cfg := f.config()
+		s := &scriptedSSPI{first: []byte("ap-req"), failAt: -1}
+		cfg.SSPI = sspiOf(s)
+		if _, err := Dial(context.Background(), cfg); err == nil || !strings.Contains(err.Error(), "18452") {
+			t.Fatal(closing, err)
+		}
+		if len(s.in) != 1 || string(s.in[0]) != "ap-rep" {
+			t.Fatal(s.in)
+		}
+		if !closing {
+			select {
+			case err := <-next:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("the fake did not see the client leave")
+			}
+		}
 	}
 }
 

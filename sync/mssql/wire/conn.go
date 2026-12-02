@@ -534,10 +534,18 @@ func (c *Conn) login(ctx context.Context) error {
 				return c.fail(fmt.Errorf("mssql: SSPI: %w", err))
 			}
 			if !r.final {
-				w := c.newWriter(pktSSPI)
-				w.Write(out)
-				if err := w.close(); err != nil {
-					return err
+				// A mechanism done with its side (Kerberos once it has
+				// checked the AP-REP) has nothing to send: the server goes
+				// on by itself to its LOGINACK or its refusal, and may
+				// close the connection after it, so a message sent for
+				// nothing could fail the login in place of the server's
+				// answer.
+				if len(out) > 0 {
+					w := c.newWriter(pktSSPI)
+					w.Write(out)
+					if err := w.close(); err != nil {
+						return err
+					}
 				}
 				continue
 			}
