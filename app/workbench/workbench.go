@@ -11,7 +11,16 @@ import (
 	"io/fs"
 	"strings"
 	"sync"
+
+	"github.com/lesismal/fit/module"
 )
+
+// The workbench's pages are what admin.console serves: registered here, so
+// that a fit built without this package (app/standard imports it) links
+// none of its files.
+func init() {
+	module.RegisterConsolePages(module.ConsolePages{Files: Pages(), SchemaZh: SchemaZh})
+}
 
 //go:embed web
 var files embed.FS

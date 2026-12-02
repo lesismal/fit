@@ -10846,8 +10846,17 @@ decisions pending review. The design's own text, in Chinese, is in git history (
     `/cache/purge` and the cache drift to `middleware/cache`; the assistant behind
     `assistant/attach`, which `app/standard` imports.
   - `cli`'s `TestNoOptionalDeps` fails when `cli` links an optional package again.
-- **Result**: the static+proxy `main` is 31.3 MB (was 39.2); the standard fit 55.4 MB. What it
-  still links is core: fib's protocols, the config adapters, the workbench's pages, cluster, l4.
+  - Then (2026-12-02, the same day) the workbench's pages and the manager of other fits:
+    `app/workbench` registers its pages with `module.RegisterConsolePages`, and a console in a
+    build without them is refused at start, naming the package; `fit cluster` and the manager and
+    member of `fit run` (`admin.cluster`, `admin.cluster_member`) move to the new
+    `cluster/clustercli`, which registers the command with `module.RegisterCommand` and its part of
+    `fit run` with `cli.RegisterRunHook`. A config with either set is refused by a build without
+    it. `app/standard` imports both. `cli.Serve` runs `fit run` in process for the tests of
+    packages that add to it.
+- **Result**: the static+proxy `main` is 22.7 MB (was 39.2, and 29.1 before the workbench and
+  cluster moved); the standard fit 55.4 MB. What it still links is core: fib's protocols, the
+  config adapters, l4.
 - **Tests**: the moved tests, unchanged in what they assert; `TestNoOptionalDeps`;
   `module/console_test.go`, `assistant/attach`, `medialib/served_test.go`,
   `middleware/cache/admin_test.go`, `bittorrent/tracker/admin_test.go`.
@@ -10888,3 +10897,13 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      `AdminHost`.
   9. **`cli/adminclient` reads `admin` with encoding/json** rather than admin's decoder, so that it
      does not link `admin`; the errors are worded as before.
+  10. **The workbench's pages and the cluster are optional, in `app/standard`**, beside the
+      assistant: a build `-without` it has no console and no manager, and refuses a config that
+      asks for them. Alternative: keep both core, or give them a bundle of their own that a build
+      leaves out apart from the roles.
+  11. **`fit run`'s part of a package is a `cli.RegisterRunHook`**, in `cli` rather than `module`,
+      as it hands over `admin`'s server, configs and console; the cluster's is the only one.
+      `fit help` now lists `cluster` among the registered commands, by name (after `bt`).
+  12. **`cli`'s `standard_test.go` is an external test package** (`cli_test`): `app/standard`
+      imports `cluster/clustercli`, which imports `cli`. The cluster's command tests moved to
+      `cluster/clustercli` with copies of the helpers they use.

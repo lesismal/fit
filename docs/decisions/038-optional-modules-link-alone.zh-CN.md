@@ -25,6 +25,9 @@ vod/websockify/mediatokens handler、cache 中间件和 AI 助手。只 import `
    - `module.RegisterDriftCheck`：`GET /config/check` 列出的模块状态与运行中配置的差异，如路由用到却无人持有的缓存 zone。
    - `module.AdminEndpoint.Console` 和 `module.RegisterConsole`：模块在控制台自身连接上服务的内容（流、上传）及其页面需要的源。
    - `module.RegisterAssistant`：控制台的 AI 助手，由 `assistant/attach` 注册，`app/standard` import 它。
+   - `module.RegisterConsolePages`：工作台页面，由 `app/workbench` 注册，`app/standard` import 它；构建中没有它时控制台被拒绝。
+   - `cli.RegisterRunHook`：包在 `fit run` 中 Admin API 之外启动的部分，如管理其他 fit 的管理端和成员到管理端的连接，
+     由 `cluster/clustercli` 注册（它也注册 `fit cluster`），`app/standard` import 它。
 3. **端点和命令共用的东西放在不链接可选包的包里**：`module/adminapi`（JSON 应答和错误、
    `max_config_bytes` 内读请求体、控制台用户）和 `cli/adminclient`（`-c`、`-timeout`、TLS、`-json`
    参数，读取 Admin API 地址和 token 的配置，客户端）。

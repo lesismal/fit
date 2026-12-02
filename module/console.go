@@ -1,6 +1,7 @@
 package module
 
 import (
+	"io/fs"
 	"net"
 	"net/http"
 	"slices"
@@ -188,4 +189,43 @@ func NewAssistant(o AssistantOptions) Assistant {
 		return nil
 	}
 	return fn(o)
+}
+
+// ConsolePages are the workbench's pages, which admin.console serves:
+// package app/workbench registers fit's (RegisterConsolePages), so that a fit
+// built without them links none of their files, and refuses admin.console.
+type ConsolePages struct {
+	// Files are index.html and what it loads.
+	Files fs.FS
+	// SchemaZh returns the Chinese of the config schema's descriptions, by
+	// their English, as the pages show them; the assistant answers in
+	// Chinese with it.
+	SchemaZh func() map[string]string
+}
+
+var (
+	pagesMu sync.Mutex
+	pages   *ConsolePages
+)
+
+// RegisterConsolePages sets the workbench's pages. It is called from the
+// package's init; a second call, or one without Files, panics.
+func RegisterConsolePages(p ConsolePages) {
+	pagesMu.Lock()
+	defer pagesMu.Unlock()
+	if p.Files == nil || pages != nil {
+		panic("module: RegisterConsolePages: no Files, or registered twice")
+	}
+	pages = &p
+}
+
+// ConsolePagesOf returns the workbench's pages, and false when the fit was
+// built without them.
+func ConsolePagesOf() (ConsolePages, bool) {
+	pagesMu.Lock()
+	defer pagesMu.Unlock()
+	if pages == nil {
+		return ConsolePages{}, false
+	}
+	return *pages, true
 }

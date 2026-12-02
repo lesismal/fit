@@ -30,8 +30,11 @@ Flags:
 	              github.com/lesismal/fit/modules/standard (every handler and
 	              middleware), github.com/lesismal/fit/provider/standard
 	              (every provider) or github.com/lesismal/fit/app/standard
-	              (the llm and tunnel roles, and WebRTC's TURN and
-	              media servers)
+	              (the roles: llm, tunnel, WebRTC's TURN and media
+	              servers, streaming, media libraries, sync and
+	              BitTorrent; the workbench's pages and assistant,
+	              which admin.console needs; and the manager of other
+	              fits, fit cluster)
 	-fit v        the fit to build on: a version of github.com/lesismal/fit,
 	              or a directory holding its source; this fit's own version
 	              when left out
