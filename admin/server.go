@@ -148,7 +148,7 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            .../dead-letters lists the dead letters,
 //	                            POST .../dead-letters/replay writes them to
 //	                            the sinks again and DELETE drops them
-//	                            (sync.go)
+//	                            (package sync, with module.RegisterAdmin)
 //	GET    /bittorrent/torrents the BitTorrent client's torrents, filtered
 //	                            and paged; POST adds one by magnet link,
 //	                            URL or .torrent file; /bittorrent/torrents/
@@ -381,19 +381,6 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /streaming/channels/{name...}", s.channelAction)
 	mux.HandleFunc("GET /streaming/push", s.listPush)
 	mux.HandleFunc("POST /streaming/push/{name...}", s.pushAction)
-	mux.HandleFunc("GET /sync/pipelines", s.syncPipelines)
-	mux.HandleFunc("GET /sync/pipelines/{name}", s.syncPipeline)
-	mux.HandleFunc("POST /sync/pipelines/{name}", s.syncAction)
-	mux.HandleFunc("GET /sync/pipelines/{name}/checkpoint", s.syncCheckpoint)
-	mux.HandleFunc("PUT /sync/pipelines/{name}/checkpoint", s.syncSetCheckpoint)
-	mux.HandleFunc("DELETE /sync/pipelines/{name}/checkpoint", s.syncResetCheckpoint)
-	mux.HandleFunc("POST /sync/pipelines/{name}/test", s.syncTestRunning)
-	mux.HandleFunc("POST /sync/pipelines/{name}/dry-run", s.syncDryRunRunning)
-	mux.HandleFunc("POST /sync/test", s.syncTestConfig)
-	mux.HandleFunc("POST /sync/dry-run", s.syncDryRunConfig)
-	mux.HandleFunc("GET /sync/pipelines/{name}/dead-letters", s.syncDeadLetters)
-	mux.HandleFunc("POST /sync/pipelines/{name}/dead-letters/replay", s.syncReplay)
-	mux.HandleFunc("DELETE /sync/pipelines/{name}/dead-letters", s.syncDropDeadLetters)
 	mux.HandleFunc("GET /bittorrent/summary", s.btSummary)
 	mux.HandleFunc("GET /bittorrent/torrents", s.btTorrents)
 	mux.HandleFunc("POST /bittorrent/torrents", s.btAdd)

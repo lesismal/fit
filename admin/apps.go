@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"slices"
+
 	"github.com/lesismal/fit/app"
 	"github.com/lesismal/fit/module"
 )
@@ -8,14 +10,17 @@ import (
 // builtRoles returns the IDs of the roles this binary was built with, and
 // the capabilities the module packages linked into it added to the Admin
 // API (module.RegisterAdmin), as webdav, never nil, for the workbench to
-// hide the pages of the others.
+// hide the pages of the others; a capability named as a role, as sync, is
+// listed once.
 func builtRoles() []string {
 	ids := []string{}
 	for _, r := range app.Roles() {
 		ids = append(ids, r.ID)
 	}
 	for _, ext := range module.AdminExtensions() {
-		ids = append(ids, ext.Capability)
+		if !slices.Contains(ids, ext.Capability) {
+			ids = append(ids, ext.Capability)
+		}
 	}
 	return ids
 }
