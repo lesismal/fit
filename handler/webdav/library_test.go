@@ -296,6 +296,7 @@ func TestLibraryParams(t *testing.T) {
 		{`{"library": "films", "write_users": ["a"]}`, "write_users"},
 		{`{"library": "films", "max_upload_bytes": 5}`, "max_upload_bytes"},
 		{`{"library": "films", "disk_io_timeout": "1s"}`, "disk_io_timeout"},
+		{`{"library": "films", "prefix": "media"}`, "does not start with /"},
 		{`{}`, "set root"},
 	} {
 		_, err := tl.load(t, tc.params)

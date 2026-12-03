@@ -3,12 +3,8 @@ package sharedstore
 import (
 	"context"
 	"crypto/sha1"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"errors"
-	"fmt"
-	"net"
 	"net/netip"
 	"os"
 	"strconv"
@@ -220,29 +216,11 @@ func NewRedis(c *config.RedisStorage, prefix string, cfg Config, log *logs.Logge
 			DialTimeout: cfg.Timeout, ClientName: "fit-bittorrent-tracker", Limits: redisLimits},
 		pwFile: c.PasswordFile, prefix: prefix, timeout: cfg.Timeout,
 	}
-	if c.TLS {
-		host, _, _ := net.SplitHostPort(c.Addr())
-		tc := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
-		if c.CAFile != "" {
-			pem, err := os.ReadFile(c.CAFile)
-			if err != nil {
-				return nil, err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(pem) {
-				return nil, fmt.Errorf("%s: no PEM certificates", c.CAFile)
-			}
-			tc.RootCAs = pool
-		}
-		if c.CertFile != "" {
-			cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
-			if err != nil {
-				return nil, err
-			}
-			tc.Certificates = []tls.Certificate{cert}
-		}
-		b.opts.TLS = tc
+	tc, err := c.TLSConfig()
+	if err != nil {
+		return nil, err
 	}
+	b.opts.TLS = tc
 	return newStore(b, cfg, log), nil
 }
 

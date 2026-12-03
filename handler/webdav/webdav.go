@@ -530,8 +530,6 @@ func checkSharedLocks(ctx *module.Context, sl *SharedLocks) error {
 		}
 	}
 	switch {
-	case r.DB < 0:
-		return rat.Field("db").Errorf("must be 0 or more")
 	case r.Username != "" && r.PasswordFile == "":
 		return rat.Field("username").Errorf("username needs password_file")
 	case !r.TLS && (r.CAFile != "" || r.CertFile != "" || r.KeyFile != ""):
