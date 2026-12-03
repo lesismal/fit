@@ -194,7 +194,11 @@ func TestRelogin(t *testing.T) {
 	addr := m.srv.Listener.Addr().String()
 	m.srv.CloseClientConnections()
 	m.srv.Listener.Close()
-	f.waitKind("a", KindUnreachable)
+	// Down, as unreachable; another kind of failure is something else
+	// that took the address meanwhile, as a test of another package may.
+	if st := f.waitState("a", "to fail", func(s State) bool { return s.Error != nil }); st.Error.Kind != KindUnreachable {
+		t.Skipf("the address was taken meanwhile: %+v", st.Error)
+	}
 	back := newFakeMemberAt(t, addr)
 	if back == nil {
 		t.Skip("the address was taken meanwhile")
