@@ -29,10 +29,12 @@ func diskOf(t *testing.T, zone string) *disk {
 	return s.disk.Load()
 }
 
-// waitFor waits up to 5 seconds for cond.
+// waitFor waits up to 20 seconds for cond.
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	// Long enough for a slow runner under -race to write the 64 files
+	// TestDiskPromotion waits for; it is reached only when one fails.
+	deadline := time.Now().Add(20 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
 			t.Fatalf("no %s", what)

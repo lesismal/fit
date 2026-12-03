@@ -369,7 +369,10 @@ func TestMaxConns(t *testing.T) {
 	_ = c.conn.Close(websocket.CloseNormal, "")
 	eventually(t, 5*time.Second, "the bridge to end", func() bool { return f.handler().conns.Load() == 0 })
 	mustDial(t, engine, "ws://"+f.addr+"/", nil)
-	if s := f.stats("one"); s.Busy != 1 || s.Bridged != 2 {
+	// A bridge is counted once the 101 has gone, which the client may
+	// read first.
+	eventually(t, 5*time.Second, "two bridges counted", func() bool { return f.stats("one").Bridged == 2 })
+	if s := f.stats("one"); s.Busy != 1 {
 		t.Errorf("stats %+v", s)
 	}
 }
