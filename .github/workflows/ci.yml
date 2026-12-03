@@ -105,6 +105,8 @@ jobs:
 
   # Statement coverage across every package, counted for the whole module
   # (-coverpkg) so a package exercised only by another's tests still counts.
+  # The bench tree is left out of the count: its load generators and result
+  # scripts are tools run by hand, not what fit ships. Its tests still run.
   # On main the total is published as a shields.io endpoint file on the
   # `badges` branch, which the README badge reads.
   coverage:
@@ -133,8 +135,9 @@ jobs:
       - name: Test with coverage
         shell: bash
         run: |
+          pkgs=$(go list ./... | grep -v '^github.com/lesismal/fit/bench/' | paste -sd, -)
           go test -json -count=1 -timeout 20m -covermode=atomic \
-            -coverpkg=./... -coverprofile="$RUNNER_TEMP/cover.out" ./... |
+            -coverpkg="$pkgs" -coverprofile="$RUNNER_TEMP/cover.out" ./... |
             tee test.json | go run ./internal/testsummary
       - name: Annotate failures
         if: failure()
