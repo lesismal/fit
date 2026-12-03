@@ -9,6 +9,8 @@ import (
 
 	stdhttp "net/http"
 
+	fib "github.com/lesismal/fib"
+
 	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/observe"
 )
@@ -56,7 +58,7 @@ func TestShareAcrossReload(t *testing.T) {
 	resp, _ := c.expect(200, "LOCK", "/f.txt", nil, lockBody)
 	token := lockToken(t, resp.Header.Get("Lock-Token"))
 
-	next, err := load(t, `{"root": `+quote(root)+`, "max_locks": 5}`)
+	next, err := load(t, `{"root": `+quote(root)+`, "max_locks": 5, "max_lock_timeout": "1h"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,5 +143,57 @@ func TestAdminEndpoints(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("metrics lack %s:\n%s", want, text)
 		}
+	}
+}
+
+// TestLocksListing checks the locks listed, by path, with their depth and
+// scope; the requests of a method not counted apart; and the shares of an
+// engine with none.
+func TestLocksListing(t *testing.T) {
+	root := t.TempDir()
+	w, err := load(t, `{"root": `+quote(root)+`}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := serve(t, w)
+	c.expect(201, "PUT", "/b.txt", nil, "b")
+	c.expect(201, "PUT", "/a.txt", nil, "a")
+	c.expect(200, "LOCK", "/b.txt", nil, lockBody)
+	c.expect(200, "LOCK", "/a.txt", map[string]string{"Depth": "0"}, strings.Replace(lockBody, "exclusive", "shared", 1))
+	c.do("REPORT", "/a.txt", nil, "")
+	c.expect(409, "PUT", "/no/such/dir.txt", nil, "x")
+	other := t.TempDir()
+	w2, err := load(t, `{"root": `+quote(other)+`}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2 := serve(t, w2)
+	c2.expect(201, "PUT", "/z.txt", nil, "z")
+	c2.expect(200, "LOCK", "/z.txt", nil, lockBody)
+	if all, err := Locks(nil, ""); err != nil || len(all) != 3 || (all[0].Root < root) != (other < root) {
+		t.Fatalf("all locks %+v %v", all, err)
+	}
+	locks, err := Locks(nil, root)
+	if err != nil || len(locks) != 2 {
+		t.Fatalf("locks %+v %v", locks, err)
+	}
+	if a, b := locks[0], locks[1]; a.Path != "/a.txt" || a.Depth != "0" || a.Scope != "shared" || b.Path != "/b.txt" || b.Scope != "exclusive" {
+		t.Fatalf("locks %+v", locks)
+	}
+	for _, s := range Shares(nil) {
+		if s.Root == root && s.Requests["other"] != 1 {
+			t.Fatalf("requests %+v", s.Requests)
+		}
+	}
+
+	rec := httptest.NewRecorder()
+	listShares(new(fib.Engine)).ServeHTTP(rec, httptest.NewRequest("GET", "/webdav", nil))
+	if body := strings.TrimSpace(rec.Body.String()); body != "[]" {
+		t.Fatalf("the shares of an engine with none: %s", body)
+	}
+	tw := &observe.TextWriter{}
+	WriteMetrics(tw, new(fib.Engine))
+	if len(tw.B) != 0 {
+		t.Fatalf("metrics of an engine with none: %s", tw.B)
 	}
 }

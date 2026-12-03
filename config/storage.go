@@ -1,7 +1,11 @@
 package config
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
 	"net"
+	"os"
 	"time"
 )
 
@@ -74,6 +78,36 @@ func (r *RedisStorage) Addr() string {
 		return DefaultRedisAddress
 	}
 	return r.Address
+}
+
+// TLSConfig returns the TLS config connections to r are made with: nil
+// when r is not reached over TLS. It reads ca_file, cert_file and key_file;
+// an error is one that does not read.
+func (r *RedisStorage) TLSConfig() (*tls.Config, error) {
+	if !r.TLS {
+		return nil, nil
+	}
+	host, _, _ := net.SplitHostPort(r.Addr())
+	tc := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if r.CAFile != "" {
+		pem, err := os.ReadFile(r.CAFile)
+		if err != nil {
+			return nil, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("%s: no PEM certificates", r.CAFile)
+		}
+		tc.RootCAs = pool
+	}
+	if r.CertFile != "" {
+		cert, err := tls.LoadX509KeyPair(r.CertFile, r.KeyFile)
+		if err != nil {
+			return nil, err
+		}
+		tc.Certificates = []tls.Certificate{cert}
+	}
+	return tc, nil
 }
 
 // EtcdStorage is an etcd cluster certificates are kept in.

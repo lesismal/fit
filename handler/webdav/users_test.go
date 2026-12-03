@@ -1,8 +1,11 @@
 package webdav
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -94,7 +97,7 @@ func TestUserDirs(t *testing.T) {
 
 	// No user, or one with no directory to be had.
 	c.expect(403, "PROPFIND", "/dav/", map[string]string{"Depth": "0"}, "")
-	for _, u := range []string{".x", "a:b", "a\\b", "trail.", "NUL", "con.txt"} {
+	for _, u := range []string{".x", "a:b", "a\\b", "trail.", "NUL", "con.txt", "a\tb"} {
 		c.expect(403, "PROPFIND", "/dav/", with(user(u), "Depth", "0"), "")
 	}
 	// A user differing from one served only in case would share their
@@ -267,5 +270,66 @@ func TestScopedLocks(t *testing.T) {
 	}
 	if err := a.Unlock(now, ta); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestUserDirsLimits checks a user who would be one past the directories a
+// config serves, answered 503 with Retry-After, and one whose directory
+// cannot be made, answered 500.
+func TestUserDirsLimits(t *testing.T) {
+	root := t.TempDir()
+	w, err := load(t, `{"root": `+quote(root)+`, "user_dirs": true}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := serve(t, asUser(w))
+	c.expect(207, "PROPFIND", "/", with(user("dave"), "Depth", "0"), "")
+	w.homesMu.Lock()
+	for i := len(w.homes); i < maxHomes; i++ {
+		w.homes[fmt.Sprintf("filler%d", i)] = &home{}
+	}
+	w.homesMu.Unlock()
+	resp, _ := c.expect(503, "PROPFIND", "/", with(user("erin"), "Depth", "0"), "")
+	if resp.Header.Get("Retry-After") == "" {
+		t.Fatal("no Retry-After")
+	}
+	c.expect(207, "PROPFIND", "/", with(user("dave"), "Depth", "0"), "")
+
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		return
+	}
+	locked := t.TempDir()
+	w2, err := load(t, `{"root": `+quote(locked)+`, "user_dirs": true}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	serve(t, asUser(w2)).expect(500, "PROPFIND", "/", with(user("frank"), "Depth", "0"), "")
+}
+
+// failRefresh is a LockSystem whose Refresh fails.
+type failRefresh struct{ fibwebdav.LockSystem }
+
+func (failRefresh) Refresh(time.Time, string, time.Duration) (fibwebdav.Lock, error) {
+	return fibwebdav.Lock{}, fibwebdav.ErrLockSystemUnavailable
+}
+
+// TestScopedLocksErrors checks a home's Get of a token no lock has, and a
+// Refresh the locks of every home fail.
+func TestScopedLocksErrors(t *testing.T) {
+	now := time.Now()
+	s := scopedLocks{ls: failRefresh{fibwebdav.NewMemLS()}, home: "/a"}
+	if _, err := s.Get(now, "none"); !errors.Is(err, fibwebdav.ErrNoSuchLock) {
+		t.Fatalf("Get: %v", err)
+	}
+	token, err := s.Create(now, fibwebdav.LockDetails{Root: "/x", Duration: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Refresh(now, token, time.Minute); !errors.Is(err, fibwebdav.ErrLockSystemUnavailable) {
+		t.Fatalf("Refresh: %v", err)
 	}
 }

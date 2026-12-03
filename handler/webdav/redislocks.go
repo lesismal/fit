@@ -4,13 +4,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -117,29 +114,11 @@ func newRedisLocks(s *SharedLocks, root string) (*redisLocks, error) {
 	}
 	base := s.keyPrefix() + s.name(root) + "/"
 	r.keys = []string{base + "locks", base + "roots", base + "expiries"}
-	if c.TLS {
-		host, _, _ := net.SplitHostPort(c.Addr())
-		tc := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
-		if c.CAFile != "" {
-			pem, err := os.ReadFile(c.CAFile)
-			if err != nil {
-				return nil, err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(pem) {
-				return nil, fmt.Errorf("%s: no PEM certificates", c.CAFile)
-			}
-			tc.RootCAs = pool
-		}
-		if c.CertFile != "" {
-			cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
-			if err != nil {
-				return nil, err
-			}
-			tc.Certificates = []tls.Certificate{cert}
-		}
-		r.opts.TLS = tc
+	tc, err := c.TLSConfig()
+	if err != nil {
+		return nil, err
 	}
+	r.opts.TLS = tc
 	return r, nil
 }
 
@@ -338,12 +317,12 @@ func (r *redisLocks) Create(_ time.Time, d fibwebdav.LockDetails) (string, error
 	if err != nil {
 		return "", err
 	}
-	l, _ := json.Marshal(redisLock{Root: lockName(d.Root), ZeroDepth: bit(d.ZeroDepth), Shared: bit(d.Shared),
-		Owner: d.OwnerXML, Principal: d.Principal, Duration: d.Duration.Milliseconds()})
+	dur := d.Duration.Milliseconds()
 	if d.Duration < 0 {
-		l, _ = json.Marshal(redisLock{Root: lockName(d.Root), ZeroDepth: bit(d.ZeroDepth), Shared: bit(d.Shared),
-			Owner: d.OwnerXML, Principal: d.Principal, Duration: -1})
+		dur = -1
 	}
+	l, _ := json.Marshal(redisLock{Root: lockName(d.Root), ZeroDepth: bit(d.ZeroDepth), Shared: bit(d.Shared),
+		Owner: d.OwnerXML, Principal: d.Principal, Duration: dur})
 	status, _, err := r.run("create", token, string(l))
 	switch {
 	case err != nil:

@@ -355,6 +355,12 @@ func TestSharedLocksRedisDown(t *testing.T) {
 	if _, err := Locks(nil, ""); !errors.Is(err, fibwebdav.ErrLockSystemUnavailable) {
 		t.Fatalf("Locks while down: %v", err)
 	}
+	if code, body := adminDo(t, "GET", "/webdav/locks"); code != 503 {
+		t.Fatalf("GET /webdav/locks while down: %d %s", code, body)
+	}
+	if code, body := adminDo(t, "DELETE", "/webdav/locks/"+token); code != 503 {
+		t.Fatalf("DELETE /webdav/locks while down: %d %s", code, body)
+	}
 
 	if out, err := exec.Command("docker", "unpause", id).CombinedOutput(); err != nil {
 		t.Fatalf("docker unpause: %v\n%s", err, out)

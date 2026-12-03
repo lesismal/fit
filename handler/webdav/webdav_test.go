@@ -139,6 +139,8 @@ func TestProvisionErrors(t *testing.T) {
 		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"ca_file": "x"}}}`, "need tls"},
 		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"tls": true, "cert_file": "x"}}}`, "go together"},
 		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {}, "request_timeout": "0s"}}`, "more than 0"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {}, "name": "a\nb"}}`, "control character"},
+		{`{"root": ` + quote(dir) + `, "shared_locks": {"redis": {"tls": true, "ca_file": ` + quote(filepath.Join(dir, "ca.pem")) + `}}}`, "ca.pem"},
 	} {
 		_, err := load(t, tc.params)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

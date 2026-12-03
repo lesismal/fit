@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -42,28 +41,11 @@ type redisBackend struct {
 
 func newRedis(c *config.RedisStorage, timeout time.Duration) (*redisBackend, error) {
 	r := &redisBackend{opts: c, timeout: timeout, slots: make(chan struct{}, redisConns)}
-	if c.TLS {
-		host, _, _ := net.SplitHostPort(c.Addr())
-		r.tls = &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
-		if c.CAFile != "" {
-			pem, err := os.ReadFile(c.CAFile)
-			if err != nil {
-				return nil, err
-			}
-			pool := x509.NewCertPool()
-			if !pool.AppendCertsFromPEM(pem) {
-				return nil, fmt.Errorf("%s: no PEM certificates", c.CAFile)
-			}
-			r.tls.RootCAs = pool
-		}
-		if c.CertFile != "" {
-			cert, err := tls.LoadX509KeyPair(c.CertFile, c.KeyFile)
-			if err != nil {
-				return nil, err
-			}
-			r.tls.Certificates = []tls.Certificate{cert}
-		}
+	tc, err := c.TLSConfig()
+	if err != nil {
+		return nil, err
 	}
+	r.tls = tc
 	return r, nil
 }
 

@@ -73,3 +73,36 @@ func TestPoolExpiresWhileStuck(t *testing.T) {
 	}
 	p.Wait()
 }
+
+// TestPoolReapsInTurn checks that a job queued after another, while every
+// worker is held, is not expired with it but put back, and expired in turn
+// once it has waited the timeout.
+func TestPoolReapsInTurn(t *testing.T) {
+	const timeout = 200 * time.Millisecond
+	p := NewPool(1, 8, timeout)
+	hold := make(chan struct{})
+	held := make(chan struct{})
+	p.Submit(func() { close(held); <-hold }, nil)
+	<-held
+	defer func() { close(hold); p.Close(); p.Wait() }()
+
+	first, second := make(chan time.Duration, 1), make(chan time.Duration, 1)
+	queued := time.Now()
+	p.Submit(func() { t.Error("the first job ran") }, func() { first <- time.Since(queued) })
+	time.Sleep(timeout * 3 / 4)
+	queued2 := time.Now()
+	p.Submit(func() { t.Error("the second job ran") }, func() { second <- time.Since(queued2) })
+	for i, ch := range []chan time.Duration{first, second} {
+		select {
+		case d := <-ch:
+			if d < timeout || d > timeout+time.Second {
+				t.Fatalf("job %d expired after %v, want about %v", i+1, d, timeout)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("job %d not expired", i+1)
+		}
+	}
+	if st := p.Stats(); st.Expired != 2 {
+		t.Fatalf("stats: %+v", st)
+	}
+}
