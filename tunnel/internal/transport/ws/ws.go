@@ -19,6 +19,7 @@ package ws
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	stdhttp "net/http"
 	"net/url"
@@ -198,9 +199,14 @@ func (c *conn) opened(ws *websocket.Connection, open transport.OpenFunc) {
 }
 
 // closeErr is why a link's WebSocket closed: err, or a close code that is
-// not a plain end.
+// not a plain end. The peer ending the connection, io.EOF, once a plain
+// close was sent is a plain end too: fib reports the EOF when the peer's
+// FIN comes in the read that holds its close frame.
 func closeErr(code uint16, reason string, err error) error {
+	plain := code == websocket.CloseNormal || code == websocket.CloseGoingAway
 	switch {
+	case plain && errors.Is(err, io.EOF):
+		return nil
 	case err != nil:
 		return err
 	case code == websocket.CloseNormal, code == websocket.CloseGoingAway, code == 1005, code == 1006:
