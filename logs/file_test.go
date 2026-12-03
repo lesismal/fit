@@ -371,14 +371,23 @@ func TestFileCompress(t *testing.T) {
 			}
 			file.Close()
 			if string(data) != want {
-				t.Errorf("gzip holds %q, want %q", data, want)
+				t.Fatalf("gzip holds %q, want %q", data, want)
 			}
+			// The plain file is removed once the gzip is in place.
+			plain := ""
 			for _, n := range names {
 				if strings.HasPrefix(n, "fit.log.") && !strings.HasSuffix(n, ".gz") {
-					t.Errorf("the plain rotated file %s is still there", n)
+					plain = n
 				}
 			}
-			return
+			if plain == "" {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("the plain rotated file %s is still there", plain)
+			}
+			time.Sleep(10 * time.Millisecond)
+			continue
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("no gzip after 5s: %v", names)
