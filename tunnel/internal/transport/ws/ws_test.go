@@ -390,6 +390,10 @@ func TestCloseErr(t *testing.T) {
 		{1006, nil, ""},
 		{1006, cut, "cut"},
 		{1002, cut, "cut"},
+		{1000, io.EOF, ""},
+		{1001, io.EOF, ""},
+		{1000, cut, "cut"},
+		{1006, io.EOF, "EOF"},
 		{1009, nil, "ws: closed with 1009 too big"},
 	} {
 		got := closeErr(tc.code, "too big", tc.err)
