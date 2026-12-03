@@ -54,6 +54,8 @@ TURN 服务器，提供 WebRTC 的 WHIP 和 WHEP（作为媒体服务器，或�
   web seed 把目录发布为种子，边下载边通过 HTTP 播放种子里的文件，以及私有的 HTTP 和 UDP tracker；已与 libtorrent 和
   anacrolix 互通验证。
 - [编写模块](docs/modules.zh-CN.md)：用 Go 扩展 fit，通过 `fit build` 编入。
+- [按需选择模块构建](docs/building.zh-CN.md)：只带部分模块的更小的 fit，用 `fit build -without` 或自己写 main，
+  以及每个模块所在的包。
 - [nginx、Caddy、Traefik 对比](docs/comparison.zh-CN.md)：fit 从三者各借鉴什么。
 - [路线图](docs/roadmap.zh-CN.md)：目标、设计原则和里程碑。
 - [开发计划](docs/dev-plan.zh-CN.md)：拆分成小迭代的里程碑。
@@ -76,7 +78,7 @@ go install github.com/lesismal/fit/cmd/fit@v1.2.0
 ```
 
 `go get github.com/lesismal/fit@latest`（或 `@v1.2.0`）把 fit 加入你自己的模块，用作库，或者构建带插件的
-fit（`fit build`）；它不安装命令。
+fit（`fit build`）；它不安装命令。只带所选模块的 fit 也这样构建：见[按需选择模块构建](docs/building.zh-CN.md)。
 
 没有 Go 时，从 [GitHub Releases](https://github.com/lesismal/fit/releases) 下载预编译的二进制：
 Linux（amd64、arm64、armv7、386）、macOS（amd64、arm64）、Windows（amd64、arm64）和 FreeBSD

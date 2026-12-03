@@ -35,7 +35,7 @@ Commands:
 	           console's users
 	token      issue, list, change and revoke the link tokens a running fit's
 	           tunnel hub and LLM listeners take, through its Admin API
-	store     export or import the config kept encrypted in admin.store
+	store      export or import the config kept encrypted in admin.store
 	help       print this help
 `
 

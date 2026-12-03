@@ -67,6 +67,8 @@ trails in the [2026-11-06 load test](bench/results/plan-2026-11-06/report.md), a
   a torrent's file played over HTTP while it downloads, and a private HTTP and UDP tracker; checked
   against libtorrent and anacrolix.
 - [Writing modules](docs/modules.md): extending fit with Go, built in with `fit build`.
+- [Building with the modules you choose](docs/building.md): a smaller fit with only some of its
+  modules, with `fit build -without` or a main of your own, and the package of each module.
 - [nginx, Caddy and Traefik compared](docs/comparison.md): what fit takes from each.
 - [Roadmap](docs/roadmap.md): goals, design principles and milestones.
 - [Development plan](docs/dev-plan.md): the milestones broken into small iterations.
@@ -90,7 +92,8 @@ go install github.com/lesismal/fit/cmd/fit@v1.2.0
 ```
 
 `go get github.com/lesismal/fit@latest` (or `@v1.2.0`) adds fit to a module of your own, to use
-it as a library or to build fit with plugins (`fit build`); it installs no command.
+it as a library or to build fit with plugins (`fit build`); it installs no command. A fit with only
+the modules you choose is built the same way: [Building with the modules you choose](docs/building.md).
 
 Without Go, download a prebuilt binary from
 [GitHub Releases](https://github.com/lesismal/fit/releases): Linux (amd64, arm64, armv7, 386),
