@@ -62,7 +62,10 @@ func TestRolloutRestart(t *testing.T) {
 		t.Fatalf("%s %+v", r.State, x)
 	}
 
-	// What a restart makes of a plan and of a rollback under way.
+	// What a restart makes of a plan and of a rollback under way. The
+	// manager is closed first: it may still save its own rollouts after the
+	// one above ended, which would write over these.
+	k.m.Close()
 	var doc document
 	_ = json.Unmarshal(k.store.Section(Section), &doc)
 	doc.Rollouts = append(doc.Rollouts, Rollout{ID: "p1", State: RolloutPlanning, Members: []RolloutMember{{Node: "m1", Status: MemberPlanning}}},
@@ -71,7 +74,6 @@ func TestRolloutRestart(t *testing.T) {
 	if err := k.store.SetSection(Section, doc.marshal()); err != nil {
 		t.Fatal(err)
 	}
-	k.m.Close()
 	k.start2()
 	if p, _ := k.m.RolloutByID("p1"); p.State != RolloutExpired {
 		t.Errorf("%+v", p)
