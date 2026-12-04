@@ -146,3 +146,48 @@ func TestFlightDropped(t *testing.T) {
 	}
 	waitFor(t, "a.txt's flight to be dropped", func() bool { return s.flights.behindOf("/a.txt") == -1 })
 }
+
+// The requests behind a flight that lands take no more than half the
+// pool's queue; the rest run on the goroutine that did the flight's work,
+// so that the next path's first request finds room in it, where those
+// behind a.txt filled it before and b.txt's flight was refused, 503.
+func TestFlightLeavesRoom(t *testing.T) {
+	root := tree(t, map[string]string{"a.txt": "aaa", "b.txt": "bbb"})
+	s := mustLoad(t, root, `, "check_interval": "1h", "disk_io": "pool"`)
+	s.pool = filepool.New(1, 4, 5*time.Second)
+	s.waiting.refused = &refusals{}
+	lead, behind := make(chan struct{}), make(chan struct{})
+	var jobs atomic.Int32
+	s.pool.Hook = func() {
+		switch jobs.Add(1) {
+		case 1:
+			<-lead
+		case 2:
+			// The first behind a.txt's flight holds the worker, as a slow
+			// disk would, with the rest of them queued.
+			<-behind
+		}
+	}
+	const n = 12
+	statuses, _ := getAll(s, "/a.txt", n)
+	waitFor(t, "a.txt's flight", func() bool { return s.flights.behindOf("/a.txt") == n-1 })
+	close(lead)
+	waitFor(t, "the first behind a.txt's flight to hold the worker", func() bool { return jobs.Load() == 2 })
+	if q := s.pool.Queued(); q+1 > s.pool.Cap()/2 {
+		t.Fatalf("those behind a.txt's flight took %d of the queue's %d", q+1, s.pool.Cap())
+	}
+	bstatus, _ := getAll(s, "/b.txt", 1)
+	waitFor(t, "b.txt's flight to be queued", func() bool { return s.flights.behindOf("/b.txt") == 0 })
+	close(behind)
+	if status := <-bstatus; status != 200 {
+		t.Fatalf("b.txt after a.txt's flight: %d", status)
+	}
+	for range n {
+		if status := <-statuses; status != 200 {
+			t.Fatalf("a.txt: %d", status)
+		}
+	}
+	if full := s.waiting.refused.n[refusedQueueFull].Load(); full != 0 {
+		t.Fatalf("%d refused for a full queue", full)
+	}
+}

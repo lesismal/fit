@@ -8323,3 +8323,24 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Tests**: `TestSlowDisk` checks the counts by reason, `TestRefusedMetrics` the metric and that
   an engine's counts go with its last handler.
 - **Benchmark**: not run (rule 26): the counts are added on the 503 path alone.
+
+### I249 A landed flight leaves half the file pool's queue to other paths — done
+
+- **Cause**: with I247, the requests behind a flight that landed went to the pool each, and only
+  those it had no room for ran on the flight's goroutine. On the benchmark host, with the static
+  files on a disk that takes 10ms a read (dm-delay over a loop device, remounted before each run
+  so nothing is cached), static-h2 on a server just started still got `queue_full` 503s in 9 of
+  38 runs (3 to 102 each), and fit before I247 in 5 of 10 (226 to 2,269). A debug build showed
+  the queue at each refusal: 4,092 to 4,096 of its 4,096 places held by requests behind landed
+  flights, and the refused job a flight's first request, which took those behind it with it.
+  Dropping the page cache before a run reproduced it once in 10 for fit before I247 (14,965), and
+  never for I247.
+- **Change**: `(*Static).lead`'s landing sends the requests behind to the pool only while its
+  queue holds less than half of what it can (`filepool.Pool.Cap`); the rest run there, on the
+  goroutine that did the flight's work, where what they look for is in the cache.
+- **Measured**: the same slow disk, `fit-fix` against `fit-diag` (fit at I248), 8 runs each at
+  256 and 1,024 connections: at 10ms a read, no 5xx in 16 runs against 2 runs with one
+  `queue_full` each; at 30ms, none in 16 against 6 runs with 1 to 10. Throughput level.
+- **Tests**: `TestFlightLeavesRoom`: with a queue of 4 and the first request behind a landed
+  flight holding the one worker, those behind take at most half the queue, and the next path's
+  flight is answered 200; without the change it fails, the queue full.

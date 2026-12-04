@@ -398,6 +398,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I235 | 静态处理器的 `disk_io`（`pool`、`auto`）：可选在 fib worker 上处理需要访问磁盘的请求，同时最多 CPU 数的四分之一 | I234 | done |
 | I236 | 文件池的任务不再访问已被超时应答的 Context | I235 | done |
 | I247 | 同一路径同时未命中缓存的请求排在第一个后面，由它替全部请求查磁盘，不再各占文件池队列的一个位置：冷缓存遇到 256 连接各 32 个流时不再收到队列满的 503 | I236 | done |
+| I249 | flight 落地后，排在后面的请求只在文件池队列空着一半以上时进入队列，其余在 flight 的 goroutine 上直接执行，把另一半留给其他路径的首个请求：在每次读 10ms 的磁盘上，冷缓存遇到 256 和 1024 连接时不再出现 `queue_full` 的 503 | I247, I248 | done |
 | I248 | static handler 的 503 按原因计数，即 `fit_static_refused_total{reason}`：文件池队列满、文件池超时、请求等待时客户端已断开，以便测试中 static 路由上的 5xx 能看出是哪一种 | I247 | done |
 | **WebDAV**（[说明](webdav.zh-CN.md)） | | | |
 | I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |

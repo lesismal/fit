@@ -75,17 +75,24 @@ func (f *flights) land(name string) []poolJob {
 }
 
 // lead sends a flight's first request to the pool. Once its work is done,
-// the requests that waited behind it go to the pool each, and those the
-// pool's queue has no room for run there and then, on the pool's goroutine
+// the requests that waited behind it go to the pool each, while it has half
+// its queue free, and the rest run there and then, on the pool's goroutine
 // that did the flight's work: what they look for is in the cache by then,
-// unless it is a file too large to keep, which each sends from disk. When
-// the pool refuses the first request, or its timeout answers it, those
-// behind it are answered as it was, 503.
+// unless it is a file too large to keep, which each sends from disk. The
+// half they leave is for the first requests of other paths' flights: a
+// cold cache under 1,024 connections of 32 streams, on a disk that took
+// 10ms a read, filled the queue with the requests behind the flights that
+// had landed, and the next flight's first request, refused, took those
+// behind it with it, 503 each. When the pool refuses the first request, or
+// its timeout answers it, those behind it are answered as it was, 503.
 func (s *Static) lead(name string, lead poolJob) {
+	// The pool the flight goes to takes those behind it too.
+	pool := s.pool
 	landed := func() {
 		lead.run()
+		room := pool.Cap() / 2
 		for _, j := range s.flights.land(name) {
-			if !s.pool.Submit(j.run, j.expire) {
+			if pool.Queued() >= room || !pool.Submit(j.run, j.expire) {
 				j.run()
 			}
 		}
@@ -96,7 +103,7 @@ func (s *Static) lead(name string, lead poolJob) {
 			j.expire()
 		}
 	}
-	if !s.pool.Submit(landed, dropped) {
+	if !pool.Submit(landed, dropped) {
 		lead.refuse()
 		for _, j := range s.flights.land(name) {
 			j.refuse()

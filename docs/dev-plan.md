@@ -408,6 +408,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I235 | The static handler's `disk_io` (`pool`, `auto`): requests that need the disk served on fib's worker, a quarter of the CPUs at once, opt-in | I234 | done |
 | I236 | The file pool's work touches no Context the timeout has answered | I235 | done |
 | I247 | The requests for one path that miss the cache at once wait behind the first, which looks at the disk for them all, instead of each taking a place in the file pool's queue: a cold cache under 256 connections of 32 streams no longer gets the queue's 503 | I236 | done |
+| I249 | The requests behind a flight that lands go to the file pool while half its queue is free, and run on the flight's goroutine past that, leaving the rest for other paths' first requests: on a disk that takes 10ms a read, a cold cache under 256 and 1,024 connections no longer gets `queue_full` 503s | I247, I248 | done |
 | I248 | The static handler's 503s are counted by why, `fit_static_refused_total{reason}`: the file pool's queue full, its timeout, or the client gone while the request waited, so that a run's 5xx on a static route say which they were | I247 | done |
 | **WebDAV** ([guide](webdav.md)) | | | |
 | I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |

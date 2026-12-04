@@ -83,6 +83,9 @@ func New(workers, queue int, timeout time.Duration) *Pool {
 // Queued is how many jobs wait for a worker now.
 func (p *Pool) Queued() int { return len(p.jobs) }
 
+// Cap is how many jobs the queue holds at most.
+func (p *Pool) Cap() int { return cap(p.jobs) }
+
 // Timeout is how long a job may wait to be taken up.
 func (p *Pool) Timeout() time.Duration { return p.timeout }
 
