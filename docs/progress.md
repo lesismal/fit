@@ -8294,3 +8294,15 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: not run (rule 26); measure library GETs against vod's file route and a large
   library's PROPFIND.
 - **Next**: WebDAV phase 2 is done. Decisions pending review in the plan sections I237-I242.
+
+### I247 A path's requests that miss the cache at once share one look at the disk — done
+
+- **Change**: the static handler's requests for a path the cache does not know, or cannot tell at
+  once, wait behind the first of them (`flights`) instead of each taking a place in the file
+  pool's queue; once the first's work is done, they go to the pool each, and run on the first's
+  goroutine when the queue has no room. A flight holds at most `fileQueue` requests, past which
+  they go alone; a flight the pool refuses or times out answers those behind it 503, as it did
+  them before. Found in an HttpArena run on the benchmark host: one static-h2 run at 256
+  connections of 32 streams, on a server just started, got 581 5xx, and the queue (4,096) is the
+  only way the handler answers 5xx under load; 24 cold starts reproduced none, so it is rare.
+- **Benchmark**: not run (rule 26); the status table's row says what to measure.

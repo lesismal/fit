@@ -25,7 +25,9 @@
 // locks: a request whose lock is taken goes to the file pool. Anything else, a path not seen lately, a file
 // to read, open or list, goes to a pool of goroutines of the package's own
 // for the disk, bounded in size and queue, with a timeout, and is answered
-// from there. A file larger
+// from there. The requests for one path that miss at once wait behind the
+// first of them, which looks at the disk for them all, rather than each take
+// a place in the pool's queue. A file larger
 // than max_file_bytes, or one that does not fit in what is left of
 // max_cache_bytes, is sent from disk each time, through fib's SendFile:
 // sendfile(2) on a plain HTTP/1 connection, and pieces read on fib's own
@@ -151,6 +153,8 @@ type Static struct {
 	pool  *filepool.Pool
 	// waiting holds the requests queued for the pool, for its timeout.
 	waiting *waiting
+	// flights holds the requests for a path waiting behind the first.
+	flights flights
 	// diskIO is disk_io's value, pool when left out; inlining counts the
 	// requests served on fib's workers disk and all, which auto keeps to
 	// inlineMax, a quarter of the CPUs. The padding keeps the counter, which every such
@@ -556,7 +560,8 @@ func (q *queued) claim() bool {
 	return q.state.Load() == queuedClaimed
 }
 
-// queue serves the request on the file pool, or answers 503 when the pool's
+// queue serves the request on the file pool, behind the request for the same
+// path on its way there when there is one, or answers 503 when the pool's
 // queue is full, or its timeout passes before the pool's work has answered:
 // waiting to be taken up, or with the disk the work waits on hung.
 func (s *Static) queue(c *fibhttp.Context, name, urlPath string) {
@@ -587,8 +592,15 @@ func (s *Static) queue(c *fibhttp.Context, name, urlPath string) {
 			c.Release()
 		}
 	}
-	if !s.pool.Submit(run, expire) {
-		expire()
+	// The requests for one path that miss at once share the look at the
+	// disk (see flights).
+	switch s.flights.join(name, run, expire) {
+	case flightLead:
+		s.lead(name, run, expire)
+	case flightAlone:
+		if !s.pool.Submit(run, expire) {
+			expire()
+		}
 	}
 }
 

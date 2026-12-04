@@ -1,6 +1,7 @@
 package static
 
 import (
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -66,7 +67,7 @@ func TestNoDiskOnHit(t *testing.T) {
 // that need it a 503 once the pool's timeout passes, and leaves alone those
 // the cache answers.
 func TestSlowDisk(t *testing.T) {
-	root := tree(t, map[string]string{"a.txt": "aaa", "b.txt": "bbb"})
+	root := tree(t, map[string]string{"a.txt": "aaa", "b.txt": "bbb", "c1.txt": "c", "c2.txt": "c", "c3.txt": "c", "c4.txt": "c", "c5.txt": "c"})
 	s := mustLoad(t, root, `, "check_interval": "1h", "disk_io": "pool"`)
 	s.pool = filepool.New(1, 4, 300*time.Millisecond)
 	if got := get(s, "GET", "/a.txt", nil).Response; string(got.Body) != "aaa" {
@@ -83,25 +84,30 @@ func TestSlowDisk(t *testing.T) {
 	if got := get(s, "GET", "/a.txt", nil).Response; string(got.Body) != "aaa" || time.Since(start) > 100*time.Millisecond {
 		t.Fatalf("a.txt from the cache with the disk stuck: %d %q after %v", got.StatusCode, got.Body, time.Since(start))
 	}
-	// The one worker is stuck and the queue fills: past it, 503 at once.
-	queued := make(chan int, 4)
-	for range 4 {
-		go func() { queued <- get(s, "GET", "/b.txt", nil).Response.StatusCode }()
+	// The one worker is stuck and the queue fills with four paths: past it,
+	// a fifth path gets 503 at once. Requests for a path on its way wait
+	// behind it instead, and the timeout answers them as it does it.
+	queued := make(chan int, 6)
+	for i := range 4 {
+		go func() { queued <- get(s, "GET", fmt.Sprintf("/c%d.txt", i+1), nil).Response.StatusCode }()
 	}
 	time.Sleep(50 * time.Millisecond)
+	for range 2 {
+		go func() { queued <- get(s, "GET", "/c1.txt", nil).Response.StatusCode }()
+	}
 	start = time.Now()
-	if got := get(s, "GET", "/b.txt", nil).Response; got.StatusCode != 503 || time.Since(start) > 100*time.Millisecond {
-		t.Fatalf("b.txt with the queue full: %d after %v", got.StatusCode, time.Since(start))
+	if got := get(s, "GET", "/c5.txt", nil).Response; got.StatusCode != 503 || time.Since(start) > 100*time.Millisecond {
+		t.Fatalf("c5.txt with the queue full: %d after %v", got.StatusCode, time.Since(start))
 	}
 	// The queued ones, which no worker takes up, the timeout answers.
-	for range 4 {
+	for range 6 {
 		select {
 		case status := <-queued:
 			if status != 503 {
-				t.Fatalf("b.txt queued behind a stuck disk: %d", status)
+				t.Fatalf("a request queued behind a stuck disk: %d", status)
 			}
 		case <-time.After(2 * time.Second):
-			t.Fatal("b.txt queued behind a stuck disk was never answered")
+			t.Fatal("a request queued behind a stuck disk was never answered")
 		}
 	}
 	if n := s.waiting.count.Load(); n != 0 {

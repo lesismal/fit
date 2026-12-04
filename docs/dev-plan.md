@@ -407,6 +407,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I234 | The static handler: open and fstat in place of lstat, the user-space cost of a request, no timer a request, opt-in `inline_disk` | I233 | done |
 | I235 | The static handler's `disk_io` (`pool`, `auto`): requests that need the disk served on fib's worker, a quarter of the CPUs at once, opt-in | I234 | done |
 | I236 | The file pool's work touches no Context the timeout has answered | I235 | done |
+| I247 | The requests for one path that miss the cache at once wait behind the first, which looks at the disk for them all, instead of each taking a place in the file pool's queue: a cold cache under 256 connections of 32 streams no longer gets the queue's 503 | I236 | done |
 | **WebDAV** ([guide](webdav.md)) | | | |
 | I237 | `webdav` handler: config, the disk pool as fib's `Offload`, `read_only`, `prefix`, `dotfiles`, limits (fib A105, A106) | — | done |
 | I238 | Authentication: lock principal, `user_dirs`, `read_only_users` / `write_users`, config warning | I237 | done |
@@ -443,6 +444,7 @@ iteration's numbers in its section here and in [progress](progress.md).
 | Kernel TLS offload to the network card | I224 | no | no | Measure throughput and CPU a request with a card that encrypts TLS 1.2 records, against fib's TLS |
 | Router and dispatcher | I11, I36, I37, R07a | yes (`BenchmarkMatch`, `BenchmarkDispatch`, `bench/ab.sh` of I36 and the Gateway API's hosts) | yes (I36, `BenchmarkMatch` 92 to 57 ns) | Matchers v2's expression matcher has no micro-benchmark of its own |
 | Static files, sendfile | I12, I13, R05, R05b, I229-I236 | yes (2026-11-22, `sweep-2026-11-21`, `static-*-2026-11-2x`) | partial (I229-I235) | 8-16 KiB 101-108% of nginx, 64 KiB 95%. Left: 20-32 KiB 3% below nginx at saturation (Go's scheduler and collector) |
+| Static files, cold-cache flights | I247 | no | no | Measure static-h2 at 256 and 1024 connections (32 streams) on a server just started: the 5xx of the first run and its throughput, against fit before I247; and a warm cache's static-h2 and static-tls, which should not move |
 | WebDAV | I237 | no | no | Measure PROPFIND Depth 1 of a large directory, PUT and GET throughput of large files and of many small ones, and Finder's browsing latency, against nginx-dav, Apache mod_dav and `rclone serve webdav` |
 | Reverse proxy, HTTP/1.1 upstreams and pools | I14-I17, R04, R07b, R07f | yes (2026-11-06, W1 in `plan-2026-11-06`) | partial (R07b, R07f, `6501fd1a` to `cfa37b38`, fib A100-A101) | W1 over h2 +3% to +10% over nginx. Left: W1 over HTTP/1.1 at 86-96% of nginx |
 | Large bodies: downloads, uploads, splice | I16, R04 | yes (2026-11-06, W4 in `plan-2026-11-06`) | yes (fib A47, A62 splice `4f6dbf4e`, pooled chunks) | First in all six W4 tables |

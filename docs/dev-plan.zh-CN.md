@@ -397,6 +397,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I234 | 静态处理器：以 open+fstat 取代 lstat、请求的用户态开销、去掉每请求的定时器、可选的 `inline_disk` | I233 | done |
 | I235 | 静态处理器的 `disk_io`（`pool`、`auto`）：可选在 fib worker 上处理需要访问磁盘的请求，同时最多 CPU 数的四分之一 | I234 | done |
 | I236 | 文件池的任务不再访问已被超时应答的 Context | I235 | done |
+| I247 | 同一路径同时未命中缓存的请求排在第一个后面，由它替全部请求查磁盘，不再各占文件池队列的一个位置：冷缓存遇到 256 连接各 32 个流时不再收到队列满的 503 | I236 | done |
 | **WebDAV**（[说明](webdav.zh-CN.md)） | | | |
 | I237 | `webdav` 处理器：配置、磁盘池作为 fib 的 `Offload`、`read_only`、`prefix`、`dotfiles`、各项限额（fib A105、A106） | — | done |
 | I238 | 认证联动：锁的主体、`user_dirs`、`read_only_users` / `write_users`、配置警告 | I237 | done |
@@ -429,6 +430,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | 内核 TLS 卸载到网卡 | I224 | no | no | 用能加密 TLS 1.2 记录的网卡，测吞吐与每请求 CPU，对照 fib 的 TLS |
 | 路由与分发 | I11、I36、I37、R07a | yes（`BenchmarkMatch`、`BenchmarkDispatch`，I36 与 Gateway API 主机名的 `bench/ab.sh`） | yes（I36，`BenchmarkMatch` 92 降到 57 ns） | Matchers v2 的表达式匹配器没有自己的微基准 |
 | 静态文件、sendfile | I12、I13、R05、R05b、I229-I236 | yes（2026-11-22，`sweep-2026-11-21`、`static-*-2026-11-2x`） | partial（I229-I235） | 8-16 KiB 为 nginx 的 101-108%，64 KiB 为 95%。尚待：20-32 KiB 饱和时比 nginx 低 3%（Go 调度器与回收器） |
+| 静态文件、冷缓存 flight | I247 | no | no | 测：服务刚启动时 static-h2 在 256 和 1024 连接（每连接 32 流）下第一次测试的 5xx 和吞吐，对比 I247 之前的 fit；以及热缓存下的 static-h2、static-tls，应当不变 |
 | WebDAV | I237 | no | no | 测：大目录 PROPFIND Depth 1、大文件与大量小文件的 PUT/GET 吞吐、Finder 浏览延迟，对比 nginx-dav、Apache mod_dav、`rclone serve webdav` |
 | 反向代理、HTTP/1.1 上游与连接池 | I14-I17、R04、R07b、R07f | yes（2026-11-06，`plan-2026-11-06` 的 W1） | partial（R07b、R07f，`6501fd1a` 至 `cfa37b38`，fib A100-A101） | W1 经 h2 比 nginx 高 3% 至 10%。尚待：W1 经 HTTP/1.1 为 nginx 的 86-96% |
 | 大 body：下载、上传、splice | I16、R04 | yes（2026-11-06，`plan-2026-11-06` 的 W4） | yes（fib A47、A62 splice `4f6dbf4e`、池化分块） | W4 六张表全部第一 |
