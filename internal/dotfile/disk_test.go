@@ -76,6 +76,7 @@ func TestOnDisk(t *testing.T) {
 }
 
 func TestScripts(t *testing.T) {
+	t.Cleanup(SaveScripts())
 	if Script("x.zz9") {
 		t.Fatal("nothing recorded, yet a script")
 	}

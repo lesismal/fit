@@ -16,6 +16,7 @@ import (
 // through every way the handler finds a file. On a root that does not fold
 // case, nothing changes.
 func TestFoldCase(t *testing.T) {
+	t.Cleanup(dotfile.SaveScripts())
 	dotfile.AddScripts([]string{".php"})
 	root := tree(t, map[string]string{
 		"x.php":            "<?php secret",
@@ -82,6 +83,7 @@ func TestFoldCase(t *testing.T) {
 // file system folds case, as macOS' and Windows' do by default: /x.PHP
 // does not serve x.php.
 func TestFoldCaseOnDisk(t *testing.T) {
+	t.Cleanup(dotfile.SaveScripts())
 	dotfile.AddScripts([]string{".php"})
 	root := tree(t, map[string]string{"x.php": "<?php secret", "page.html": "page"})
 	if _, err := os.Stat(filepath.Join(root, "X.PHP")); err != nil {

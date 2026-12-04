@@ -127,6 +127,20 @@ func AddScripts(exts []string) {
 	}
 }
 
+// SaveScripts returns a func that puts back the extensions recorded as
+// they are now, for a test that records its own with AddScripts and must
+// leave the process as it found it: what AddScripts records lasts as long
+// as the process, and a later test, or the same test run again with
+// -count, would see it.
+func SaveScripts() (restore func()) {
+	p := scripts.Load()
+	return func() {
+		scriptsMu.Lock()
+		defer scriptsMu.Unlock()
+		scripts.Store(p)
+	}
+}
+
 // Script reports whether name, a file's name or path, ends in an extension
 // AddScripts recorded, in any case.
 func Script(name string) bool {
