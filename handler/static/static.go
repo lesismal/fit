@@ -155,6 +155,8 @@ type Static struct {
 	waiting *waiting
 	// flights holds the requests for a path waiting behind the first.
 	flights flights
+	// engine is the one the handler serves on, whose 503 counts it adds to.
+	engine *fib.Engine
 	// diskIO is disk_io's value, pool when left out; inlining counts the
 	// requests served on fib's workers disk and all, which auto keeps to
 	// inlineMax, a quarter of the CPUs. The padding keeps the counter, which every such
@@ -249,6 +251,8 @@ func (s *Static) Provision(ctx *module.Context) error {
 	s.stall = ctx.WriteStallTimeout()
 	s.pool = defaultPool()
 	s.waiting = newWaiting()
+	s.engine = ctx.Engine()
+	s.waiting.refused = acquireRefusals(s.engine)
 	s.diskIO = s.DiskIO
 	if s.diskIO == "" {
 		s.diskIO = diskPool
@@ -273,6 +277,7 @@ func (s *Static) Provision(ctx *module.Context) error {
 // Cleanup stops the watch of the root; what it vouched for is trusted for
 // check_interval from then on.
 func (s *Static) Cleanup() {
+	releaseRefusals(s.engine)
 	s.cache.watching.Store(false)
 	_ = s.watch.Close()
 }
@@ -540,7 +545,11 @@ func (q *queued) begin(c *fibhttp.Context) bool {
 	q.state.Store(queuedWaiting)
 	if gone || !q.listed() {
 		q.leave()
-		q.expire()
+		why := refusedTimeout
+		if gone {
+			why = refusedClientGone
+		}
+		q.expire(why)
 		return false
 	}
 	return true
@@ -576,10 +585,14 @@ func (s *Static) queue(c *fibhttp.Context, name, urlPath string) {
 	// next request may overwrite once the timeout has answered this one.
 	name, urlPath = strings.Clone(name), strings.Clone(urlPath)
 	s.waiting.join(q, c, s.pool.Timeout())
-	// The pool's own ways out.
+	// The pool's own ways out: its timeout, and its queue with no room.
 	expire := func() {
 		q.leave()
-		q.expire()
+		q.expire(refusedTimeout)
+	}
+	refuse := func() {
+		q.leave()
+		q.expire(refusedQueueFull)
 	}
 	run := func() {
 		if !q.begin(c) {
@@ -594,12 +607,13 @@ func (s *Static) queue(c *fibhttp.Context, name, urlPath string) {
 	}
 	// The requests for one path that miss at once share the look at the
 	// disk (see flights).
-	switch s.flights.join(name, run, expire) {
+	job := poolJob{run, expire, refuse}
+	switch s.flights.join(name, job) {
 	case flightLead:
-		s.lead(name, run, expire)
+		s.lead(name, job)
 	case flightAlone:
 		if !s.pool.Submit(run, expire) {
-			expire()
+			refuse()
 		}
 	}
 }

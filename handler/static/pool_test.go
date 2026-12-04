@@ -70,6 +70,7 @@ func TestSlowDisk(t *testing.T) {
 	root := tree(t, map[string]string{"a.txt": "aaa", "b.txt": "bbb", "c1.txt": "c", "c2.txt": "c", "c3.txt": "c", "c4.txt": "c", "c5.txt": "c"})
 	s := mustLoad(t, root, `, "check_interval": "1h", "disk_io": "pool"`)
 	s.pool = filepool.New(1, 4, 300*time.Millisecond)
+	s.waiting.refused = &refusals{}
 	if got := get(s, "GET", "/a.txt", nil).Response; string(got.Body) != "aaa" {
 		t.Fatalf("a.txt: %d %q", got.StatusCode, got.Body)
 	}
@@ -112,6 +113,11 @@ func TestSlowDisk(t *testing.T) {
 	}
 	if n := s.waiting.count.Load(); n != 0 {
 		t.Fatalf("%d requests still wait", n)
+	}
+	// Each 503 is counted by why: c5.txt's queue, the timeout's the rest.
+	r := s.waiting.refused
+	if full, timeout, gone := r.n[refusedQueueFull].Load(), r.n[refusedTimeout].Load(), r.n[refusedClientGone].Load(); full != 1 || timeout != 7 || gone != 0 {
+		t.Fatalf("503s counted: queue_full %d, timeout %d, client_gone %d; want 1, 7, 0", full, timeout, gone)
 	}
 }
 

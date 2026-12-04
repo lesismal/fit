@@ -21,9 +21,10 @@ type flight struct {
 	behind []poolJob
 }
 
-// poolJob is a request's work on the pool, as Submit takes it.
+// poolJob is a request's work on the pool, as Submit takes it, and refuse,
+// which answers it when the pool's queue has no room for it.
 type poolJob struct {
-	run, expire func()
+	run, expire, refuse func()
 }
 
 // maxBehind bounds the requests a flight holds; those past it go to the pool
@@ -41,9 +42,9 @@ const (
 	flightAlone
 )
 
-// join adds a request for name, whose work on the pool is run and expire, to
-// the flight on its way for name, or starts one when none is.
-func (f *flights) join(name string, run, expire func()) int {
+// join adds a request for name, whose work on the pool is j, to the flight
+// on its way for name, or starts one when none is.
+func (f *flights) join(name string, j poolJob) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	fl := f.m[name]
@@ -57,7 +58,7 @@ func (f *flights) join(name string, run, expire func()) int {
 	case len(fl.behind) >= maxBehind:
 		return flightAlone
 	}
-	fl.behind = append(fl.behind, poolJob{run, expire})
+	fl.behind = append(fl.behind, j)
 	return flightBehind
 }
 
@@ -80,9 +81,9 @@ func (f *flights) land(name string) []poolJob {
 // unless it is a file too large to keep, which each sends from disk. When
 // the pool refuses the first request, or its timeout answers it, those
 // behind it are answered as it was, 503.
-func (s *Static) lead(name string, run, expire func()) {
+func (s *Static) lead(name string, lead poolJob) {
 	landed := func() {
-		run()
+		lead.run()
 		for _, j := range s.flights.land(name) {
 			if !s.pool.Submit(j.run, j.expire) {
 				j.run()
@@ -90,12 +91,15 @@ func (s *Static) lead(name string, run, expire func()) {
 		}
 	}
 	dropped := func() {
-		expire()
+		lead.expire()
 		for _, j := range s.flights.land(name) {
 			j.expire()
 		}
 	}
 	if !s.pool.Submit(landed, dropped) {
-		dropped()
+		lead.refuse()
+		for _, j := range s.flights.land(name) {
+			j.refuse()
+		}
 	}
 }

@@ -5837,3 +5837,16 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   启动时，一次 256 连接、每连接 32 流的 static-h2 测试收到 581 个 5xx，而队列（4096）是负载下 handler
   回 5xx 的唯一途径；24 次冷启动未能复现，可见很少发生。
 - **基准**：未跑（规则 26）；状态表中的对应行写明了要测什么。
+
+### I248 static handler 的 503 按原因计数 — done
+
+- **变更**：`fit_static_refused_total{reason}` 统计一个 engine 的 static handler 回 503 的请求数，这是它们回的唯一一种
+  5xx：`queue_full` 为文件池队列没有空位（flight 的第一个请求被拒时连同排在后面的一起计入），`timeout` 为文件池超时
+  前任务没有接手请求，`client_gone` 为请求等待时客户端已断开。计数属于 engine，在它还有 static handler 时保留
+  （`handler/static/refused.go`），通过 `module.RegisterAdmin` 写入 Admin API 的 metrics。有了它，static 路由上
+  `fit_http_requests_total` 的 5xx 能看出是否由 handler 回出、原因是什么：引出 I247 的那次 HttpArena 测试中的 581 个
+  5xx 当时无法区分，之后也没有再出现。
+- **I247 实测**：基准机上的 HttpArena，static-h2，`fit-i247`（I247 的 fit）对比 `fit-main`（之前的 fit），交替跑 3 轮，
+  各冷启动 12 次：吞吐持平，两边都没有 5xx（见状态表对应行）。
+- **测试**：`TestSlowDisk` 按原因检查计数，`TestRefusedMetrics` 检查 metric，以及 engine 的最后一个 handler 去掉后计数随之去掉。
+- **基准**：未跑（规则 26）：计数只加在回 503 的路径上。

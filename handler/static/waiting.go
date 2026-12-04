@@ -28,6 +28,8 @@ type waiting struct {
 	sweeping atomic.Bool
 	next     atomic.Uint32
 	shards   [waitShards]waitShard
+	// refused counts the 503s the handler's requests got, by reason.
+	refused *refusals
 }
 
 const waitShards = 8
@@ -128,7 +130,7 @@ func (w *waiting) sweep() {
 	}
 	w.count.Add(-int64(len(due)))
 	for _, q := range due {
-		q.expire()
+		q.expire(refusedTimeout)
 	}
 	w.sweeping.Store(false)
 	// A request that joined while the flag was still up scheduled nothing.
@@ -137,10 +139,11 @@ func (w *waiting) sweep() {
 	}
 }
 
-// expire answers q 503, unless the pool's work claimed it, or it was
-// answered so already.
-func (q *queued) expire() {
+// expire answers q 503 for why, unless the pool's work claimed it, or it
+// was answered so already.
+func (q *queued) expire(why int) {
 	if q.state.CompareAndSwap(queuedWaiting, queuedDone) {
+		q.list.refused.add(why)
 		respondError(q.c, stdhttp.StatusServiceUnavailable)
 		q.c.Release()
 	}

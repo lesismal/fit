@@ -8306,3 +8306,20 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   connections of 32 streams, on a server just started, got 581 5xx, and the queue (4,096) is the
   only way the handler answers 5xx under load; 24 cold starts reproduced none, so it is rare.
 - **Benchmark**: not run (rule 26); the status table's row says what to measure.
+
+### I248 The static handler's 503s, counted by why — done
+
+- **Change**: `fit_static_refused_total{reason}` counts the requests an engine's static handlers
+  answered 503, the only 5xx they answer: `queue_full` when the file pool's queue had no room (a
+  flight's first refused takes those behind it), `timeout` when the pool's timeout passed before
+  its work took the request up, `client_gone` when the client went while it waited. The counts
+  are an engine's, kept while a static handler of it lives (`handler/static/refused.go`), and
+  written among the Admin API's metrics through `module.RegisterAdmin`. With them, the 5xx of
+  `fit_http_requests_total` on a static route say whether the handler answered them and why: the
+  581 5xx of the HttpArena run that started I247 could not be told apart, and did not come back.
+- **I247 measured**: HttpArena on the benchmark host, static-h2, `fit-i247` (fit at I247) against
+  `fit-main` (fit before it), 3 rounds alternated and 12 cold starts each: level throughput,
+  no 5xx either side (see the status table's row).
+- **Tests**: `TestSlowDisk` checks the counts by reason, `TestRefusedMetrics` the metric and that
+  an engine's counts go with its last handler.
+- **Benchmark**: not run (rule 26): the counts are added on the 503 path alone.
