@@ -53,7 +53,7 @@ import (
 	_ "github.com/lesismal/fit/middleware/compress"
 )
 
-// version is set at build time with -ldflags "-X main.version=v1.2.0".
+// version is set at build time with -ldflags "-X main.version=v1.3.0".
 var version string
 
 func main() {

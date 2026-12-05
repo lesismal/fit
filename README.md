@@ -88,10 +88,10 @@ go install github.com/lesismal/fit/cmd/fit@latest
 ```
 
 ```bash
-go install github.com/lesismal/fit/cmd/fit@v1.2.0
+go install github.com/lesismal/fit/cmd/fit@v1.3.0
 ```
 
-`go get github.com/lesismal/fit@latest` (or `@v1.2.0`) adds fit to a module of your own, to use
+`go get github.com/lesismal/fit@latest` (or `@v1.3.0`) adds fit to a module of your own, to use
 it as a library or to build fit with plugins (`fit build`); it installs no command. A fit with only
 the modules you choose is built the same way: [Building with the modules you choose](docs/building.md).
 

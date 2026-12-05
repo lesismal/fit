@@ -74,10 +74,10 @@ go install github.com/lesismal/fit/cmd/fit@latest
 ```
 
 ```bash
-go install github.com/lesismal/fit/cmd/fit@v1.2.0
+go install github.com/lesismal/fit/cmd/fit@v1.3.0
 ```
 
-`go get github.com/lesismal/fit@latest`（或 `@v1.2.0`）把 fit 加入你自己的模块，用作库，或者构建带插件的
+`go get github.com/lesismal/fit@latest`（或 `@v1.3.0`）把 fit 加入你自己的模块，用作库，或者构建带插件的
 fit（`fit build`）；它不安装命令。只带所选模块的 fit 也这样构建：见[按需选择模块构建](docs/building.zh-CN.md)。
 
 没有 Go 时，从 [GitHub Releases](https://github.com/lesismal/fit/releases) 下载预编译的二进制：
