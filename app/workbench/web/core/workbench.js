@@ -128,6 +128,8 @@
     'gw.streaming': 'tag.streaming', 'gw.mediaauth': 'tag.mediaauth', 'gw.webrtc': 'tag.webrtc', 'gw.tunnel': 'tag.tunnel', 'gw.llm': 'tag.llm' };
   // LABELS are the names the menu words itself (sys.config's own word still names its pages). / 菜单自己取词的名称。
   var LABELS = { 'sys.config': 'wb.global' };
+  // GROUP_TAGS are the words a role's name starts with, by its group. / 角色名称的前缀词（按组）。
+  var GROUP_TAGS = { tunnel: 'tag.tunnel', llm: 'tag.llm' };
   // MANAGER_ONLY are the modules of the manager's own, beside those with managerOnly, never drawn against a member.
   // MANAGER_ONLY 为管理端自己的模块（另有带 managerOnly 的模块），从不针对成员绘制。
   var MANAGER_ONLY = ['account'];
@@ -341,9 +343,17 @@
 
   // word(m, key) is a module's word. / 模块的词。
   function word(m, key) { return m.ui ? m.ui.t(key) : UI.t(key); }
-  // labelOf is the menu's name for a module: its own word, or the menu's for the few it renames.
-  // labelOf 返回模块在菜单中的名称：通常是模块自己的词，少数由菜单改名。
-  function labelOf(m) { return LABELS[m.id] ? t(LABELS[m.id]) : word(m, m.label); }
+  // labelOf is the menu's name for a module: its own word, or the menu's for the few it renames. A tunnel or LLM role
+  // is named with its group first (Tunnel Hub, LLM Hub), since both groups have a hub, a node and a proxy.
+  // labelOf 返回模块在菜单中的名称：通常是模块自己的词，少数由菜单改名。隧道与 LLM 的角色名前加上其组名（隧道 Hub、LLM Hub），
+  // 因为两组都有 hub、节点与 proxy。
+  function labelOf(m) {
+    if (LABELS[m.id]) return t(LABELS[m.id]);
+    var own = word(m, m.label), grp = GROUP_TAGS[m.group];
+    if (!grp) return own;
+    var pre = t(grp), cjk = /[\u3400-\u9fff]/;
+    return pre + (cjk.test(pre.slice(-1)) && cjk.test(own.charAt(0)) ? '' : ' ') + own;
+  }
   // rank is a module's place in the flat menu. / 模块在扁平菜单中的位置。
   function rank(m) {
     var i = RANK.indexOf(m.id);
