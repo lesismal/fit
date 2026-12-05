@@ -49,7 +49,7 @@ fit validate -c fit.conf
 | `gzip on;`、`gzip_comp_level`、`gzip_min_length` | `compress` 中间件，还支持 zstd 和 brotli；`gzip_level`、`min_bytes` |
 | `limit_req_zone` 与 `limit_req` | `rate_limit` 中间件：`rate`、`burst`、`key` |
 | `limit_conn` | `concurrency_limit` 中间件 |
-| `client_max_body_size 10m;` | `body_limit` 中间件，或对所有 listener 生效的 `limits.max_body_bytes` |
+| `client_max_body_size 10m;` | `body_limit` 中间件，或对所有 listener 生效的 `limits.max_streamed_body_bytes`（默认 1 GiB） |
 | `auth_basic` 与 `auth_basic_user_file` | `basic_auth` 中间件，使用 bcrypt 哈希（`fit hash-password`） |
 | `auth_request` | `forward_auth` 中间件 |
 | `proxy_cache_path` 与 `proxy_cache` | `cache` 中间件：`zone`、`max_bytes`，以及磁盘层 `disk` |

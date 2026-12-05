@@ -85,10 +85,11 @@ type binding struct {
 	// does; a reload that changes it binds it anew, since the TLS
 	// configuration is fixed once the binding is made.
 	clientAuth [sha256.Size]byte
-	// maxHeaderBytes and maxBodyBytes are the limits its handlers were made
-	// with; a reload that changes them binds it anew.
-	maxHeaderBytes int
-	maxBodyBytes   int64
+	// maxHeaderBytes, maxBodyBytes and maxStreamedBodyBytes are the limits
+	// its handlers were made with; a reload that changes them binds it anew.
+	maxHeaderBytes       int
+	maxBodyBytes         int64
+	maxStreamedBodyBytes int64
 	// proxyTrusted are the addresses its HTTP takes PROXY headers from, and
 	// socks identifies its SOCKS rules; a reload that changes either binds
 	// it anew.
@@ -137,6 +138,7 @@ func (b *binding) same(l *runtime.Listener) bool {
 	return b.name == l.Name && b.address == l.Address && slices.Equal(b.protocols, l.Protocols) &&
 		(b.certs.Load() != nil) == (l.Certificates != nil) &&
 		b.maxHeaderBytes == l.MaxHeaderBytes && b.maxBodyBytes == l.MaxBodyBytes &&
+		b.maxStreamedBodyBytes == l.MaxStreamedBodyBytes &&
 		slices.Equal(b.proxyTrusted, l.ProxyTrusted) && b.socks == l.SOCKS.Key() &&
 		b.clientAuth == clientAuthSum(l) && b.maxTLSVersion == l.MaxTLSVersion && b.mptcp == l.MPTCP
 }
@@ -269,7 +271,7 @@ const maxPortZeroBinds = 8
 // bindOnce is bind's one try.
 func (s *Server) bindOnce(l *runtime.Listener, shared bool) (*binding, error) {
 	b := &binding{index: -1, udpIndex: -1, name: l.Name, address: l.Address, protocols: l.Protocols,
-		maxHeaderBytes: l.MaxHeaderBytes, maxBodyBytes: l.MaxBodyBytes, clientAuth: clientAuthSum(l), proxyTrusted: l.ProxyTrusted, socks: l.SOCKS.Key(),
+		maxHeaderBytes: l.MaxHeaderBytes, maxBodyBytes: l.MaxBodyBytes, maxStreamedBodyBytes: l.MaxStreamedBodyBytes, clientAuth: clientAuthSum(l), proxyTrusted: l.ProxyTrusted, socks: l.SOCKS.Key(),
 		mptcp: l.MPTCP, kernelTLS: s.kernelTLSFor(l), maxTLSVersion: l.MaxTLSVersion}
 	b.setAccess(l)
 	b.filter = b.accept.Allows
@@ -466,7 +468,7 @@ func http3Config(l *runtime.Listener, tlsConfig *tls.Config) http3.Config {
 	c.StreamRequestBodyAtHeader = streamsAtHeader
 	c.MaxHeaderBytes = l.MaxHeaderBytes
 	c.MaxBodyBytes = l.MaxBodyBytes
-	c.MaxStreamedBodyBytes = l.MaxBodyBytes
+	c.MaxStreamedBodyBytes = l.MaxStreamedBodyBytes
 	return c
 }
 
@@ -690,12 +692,11 @@ func streamsAtHeader(r *stdhttp.Request) bool {
 func httpConfig(l *runtime.Listener) fibhttp.Config {
 	protocols := l.Protocols
 	c := fibhttp.DefaultConfig()
-	// A body that streams is bounded as one read whole is: past the
-	// threshold every body streams, and MaxBodyBytes alone would leave those
-	// unbounded.
+	// A body that streams has its own bound: past the threshold every body
+	// streams, and MaxBodyBytes alone would leave those unbounded.
 	c.MaxHeaderBytes = l.MaxHeaderBytes
 	c.MaxBodyBytes = l.MaxBodyBytes
-	c.MaxStreamedBodyBytes = l.MaxBodyBytes
+	c.MaxStreamedBodyBytes = l.MaxStreamedBodyBytes
 	// A body past the threshold reaches its handler as it arrives, so that
 	// the proxy can pass an upload on without holding it whole; smaller ones
 	// arrive whole, as most do.

@@ -2304,3 +2304,16 @@ chunked PUT，都只能包装每个 `File`，那会丢掉 `SendFile`（A105）�
 由 `LockSystem` 包裹在其他方法的错误中：查找或锁操作失败的修改、LOCK、刷新与 UNLOCK 应答 503 并带 `Retry-After`；GET 与 PROPFIND 照常服务，
 `lockdiscovery` 不显示锁；DELETE 或 MOVE 未能移除的锁留待过期并告知 `Logger`。设置了 `Offload` 且给出了 `LockSystem` 时，UNLOCK 也在 `work`
 中执行，因此不会在服务协程上调用 `LockSystem`。没有自带 `Retry-After` 的 503 补上 5 秒。
+
+## A110：chunk 声明超过 MaxBodyBytes 的 chunked 正文改走流式，而不是 413
+
+**状态。** 2026-12-06 在 fib（`http`，`b822b07`）提出并完成，供 fit 的 `limits.max_streamed_body_bytes` 使用。
+
+**问题。** fit 现在分别限制整体读入的正文（`max_body_bytes`，16 MiB）与流式正文（`max_streamed_body_bytes`，1 GiB）。HTTP/1 chunked
+请求的第一个 chunk 声明超过 `MaxBodyBytes` 时，如果其大小行在正文达到流式阈值之前到达，就会得到 413：`chunkedFrame` 用整体读入的上限检查这个
+chunk，尽管该正文已超过阈值、本应改走流式。Go 客户端发送 `io.MultiReader` 时会把整个正文作为一个 chunk 写出，因此向 `max_body_bytes: 100000`、
+`max_streamed_body_bytes: 200000` 的监听器上传 150 KB 会得到 413。超过阈值的 `Content-Length` 正文则正常流式。
+
+**改动。** 开启 `StreamRequestBody` 且 `MaxBodyBytes` 不小于阈值时，chunk 声明超过 `MaxBodyBytes` 的 chunked 正文立即改走流式，受
+`MaxStreamedBodyBytes` 限制；`MaxBodyBytes` 小于阈值时仍然拒绝，因为此时它还不可能开始流式。fit 的 `TestStreamedBodyLimit` 随后恢复以单个
+chunk 发送这种正文的用例。

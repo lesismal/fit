@@ -56,7 +56,7 @@ it left, merged into the running config as one proposal that lists what could no
 | `gzip on;`, `gzip_comp_level`, `gzip_min_length` | the `compress` middleware, with zstd and brotli too; `gzip_level`, `min_bytes` |
 | `limit_req_zone` and `limit_req` | the `rate_limit` middleware: `rate`, `burst`, `key` |
 | `limit_conn` | the `concurrency_limit` middleware |
-| `client_max_body_size 10m;` | the `body_limit` middleware, or `limits.max_body_bytes` for every listener |
+| `client_max_body_size 10m;` | the `body_limit` middleware, or `limits.max_streamed_body_bytes` for every listener (1 GiB by default) |
 | `auth_basic` and `auth_basic_user_file` | the `basic_auth` middleware, with bcrypt hashes (`fit hash-password`) |
 | `auth_request` | the `forward_auth` middleware |
 | `proxy_cache_path` and `proxy_cache` | the `cache` middleware: `zone`, `max_bytes`, and `disk` for a disk tier |

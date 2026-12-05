@@ -33,8 +33,8 @@ and `download`), `fit_webdav_puts_total` (by `result`, `ok` and `failed`, a fail
 refused by the disk), `fit_webdav_locks` and `fit_webdav_overloaded_total` (answered 503 by the disk
 pool) carry the label `root`; `fit_webdav_pool_queued` the pool's `disk_io_timeout`.
 
-An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
-it for larger files, and bound this handler's alone with `max_upload_bytes`.
+An upload is bounded by `limits.max_streamed_body_bytes` (1 GiB), which applies to every listener:
+raise it for larger files, and bound this handler's alone with `max_upload_bytes`.
 
 The handler authenticates nobody itself: put `basic_auth`, `client_cert`, `forward_auth` or `jwt`
 before it. Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP. A

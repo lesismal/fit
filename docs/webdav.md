@@ -107,8 +107,8 @@ client faster than the disk is held back. A PROPFIND and a GET are written as th
 them. The directory is reached through `os.Root`: no request gets outside it, by `..` or by a
 symbolic link.
 
-An upload is bounded by `limits.max_body_bytes` (16 MiB by default), which applies to every
-listener: raise it for larger files, and bound this handler's alone with `max_upload_bytes`. A
+An upload is bounded by `limits.max_streamed_body_bytes` (1 GiB by default), which applies to
+every listener: raise it for larger files, and bound this handler's alone with `max_upload_bytes`. A
 PROPFIND of a whole tree (Depth infinity) is refused unless `allow_propfind_infinity` is set, and
 answers at most `max_propfind_responses`.
 

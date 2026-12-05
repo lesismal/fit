@@ -12,6 +12,7 @@ import (
 	"time"
 
 	_ "github.com/lesismal/fit/handler/static"
+	"github.com/lesismal/fit/runtime"
 )
 
 func TestHeaderLimit(t *testing.T) {
@@ -37,9 +38,10 @@ func TestHeaderLimit(t *testing.T) {
 }
 
 func TestBodyLimit(t *testing.T) {
-	// max_body_bytes bounds a body read whole and, past the stream threshold,
-	// one that streams: both are refused with 413 when they declare a length
-	// past it.
+	// max_body_bytes, written without max_streamed_body_bytes, bounds a body
+	// read whole and, past the stream threshold, one that streams, as it did
+	// before streamed bodies had their own limit: both are refused with 413
+	// when they declare a length past it.
 	_, s := start(t, `{"listeners": [{"name": "web", "address": "127.0.0.1:0", "protocols": ["http/1.1", "h2c"]}],
   "limits": {"max_body_bytes": 100000},
   "routes": [{"handler": {"module": "respond", "params": {"body": "ok"}}}]}`)
@@ -58,6 +60,60 @@ func TestBodyLimit(t *testing.T) {
 				t.Errorf("h2c=%v, a %d-byte body: %d, want %d", h2c, tt.size, resp.StatusCode, tt.status)
 			}
 		}
+	}
+}
+
+// TestStreamedBodyLimit gives a streamed body its own bound: past the
+// stream threshold a body is bounded by max_streamed_body_bytes, not by
+// max_body_bytes, whether it declares a length or comes chunked.
+func TestStreamedBodyLimit(t *testing.T) {
+	_, s := start(t, `{"listeners": [{"name": "web", "address": "127.0.0.1:0", "protocols": ["http/1.1", "h2c"]}],
+  "limits": {"max_body_bytes": 100000, "max_streamed_body_bytes": 200000},
+  "routes": [{"handler": {"module": "respond", "params": {"body": "ok"}}}]}`)
+	addr := s.Addrs()[0].Addr.String()
+	for _, h2c := range []bool{false, true} {
+		for _, tt := range []struct {
+			size    int
+			chunked string
+			status  int
+		}{{1000, "", 200}, {150000, "", 200}, {150000, "32 KiB", 200}, {150000, "one", 200}, {250000, "", 413}} {
+			// A reader of no known length makes the client send it chunked,
+			// or without a content-length over HTTP/2: one with Read alone is
+			// copied 32 KiB at a time, a chunk each, as a client sends a file,
+			// and an io.MultiReader is written whole, one chunk past
+			// max_body_bytes (fib's A110).
+			var body io.Reader = strings.NewReader(strings.Repeat("b", tt.size))
+			switch tt.chunked {
+			case "32 KiB":
+				body = struct{ io.Reader }{body}
+			case "one":
+				body = io.MultiReader(body)
+			}
+			resp, err := client(h2c).Post("http://"+addr+"/", "text/plain", body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != tt.status {
+				t.Errorf("h2c=%v, a %d-byte body, chunked %q: %d, want %d", h2c, tt.size, tt.chunked, resp.StatusCode, tt.status)
+			}
+		}
+	}
+}
+
+// TestBindingSameStreamedBodyLimit: a binding's handlers were made with its
+// streamed body limit, so a reload that changes the limit binds the listener
+// anew rather than keeping handlers that go by the old one.
+func TestBindingSameStreamedBodyLimit(t *testing.T) {
+	l := &runtime.Listener{Name: "web", Address: "127.0.0.1:0", Protocols: []string{"http/1.1"}, MaxStreamedBodyBytes: 1 << 30}
+	b := &binding{index: -1, udpIndex: -1, name: l.Name, address: l.Address, protocols: l.Protocols, maxStreamedBodyBytes: 1 << 30}
+	if !b.same(l) {
+		t.Fatal("a binding does not serve the listener it was made for")
+	}
+	changed := *l
+	changed.MaxStreamedBodyBytes = 2 << 30
+	if b.same(&changed) {
+		t.Fatal("a binding serves a listener with another max_streamed_body_bytes: a reload would keep the old limit")
 	}
 }
 

@@ -44,11 +44,18 @@ schema_version: 1
   # # integer, 0 or more; default 100000.
   # max_conns: 100000
 
-  # # The largest request body a listener takes, whether it arrives whole or streams through; a
-  # # larger one gets 413, or, once it has begun to stream, its connection or stream is ended. 16
-  # # MiB when left out or 0.
+  # # The largest request body a listener holds whole before its handler runs, decoded; a larger
+  # # one gets 413. A body past 64 KiB streams to its handler instead and is bounded by
+  # # max_streamed_body_bytes. 16 MiB when left out or 0.
   # # integer, 0 or more; default 16777216.
   # max_body_bytes: 16777216
+
+  # # The largest request body a listener lets stream through to its handler, as a proxied upload
+  # # does; one whose Content-Length is larger gets 413, and one without a length is ended, its
+  # # connection or stream with it, once it grows past this. A route's body_limit bounds it
+  # # further. When left out or 0: max_body_bytes, if that is written, else 1 GiB.
+  # # integer, 0 or more; default 1073741824.
+  # max_streamed_body_bytes: 1073741824
 
   # # The bytes one connection may have queued for its client before fit closes it, the bound on a
   # # peer that stops reading. 32 MiB when left out or 0. Takes effect at start, not on a reload.

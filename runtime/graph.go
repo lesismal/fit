@@ -151,10 +151,12 @@ type Listener struct {
 	// MaxTLSVersion is the newest TLS version its TCP connections may use,
 	// from tls.max_version, or 0 for the newest Go has.
 	MaxTLSVersion uint16
-	// MaxHeaderBytes and MaxBodyBytes bound the requests it takes; see
-	// config.Limits.
-	MaxHeaderBytes int
-	MaxBodyBytes   int64
+	// MaxHeaderBytes, MaxBodyBytes and MaxStreamedBodyBytes bound the
+	// requests it takes: their headers, the bodies held whole and those that
+	// stream; see config.Limits.
+	MaxHeaderBytes       int
+	MaxBodyBytes         int64
+	MaxStreamedBodyBytes int64
 	// RedirectHTTPS, when not 0, is the HTTPS port every request this
 	// listener in the clear takes is redirected to, but for ACME's HTTP-01
 	// challenges; it serves no routes. HTTPS by default makes such a
@@ -480,7 +482,8 @@ func Compile(c *config.Config, env Env) (*Graph, error) {
 	listeners, redirect := c.Effective()
 	for _, lc := range listeners {
 		l := &Listener{Name: lc.Name, Address: lc.Address, Protocols: lc.Protocols, MPTCP: lc.MPTCP, RedirectHTTPS: redirect[lc.Name],
-			MaxHeaderBytes: c.Limits.HeaderBytes(), MaxBodyBytes: c.Limits.BodyBytes()}
+			MaxHeaderBytes: c.Limits.HeaderBytes(), MaxBodyBytes: c.Limits.BodyBytes(),
+			MaxStreamedBodyBytes: c.Limits.StreamedBodyBytes()}
 		if len(l.Protocols) == 0 {
 			l.Protocols = config.DefaultProtocols
 			if lc.TLS != nil {

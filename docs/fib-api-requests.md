@@ -3002,3 +3002,22 @@ every change, LOCK, a refresh and UNLOCK whose lookup or lock operation fails is
 could not drop are left to expire and told to `Logger`. With `Offload` set and a `LockSystem` given,
 UNLOCK runs in `work` too, so no `LockSystem` call is made on the serving goroutine. A 503 without
 its own `Retry-After` gets one of 5 seconds.
+
+## A110: A chunked body whose chunk declares past MaxBodyBytes streams rather than gets 413
+
+**Status.** Requested and done on 2026-12-06 in fib (`http`, `b822b07`), for fit's
+`limits.max_streamed_body_bytes`.
+
+**Problem.** fit now bounds a body held whole (`max_body_bytes`, 16 MiB) and one that streams
+(`max_streamed_body_bytes`, 1 GiB) apart. An HTTP/1 chunked request whose first chunk declares more
+than `MaxBodyBytes` was answered 413 if its size line arrived before the stream threshold of the body
+had: `chunkedFrame` checked the chunk against the limit on bodies held whole, though the body was past
+the threshold and would have streamed. A Go client sending an `io.MultiReader` writes a whole body as
+one chunk, so a 150 KB upload to a listener with `max_body_bytes: 100000` and
+`max_streamed_body_bytes: 200000` got 413. A `Content-Length` past the threshold streamed as it
+should.
+
+**Change.** With `StreamRequestBody` and `MaxBodyBytes` no smaller than the threshold, a chunked body
+whose chunks declare more than `MaxBodyBytes` streams at once, bounded by `MaxStreamedBodyBytes`.
+With `MaxBodyBytes` below the threshold it is still refused, since it could not have streamed yet.
+fit's `TestStreamedBodyLimit` then sends such a body as one chunk again.

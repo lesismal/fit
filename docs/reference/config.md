@@ -1109,7 +1109,11 @@ The bytes waiting for slow clients, the backpressure across every connection, ar
 bytes or a share of memory, such as `"25%"`: of the machine's, or of the container's memory limit
 where that is lower, half by default; the rest have fixed defaults. One connection's send queue is
 capped at 32 MiB by default, above what the response paths queue, so a peer that stops reading is
-closed rather than holding a share of the budget forever. The
+closed rather than holding a share of the budget forever. A request body up to 64 KiB is held
+whole before its handler runs, bounded by `max_body_bytes` (16 MiB); a larger one streams to its
+handler, as a proxied upload does, without being held, and is bounded by `max_streamed_body_bytes`
+(1 GiB). A config written before `max_streamed_body_bytes` had its own field, one that writes
+`max_body_bytes` alone, keeps that for both. The
 [`body_limit`](#http-middleware-body_limit) middleware limits a route's bodies further.
 
 In a .conf file:
@@ -1122,7 +1126,8 @@ route { handler respond }
 limits {
 	max_conns 50000
 	max_header_bytes 64KiB
-	max_body_bytes 100MiB
+	max_body_bytes 1MiB
+	max_streamed_body_bytes 4GiB
 	max_pending_bytes 25%
 	max_write_queue_bytes 32MiB
 	write_stall_timeout 1m
@@ -1141,7 +1146,8 @@ routes:
 limits:
   max_conns: 50000
   max_header_bytes: 65536
-  max_body_bytes: 104857600
+  max_body_bytes: 1048576
+  max_streamed_body_bytes: 4294967296
   max_pending_bytes: 25%
   max_write_queue_bytes: 33554432
   write_stall_timeout: 1m
@@ -1156,7 +1162,8 @@ In JSON:
   "limits": {
     "max_conns": 50000,
     "max_header_bytes": 65536,
-    "max_body_bytes": 104857600,
+    "max_body_bytes": 1048576,
+    "max_streamed_body_bytes": 4294967296,
     "max_pending_bytes": "25%",
     "max_write_queue_bytes": 33554432,
     "write_stall_timeout": "1m"
@@ -1173,7 +1180,8 @@ In JSON:
 | `max_pending_bytes` | bytes or percent | `"50%"` | How many bytes of responses may wait, across every connection, for clients to take them, the backpressure on them all; past it, every connection stops reading until some go. A number of bytes, or a share of the memory fit may use, such as "25%": the machine's, or the container's memory limit where that is lower. Takes effect at start, not on a reload. "50%" when left out or 0; 256 MiB where the memory cannot be read. |
 | `max_header_bytes` | integer, 0 or more | `1048576` | The largest request header a listener takes; a larger one gets 431. 1 MiB when left out or 0. |
 | `max_conns` | integer, 0 or more | `100000` | The most client connections the listeners keep open at once, across all of them; one past it is closed as soon as it is accepted. Takes effect at start, not on a reload. 100000 when left out or 0. |
-| `max_body_bytes` | integer, 0 or more | `16777216` | The largest request body a listener takes, whether it arrives whole or streams through; a larger one gets 413, or, once it has begun to stream, its connection or stream is ended. 16 MiB when left out or 0. |
+| `max_body_bytes` | integer, 0 or more | `16777216` | The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0. |
+| `max_streamed_body_bytes` | integer, 0 or more | `1073741824` | The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB. |
 | `max_write_queue_bytes` | integer, 0 or more | `33554432` | The bytes one connection may have queued for its client before fit closes it, the bound on a peer that stops reading. 32 MiB when left out or 0. Takes effect at start, not on a reload. |
 | `write_stall_timeout` | duration | `"30s"` | How long a response may wait for its client to take what it was sent, each time it waits, before the client loses it: its HTTP/1 connection closed, its HTTP/2 or HTTP/3 stream reset. A client that keeps reading, however slowly, is not cut off, and nor is a response that has nothing to send. 30s when left out. |
 
@@ -5815,8 +5823,8 @@ and `download`), `fit_webdav_puts_total` (by `result`, `ok` and `failed`, a fail
 refused by the disk), `fit_webdav_locks` and `fit_webdav_overloaded_total` (answered 503 by the disk
 pool) carry the label `root`; `fit_webdav_pool_queued` the pool's `disk_io_timeout`.
 
-An upload is bounded by `limits.max_body_bytes` (16 MiB), which applies to every listener: raise
-it for larger files, and bound this handler's alone with `max_upload_bytes`.
+An upload is bounded by `limits.max_streamed_body_bytes` (1 GiB), which applies to every listener:
+raise it for larger files, and bound this handler's alone with `max_upload_bytes`.
 
 The handler authenticates nobody itself: put `basic_auth`, `client_cert`, `forward_auth` or `jwt`
 before it. Basic auth needs HTTPS for Windows, whose WebDAV client refuses it over plain HTTP. A
@@ -5903,7 +5911,7 @@ In JSON:
 | `prefix` | string |  | The URL path the directory is served under, taken off each request's path and put in front of every href the handler answers with, as /dav. When left out, the route's own: the part before * of its match.path, when its paths all share it, as /dav for ["/dav", "/dav/*"]; / for a route matched otherwise, by path_regexp, expr or nothing. |
 | `read_only` | boolean |  | Serve the directory without changing it: OPTIONS, GET, HEAD and PROPFIND are served, and every other method, LOCK included, is answered 405. OPTIONS then reports WebDAV class 1 alone, with which macOS and Windows mount the share read-only. |
 | `dotfiles` | string: `allow`, `deny` | `"allow"` | Whether files and directories whose names start with a dot are served: allow serves them as other names, as macOS Finder needs for the ._ and .DS_Store files it writes beside those it copies; deny answers a request for one, or for anything under a dot directory, 404, refuses one as the destination of a COPY or MOVE with 403, and leaves such names out of PROPFIND and listings, though a DELETE, COPY or MOVE of their directory takes them along. On Windows deny also hides a name shaped as an 8.3 short name, as GIT~1 for .git. Names starting with .davprops or .fib-webdav-, the handler's own, are refused 403 either way. allow when left out. |
-| `max_upload_bytes` | integer, 0 or more |  | The largest PUT body, in bytes: one whose Content-Length is larger is answered 413 before anything is written, and one streamed past it is given up at once, its temporary file removed and the old content left, and answered 413. Every body is bounded by limits.max_body_bytes too, 16 MiB by default, which applies to every listener: raise it for larger uploads. No bound of the handler's own when left out or 0. |
+| `max_upload_bytes` | integer, 0 or more |  | The largest PUT body, in bytes: one whose Content-Length is larger is answered 413 before anything is written, and one streamed past it is given up at once, its temporary file removed and the old content left, and answered 413. Every body is bounded by limits.max_streamed_body_bytes too, 1 GiB by default, which applies to every listener: raise it for larger uploads. No bound of the handler's own when left out or 0. |
 | `max_lock_timeout` | duration | `"1h"` | The longest a lock is granted for without a refresh, whatever the client asks. 1h when left out. |
 | `max_locks` | integer, 0 or more | `10000` | The most locks the handler holds at once; a LOCK past it is answered 503 with Retry-After. davfs2 takes a lock for each file it opens. 10000 when left out or 0. |
 | `allow_propfind_infinity` | boolean |  | Let PROPFIND list a whole tree, Depth infinity, which a request with no Depth header asks for too. Without it such a request is refused 403, as Apache's mod_dav does by default, and clients list one collection at a time. |
@@ -6320,7 +6328,8 @@ In JSON:
 
 Limits the size of request bodies, answering 413 past it.
 
-A route's own limit on request bodies, below the listeners' `limits.max_body_bytes`.
+A route's own limit on request bodies, below the listeners' `limits.max_body_bytes` for a body
+held whole and `limits.max_streamed_body_bytes` for one that streams.
 
 In a .conf file:
 

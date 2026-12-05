@@ -1,4 +1,5 @@
-A route's own limit on request bodies, below the listeners' `limits.max_body_bytes`.
+A route's own limit on request bodies, below the listeners' `limits.max_body_bytes` for a body
+held whole and `limits.max_streamed_body_bytes` for one that streams.
 
 ```json route
 {

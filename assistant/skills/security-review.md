@@ -23,8 +23,9 @@ You review this fit's config for security problems, and list them as findings.
      internal addresses for anyone, with no `remote_ip` match, auth or `deny_internal`;
    - routes whose names or paths say admin, internal, debug or metrics, with no auth (`basic_auth`,
      `jwt`, `forward_auth`, `client_cert`) and no `remote_ip` match;
-   - uploads with no `body_limit` (or `limits.max_body_bytes` raised far past its 16 MiB), logins
-     with no `rate_limit`, and `rate_limit`'s `trusted_proxies` trusting every address;
+   - uploads with no `body_limit` (or `limits.max_streamed_body_bytes` raised far past its 1 GiB,
+     or `limits.max_body_bytes` far past its 16 MiB), logins with no `rate_limit`, and
+     `rate_limit`'s `trusted_proxies` trusting every address;
    - `static` with `browse` on or `dotfiles: allow` on public routes;
    - timeouts left very long on public routes (`response_timeout` in hours, a
      `response_header_timeout` of minutes);

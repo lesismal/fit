@@ -79,7 +79,7 @@ fib 的 worker 从不等待磁盘：请求的每个文件系统调用都在大�
 因此失败或中断的上传保留旧内容；比磁盘快的客户端会被放缓。PROPFIND 与 GET 按客户端接收的速度写出。目录经 `os.Root` 访问：
 任何请求都出不了目录，无论经 `..` 还是符号链接。
 
-上传受 `limits.max_body_bytes`（默认 16 MiB，作用于所有监听）约束：传更大的文件需调大它，并用 `max_upload_bytes` 单独约束本处理器。
+上传受 `limits.max_streamed_body_bytes`（默认 1 GiB，作用于所有监听）约束：传更大的文件需调大它，并用 `max_upload_bytes` 单独约束本处理器。
 对整棵树的 PROPFIND（Depth infinity）除非设置 `allow_propfind_infinity` 否则拒绝，且最多应答 `max_propfind_responses` 个资源。
 
 ## 锁

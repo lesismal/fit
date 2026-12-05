@@ -49,6 +49,7 @@ func TestDefaults(t *testing.T) {
 		{"config.Limits", "max_pending_bytes", "50%"},
 		{"config.Limits", "max_header_bytes", float64(config.DefaultMaxHeaderBytes)},
 		{"config.Limits", "max_body_bytes", float64(config.DefaultMaxBodyBytes)},
+		{"config.Limits", "max_streamed_body_bytes", float64(config.DefaultMaxStreamedBodyBytes)},
 		{"config.Limits", "write_stall_timeout", "30s"},
 		{"config.Upstream", "max_conns", float64(10000)},
 		{"config.Upstream", "max_pending", float64(50000)},

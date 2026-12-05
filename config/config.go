@@ -343,7 +343,11 @@ const (
 	FallbackMaxPendingBytes = 256 << 20
 	DefaultMaxHeaderBytes   = 1 << 20
 	DefaultMaxBodyBytes     = 16 << 20
-	DefaultMaxConns         = 100000
+	// DefaultMaxStreamedBodyBytes is max_streamed_body_bytes when it and
+	// max_body_bytes are left out: a body that streams is not held, so its
+	// bound is on what a client may send through, not on memory.
+	DefaultMaxStreamedBodyBytes = 1 << 30
+	DefaultMaxConns             = 100000
 	// DefaultMaxWriteQueueBytes is max_write_queue_bytes when it is left out:
 	// above what a normal fit response queues, and enough of a backstop for a
 	// peer that stops reading.
@@ -355,7 +359,11 @@ type Limits struct {
 	MaxPendingBytes Memory `json:"max_pending_bytes,omitempty" default:"\"50%\"" doc:"How many bytes of responses may wait, across every connection, for clients to take them, the backpressure on them all; past it, every connection stops reading until some go. A number of bytes, or a share of the memory fit may use, such as \"25%\": the machine's, or the container's memory limit where that is lower. Takes effect at start, not on a reload. \"50%\" when left out or 0; 256 MiB where the memory cannot be read."`
 	MaxHeaderBytes  int    `json:"max_header_bytes,omitempty" min:"0" default:"1048576" doc:"The largest request header a listener takes; a larger one gets 431. 1 MiB when left out or 0."`
 	MaxConns        int    `json:"max_conns,omitempty" min:"0" default:"100000" doc:"The most client connections the listeners keep open at once, across all of them; one past it is closed as soon as it is accepted. Takes effect at start, not on a reload. 100000 when left out or 0."`
-	MaxBodyBytes    int64  `json:"max_body_bytes,omitempty" min:"0" default:"16777216" doc:"The largest request body a listener takes, whether it arrives whole or streams through; a larger one gets 413, or, once it has begun to stream, its connection or stream is ended. 16 MiB when left out or 0."`
+	MaxBodyBytes    int64  `json:"max_body_bytes,omitempty" min:"0" default:"16777216" doc:"The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0."`
+	// MaxStreamedBodyBytes bounds a body that streams through, which fit
+	// does not hold; see fib's Config.MaxStreamedBodyBytes. Left out, it
+	// keeps a config written before it had its own field as it was.
+	MaxStreamedBodyBytes int64 `json:"max_streamed_body_bytes,omitempty" min:"0" default:"1073741824" doc:"The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB."`
 	// MaxWriteQueueBytes caps the bytes one connection may have queued for its
 	// client before fit closes it; see fib's Config.MaxWriteQueueBytes. It is
 	// a backstop for a peer that stops reading, above what the response paths
@@ -380,6 +388,16 @@ func (l Limits) HeaderBytes() int {
 	return int(orDefault(int64(l.MaxHeaderBytes), DefaultMaxHeaderBytes))
 }
 func (l Limits) BodyBytes() int64 { return orDefault(l.MaxBodyBytes, DefaultMaxBodyBytes) }
+
+// StreamedBodyBytes returns the bound on a body that streams: its own
+// field, else max_body_bytes where that is written, which bounded streamed
+// bodies too before they had their own field, else its default.
+func (l Limits) StreamedBodyBytes() int64 {
+	if l.MaxStreamedBodyBytes > 0 {
+		return l.MaxStreamedBodyBytes
+	}
+	return orDefault(l.MaxBodyBytes, DefaultMaxStreamedBodyBytes)
+}
 
 // Conns returns the connection limit, its default when left out.
 func (l Limits) Conns() int { return int(orDefault(int64(l.MaxConns), DefaultMaxConns)) }

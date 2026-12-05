@@ -586,8 +586,8 @@ func printListener(w io.Writer, a listener.Addr) {
 // upstream engine's line follows, since it is sized separately.
 func printConfig(w io.Writer, c *config.Config, s *listener.Server) {
 	l := c.Limits
-	fmt.Fprintf(w, "fit: config listeners=%d limits{max_pending_bytes=%d max_conns=%d max_header_bytes=%d max_body_bytes=%d max_write_queue_bytes=%d write_stall_timeout=%s} engine{%s}\n",
-		len(s.Addrs()), l.PendingBytes(), l.Conns(), l.HeaderBytes(), l.BodyBytes(), l.QueueBytes(), l.WriteStall(), s.Settings().String())
+	fmt.Fprintf(w, "fit: config listeners=%d limits{max_pending_bytes=%d max_conns=%d max_header_bytes=%d max_body_bytes=%d max_streamed_body_bytes=%d max_write_queue_bytes=%d write_stall_timeout=%s} engine{%s}\n",
+		len(s.Addrs()), l.PendingBytes(), l.Conns(), l.HeaderBytes(), l.BodyBytes(), l.StreamedBodyBytes(), l.QueueBytes(), l.WriteStall(), s.Settings().String())
 }
 
 // reloadConfig loads the config paths name and applies it. On any failure
