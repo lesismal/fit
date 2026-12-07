@@ -10,7 +10,7 @@
 #
 # It builds streaming's test binary for Linux here, and runs run.sh on a
 # Docker host on Linux: this machine, or, with SSH set to the command that
-# reaches one, as SSH="ssh -S ~/.ssh/fitbench.sock root@192.168.100.51",
+# reaches one, as SSH="ssh -S ~/.ssh/fitbench.sock root@100.64.0.2",
 # that one, in /root/fit-channels-e2e, under flock /root/bench.lock. The
 # host needs Docker and Docker Hub. It is not a load test: nothing is
 # measured.

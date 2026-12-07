@@ -19,7 +19,7 @@
 # there one after the other, and their output fetched; benchstat runs here.
 set -eu
 
-BENCH_SSH=${BENCH_SSH:-"ssh -S $HOME/.ssh/fitbench.sock root@192.168.100.51"}
+BENCH_SSH=${BENCH_SSH:-"ssh -S $HOME/.ssh/fitbench.sock root@100.64.0.2"}
 BENCH_DIR=${BENCH_DIR:-/root/fitbench/micro}
 
 repo=.

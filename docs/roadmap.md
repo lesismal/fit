@@ -406,7 +406,7 @@ builds its own over a socket pair.
   counters in shared memory, or asked of the control process (exact, but a round trip).
 - Memory: every child keeps its own caches and pools, so a box that fits one process may not fit
   sixteen; whether caches get a per-child share of a global budget.
-- Measuring it: the benchmark host (192.168.100.51) has one NUMA node, so placement can be checked
+- Measuring it: the benchmark host (100.64.0.2) has one NUMA node, so placement can be checked
   there but its gain cannot; that needs a host of two sockets, or NPS2/NPS4. fitbench already
   records `numa_nodes` and lays roles out node by node.
 

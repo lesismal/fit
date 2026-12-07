@@ -51,7 +51,7 @@ bench/sync/plan.sh 2026-11-09           # 整个计划：每个场景 3 轮，�
 
 ### 在基准测试主机上
 
-主机（192.168.100.51）有 Docker 而没有 Go：在本地构建、复制，再在主机上持基准锁运行。命令见英文版
+主机（100.64.0.2）有 Docker 而没有 Go：在本地构建、复制，再在主机上持基准锁运行。命令见英文版
 “On the benchmark host”一节（构建 `fit`、`syncbench`、`benchreport` 为 linux/amd64，复制 `bench/sync`、
 `bench/cmd` 与 `bin`，以 `FIT_REV`、`BIN`、`BENCHREPORT` 在 `flock /root/bench.lock` 下 `nohup` 运行
 `plan.sh`）。运行前按 fit 计划的方式清理主机。首次运行会把 Canal adapter（291 MB）、DataX（1.7 GB，只保留引擎

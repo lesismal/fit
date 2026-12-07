@@ -70,11 +70,11 @@ interrupted. Two runs at once need different `PREFIX`es; one at a time uses the 
 
 ### On the benchmark host
 
-The host (192.168.100.51) has Docker and no Go: build here, copy, run there under the bench lock.
+The host (100.64.0.2) has Docker and no Go: build here, copy, run there under the bench lock.
 
 ```sh
 # here
-host="ssh -S $HOME/.ssh/fitbench.sock root@192.168.100.51"
+host="ssh -S $HOME/.ssh/fitbench.sock root@100.64.0.2"
 dir=/root/fitbench/sync
 mkdir -p /tmp/fsb/bin
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /tmp/fsb/bin/fit ./cmd/fit

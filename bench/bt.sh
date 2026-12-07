@@ -11,7 +11,7 @@
 #   bench/bt.sh [out-dir]
 #   bench/bt.sh -report out-dir    the summary of a run again
 #
-# HOST (root@192.168.100.51) and SSH_OPTS (its ssh master) name the host.
+# HOST (root@100.64.0.2) and SSH_OPTS (its ssh master) name the host.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -20,7 +20,7 @@ if [ "${1:-}" = -report ]; then
 	exec python3 "$here/bt/summary.py" "$2"
 fi
 out=${1:-$root/bench/results/run-bt-$(date +%Y%m%d-%H%M%S)}
-HOST=${HOST:-root@192.168.100.51}
+HOST=${HOST:-root@100.64.0.2}
 SSH_OPTS=${SSH_OPTS:--S $HOME/.ssh/fitbench.sock -o ControlMaster=no}
 remote=/root/fit-bt-bench
 mkdir -p "$out"
