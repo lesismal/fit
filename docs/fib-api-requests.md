@@ -73,7 +73,7 @@ The fit iterations that depend on these are R03–R06 and R07c in the [developme
 | A58 | A TURN server changed in place, and drained | done, `496301d` (in `84a67f7`) | 10, 11 | I111 (029) |
 | A59 | A dial from a chosen local address and port range | done, `3655193` (in `84a67f7`); Windows fix `63b38d4` (in `9824c68`) | — | I111 (029) |
 | A60 | Header blocks passed through a proxy as lines, both ways | done, fib branch `perf/header-blocks` (not yet on `main`) | 12 | — |
-| A61 | An RTSP server's UDP bindings removed | requested | 4, 11 | I116 (030) |
+| A61 | An RTSP server's UDP bindings removed | done, fib `2f3a50e` (CI pending) | 4, 11 | I116 (030) |
 | A62 | A proxied HTTP/1.1 upload moved by splice(2) | done, fib `main` at `60d67aa` | 12 | — |
 | A63 | Multipath TCP as a listener's option | done, fib `5c0e5b9` | — | — |
 | A64 | A reader of MP4 files that are not fragmented | done, fib `8998d58` | 1, 11 | I131–I134 (032) |
@@ -1914,6 +1914,8 @@ h2c within noise, peak memory unchanged.
 ## A61: An RTSP server's UDP bindings removed
 
 **Status.** Requested on 2026-11-03, for fit's streaming role ([decision 030](decisions/030-media-auth-and-pages.md)).
+Done on 2026-12-07 as the suggested `Server.CloseUDP` (fib task M2-T03, decision D003), fib `main`
+at `2f3a50e`; fit moves to it once fib's CI has passed on that commit.
 
 **Problem.** `media/rtsp`'s `Server.ListenUDP(engine)` adds two UDP bindings to the engine, the
 server's RTP and RTCP ports, so that a SETUP may take RTP/AVP over UDP. Nothing removes them: the
@@ -1934,6 +1936,16 @@ the binding indices for the caller to remove.
 the listener calls `ListenUDP` when it starts and `CloseUDP` when a reload restarts it or the role
 stops. Until then the listener takes RTP over TCP alone: a SETUP asking for UDP is answered `461`,
 and ffmpeg and most players set up again over TCP.
+
+**As built.** `rtsp.Server.CloseUDP() error` removes the RTP and RTCP bindings with
+`Engine.RemoveBinding`, closing their sockets and the UDP peers sessions sent from, clears the
+address and SSRC routes, and ends the sessions set up over UDP by closing their RTSP connections, as
+`Shutdown` does (a player reconnects, and gets RTP over TCP or `461` until `ListenUDP` again).
+Sessions over TCP are left alone. A second `CloseUDP`, or one without `ListenUDP`, returns nil; one
+after the engine stopped returns the engine's error, its bindings being gone already. `ListenUDP`
+may be called again once it returns, on the same ports. A SETUP that `CloseUDP` overtakes is
+answered `461`. fit's listener calls `ListenUDP` when it starts and `CloseUDP` when a reload
+restarts it or the role stops.
 
 
 ## A62: A proxied HTTP/1.1 upload moved by splice(2)

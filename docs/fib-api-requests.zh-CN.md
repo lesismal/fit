@@ -71,7 +71,7 @@
 | A58 | 原地修改和排空 TURN 服务器 | 已完成，`496301d`（在 `84a67f7` 中） | 10, 11 | I111（029） |
 | A59 | 从指定的本地地址和端口范围发起拨号 | 已完成，`3655193`（在 `84a67f7` 中）；Windows 修复 `63b38d4`（在 `9824c68` 中） | — | I111（029） |
 | A60 | 代理两个方向都按行转发头部块 | 已完成，fib 分支 `perf/header-blocks`（尚未进入 `main`） | 12 | — |
-| A61 | 移除 RTSP 服务器的 UDP 绑定 | 已提出 | 4, 11 | I116（030） |
+| A61 | 移除 RTSP 服务器的 UDP 绑定 | 已完成，fib `2f3a50e`（CI 待跑） | 4, 11 | I116（030） |
 | A62 | 用 splice(2) 搬运代理的 HTTP/1.1 上传 | 已完成，fib `main` 的 `60d67aa` | 12 | — |
 | A63 | 多路径 TCP 作为监听器的选项 | 已完成，fib `5c0e5b9` | — | — |
 | A64 | 非分片 MP4 文件的读取器 | 已完成，fib `8998d58` | 1、11 | I131–I134（032） |
@@ -1457,6 +1457,8 @@ W1 在 500 并发下的 A/B，各三轮：请求一侧使 HTTP/1.1 的每秒请�
 ## A61：移除 RTSP 服务器的 UDP 绑定
 
 **状态。** 2026-11-03 为 fit 的流媒体角色提出（[决定 030](decisions/030-media-auth-and-pages.zh-CN.md)）。
+2026-12-07 已按建议的 `Server.CloseUDP` 完成（fib 任务 M2-T03，决定 D003），在 fib `main` 的
+`2f3a50e`；fib 的 CI 在该提交上通过后，fit 再切换过去。
 
 **问题。** `media/rtsp` 的 `Server.ListenUDP(engine)` 向引擎添加两个 UDP 绑定，即服务器的 RTP 和 RTCP 端口，使 SETUP 可以
 使用基于 UDP 的 RTP/AVP。没有任何东西能移除它们：绑定的索引未导出，服务器也没有 `Close`。重载修改 RTSP 监听器的设置时，fit
@@ -1472,6 +1474,13 @@ W1 在 500 并发下的 A/B，各三轮：请求一侧使 HTTP/1.1 的每秒请�
 **fit 的使用方式。** `streaming.rtsp` 增加 `udp_rtp` 和 `udp_rtcp`（RTP 和 RTCP 端口）；监听器启动时调用 `ListenUDP`，重载重启
 它或角色停止时调用 `CloseUDP`。在此之前该监听器只接受基于 TCP 的 RTP：要求 UDP 的 SETUP 得到 `461`，ffmpeg 和多数播放器
 随后改用 TCP 重新建立。
+
+**实现。** `rtsp.Server.CloseUDP() error` 用 `Engine.RemoveBinding` 移除 RTP 和 RTCP 两个绑定，关闭其套接字以及会话发送所用的
+UDP 对端，清除按地址和按 SSRC 的路由，并像 `Shutdown` 那样关闭走 UDP 的会话的 RTSP 连接以结束这些会话（播放器会重连，
+在再次 `ListenUDP` 之前得到基于 TCP 的 RTP 或 `461`）。走 TCP 的会话不受影响。第二次调用 `CloseUDP`，或未调用 `ListenUDP`
+就调用，返回 nil；引擎停止后调用则返回引擎的错误，因为其绑定已不存在。`CloseUDP` 返回后可以再次调用 `ListenUDP`，包括
+在相同端口上。被 `CloseUDP` 抢先的 SETUP 得到 `461`。fit 的监听器在启动时调用 `ListenUDP`，在重载重启它或角色停止时调用
+`CloseUDP`。
 
 
 ## A62：用 splice(2) 搬运代理的 HTTP/1.1 上传
