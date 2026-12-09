@@ -11,6 +11,7 @@ import (
 	"github.com/lesismal/fit/app/console"
 	"github.com/lesismal/fit/assistant"
 	"github.com/lesismal/fit/assistant/mcp"
+	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/module"
 	"github.com/lesismal/fit/schema"
 )
@@ -35,10 +36,16 @@ func New(o module.AssistantOptions) module.Assistant {
 	if o.Store != nil {
 		ao.Store = o.Store
 	}
-	// Settings is set, and the tools are the assistant's own: New cannot
-	// fail.
-	a := &Assistant{}
-	a.ai, _ = assistant.New(ao)
+	// The settings, the store and the tools are the assistant's own: New
+	// fails only on a duplicate tool or a broken built-in skill.
+	ai, err := assistant.New(ao)
+	if err != nil {
+		if o.Logf != nil {
+			o.Logf("console: the assistant does not start: %v", err)
+		}
+		return nil
+	}
+	a := &Assistant{ai: ai}
 	mo := mcp.Options{Assistant: a.ai, HasUser: o.HasUser, Docs: schema.Reference, URL: o.URL, Logf: o.Logf}
 	if o.Store != nil {
 		mo.Store = o.Store
@@ -57,7 +64,16 @@ func (a *Assistant) Endpoints() map[string]console.Handler {
 }
 
 // Level returns user's level as admin.assistant gives it.
-func (a *Assistant) Level(user string) string { return a.ai.Settings().Level(user) }
+func (a *Assistant) Level(user string) string {
+	if !a.ai.Enabled() {
+		return config.AssistantOff
+	}
+	return a.ai.Settings().Level(user)
+}
+
+// Enabled reports whether the assistant answers, as the Settings page's
+// switch has it.
+func (a *Assistant) Enabled() bool { return a.ai.Enabled() }
 
 // Close ends the assistant's chats and tests.
 func (a *Assistant) Close() { a.ai.Close() }

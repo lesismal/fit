@@ -12,6 +12,7 @@ type fakeAssistant struct{ level string }
 func (a fakeAssistant) Module() *console.Module                  { return nil }
 func (a fakeAssistant) Endpoints() map[string]console.Handler    { return nil }
 func (a fakeAssistant) Level(string) string                      { return a.level }
+func (a fakeAssistant) Enabled() bool                            { return true }
 func (a fakeAssistant) Audit(user, op string, args any, e error) {}
 func (a fakeAssistant) Close()                                   {}
 

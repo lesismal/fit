@@ -900,7 +900,11 @@
         if (s && s.must_change_password) showChange(s);
       }, function (e) { checking = false; if (e && e.status === 401) showLogin(); });
     });
-    var served = '';
+    var served = '', assistantState = '';
+    // stateOf is what the workbench draws by the assistant's state: its sidebar entry and the pages' Ask AI buttons; the
+    // assistant's module is served while off too, for its Settings page. / stateOf 为助手状态的可比表示：侧栏入口与各页面的“问 AI”
+    // 按钮据此绘制；助手关闭时其模块仍提供，供设置页使用。
+    function stateOf(wb) { return JSON.stringify((wb && wb.assistant) || null); }
     function run() {
       // A member that cannot be read is drawn with its error and the way back. / 无法读取的成员：显示其错误与返回方式。
       return UI.workbench().catch(function (e) {
@@ -908,6 +912,7 @@
         return { user: '', modules: [], member: { name: UI.target(), error: (e && e.message) || String(e) } };
       }).then(function (wb) {
         served = (wb.modules || []).join(',');
+        assistantState = stateOf(wb);
         UI.mount(app, build(wb, logout));
         if (!started) { window.addEventListener('hashchange', route); started = true; }
         boot();
@@ -917,9 +922,11 @@
     refresh = function () {
       if (locked) return Promise.resolve();
       return UI.workbench().then(function (wb) {
-        if (locked || (wb.modules || []).join(',') === served) return;
+        if (locked || ((wb.modules || []).join(',') === served && stateOf(wb) === assistantState)) return;
         var keep = mods.filter(function (m) { return m.ready; });
         served = (wb.modules || []).join(',');
+        assistantState = stateOf(wb);
+        assistantState = stateOf(wb);
         UI.mount(app, build(wb, logout));
         // A module set up before keeps its setup; the page shown is drawn again. / 已初始化的模块保留其初始化结果；当前页面重新绘制。
         keep.forEach(function (k) { if (byId[k.id]) byId[k.id] = k; });

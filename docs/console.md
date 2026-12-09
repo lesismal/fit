@@ -313,7 +313,10 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 `/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
 features, and are removed in a later release.
 
-- **Global**: an overview of the running config, as blocks in the menu's order: the engine's ports
+- **Global**: an overview of the running config, as blocks in the menu's order, with an
+  **Assistant** block after the hosts: whether it is on, where its settings come from, its providers
+  and default model, the switch, and the way to its Settings page (hidden in a build without the
+  assistant); the engine's ports
   and the features each serves, the listeners (each with its type — configured, or made by HTTPS by
   default — and its ACME names), the hosts (the engine's and the config's `hosts` member), the config's
   sources and versions, then one block for every configured feature module of the Features section
@@ -445,8 +448,9 @@ For scripts, the console's own endpoints are `POST /api/login` (a JSON body
 `{"username", "password"}`, answered with `{"user", "csrf"}` and the session's cookie; a program
 keeps the cookie and sends `csrf` in `X-Fit-Csrf` on every request but a GET or a HEAD), `POST /api/logout`,
 `GET /api/session` (the same `{"user", "csrf"}`), `GET /api/workbench` (`{"user", "modules",
-"built"}`: the user, the IDs of the modules served, and the roles this binary was built with, as
-`llm.hub`, `sync` or `streaming`; the workbench hides the pages of a feature built without, so a fit
+"built", "assistant"}`: the user, the IDs of the modules served, the roles this binary was built
+with, as `llm.hub`, `sync` or `streaming`, and `assistant`: its `{"enabled", "level"}` for this
+user, `null` when the fit has none; the workbench hides the pages of a feature built without, so a fit
 made with `fit build -without github.com/lesismal/fit/app/standard` shows no LLM, tunnel, WebRTC or
 streaming page, and a role console sends `null`, which hides nothing) and `GET /api/node` (the Admin API's `GET /node`, also at `/api/m/admin/node`). Each
 module's endpoints are under `/api/m/<module>/`: the config's module, `admin`, serves
@@ -529,13 +533,18 @@ differences and their counts) and `POST /config/reconcile` (a JSON body of the c
 
 ## The assistant
 
-`admin.assistant` turns on the workbench's assistant (see
-[decision 031](decisions/031-assistant.md)): the console then serves the module `ai`, and the
-workbench's menu shows **Assistant**. Left out, there is no module, and nothing is sent anywhere.
-It needs `admin.console`, and like all of `admin` it is read when fit starts.
+`admin.assistant` sets up the workbench's assistant (see
+[decision 031](decisions/031-assistant.md) and [039](decisions/039-assistant-switch.md)): the
+console serves the module `ai`, and the workbench's menu shows **Assistant**. It needs
+`admin.console`; without `admin.assistant` the module is still served, with the assistant off, so
+that its Settings page can set it up. `admin.store` keeps the on/off switch (with the settings and
+keys) and lets the Settings page turn it on at once, without a restart; without a store the switch
+is `admin.assistant.enabled` in the bootstrap file, read when fit starts. Off, it answers no chat,
+runs no tool, applies no proposal, its MCP server answers 404, and nothing is sent anywhere.
 
 ```json
 "assistant": {
+  "enabled": true,
   "providers": [
     {"name": "claude", "kind": "anthropic", "models": [{"name": "claude-sonnet-5-5", "context": 200000}]},
     {"name": "local", "kind": "ollama", "base_url": "http://127.0.0.1:11434", "models": [{"name": "qwen3:8b"}]},
@@ -546,6 +555,11 @@ It needs `admin.console`, and like all of `admin` it is read when fit starts.
 }
 ```
 
+**The switch.** `enabled` is on when `admin.assistant` is set and it is left out, and off when
+`admin.assistant` is left out. The Settings page starts with it: off, the assistant is only that
+page; on, it answers. With `admin.store` the switch is kept there and takes effect at once, and
+turning it on needs a provider with a model; without a store the page cannot keep it and says so.
+
 **Providers.** `kind` is one of `anthropic`, `openai`, `openai_responses`, `gemini`, `azure_openai`
 (with `api_version`), `ollama`, `openai_compatible` (any server that speaks Chat Completions, with
 `base_url`) and `llm_proxy`, this fit's own [llm.proxy](llm.md), called on its `api` address over
@@ -553,7 +567,8 @@ loopback with one of its API keys, its certificate pinned when it has TLS. Each 
 `connect_timeout` (10s), `first_byte_timeout` (2m), `idle_timeout` (1m), `timeout` (10m) and
 `retries` (2, only while none of the answer has been taken).
 
-**The Settings page** lists the providers with their keys' state, edits each in a dialog, and
+**The Settings page** starts with the switch, then lists the providers with their keys' state,
+edits each in a dialog, and
 **Test**s one before it is saved: the provider's model list, then a short call to a model, each with
 its time; **Read the provider's list** adds the models it lists. The default model, its parameters,
 the limits, what of the logs may be sent and each console user's level are set below. **Save
@@ -571,13 +586,16 @@ them, a version, and each provider's key as the page sees it), `PUT /api/m/ai/se
 (`{"settings", "keys": {"<provider>": "<key>" or "" to remove}, "version"}`; `400` with each error at
 its path, `409` without a store, `412` when the version is stale) and
 `POST /api/m/ai/providers/test` (`{"provider", "key", "model", "models_only"}`; four at once, past
-them `429`; a browser that leaves cancels the test's call).
+them `429`; a browser that leaves cancels the test's call) and `POST /api/m/ai/state`
+(`{"enabled": true|false, "version"}`: the switch, `409` without a store or when turning it on with
+no provider and model, `412` when the version is stale; the change takes effect at once).
 
 ### The chat panel
 
 Every page's top bar has the assistant's **Ask AI** button, and the menu has it at its top, unless
-the user's level is `off`; **Ctrl+J** (**⌘J**) opens and closes it from any page. Without
-`admin.assistant` the menu's entry says the assistant is off and how to turn it on. The chat panel
+the assistant is off or the user's level is `off`; **Ctrl+J** (**⌘J**) opens and closes it from any
+page. Off, the menu's entry says so and opens the Settings page; a fit built without the assistant
+says how to add it in the config file instead. The chat panel
 docks beside the page on a wide screen, the page making room for it (its width is dragged on its left
 edge, or widened with its button), and floats over it on a narrow one. A new conversation opens with
 what the assistant may do at the user's level and a few questions about the page shown, each sent with

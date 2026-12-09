@@ -144,6 +144,10 @@ func (a *Assistant) chatHandler(r *console.Request) {
 	if !r.Decode(&body) {
 		return
 	}
+	if !a.Enabled() {
+		_ = console.Error(r.Context, 403, "the assistant is off: turn it on on its Settings page")
+		return
+	}
 	s := a.Settings()
 	level := a.Level(s, r.User)
 	modes := 0
@@ -244,6 +248,11 @@ func (a *Assistant) convSkill(user, id string) string {
 // begin readies the conversation and starts the chat's stream, on the
 // pool; it reports whether it did, answering the request otherwise.
 func (a *Assistant) begin(r *console.Request, body chatBody, s *config.Assistant, level, prov, mod string) bool {
+	// The switch may have been turned off since the handler checked it. / 处理函数检查之后，开关可能已被关闭。
+	if !a.Enabled() {
+		_ = console.Error(r.Context, 403, "the assistant is off: turn it on on its Settings page")
+		return false
+	}
 	// The skill the chat runs: the one the body sets, or the
 	// conversation's while it is enabled; and its model, when it names one.
 	var sk *Skill

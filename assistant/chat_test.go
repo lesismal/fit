@@ -400,6 +400,47 @@ func TestChatStopAndRetry(t *testing.T) {
 	}
 }
 
+// TestStateOffStopsChats: turning the assistant off on its Settings page ends
+// the answers under way, keeping what they came to, as Stop does.
+func TestStateOffStopsChats(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	f := startChat(t, "", func(fakeapi.Request) fakeapi.Turn { return fakeapi.Turn{Text: "partial answer", Hold: hold} })
+	done := make(chan *sse, 1)
+	go func() { done <- f.chat(`{"message": "explain"}`) }()
+	waitFor(t, func() bool {
+		f.a.chats.mu.Lock()
+		defer f.a.chats.mu.Unlock()
+		u := f.a.chats.users["ada"]
+		if u == nil {
+			return false
+		}
+		for _, c := range u.convs {
+			if c.busy == nil {
+				continue
+			}
+			c.busy.mu.Lock()
+			n := c.busy.partial.Len()
+			c.busy.mu.Unlock()
+			return n > 0
+		}
+		return false
+	})
+	if status, body := f.do("POST", "/api/m/ai/state", `{"enabled": false}`); status != 200 {
+		t.Fatalf("off: %d %s", status, body)
+	}
+	s := <-done
+	if s.end == nil || s.end.Reason != ReasonStopped {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	if f.a.Enabled() {
+		t.Error("the assistant is on")
+	}
+	if s := f.chat(`{"message": "again"}`); s.status != 403 {
+		t.Errorf("a chat while off: %d", s.status)
+	}
+}
+
 // TestChatBrowserLeaves: a browser that goes away stops its chat and the
 // model call.
 func TestChatBrowserLeaves(t *testing.T) {

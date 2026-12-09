@@ -1,7 +1,9 @@
 // Package assistant is the workbench's assistant: its settings, the model
 // APIs it calls and, from here on, what it does with them. The console
-// serves it as the module ai, at /api/m/ai/, only while admin.assistant is
-// set: off by default, nothing is sent anywhere.
+// serves it as the module ai, at /api/m/ai/, whenever admin.console is set
+// and the build links it: off until admin.assistant or the Settings page's
+// switch turns it on, and nothing is sent anywhere while it is off. The
+// switch is kept in admin.store; see docs/decisions/039-assistant-switch.md.
 //
 // The settings are admin.assistant's until the Settings page saves, and
 // then the store's: the section "assistant" of admin.store keeps them with
@@ -141,9 +143,13 @@ type Assistant struct {
 	settings  *config.Assistant
 	keys      map[string]string // by provider, from the store
 	fromStore bool
+	enabled   bool                     // whether the assistant answers; the settings may be configured while off
 	rev       uint64                   // counts the saves, for the pages' version
 	running   int                      // the chats under way
 	extra     []func(api *console.API) // routes added by Extend
+	// storeMu serializes the writes of the store's section: the settings'
+	// save and the on/off switch.
+	storeMu sync.Mutex
 
 	registry *Registry
 	skills   skillSet
@@ -165,25 +171,39 @@ type Assistant struct {
 type kept struct {
 	Settings json.RawMessage   `json:"settings,omitempty"`
 	Keys     map[string]string `json:"keys,omitempty"`
+	// Enabled is the on/off switch the Settings page sets, which outlives
+	// admin.assistant's; nil when never set, and then the settings' own
+	// enabled decides.
+	Enabled *bool `json:"enabled,omitempty"`
 }
 
-// New returns the assistant o.Settings turns on, with the settings and keys
-// the store keeps when it keeps some. Settings in the store that no longer
-// load, as after an upgrade that changed them, are left there and
-// o.Settings are used; Logf says so.
+// New returns the assistant with the settings and keys the store keeps when
+// it keeps some, off when neither admin.assistant nor the store turns it on.
+// The assistant is made even when admin.assistant is left out: the console
+// still serves its Settings page, where a person turns it on. Settings in
+// the store that no longer load, as after an upgrade that changed them, are
+// left there and o.Settings are used; Logf says so.
 func New(o Options) (*Assistant, error) {
-	if o.Settings == nil {
-		return nil, errors.New("assistant: admin.assistant is not set")
-	}
 	if o.Logf == nil {
 		o.Logf = func(string, ...any) {}
 	}
-	raw, _ := json.Marshal(o.Settings.At)
-	if o.Settings.At.IsZero() {
-		raw = json.RawMessage("{}") // made in code, not loaded
+	// admin.assistant turns it on, and its enabled member says otherwise;
+	// without admin.assistant there is nothing to turn on.
+	settings, enabled := o.Settings, false
+	raw := json.RawMessage("{}")
+	if o.Settings != nil {
+		settings = o.Settings
+		enabled = o.Settings.Enabled == nil || *o.Settings.Enabled
+		raw, _ = json.Marshal(o.Settings.At)
+		if o.Settings.At.IsZero() {
+			raw = json.RawMessage("{}") // made in code, not loaded
+		}
+	}
+	if settings == nil {
+		settings = &config.Assistant{}
 	}
 	a := &Assistant{o: o, client: model.NewClient(o.Engine, o.Limits), tests: make(chan struct{}, MaxTests),
-		raw: raw, settings: o.Settings, registry: NewRegistry(), started: time.Now(),
+		raw: raw, settings: settings, enabled: enabled, registry: NewRegistry(), started: time.Now(),
 		chats: chats{users: map[string]*userChats{}, dirty: map[string]bool{}, wake: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{})}}
 	a.subjectKey = make([]byte, 32)
 	_, _ = rand.Read(a.subjectKey) // crypto/rand.Read never fails
@@ -208,6 +228,9 @@ func New(o Options) (*Assistant, error) {
 				o.Logf("assistant: the store's section %q is not JSON; it is left as it is, and admin.assistant is used", Section)
 			} else {
 				a.keys = k.Keys
+				if k.Enabled != nil {
+					a.enabled = *k.Enabled
+				}
 				if k.Settings != nil {
 					if s, err := config.LoadAssistant(k.Settings, o.Console); err != nil {
 						o.Logf("assistant: the settings kept in the store do not load, so admin.assistant is used until they are saved again: %v", err)
@@ -253,9 +276,24 @@ func (a *Assistant) Settings() *config.Assistant {
 	return a.settings
 }
 
+// Enabled reports whether the assistant answers: chats, tools, proposals
+// and its MCP server. Off, its settings can still be read, tested and saved.
+func (a *Assistant) Enabled() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.enabled
+}
+
 // Level returns user's level under the settings s, bounded by
-// Options.LevelCap: every check of a user's level goes through it.
+// Options.LevelCap: every check of a user's level goes through it. Off when
+// the assistant itself is off.
 func (a *Assistant) Level(s *config.Assistant, user string) string {
+	a.mu.Lock()
+	on := a.enabled
+	a.mu.Unlock()
+	if !on {
+		return config.AssistantOff
+	}
 	level := s.Level(user)
 	if a.o.LevelCap == nil {
 		return level
@@ -380,6 +418,7 @@ type settingsBody struct {
 	Settings json.RawMessage    `json:"settings"`
 	Source   string             `json:"source"`
 	Store    bool               `json:"store"`
+	Enabled  bool               `json:"enabled"`
 	Version  string             `json:"version"`
 	Keys     map[string]keyView `json:"keys"`
 	Kinds    []string           `json:"kinds"`
@@ -391,9 +430,9 @@ type settingsBody struct {
 
 func (a *Assistant) view() settingsBody {
 	a.mu.Lock()
-	raw, s, keys, fromStore, rev := a.raw, a.settings, a.keys, a.fromStore, a.rev
+	raw, s, keys, fromStore, enabled, rev := a.raw, a.settings, a.keys, a.fromStore, a.enabled, a.rev
 	a.mu.Unlock()
-	b := settingsBody{Settings: raw, Source: "config", Store: a.o.Store != nil, Version: strconv.FormatUint(rev, 10),
+	b := settingsBody{Settings: raw, Source: "config", Store: a.o.Store != nil, Enabled: enabled, Version: strconv.FormatUint(rev, 10),
 		Keys: map[string]keyView{}, Kinds: config.AssistantKinds, Levels: config.AssistantLevels, Users: []string{},
 		Defaults: map[string]string{}}
 	if fromStore {
@@ -426,6 +465,7 @@ func (a *Assistant) view() settingsBody {
 func (a *Assistant) routes(api *console.API) {
 	api.Handle("GET", "/api/settings", func(r *console.Request) { _ = r.JSON(200, a.view()) })
 	api.Handle("PUT", "/api/settings", a.put)
+	api.Handle("POST", "/api/state", a.stateHandler)
 	api.Handle("POST", "/api/providers/test", a.test)
 	api.Handle("GET", "/api/tools", a.toolsHandler)
 	api.Handle("POST", "/api/chat", a.chatHandler)
@@ -508,6 +548,8 @@ func (a *Assistant) put(r *console.Request) {
 // body changes, and uses them from then on; the status says how it went.
 // It writes a file: on a pool.
 func (a *Assistant) save(user string, body putBody, s *config.Assistant) (status int, msg string) {
+	a.storeMu.Lock()
+	defer a.storeMu.Unlock()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if body.Version != "" && body.Version != strconv.FormatUint(a.rev, 10) {
@@ -529,7 +571,8 @@ func (a *Assistant) save(user string, body putBody, s *config.Assistant) (status
 		}
 	}
 	sort.Strings(changed)
-	sec, _ := json.Marshal(kept{Settings: body.Settings, Keys: keys}) // strings and checked JSON
+	enabled := a.enabled
+	sec, _ := json.Marshal(kept{Settings: body.Settings, Keys: keys, Enabled: &enabled}) // strings and checked JSON
 	if err := a.o.Store.SetSection(Section, sec); err != nil {
 		return 500, "saving the settings: " + err.Error()
 	}
@@ -537,6 +580,104 @@ func (a *Assistant) save(user string, body putBody, s *config.Assistant) (status
 	a.rev++
 	a.o.Logf("console: %q saved the assistant's settings: %d providers; keys changed for %v", user, len(s.Providers), changed)
 	return 200, ""
+}
+
+// stateBody is POST /api/state's: whether the assistant answers, and the
+// version the page read, which must still be the one in use.
+type stateBody struct {
+	Enabled *bool  `json:"enabled"`
+	Version string `json:"version"`
+}
+
+// stateHandler answers POST /api/state: the master switch of the Settings
+// page, which takes effect at once and outlives a restart, in the store. It
+// needs admin.store; turning it on needs a provider and a model to answer
+// with.
+func (a *Assistant) stateHandler(r *console.Request) {
+	if a.o.Store == nil {
+		_ = console.Error(r.Context, 409, "the assistant is turned on and off in the store: fit has no admin.store, so set admin.assistant.enabled in the config file and restart")
+		return
+	}
+	var body stateBody
+	if !r.Decode(&body) {
+		return
+	}
+	if body.Enabled == nil {
+		_ = console.Error(r.Context, 400, "the body must say enabled: true or false")
+		return
+	}
+	user, on := r.User, *body.Enabled
+	r.Go(func() {
+		if status, msg := a.setState(user, on, body.Version); status != 200 {
+			_ = console.Error(r.Context, status, msg)
+			return
+		}
+		_ = r.JSON(200, a.view())
+	})
+}
+
+// setState writes the switch to the store and uses it: on, the assistant
+// answers; off, it stops the answers under way. It writes a file: on a
+// pool.
+func (a *Assistant) setState(user string, on bool, version string) (status int, msg string) {
+	a.storeMu.Lock()
+	defer a.storeMu.Unlock()
+	a.mu.Lock()
+	if version != "" && version != strconv.FormatUint(a.rev, 10) {
+		a.mu.Unlock()
+		return 412, "the settings changed since the page read them; read them again"
+	}
+	if on {
+		prov, mod := a.settings.Default()
+		if prov == "" || mod == "" {
+			a.mu.Unlock()
+			return 409, "no model is set: add a provider with a model on the Settings page"
+		}
+	}
+	raw := a.raw
+	if len(raw) == 0 {
+		raw = json.RawMessage("{}")
+	}
+	keys := make(map[string]string, len(a.keys))
+	for name, key := range a.keys {
+		keys[name] = key
+	}
+	a.mu.Unlock()
+	sec, _ := json.Marshal(kept{Settings: raw, Keys: keys, Enabled: &on}) // strings and checked JSON
+	if err := a.o.Store.SetSection(Section, sec); err != nil {
+		return 500, "saving the assistant's state: " + err.Error()
+	}
+	a.mu.Lock()
+	a.enabled, a.fromStore = on, true
+	a.rev++
+	a.mu.Unlock()
+	if !on {
+		a.stopChats()
+	}
+	if on {
+		a.o.Logf("console: %q turned the assistant on", user)
+	} else {
+		a.o.Logf("console: %q turned the assistant off", user)
+	}
+	return 200, ""
+}
+
+// stopChats ends the answers under way, as turning the assistant off does;
+// what they came to is kept, as a person's Stop keeps it.
+func (a *Assistant) stopChats() {
+	a.chats.mu.Lock()
+	var cs []*chat
+	for _, u := range a.chats.users {
+		for _, conv := range u.convs {
+			if conv.busy != nil {
+				cs = append(cs, conv.busy)
+			}
+		}
+	}
+	a.chats.mu.Unlock()
+	for _, c := range cs {
+		c.stop()
+	}
 }
 
 // testBody is a provider's test: its settings as the page has them, maybe

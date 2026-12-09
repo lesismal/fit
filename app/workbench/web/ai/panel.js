@@ -1,5 +1,5 @@
-// The assistant's chat panel: a button in the top bar of every page, while the console serves the module ai and the
-// user's level is not off, opens a panel beside the page. A message goes to POST /api/chat with the page shown (WB.page)
+// The assistant's chat panel: a button in the top bar of every page, while the console serves the module ai, the
+// assistant is on and the user's level is not off, opens a panel beside the page. A message goes to POST /api/chat with the page shown (WB.page)
 // and the text selected on it as context, and the answer streams back as SSE events (text, thinking, tool_call,
 // tool_result, ask, usage, summary, then end or error): the text is drawn as Markdown as it comes, each tool call is a
 // folded row with its arguments and its result, an ask_user question is a row of buttons whose choice goes back as the
@@ -17,7 +17,7 @@
 // page_call, is run on the page shown (WB.pageTool), which drafts into its editor and forms and never saves, and its
 // answer goes back with POST /api/chat/page as the call's result.
 //
-// 助手的对话面板：控制台提供 ai 模块且用户级别不是 off 时，每个页面的顶栏都有一个按钮，点开后面板显示在页面旁。消息连同当前
+// 助手的对话面板：控制台提供 ai 模块、助手已开启且用户级别不是 off 时，每个页面的顶栏都有一个按钮，点开后面板显示在页面旁。消息连同当前
 // 页面（WB.page）与页面上选中的文字作为上下文发往 POST /api/chat，回答以 SSE 事件流回（text、thinking、tool_call、
 // tool_result、ask、usage、summary，最后为 end 或 error）：文字按 Markdown 随到随画，每次工具调用为一行可展开的记录（参数与
 // 结果），ask_user 的问题显示为一排按钮，所选即该调用的结果。停止会结束回答（POST /api/chat/stop），重试会重新回答最后一条
@@ -80,7 +80,9 @@
       'off.title': 'AI assistant — not turned on', 'off.side': 'AI assistant', 'off.badge': 'off',
       'off.what': 'The assistant answers questions about this fit — routes, upstreams, certificates, metrics, log errors — by reading the running config and status through read-only tools. It can draft changes on a page or propose them as a diff for you to approve; it never saves anything itself.',
       'off.how': 'To turn it on, add admin.assistant (beside admin.console) to the bootstrap config with at least one model provider, then restart fit. Keys can be kept in the store from the assistant\'s Settings page later.',
-      'off.docs': 'Read the docs', 'off.copy': 'Copy the example'
+      'off.docs': 'Read the docs', 'off.copy': 'Copy the example',
+      'off.now': 'The assistant is off. Turn it on in Assistant → Settings: add a provider and a model, then switch it on. The change takes effect at once.',
+      'off.settings': 'Open Settings', 'off.on': 'Turn on'
     },
     'zh-CN': {
       'p.open': '助手', 'p.close': '关闭助手', 'p.new': '新对话', 'p.delete': '删除此对话',
@@ -129,7 +131,9 @@
       'off.title': 'AI 助手 —— 尚未开启', 'off.side': 'AI 助手', 'off.badge': '未开启',
       'off.what': '助手回答关于本 fit 的问题——路由、上游、证书、指标、日志错误——它通过只读工具读取运行中的配置与状态。它可以在页面上起草修改，或把修改整理成差异提案供你批准；它自己从不保存任何内容。',
       'off.how': '开启方法：在启动配置中（admin.console 旁）加入 admin.assistant，至少配置一个模型提供方，然后重启 fit。之后可在助手的“设置”页把密钥保存到 store。',
-      'off.docs': '阅读文档', 'off.copy': '复制示例'
+      'off.docs': '阅读文档', 'off.copy': '复制示例',
+      'off.now': '助手已关闭。请在“助手 → 设置”中开启：添加提供方与模型，然后打开开关；改动立即生效。',
+      'off.settings': '打开设置', 'off.on': '开启'
     }
   }, 'ai');
 
@@ -244,6 +248,9 @@
 
   // panel builds the panel inside shell and returns its button for the top bar. / 在 shell 中构建面板，返回顶栏按钮。
   function panel(UI, shell) {
+    // Off, the workbench's entry says so and opens the Settings page; there is no panel to build.
+    // 关闭时由工作台入口说明并打开设置页，不构建面板。
+    if (window.FitAI && FitAI.state && FitAI.state.enabled === false) return null;
     var t = UI.t;
     // skill: the chip's skill; convSkill: the one the conversation runs, as the server says; inputs: a skill's inputs,
     // sent once with it; skills: the enabled skills, read when the panel opens.
@@ -884,12 +891,25 @@
   var OFF_EXAMPLE = '"admin": {\n  "console": { ... },\n  "assistant": {\n    "providers": [\n      {"name": "claude", "kind": "anthropic", "api_key_env": "ANTHROPIC_API_KEY",\n       "models": [{"name": "claude-sonnet-5-5"}]},\n      {"name": "local", "kind": "ollama", "base_url": "http://127.0.0.1:11434", "models": [{"name": "qwen3:8b"}]}\n    ],\n    "default_model": {"provider": "claude", "model": "claude-sonnet-5-5"}\n  }\n}';
   if (window.WB && WB.frame) WB.frame(function (o) {
     var ui = UI.scope('', 'ai'), t = ui.t;
-    var served = (o.wb && o.wb.modules || []).indexOf('ai') >= 0;
-    if (served) {
+    var modules = (o.wb && o.wb.modules) || [], served = modules.indexOf('ai') >= 0;
+    var ai = (o.wb && o.wb.assistant) || null;
+    // The panel draws by the same state: off, there is no panel and no Ask AI buttons, only this entry and the Settings
+    // page. / 面板按同一状态绘制：关闭时没有面板与“问 AI”按钮，只有此入口与设置页。
+    if (window.FitAI) FitAI.state = ai;
+    if (served && (!ai || (ai.enabled && ai.level !== 'off'))) {
       return { side: h('button.ai-side', { type: 'button', title: t('p.shortcut', { key: KEY }), onclick: function () { if (FitAI.toggle) FitAI.toggle(); } },
         h('span.ai-side__icon', UI.icon('sparkle')), h('span.ai-side__label', t('p.launch')), h('kbd', KEY)) };
     }
+    // On, but off for this user: no entry, as before. / 已开启但对本用户为 off：没有入口，与以前相同。
+    if (served && ai && ai.enabled) return null;
     if (o.target) return null;
+    if (served) {
+      // Off: the way to turn it on is the Settings page, not the config file. / 关闭时：开启入口是设置页，而不是配置文件。
+      return { side: h('button.ai-side.ai-side--off', { type: 'button', onclick: function () {
+        UI.modal({ title: t('off.title'), wide: true, body: h('div.stack', h('p', t('off.what')), h('p', t('off.now'))),
+          actions: [{ label: t('off.settings'), kind: 'primary', onclick: function () { location.hash = '#/ai/settings'; return false; } }] });
+      } }, h('span.ai-side__icon', UI.icon('sparkle')), h('span.ai-side__label', t('off.side')), h('span.badge', t('off.badge'))) };
+    }
     return { side: h('button.ai-side.ai-side--off', { type: 'button', onclick: function () {
       UI.modal({ title: t('off.title'), wide: true, body: h('div.stack',
         h('p', t('off.what')), h('p', t('off.how')), h('pre.cf-pre', OFF_EXAMPLE)),

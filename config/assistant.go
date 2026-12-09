@@ -67,7 +67,8 @@ const (
 // model it uses, and its bounds. Its keys are not here: they are kept in
 // the store, or read from the environment.
 type Assistant struct {
-	Providers    []AssistantProvider `json:"providers,omitempty" doc:"The model APIs the assistant may call, each by name. Their keys are not written here: the Settings page keeps them in admin.store, or api_key_env names a variable that holds one."`
+	Enabled      *bool               `json:"enabled,omitempty" fit:"common" doc:"Whether the assistant answers: chats, tools, proposals and its MCP server; off it is a settings page only. On when admin.assistant is set and this is left out, and off when admin.assistant is left out. The workbench's Settings page turns it on and off at once, with admin.store to keep the choice."`
+	Providers    []AssistantProvider `json:"providers,omitempty" fit:"common" doc:"The model APIs the assistant may call, each by name. Their keys are not written here: the Settings page keeps them in admin.store, or api_key_env names a variable that holds one."`
 	DefaultModel *AssistantModelRef  `json:"default_model,omitempty" doc:"The provider and model the chat uses; the first model of the first provider when left out."`
 	Params       *AssistantParams    `json:"params,omitempty" doc:"What a model call asks for: its output, temperature and thinking."`
 	Limits       *AssistantLimits    `json:"limits,omitempty" doc:"Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out."`

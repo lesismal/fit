@@ -120,6 +120,11 @@ type Options struct {
 	// config's LLM or sync page in a fit built -without app/standard.
 	// Left nil, built is null, and every page shows.
 	Built []string
+	// Assistant, when not nil, is called for GET /api/workbench with the
+	// user, and what it returns goes as assistant: the state of the
+	// console's assistant for that user, as {enabled, level}; nil when
+	// there is none. It is called on a fib worker: it must not block.
+	Assistant func(user string) any
 	// MaxBody bounds a request's body; MaxBodyBytes when 0.
 	MaxBody int64
 	// Endpoints are paths outside /api/, as /mcp, each served by its
@@ -237,9 +242,11 @@ type Console struct {
 	files   map[string]file
 	routes  routeTable
 	modules func() []*Module
-	built   []string           // Options.Built
-	pwOnly  []string           // Options.PasswordRoutes
-	ends    map[string]Handler // Options.Endpoints
+	built   []string // Options.Built
+	// assistant is Options.Assistant, for GET /api/workbench.
+	assistant func(user string) any
+	pwOnly    []string           // Options.PasswordRoutes
+	ends      map[string]Handler // Options.Endpoints
 	// sources is Options.Sources, gate Options.Gate.
 	sources func(r *stdhttp.Request) []string
 	gate    func(user, method, path, query string) string
@@ -297,7 +304,7 @@ func (a *API) HandlePrefix(method, prefix string, h Handler) {
 func Start(engine *fib.Engine, o Options) (*Console, error) {
 	cfg := o.Config
 	logins := login.New(login.OptionsOf(cfg.Console()))
-	c := &Console{engine: engine, index: -1, cookie: o.Cookie, logins: logins, modules: o.Modules, built: o.Built, pwOnly: o.PasswordRoutes, ends: o.Endpoints, sources: o.Sources, gate: o.Gate,
+	c := &Console{engine: engine, index: -1, cookie: o.Cookie, logins: logins, modules: o.Modules, built: o.Built, assistant: o.Assistant, pwOnly: o.PasswordRoutes, ends: o.Endpoints, sources: o.Sources, gate: o.Gate,
 		idle: idleTimeout, unauthIdle: unauthIdleTimeout,
 		files: map[string]file{}, routes: routeTable{exact: map[string]Handler{}}, tasks: make(chan func(), Queue), checks: make(chan func(), LoginQueue), stop: make(chan struct{})}
 	switch {
@@ -605,7 +612,11 @@ func (c *Console) serve(ctx *fibhttp.Context) {
 			_ = WriteJSON(ctx, stdhttp.StatusOK, newSessionBody(s))
 			return
 		case "/api/workbench":
-			_ = WriteJSON(ctx, stdhttp.StatusOK, workbenchBody{User: s.User, Modules: c.moduleIDs(), Built: c.built})
+			body := workbenchBody{User: s.User, Modules: c.moduleIDs(), Built: c.built}
+			if c.assistant != nil {
+				body.Assistant = c.assistant(s.User)
+			}
+			_ = WriteJSON(ctx, stdhttp.StatusOK, body)
 			return
 		}
 	}
@@ -654,6 +665,10 @@ type workbenchBody struct {
 	// Built is null when the console was given none, [] for a build with
 	// no roles: the workbench hides feature pages only on a list.
 	Built []string `json:"built"`
+	// Assistant is the console's assistant for the user, nil when it has
+	// none: the workbench shows its entry, and the pages' Ask AI buttons,
+	// by it.
+	Assistant any `json:"assistant,omitempty"`
 }
 
 func (c *Console) moduleIDs() []string {

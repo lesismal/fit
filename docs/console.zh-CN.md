@@ -246,7 +246,7 @@ HTTP/3、按需证书与客户端证书）。菜单可以筛选（在任何页�
 新功能，将在后续版本删除。
 
 - **全局**：运行中配置的概览，按左侧菜单的顺序分块：引擎的端口及各端口提供的功能；监听（各带类型——已配置或由默认 HTTPS
-  生成——及其 ACME 名称）；Host（引擎的与配置 `hosts` 成员的）；配置来源与配置版本；然后每个已配置的功能模块一块（反向与正向代理、
+  生成——及其 ACME 名称）；Host（引擎的与配置 `hosts` 成员的）；助手（是否开启、设置来源、提供方与默认模型、开关与设置页入口；构建中没有助手时隐藏）；配置来源与配置版本；然后每个已配置的功能模块一块（反向与正向代理、
   四层、TLS 及证书、缓存、流媒体、媒体认证、媒体库、WebRTC、隧道与 LLM 各角色、WebDAV、BitTorrent、数据同步），未配置的模块不出现。
   随后是其余各部分配置（日志、访问日志、遥测、指标、性能剖析、限制、引擎、配置来源，以及 schema 中其他内容；“性能剖析”页即时开关
   `pprof`，剖析数据随后由 Admin API（而非控制台）在 `/debug/pprof/` 提供）；整个配置的 JSON；以及配置历史：
@@ -322,7 +322,8 @@ ACME、默认 HTTPS 与到它的重定向，最后是监听表单的链接。写
 
 供脚本使用的控制台自身端点有 `POST /api/login`（JSON 请求体 `{"username", "password"}`，返回 `{"user", "csrf"}` 和会话
 cookie；程序保存该 cookie，并在除 GET、HEAD 外的每个请求的 `X-Fit-Csrf` 中发送 `csrf`）、`POST /api/logout`、
-`GET /api/session`（同样返回 `{"user", "csrf"}`）、`GET /api/workbench`（`{"user", "modules", "built"}`：用户名、所提供模块的 ID，以及本二进制
+`GET /api/session`（同样返回 `{"user", "csrf"}`）、`GET /api/workbench`（`{"user", "modules", "built", "assistant"}`：用户名、所提供模块的 ID、`assistant`（助手的
+`{"enabled", "level"}`，没有助手时为 `null`），以及本二进制
 编译进的角色，如 `llm.hub`、`sync`、`streaming`；工作台隐藏未编译功能的页面，因此用
 `fit build -without github.com/lesismal/fit/app/standard` 构建的 fit 不显示 LLM、隧道、WebRTC 或流媒体页面；角色控制台发送
 `null`，不隐藏任何页面）和 `GET /api/node`
@@ -396,12 +397,15 @@ fit check -c /etc/fit/fit.json -ca /etc/fit/admin-ca.pem -server-name admin.exam
 
 ## 助手
 
-`admin.assistant` 开启 workbench 的助手（见 [决定 031](decisions/031-assistant.zh-CN.md)）：此时控制台提供 `ai` 模块，
-workbench 的菜单中显示 **助手**。不设置时没有该模块，也不向任何地方发送任何内容。它需要 `admin.console`，并与整个 `admin`
-一样在 fit 启动时读取。
+`admin.assistant` 配置 workbench 的助手（见 [决定 031](decisions/031-assistant.zh-CN.md) 与
+[039](decisions/039-assistant-switch.zh-CN.md)）：控制台提供 `ai` 模块，workbench 的菜单中显示 **助手**。它需要
+`admin.console`；不设置 `admin.assistant` 时模块仍然提供，助手处于关闭状态，由它的设置页完成配置。`admin.store` 保存开关
+（以及设置与密钥），让设置页无需重启即可立即开启；没有 store 时，开关是启动文件中的 `admin.assistant.enabled`，在 fit
+启动时读取。关闭时不回答对话、不运行工具、不应用提案，MCP 服务应答 404，也不向任何地方发送任何内容。
 
 ```json
 "assistant": {
+  "enabled": true,
   "providers": [
     {"name": "claude", "kind": "anthropic", "models": [{"name": "claude-sonnet-5-5", "context": 200000}]},
     {"name": "local", "kind": "ollama", "base_url": "http://127.0.0.1:11434", "models": [{"name": "qwen3:8b"}]},
@@ -412,13 +416,17 @@ workbench 的菜单中显示 **助手**。不设置时没有该模块，也不�
 }
 ```
 
+**开关。** 设置了 `admin.assistant` 而未写 `enabled` 时为开启；未设置 `admin.assistant` 时为关闭。设置页以它开头：关闭时
+助手只是那个页面；开启后才会回答。有 `admin.store` 时开关保存在其中并立即生效，开启需要有提供方与模型；没有 store 时页面
+无法保存开关，并会说明。
+
 **提供方。** `kind` 为 `anthropic`、`openai`、`openai_responses`、`gemini`、`azure_openai`（带 `api_version`）、`ollama`、
 `openai_compatible`（任何支持 Chat Completions 的服务器，需 `base_url`）或 `llm_proxy`，即本 fit 自己的
 [llm.proxy](llm.zh-CN.md)，经回环地址调用其 `api`，使用它的某个 API 密钥；有 TLS 时固定其证书。每个提供方都有
 `connect_timeout`（10s）、`first_byte_timeout`（2m）、`idle_timeout`（1m）、`timeout`（10m）与 `retries`（2，仅在尚未取得
 任何回答时重试）。
 
-**设置页** 列出各提供方及其密钥状态，在对话框中编辑，并可在保存前 **测试**：先取提供方的模型列表，再对某个模型做一次简短
+**设置页** 以开关开头，然后列出各提供方及其密钥状态，在对话框中编辑，并可在保存前 **测试**：先取提供方的模型列表，再对某个模型做一次简短
 调用，各自给出用时；**读取提供方的模型列表** 会添加它列出的模型。下方设置默认模型及其参数、上限、可发送的日志以及各控制台
 用户的级别。**保存设置** 把它们保存到 store，此后取代 `admin.assistant` 中的设置；没有 store 时无法在此保存，密钥来自
 `api_key_env`。
@@ -429,13 +437,14 @@ workbench 的菜单中显示 **助手**。不设置时没有该模块，也不�
 
 端点为 `GET /api/m/ai/settings`（正在使用的设置、来源、是否有 store 保存、版本，以及页面所见的各提供方密钥信息）、
 `PUT /api/m/ai/settings`（`{"settings", "keys": {"<提供方>": "<密钥>"，或 "" 表示删除}, "version"}`；设置无效时 `400` 并给出
-各路径的错误，没有 store 时 `409`，版本过期时 `412`）和 `POST /api/m/ai/providers/test`（`{"provider", "key", "model",
-"models_only"}`；同时最多四个，超出时 `429`；浏览器离开时取消测试中的调用）。
+各路径的错误，没有 store 时 `409`，版本过期时 `412`）、`POST /api/m/ai/providers/test`（`{"provider", "key", "model",
+"models_only"}`；同时最多四个，超出时 `429`；浏览器离开时取消测试中的调用）与 `POST /api/m/ai/state`
+（`{"enabled": true|false, "version"}`：开关；没有 store 或开启时没有提供方与模型为 `409`，版本过期时 `412`；改动立即生效）。
 
 ### 对话面板
 
-每个页面的顶栏都有助手的 **问 AI** 按钮，菜单顶部也有（用户级别为 `off` 时没有）；在任何页面按 **Ctrl+J**（**⌘J**）开关面板。
-未配置 `admin.assistant` 时，菜单入口说明助手未开启以及如何开启。宽屏时对话面板停靠在页面旁、页面为其让出空间（拖动左边缘或点
+每个页面的顶栏都有助手的 **问 AI** 按钮，菜单顶部也有（助手关闭或用户级别为 `off` 时没有）；在任何页面按 **Ctrl+J**（**⌘J**）
+开关面板。助手关闭时，菜单入口说明这一点并打开设置页；构建中没有助手时，则说明如何在配置文件中加入它。宽屏时对话面板停靠在页面旁、页面为其让出空间（拖动左边缘或点
 按钮调整宽度），窄屏时浮于页面之上。新对话首先列出助手在该用户级别下能做什么，并给出几个与当前页面相关的问题，点一下即可发送。
 在页面上选中文字时，其旁会出现小的 **问 AI** 按钮，点开面板并为消息保留所选内容。消息发往默认模型，并以当前页面作为上下文
 （其模块、页面与标题、页面声明的选中项，以及页面上选中的文字；输入框上方的标签显示二者，点页面标签可不发送页面，点选中内容的 ×

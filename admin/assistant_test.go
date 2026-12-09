@@ -55,7 +55,17 @@ func TestConsoleAssistant(t *testing.T) {
 		t.Error(err)
 	}
 
-	// Without admin.assistant, no module.
+	// Without admin.assistant the module is still served, for its Settings
+	// page, and the assistant is off; a fresh store has nothing to turn it
+	// on.
+	st2, err := store.Create(filepath.Join(t.TempDir(), "plain.store"), "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st2.Write([]byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	f.configs.UseSealer(st2)
 	plain, err := StartConsole(testEngine(t), c, &config.Admin{}, f.configs, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -64,10 +74,13 @@ func TestConsoleAssistant(t *testing.T) {
 	f.url = strings.TrimSuffix(plain.URL(), "/")
 	b = f.browser(t)
 	b.login("ada", "pw")
-	if code, body, _ := b.do("GET", "/api/workbench", ""); code != 200 || strings.Contains(body, `"ai"`) {
+	if code, body, _ := b.do("GET", "/api/workbench", ""); code != 200 || !strings.Contains(body, `"ai"`) || !strings.Contains(body, `"assistant":{"enabled":false`) {
 		t.Errorf("%d %s", code, body)
 	}
-	if code, _, _ := b.do("GET", "/api/m/ai/settings", ""); code != 404 {
-		t.Errorf("the module without admin.assistant: %d", code)
+	if code, body, _ := b.do("GET", "/api/m/ai/settings", ""); code != 200 || !strings.Contains(body, `"enabled":false`) || !strings.Contains(body, `"settings":{}`) {
+		t.Errorf("the module without admin.assistant: %d %s", code, body)
+	}
+	if code, body, _ := b.do("POST", "/api/m/ai/chat", `{"message": "hi"}`); code != 403 || !strings.Contains(body, "off") {
+		t.Errorf("a chat without admin.assistant: %d %s", code, body)
 	}
 }

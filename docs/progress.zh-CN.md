@@ -5865,3 +5865,19 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   5xx，对比方有 2 次各 1 个 `queue_full`；30ms 时 16 次没有，对比方有 6 次各 1 到 10 个。吞吐持平。
 - **测试**：`TestFlightLeavesRoom`：队列容量 4，已落地 flight 后排的第一个请求占住唯一的 worker 时，后排请求最多占
   队列的一半，下一个路径的 flight 回 200；没有这个改动时测试失败，队列被占满。
+
+### I250 在工作台里开启与关闭助手 — done
+
+- **原因**：用户提出（2026-12-10）：web 管理页面要支持 AI 助手的配置和开启、关闭。此前 `admin.assistant` 就是开关，
+  在启动时读取：开启或关闭都要改启动文件并重启，而设置页只有在助手已经开启后才存在。
+- **改动**：只要设置了 `admin.console` 且构建链接了助手，控制台就创建助手并提供 `ai` 模块；除非
+  `admin.assistant`（或 `enabled: true`）开启，否则关闭。`admin.assistant.enabled`、store 的
+  `kept.enabled` 与 `POST /api/m/ai/state` 是开关：立即生效，保存在 `admin.store`；开启需要提供方与默认模型，关闭会
+  结束进行中的回答。关闭时 `Level` 为 `off`，对话应答 403，工具、提案应用与 MCP 服务（404）关闭；设置页、提供方测试
+  与设置本身仍可用。`GET /api/workbench` 带上 `assistant: {enabled, level}`；外框据此绘制“问 AI”入口、各页面按钮与
+  面板，状态变化时重绘。“开始”页按 store、提供方、模型与开关逐步引导；设置页有总开关；Global 概览有助手区块（状态、
+  来源、提供方、默认模型、开关、设置页链接），构建中没有助手时隐藏。
+- **测试**：`go test ./assistant/... ./admin/ ./app/console ./app/workbench ./module ./schema`：store 开关与过期
+  版本、缺少 store 或模型、MCP 拒绝、配置中的 `enabled`、workbench 应答。
+- **基准**：不需要；只涉及控制台与助手的控制路径。
+- **下一步**：说明见[决定 039](decisions/039-assistant-switch.zh-CN.md)。

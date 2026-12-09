@@ -1667,6 +1667,7 @@ Also at `llm.hub.console.users[]`.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
+| `enabled` | boolean |  | Whether the assistant answers: chats, tools, proposals and its MCP server; off it is a settings page only. On when admin.assistant is set and this is left out, and off when admin.assistant is left out. The workbench's Settings page turns it on and off at once, with admin.store to keep the choice. |
 | `providers` | list of [object](#config-assistantprovider) |  | The model APIs the assistant may call, each by name. Their keys are not written here: the Settings page keeps them in admin.store, or api_key_env names a variable that holds one. |
 | `default_model` | [object](#config-assistantmodelref) |  | The provider and model the chat uses; the first model of the first provider when left out. |
 | `params` | [object](#config-assistantparams) |  | What a model call asks for: its output, temperature and thinking. |

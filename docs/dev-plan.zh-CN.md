@@ -411,6 +411,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I243 | 每次保存在发送前先审核（`UI.review`，可让 AI 用 `change-review` 审核）；助手填写表单与对话框（`page_fill`），从不保存 | I154 | done |
 | I245 | 模块的路由在模块内编辑（`FitConfig.routes`）：WebDAV、流媒体、WebRTC、媒体令牌、媒体库、同步接收、BitTorrent；缓存页编辑缓存的路由，证书页编辑监听的 `tls` | — | done |
 | I246 | 常用设置在前：`fit:"common"` 标签、schema `x-fit-common`，表单把其余字段折叠到“更多设置” | — | done |
+| I250 | 在工作台里开启与关闭助手：`admin.assistant.enabled`、store 中的开关与 `POST /api/m/ai/state`；关闭时模块仍提供，新增“开始”页、设置页开关与 Global 区块 | I124 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7702,3 +7703,20 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
      （超时、缓冲、批量、重试、TLS 细节）折叠。清单就在结构体标签中。
   2. **已设置的字段即使不常用也直接显示**，已配置的内容不会被藏起；没有常用字段的对象（少于 9 个字段）不折叠。
   3. **标签放在 Go 中而非控制台的清单里**，schema、文档和其他编辑器共用。
+
+### I250 在工作台里开启与关闭助手 — done
+
+- **原因**：用户提出（2026-12-10）：web 管理页面要支持 AI 助手的配置和开启、关闭。此前必须在启动配置里写
+  `admin.assistant` 并重启 fit（面板自己就是这么提示的），而设置页只有在助手已开启后才存在。
+- **完成**：只要设置了 `admin.console` 且构建链接了助手，控制台就创建助手并提供 `ai` 模块；除非
+  `admin.assistant`（或 `enabled: true`）开启它，否则助手处于关闭状态。`admin.assistant.enabled`、store 的
+  `kept.enabled` 与 `POST /api/m/ai/state` 共同构成开关：立即生效；保存需要 store，开启需要提供方与模型；关闭会结束
+  进行中的回答。关闭时 `Level` 为 `off`：对话应答 403，工具、提案应用与 MCP 服务（404）关闭，也不向任何地方发送
+  内容；设置页、提供方测试与设置本身仍可用。`GET /api/workbench` 带上 `assistant: {enabled, level}`，外框据此绘制
+  “问 AI”入口、各页面按钮与面板，状态变化时重绘。助手模块新增“开始”页（store、提供方、模型与开关，各步通向设置页），
+  设置页新增开关；Global 概览新增助手区块（状态、来源、提供方、默认模型、开关与设置页链接），构建中没有助手时隐藏。
+- **测试**：`go test ./assistant/... ./admin/ ./app/console ./app/workbench ./module ./schema`：store 开关与过期
+  版本、缺少 store 或模型、MCP 拒绝、配置中的 `enabled`、workbench 应答；`make test-changed`。
+- **基准**：不需要；只涉及控制台与助手的控制路径。
+- **决定**：[039](decisions/039-assistant-switch.zh-CN.md)，已接受：模块常驻提供、默认关闭；store 保存开关；对话、
+  工具、提案与 MCP 同一道门；`admin` 的其余部分仍需重启。

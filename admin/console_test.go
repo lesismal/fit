@@ -337,9 +337,12 @@ func TestConsoleModules(t *testing.T) {
 		t.Fatalf("login: %d", code)
 	}
 	// built lists the roles this binary has, for the workbench to hide the
-	// pages of the others: here, the roles this test binary registered.
+	// pages of the others: here, the roles this test binary registered. The
+	// assistant's module is served even without admin.assistant, off, for
+	// its Settings page.
 	built, _ := json.Marshal(builtRoles())
-	if code, body, _ := b.do("GET", "/api/workbench", ""); code != http.StatusOK || body != `{"user":"ada","modules":["admin","llm.hub"],"built":`+string(built)+`}` || string(built) == "null" {
+	if code, body, _ := b.do("GET", "/api/workbench", ""); code != http.StatusOK ||
+		body != `{"user":"ada","modules":["admin","ai","llm.hub"],"built":`+string(built)+`,"assistant":{"enabled":false,"level":"off"}}` || string(built) == "null" {
 		t.Fatalf("workbench: %d %s", code, body)
 	}
 	if code, body, _ := b.do("GET", "/api/m/llm.hub/me", ""); code != http.StatusOK || body != `{"role":"hub"}` {

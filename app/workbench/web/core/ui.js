@@ -783,6 +783,10 @@
     s.member = !!(server && target);
     // Bound, so that a module may pass them around, as PeersPanel's call. / 绑定，模块可把它们作为回调传递。
     s.raw = raw.bind(s); s.api = api.bind(s); s.rpc = rpc.bind(s); s.stream = stream.bind(s); s.rpcStream = rpcStream.bind(s); s.me = me.bind(s);
+    // other is the same page's requests to another module, on the same target: UI.scope('admin').other('ai').api(...) reaches
+    // the ai module of the fit (or of the member) the page is drawn against. / other 让同一页面的请求发往另一个模块，目标相同：
+    // UI.scope('admin').other('ai').api(...) 到达本页所针对的 fit（或成员）的 ai 模块。
+    s.other = function (server) { return scope(server, ''); };
     if (ns) {
       s.t = function (key, vars) { return fill(word(ns + ':' + key) || word(key) || key, vars); };
       s.addI18n = function (d) { addI18n(d, ns); };

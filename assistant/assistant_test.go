@@ -181,9 +181,139 @@ func (f *fixture) settings() settingsBody {
 	return b
 }
 
-func TestNewNeedsAssistant(t *testing.T) {
-	if _, err := New(Options{Config: func() *config.Config { return &config.Config{} }}); err == nil {
-		t.Error("an assistant without admin.assistant")
+// TestNewWithoutAssistant: without admin.assistant the assistant is still
+// made, so that the workbench serves its Settings page; it is off, has no
+// provider and answers nothing.
+func TestNewWithoutAssistant(t *testing.T) {
+	cfg := loadConfig(t, "null")
+	if cfg.Admin.Assistant != nil {
+		t.Fatal("admin.assistant is set")
+	}
+	a, err := New(Options{Engine: engine(t), Console: cfg.Admin.Console, Config: func() *config.Config { return cfg }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if a.Enabled() {
+		t.Error("the assistant is on without admin.assistant")
+	}
+	if got := a.Level(a.Settings(), "ada"); got != config.AssistantOff {
+		t.Errorf("level %q while off", got)
+	}
+	if prov, mod := a.Settings().Default(); prov != "" || mod != "" {
+		t.Errorf("default model %q %q", prov, mod)
+	}
+	if b := a.view(); b.Enabled || b.Source != "config" || b.Store {
+		t.Errorf("view: %+v", b)
+	}
+}
+
+// TestEnabledInConfig: admin.assistant.enabled=false serves the Settings
+// page with the assistant off; left out, admin.assistant turns it on. The
+// store's switch, once set, comes first.
+func TestEnabledInConfig(t *testing.T) {
+	f := start(t, loadConfig(t, `{"enabled": false, "providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]}`), nil)
+	if f.a.Enabled() || f.settings().Enabled {
+		t.Error("enabled: false in admin.assistant")
+	}
+	if prov, _ := f.a.Settings().Default(); prov != "p" {
+		t.Errorf("the settings while off: %q", prov)
+	}
+	if f.a.Level(f.a.Settings(), "ada") != config.AssistantOff {
+		t.Error("a level while off")
+	}
+
+	// The store's switch comes first: on, even with admin.assistant's off.
+	st := &memStore{sec: map[string][]byte{Section: []byte(`{"settings": {"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]}, "enabled": true}`)}}
+	cfg := loadConfig(t, `{"enabled": false}`)
+	a, err := New(Options{Engine: engine(t), Settings: cfg.Admin.Assistant, Console: cfg.Admin.Console, Config: func() *config.Config { return cfg }, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if !a.Enabled() {
+		t.Error("the store's switch")
+	}
+}
+
+// TestStateSwitch: the Settings page's master switch is kept in the store,
+// takes effect at once and outlives a restart; off, the chat and the tools
+// are off too.
+func TestStateSwitch(t *testing.T) {
+	st := &memStore{}
+	f := start(t, loadConfig(t, `{"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]}`), st)
+	b := f.settings()
+	if !b.Enabled || !b.Store || b.Version != "0" {
+		t.Fatalf("%+v", b)
+	}
+	switchState := func(on bool, version string) (int, settingsBody) {
+		t.Helper()
+		status, body := f.do("POST", "/api/m/ai/state", fmt.Sprintf(`{"enabled": %v, "version": %q}`, on, version))
+		var nb settingsBody
+		_ = json.Unmarshal([]byte(body), &nb)
+		return status, nb
+	}
+	if status, _ := switchState(false, "9"); status != 412 {
+		t.Errorf("a stale switch: %d", status)
+	}
+	status, nb := switchState(false, "0")
+	if status != 200 || nb.Enabled || nb.Version != "1" {
+		t.Fatalf("%d %+v", status, nb)
+	}
+	if f.a.Enabled() || f.a.Level(f.a.Settings(), "ada") != config.AssistantOff {
+		t.Error("the assistant answers while off")
+	}
+	var k kept
+	_ = json.Unmarshal(st.Section(Section), &k)
+	if k.Enabled == nil || *k.Enabled {
+		t.Errorf("the store: %s", st.Section(Section))
+	}
+	if s := f.chat(`{"message": "hi"}`); s.status != 403 || !strings.Contains(s.body, "the assistant is off") {
+		t.Errorf("a chat while off: %d %s", s.status, s.body)
+	}
+	status, body := f.do("GET", "/api/m/ai/tools", "")
+	if status != 200 || !strings.Contains(body, `"level":"off"`) {
+		t.Errorf("tools while off: %d %s", status, body)
+	}
+	if status, body := f.do("POST", "/api/m/ai/chat", `{"message": "hi"}`); status != 403 || !strings.Contains(body, "off") {
+		t.Errorf("chat while off: %d %s", status, body)
+	}
+
+	// A new assistant reads the switch from the store, admin.assistant's
+	// own enabled aside.
+	again, err := New(Options{Engine: engine(t), Settings: f.cfg.Admin.Assistant, Console: f.cfg.Admin.Console, Config: func() *config.Config { return f.cfg }, Store: st})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer again.Close()
+	if again.Enabled() {
+		t.Error("the switch from the store")
+	}
+	if status, msg := again.setState("ada", false, ""); status != 200 {
+		t.Errorf("off again: %d %s", status, msg)
+	}
+	if status, msg := again.setState("ada", true, ""); status != 200 || !again.Enabled() {
+		t.Errorf("on again: %d %s", status, msg)
+	}
+}
+
+// TestStateNeedsGame: turning the assistant on needs a provider and a
+// model, and turning it on or off needs the store.
+func TestStateNeedsModelAndStore(t *testing.T) {
+	f := start(t, loadConfig(t, `{}`), &memStore{})
+	if status, body := f.do("POST", "/api/m/ai/state", `{"enabled": false}`); status != 200 {
+		t.Fatalf("off: %d %s", status, body)
+	}
+	if status, body := f.do("POST", "/api/m/ai/state", `{"enabled": true}`); status != 409 || !strings.Contains(body, "no model is set") {
+		t.Errorf("on without a model: %d %s", status, body)
+	}
+	if status, body := f.do("POST", "/api/m/ai/state", `{}`); status != 400 || !strings.Contains(body, "enabled") {
+		t.Errorf("no switch: %d %s", status, body)
+	}
+
+	noStore := start(t, loadConfig(t, `{"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]}`), nil)
+	if status, body := noStore.do("POST", "/api/m/ai/state", `{"enabled": false}`); status != 409 || !strings.Contains(body, "admin.store") {
+		t.Errorf("without a store: %d %s", status, body)
 	}
 }
 

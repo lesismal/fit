@@ -8344,3 +8344,26 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Tests**: `TestFlightLeavesRoom`: with a queue of 4 and the first request behind a landed
   flight holding the one worker, those behind take at most half the queue, and the next path's
   flight is answered 200; without the change it fails, the queue full.
+
+### I250 The assistant turned on and off from the workbench — done
+
+- **Why**: the person asked (2026-12-10): the web management pages should configure the AI assistant
+  and turn it on and off. `admin.assistant` was the switch, read at start: turning it on or off
+  meant editing the bootstrap file and restarting, and the Settings page existed only after it was
+  already on.
+- **Change**: the console makes the assistant and serves the module `ai` whenever `admin.console` is
+  set and the build links it, off unless `admin.assistant` (or `enabled: true`) turns it on.
+  `admin.assistant.enabled`, the store's `kept.enabled` and `POST /api/m/ai/state` are the switch:
+  at once, kept in `admin.store`, with a provider and a default model needed to turn it on, and a
+  turn off ends the answers under way. Off, `Level` is `off` and with it chats (403), tools,
+  proposal applies and the MCP server (404); the Settings page, the provider tests and the settings
+  stay available. `GET /api/workbench` carries `assistant: {enabled, level}`; the shell draws the
+  Ask AI entry, the pages' buttons and the panel by it, rebuilding when it changes. A Start page
+  leads through store, provider, model and switch; the Settings page has the switch; the Global
+  overview has an Assistant block (state, source, providers, default model, switch, Settings link),
+  hidden in a build without the assistant.
+- **Tests**: `go test ./assistant/... ./admin/ ./app/console ./app/workbench ./module ./schema`:
+  the store switch and its stale version, the missing store or model, the MCP refusal, the config's
+  `enabled`, and the workbench body.
+- **Benchmark**: none; the console and the assistant's control paths only.
+- **Next**: the docs and the decision are [039](decisions/039-assistant-switch.md).

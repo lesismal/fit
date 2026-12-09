@@ -309,6 +309,11 @@
           "$ref": "#/$defs/config.AssistantModelRef",
           "description": "The provider and model the chat uses; the first model of the first provider when left out."
         },
+        "enabled": {
+          "description": "Whether the assistant answers: chats, tools, proposals and its MCP server; off it is a settings page only. On when admin.assistant is set and this is left out, and off when admin.assistant is left out. The workbench's Settings page turns it on and off at once, with admin.store to keep the choice.",
+          "type": "boolean",
+          "x-fit-common": true
+        },
         "limits": {
           "$ref": "#/$defs/config.AssistantLimits",
           "description": "Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out."
@@ -326,7 +331,8 @@
           "items": {
             "$ref": "#/$defs/config.AssistantProvider"
           },
-          "type": "array"
+          "type": "array",
+          "x-fit-common": true
         },
         "users": {
           "description": "What each console user may have the assistant do, by user name; a user not listed has default_level.",

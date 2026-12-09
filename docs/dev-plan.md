@@ -421,6 +421,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I243 | Every save reviewed before it is sent (`UI.review`, Ask AI with `change-review`); the assistant fills forms and dialogs (`page_fill`), never saves | I154 | done |
 | I245 | A module's routes edited in its module (`FitConfig.routes`): WebDAV, streaming, WebRTC, media tokens, library, sync ingest, BitTorrent; cached routes on the cache page, listener `tls` on the certificates page | — | done |
 | I246 | Common settings first: `fit:"common"` tag, schema `x-fit-common`, forms fold the rest under More settings | — | done |
+| I250 | The assistant turned on and off from the workbench: `admin.assistant.enabled`, the store's switch and `POST /api/m/ai/state`; the module served while off, a Start page, the Settings switch and the Global block | I124 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11085,3 +11086,28 @@ decisions pending review. The design's own text, in Chinese, is in git history (
      no common field (fewer than 9 fields) folds nothing.
   3. **A tag in Go rather than a list in the console**, so the schema, the docs and other editors
      share it.
+
+### I250 The assistant turned on and off from the workbench — done
+
+- **Why**: the person asked (2026-12-10): the web management pages should configure the AI assistant
+  and turn it on and off. Until now `admin.assistant` had to be written in the bootstrap config and
+  fit restarted (the panel said so), and the Settings page existed only once the assistant was on.
+- **Done**: the console makes the assistant and serves the module `ai` whenever `admin.console` is
+  set and the build links it, with the assistant off unless `admin.assistant` (or `enabled: true`)
+  turns it on. `admin.assistant.enabled`, the store's `kept.enabled` and `POST /api/m/ai/state` are
+  the switch: it takes effect at once, needs a store to be kept and a provider with a model to turn
+  on, and turning it off ends the answers under way. Off, `Level` is `off`, so chats answer 403,
+  the tools, the proposal applies and the MCP server (404) are closed, and nothing is sent
+  anywhere; the Settings page, the provider tests and the settings stay available. `GET
+  /api/workbench` carries `assistant: {enabled, level}`, and the shell draws the Ask AI entry, the
+  pages' buttons and the panel by it, rebuilding when it changes. The assistant module gets a Start
+  page (store, provider, model and the switch, each leading to the Settings page) and the Settings
+  page a switch; the Global overview gets an Assistant block (state, source, providers, default
+  model, switch and the Settings link), hidden in a build without the assistant.
+- **Tests**: `go test ./assistant/... ./admin/ ./app/console ./app/workbench ./module ./schema`:
+  the store switch and its stale version, the missing store or model, the MCP refusal, the config's
+  `enabled`, and the workbench body; `make test-changed`.
+- **Benchmark**: none; the console and the assistant's control paths only.
+- **Decisions**: [039](decisions/039-assistant-switch.md), accepted: the module is always served,
+  off by default; the store keeps the switch; one gate for chats, tools, proposals and MCP; the
+  rest of `admin` still takes a restart.

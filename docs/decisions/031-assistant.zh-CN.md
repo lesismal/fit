@@ -6,6 +6,9 @@
 以及 I124 如何实现了第一部分：设置、密钥与模型客户端。基于 [决定 027](027-console-and-store.zh-CN.md)（控制台与 store）
 和 [决定 028](028-llm-and-tunnel.zh-CN.md)（llm.proxy）。
 
+*已由[决定 039](039-assistant-switch.zh-CN.md)更新：即使没有 `admin.assistant`，也提供 `ai` 模块（关闭状态），
+以便在工作台的设置页中配置并开启。*
+
 ## 背景
 
 workbench 编辑的配置中，各种概念（监听、路由、上游、角色）需要时间学习，各种问题（502、配置漂移、即将过期的证书）

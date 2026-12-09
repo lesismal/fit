@@ -221,6 +221,10 @@ func reply(r *console.Request, status int, body []byte) {
 // its token and its bounds are checked here, and what reads or runs goes to
 // the console's pool.
 func (s *Server) Serve(r *console.Request) {
+	if s.a == nil || !s.a.Enabled() {
+		reply(r, 404, errorOf(nil, codeServer, "the assistant is off: turn it on on the workbench's Settings page", nil))
+		return
+	}
 	set := s.a.Settings()
 	m := set.MCP
 	if m == nil {

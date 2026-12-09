@@ -3038,6 +3038,13 @@
     // // ones only: once the Settings page saves, the store's are used, keys included.
     // // object.
     // "assistant": {
+      // // Whether the assistant answers: chats, tools, proposals and its MCP server; off it is a
+      // // settings page only. On when admin.assistant is set and this is left out, and off when
+      // // admin.assistant is left out. The workbench's Settings page turns it on and off at once, with
+      // // admin.store to keep the choice.
+      // // boolean.
+      // "enabled": true,
+
       // // The model APIs the assistant may call, each by name. Their keys are not written here: the
       // // Settings page keeps them in admin.store, or api_key_env names a variable that holds one.
       // // list of object.

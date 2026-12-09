@@ -111,21 +111,22 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	inner := &Server{configs: configs, report: report, maxBody: a.ConfigBytes(), source: SourceConsole}
 	cs.inner = inner
 	cs.api = inner.routes()
-	if a.Assistant != nil {
-		o := module.AssistantOptions{Engine: engine, Settings: a.Assistant, Console: c, Config: configs.CurrentConfig, Logf: logf,
-			API: cs.api, Schema: sch, SchemaZh: pages.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster,
-			HasUser: func(user string) bool { l := logins.Load(); return l != nil && l.HasUser(user) }, URL: cs.URL}
-		if st := configs.Sealer(); st != nil {
-			o.Store = st
-		}
-		if l := configs.env.Log; l != nil {
-			o.Logs = l.Recent
-		}
-		if cs.ai = module.NewAssistant(o); cs.ai != nil {
-			inner.audit = cs.ai.Audit
-		} else {
-			logf("console: admin.assistant is set, but this fit was built without the assistant (github.com/lesismal/fit/assistant/attach)")
-		}
+	// The assistant is made whenever the build has one, even without
+	// admin.assistant: off it is the Settings page where a person turns it
+	// on, with admin.store keeping the choice.
+	o := module.AssistantOptions{Engine: engine, Settings: a.Assistant, Console: c, Config: configs.CurrentConfig, Logf: logf,
+		API: cs.api, Schema: sch, SchemaZh: pages.SchemaZh, Validate: validateConfig, LevelCap: x.AssistantCap, Cluster: x.Cluster,
+		HasUser: func(user string) bool { l := logins.Load(); return l != nil && l.HasUser(user) }, URL: cs.URL}
+	if st := configs.Sealer(); st != nil {
+		o.Store = st
+	}
+	if l := configs.env.Log; l != nil {
+		o.Logs = l.Recent
+	}
+	if cs.ai = module.NewAssistant(o); cs.ai != nil {
+		inner.audit = cs.ai.Audit
+	} else if a.Assistant != nil {
+		logf("console: admin.assistant is set, but this fit was built without the assistant (github.com/lesismal/fit/assistant/attach)")
 	}
 	for _, ext := range module.ConsoleExtensions() {
 		cs.adds = append(cs.adds, ext.New(serverHost{inner}))
@@ -142,6 +143,14 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 		// GET /api/node, beside /api/m/admin/node: who this fit is, where a
 		// manager looks first, whatever modules the console serves.
 		Routes: func(api *console.API) { api.Handle("GET", "/api/node", cs.proxy) },
+		// The assistant's state for the user, in GET /api/workbench: the
+		// workbench shows its entry and the pages' Ask AI buttons by it.
+		Assistant: func(user string) any {
+			if cs.ai == nil {
+				return nil
+			}
+			return map[string]any{"enabled": cs.ai.Enabled(), "level": cs.ai.Level(user)}
+		},
 		// The routes of the console's own pages, the workbench's, beside
 		// the modules': /api/m/admin/schema and the like.
 		Modules: func() []*console.Module {

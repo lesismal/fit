@@ -114,6 +114,9 @@ type Assistant interface {
 	// Level returns user's level as admin.assistant gives it, before any
 	// bound.
 	Level(user string) string
+	// Enabled reports whether the assistant answers; off, its module is
+	// still served for its settings.
+	Enabled() bool
 	// Audit writes a change a request made to the assistant's audit log,
 	// as AdminHost's Audit does.
 	Audit(user, op string, args any, err error)

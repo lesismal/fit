@@ -106,7 +106,7 @@ More: the [JSON reference](reference/json.md).
 | `limits` | Bounds on connections, headers, bodies and memory | [Limits](reference/config.md#limits) |
 | `auto_https`, `acme` | HTTPS by default and certificates | [HTTPS by default](reference/config.md#https-by-default), [ACME](reference/config.md#acme) |
 | `engine` | fib's event loops, workers and buffers | [Engine](reference/config.md#engine) |
-| `admin` | The Admin API; the config kept encrypted in a store (`store`); the console (`console`) | [Admin API](reference/config.md#admin-api), [the console](console.md) |
+| `admin` | The Admin API; the config kept encrypted in a store (`store`); the console (`console`) and its assistant (`assistant`) | [Admin API](reference/config.md#admin-api), [the console](console.md) |
 | `llm` | The LLM feature's hub, node and proxy, which share AI models among machines and serve them to agents | [LLM](reference/config.md#llm), [the LLM feature](llm.md) |
 | `tunnel` | The tunnel's hub, node and proxy, which reach services behind NAT | [Tunnel](reference/config.md#tunnel), [the tunnel](tunnel.md) |
 | `webrtc` | A TURN server (`turn`), the media port of `whip` and `whep` (`media`), and the relay of `webrtc_proxy` (`proxy`) | [WebRTC](reference/config.md#webrtc), [WebRTC](webrtc.md) |

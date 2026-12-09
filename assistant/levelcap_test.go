@@ -10,7 +10,7 @@ import (
 // manager's roles bound it (I148).
 func TestLevelCap(t *testing.T) {
 	s := &config.Assistant{DefaultLevel: config.AssistantPropose, Users: []config.AssistantUser{{Username: "ada", Level: config.AssistantRead}}}
-	a := &Assistant{o: Options{LevelCap: func(user string) string {
+	a := &Assistant{enabled: true, o: Options{LevelCap: func(user string) string {
 		if user == "bob" {
 			return config.AssistantRead
 		}
@@ -21,7 +21,7 @@ func TestLevelCap(t *testing.T) {
 			t.Errorf("%s: %s", user, got)
 		}
 	}
-	if got := (&Assistant{}).Level(s, "cy"); got != config.AssistantPropose {
+	if got := (&Assistant{enabled: true}).Level(s, "cy"); got != config.AssistantPropose {
 		t.Error(got)
 	}
 }

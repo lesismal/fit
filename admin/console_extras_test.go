@@ -58,14 +58,14 @@ func TestConsoleExtras(t *testing.T) {
 	if u := cs.Users(); len(u) != 1 || u[0] != "ada" || cs.AssistantLevel("ada") != config.AssistantApply {
 		t.Errorf("%v %s", u, cs.AssistantLevel("ada"))
 	}
-	// Without the assistant, no level.
+	// Without admin.assistant the assistant is off, so its level is off.
 	c2 := *c
 	cs2, err := StartConsole(testEngine(t), &c2, &config.Admin{}, f.configs, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cs2.Shutdown(context.Background()) })
-	if cs2.AssistantLevel("ada") != "" {
-		t.Error("a level without the assistant")
+	if cs2.AssistantLevel("ada") != config.AssistantOff {
+		t.Error("a level while the assistant is off")
 	}
 }

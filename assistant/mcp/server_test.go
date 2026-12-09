@@ -273,3 +273,23 @@ func TestLegacy(t *testing.T) {
 	var ignored map[string]any
 	_ = json.Unmarshal([]byte(body), &ignored)
 }
+
+// TestMCPOffWhenAssistantOff: turning the assistant off on its Settings page
+// stops the MCP server too, until it is turned on again.
+func TestMCPOffWhenAssistantOff(t *testing.T) {
+	f := start(t, settings(`{}`, `"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]`), &memStore{})
+	tok := f.token("t", "read")
+	if status, body := f.do("POST", "/api/m/ai/state", `{"enabled": false}`); status != 200 {
+		t.Fatalf("off: %d %s", status, body)
+	}
+	a := f.modern(tok, "ping", nil)
+	if a.status != 404 || !strings.Contains(a.body, "the assistant is off") {
+		t.Errorf("%d %s", a.status, a.body)
+	}
+	if status, body := f.do("POST", "/api/m/ai/state", `{"enabled": true}`); status != 200 {
+		t.Fatalf("on: %d %s", status, body)
+	}
+	if a := f.modern(tok, "tools/list", nil); a.status != 200 || len(asList(a.result()["tools"])) == 0 {
+		t.Errorf("after on: %d %s", a.status, a.body)
+	}
+}

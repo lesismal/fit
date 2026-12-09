@@ -29,7 +29,13 @@
     ['t.certs.ok', 'none expire within 14 days', '14 天内无过期'],
     // the blocks / 分块
     ['sec.engine', 'Engine', '引擎'], ['sec.listeners', 'Listeners', '监听'], ['sec.hosts', 'Hosts', 'Host'],
-    ['sec.features', 'Features', '功能'],
+    ['sec.features', 'Features', '功能'], ['sec.assistant', 'Assistant', 'AI 助手'],
+    ['as.on', 'On', '已开启'], ['as.off', 'Off', '已关闭'], ['as.store', 'kept in the store', '保存在 store'],
+    ['as.config', 'from the config file', '来自配置文件'], ['as.providers', '{n} provider(s)', '{n} 个提供方'],
+    ['as.none', 'No assistant is built into this fit.', '本构建没有助手。'], ['as.open', 'Settings', '设置'],
+    ['as.quick', 'Answer chats and run tools', '回答对话并运行工具'], ['as.noStore', 'The switch needs admin.store.', '开关需要 admin.store。'],
+    ['as.noModel', 'Add a provider and a model before turning it on.', '开启前请先添加提供方与模型。'],
+    ['as.onDone', 'The assistant is on.', '助手已开启。'], ['as.offDone', 'The assistant is off.', '助手已关闭。'],
     // the engine / 引擎
     ['en.port', 'Port', '端口'], ['en.address', 'Address', '地址'], ['en.protocols', 'Protocols', '协议'],
     ['en.features', 'Features', '功能'], ['en.none', 'No engine port is served.', '没有提供引擎端口。'],
@@ -614,19 +620,52 @@
         UI.mount(sh.tools, stamp, h('label.check.small', autoBox, h('span', t('auto'))),
           UI.btn(t('refresh'), 'refresh', function () { load(); }, 'ghost sm'));
         var tiles = h('div.grid.grid--3'), spBox = h('div.ov-spikes.stack');
-        var engBox = h('div'), lsBox = h('div'), hostBox = h('div');
+        var engBox = h('div'), lsBox = h('div'), hostBox = h('div'), asBox = h('div'), asErr = h('div');
         var srcBox = h('div'), shBox = h('div'), verBox = h('div'), featBox = h('div.stack');
+        var asCard = UI.card(t('sec.assistant'), h('div.stack', asBox, asErr), pageLink('#/ai/settings', 'settings', t('as.open')), true);
         UI.mount(el, spBox, tiles,
           UI.card(t('sec.engine'), engBox, pageLink('#/engine', 'zap', t('edit')), true),
           UI.card(t('sec.listeners'), lsBox, pageLink('#/gw.listeners/listeners', 'listen', t('edit')), true),
           UI.card(t('sec.hosts'), hostBox, pageLink('#/hosts/hosts', 'server', t('edit')), true),
+          asCard,
           UI.card(t('sources'), srcBox, null, true),
           shBox,
           UI.card(t('versions'), verBox, pageLink('#/sys.versions/versions', 'history', t('all.versions')), true),
           featBox);
 
+          // assistantBlock shows the assistant's state and the switch: on, its provider and model; off, what is missing, and the
+          // way to the Settings page. It is hidden when this build has no assistant (GET /api/m/ai/settings answers 404).
+          // assistantBlock 显示助手状态与开关：开启时给出提供方与模型，关闭时说明缺什么以及去设置页的入口；本构建没有助手
+          // （GET /api/m/ai/settings 返回 404）时隐藏。
+          function assistantBlock(v) {
+            asCard.hidden = !v;
+            if (!v) return;
+            var S = (v && v.settings) || {}, provs = S.providers || [], model = null;
+            if (S.default_model && S.default_model.model) model = { provider: S.default_model.provider, model: S.default_model.model };
+            else if (provs[0] && (provs[0].models || [])[0]) model = { provider: provs[0].name, model: provs[0].models[0].name };
+            function toggle(on, cb) {
+              asErr.textContent = '';
+              UI.other('ai').api('POST', '/api/state', { enabled: on, version: v.version }).then(function () {
+                UI.toast(t(on ? 'as.onDone' : 'as.offDone'));
+                load();
+                if (window.WB && WB.refresh) WB.refresh();
+              }, function (e) {
+                cb.checked = !on;
+                asErr.textContent = (e && e.message) || String(e);
+              });
+            }
+            var cb = h('input', { type: 'checkbox', checked: !!v.enabled, disabled: !v.store, onchange: function () { toggle(cb.checked, cb); } });
+            UI.mount(asBox, h('div.stack',
+              h('div.row', h('label.check', cb, h('b', t('as.quick')), ' ', UI.badge(v.enabled ? t('as.on') : t('as.off'), v.enabled ? 'ok' : 'warn', true)),
+                h('span.muted.small', v.source === 'store' ? t('as.store') : t('as.config')),
+                model ? h('span.muted.small', t('as.providers', { n: provs.length }) + ' · ' + model.provider + ' / ' + model.model) : h('span.muted.small', t('as.providers', { n: provs.length }))),
+              !v.store ? h('div.small.muted', t('as.noStore')) : null,
+              !v.enabled && !model ? h('div.small.muted', t('as.noModel')) : null));
+          }
+
         function load() {
-          return Promise.all([UI.api('GET', '/api/status'), UI.api('GET', '/api/config/effective'), UI.api('GET', '/api/versions')]).then(function (r) {
+          return Promise.all([UI.api('GET', '/api/status'), UI.api('GET', '/api/config/effective'), UI.api('GET', '/api/versions'),
+            UI.other('ai').api('GET', '/api/settings').catch(function () { return null; })]).then(function (r) {
             if (!document.body.contains(el)) return;
             var st = r[0] || {}, eff = r[1] || {}, vs = r[2] || {};
             var cfg = eff.config || {}, srcs = sourcesByPath(eff);
@@ -654,6 +693,7 @@
             UI.mount(engBox, engineTable(cfg));
             UI.mount(lsBox, listenerTable(cfg, st));
             UI.mount(hostBox, hostTable(cfg));
+            assistantBlock(r[3]);
 
             var counts = {}, order = [];
             function bucket(n) { if (!counts[n]) { counts[n] = { listeners: 0, routes: 0, upstreams: 0, services: 0 }; order.push(n); } return counts[n]; }

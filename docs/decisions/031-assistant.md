@@ -8,6 +8,9 @@ the choices and how I124 built the first of them: the settings, the keys and the
 Builds on [decision 027](027-console-and-store.md) (the console and the store) and
 [decision 028](028-llm-and-tunnel.md) (llm.proxy).
 
+*Updated by [039](039-assistant-switch.md): the module `ai` is now served even without
+`admin.assistant`, off, so that the workbench's Settings page can set it up and turn it on.*
+
 ## Context
 
 The workbench edits a config whose concepts (listeners, routes, upstreams, roles) take a while to
