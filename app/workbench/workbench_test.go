@@ -242,3 +242,29 @@ func TestMenuOrder(t *testing.T) {
 		t.Error("core/workbench.js opens the module shown from its page")
 	}
 }
+
+// TestConfigClientScope checks that no script initializes the shared config client with the global UI when it loads:
+// FitConfig.with keeps the first UI it is given, so a top-level FitConfig.with(UI) would make every page ask
+// /api/schema and /api/config of the console root, where they are 404 since the modules are under /api/m/<module>/.
+func TestConfigClientScope(t *testing.T) {
+	p := Pages()
+	err := fs.WalkDir(p, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".js") ||
+			strings.HasPrefix(path, "legacy/") || strings.HasPrefix(path, "vendor/") {
+			return err
+		}
+		b, err := fs.ReadFile(p, path)
+		if err != nil {
+			return err
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(line, "FitConfig.with(UI)") || strings.HasPrefix(line, "  FitConfig.with(UI)") {
+				t.Errorf("%s:%d initializes the config client with the global UI, not a module's scoped one", path, i+1)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

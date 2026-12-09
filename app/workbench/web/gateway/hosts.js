@@ -190,5 +190,5 @@
   }
 
   // A problem on the hosts member links to this page, from any page's save. / 该成员的问题从任何页面的保存链接到本页。
-  FitConfig.with(UI).place(function (path) { return /^hosts\b/.test(path || '') ? '#/hosts/hosts' : null; });
+  FitConfig.with(UI.scope('admin', 'hosts')).place(function (path) { return /^hosts\b/.test(path || '') ? '#/hosts/hosts' : null; });
 })();
