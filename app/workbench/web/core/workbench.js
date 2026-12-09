@@ -310,6 +310,12 @@
         return Promise.resolve(editor.call(name, args));
       } catch (e) { return Promise.reject(e); }
     },
+    // menu lists the modules shown, in the menu's order, each with the words the menu gives it and the section it is
+    // under (a SECTIONS key), for pages that follow the menu, as the Overview's blocks do. / menu 按菜单顺序列出模块、
+    // 菜单名称与其分组（SECTIONS 的键），供跟随菜单顺序的页面（如概览分块）使用。
+    menu: function () {
+      return mods.map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
+    },
     // refresh reads the modules served again and rebuilds the menu when they changed, as after a config that starts
     // or stops a role. / 重新读取所提供的模块，变化时重建菜单（如启动或停止角色的配置之后）。
     refresh: function () { return refresh(); },
