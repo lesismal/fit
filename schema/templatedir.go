@@ -27,9 +27,10 @@ var dirFiles = []dirFile{
 		"workers, buffers, the backpressure of one connection). An upstream's own timeouts are",
 		"in its site's file.",
 	}},
-	{name: "10-listeners", fields: []string{"access", "listeners"}, about: []string{
+	{name: "10-listeners", fields: []string{"access", "listeners", "hosts"}, about: []string{
 		"The listeners every site shares: addresses, protocols (HTTP/1.1, h2c, h2, h3, tcp,",
-		"udp, socks), TLS, client certificates and the PROXY protocol; and the global access,",
+		"udp, socks), TLS, client certificates and the PROXY protocol; the host names fit serves",
+		"beyond those its routes match, which HTTPS by default certifies; and the global access,",
 		"the client addresses fit serves, which each listener, route and service may override.",
 	}},
 	{name: "20-tls", fields: []string{"auto_https", "acme"}, about: []string{

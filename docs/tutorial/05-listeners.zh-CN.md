@@ -21,8 +21,9 @@
 
 整个配置不写任何监听时，由 [HTTPS by default](../reference/config.md#https-by-default) 提供服务：443 端口
 用 ACME 为路由匹配的 host 名取得证书，80 端口跳转到 443（可在 `auto_https` 中关掉跳转）。这样的配置必须
-有一条路由匹配公共 CA 能签发的 host 名，否则被拒绝：“at least one listener is needed, or a route that
-matches a host name for HTTPS by default”。`tls` 写空（`{}`）的监听会为它所服务路由的 host 名取得证书。
+有一条路由匹配、或有 host 成员列出公共 CA 能签发的 host 名，否则被拒绝：“at least one listener is needed, or a
+route or host whose name HTTPS by default can certify”。`tls` 写空（`{}`）的监听会为它所服务路由和 host 的
+host 名取得证书。
 
 本页只编辑监听本身；每个端口及其提供的功能在[引擎](06-engine.zh-CN.md)菜单中列出。
 

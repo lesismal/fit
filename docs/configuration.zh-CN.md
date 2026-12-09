@@ -88,6 +88,7 @@ fit 的原生格式，严格读取：未知字段、类型错误的值、重复�
 | --- | --- | --- |
 | `listeners` | 地址和协议；不写时由默认 HTTPS 生成；每个监听器可在内核支持时选用多路径 TCP（Multipath TCP），默认关闭 | [Listeners](reference/config.md#listeners) |
 | `routes` | 每类请求的匹配条件、中间件和处理器 | [Routes](reference/config.md#routes) |
+| `hosts` | fit 提供、超出其路由所匹配的主机名，含所属监听器与备注；自动 HTTPS 为其获取证书 | [Hosts](reference/config.md#hosts) |
 | `upstreams` | 被代理的服务器，带负载均衡和健康检查 | [Upstreams](reference/config.md#upstreams) |
 | `services` | TCP 和 UDP 代理 | [Services](reference/config.md#services) |
 | 处理器 | `proxy`、`static`、`respond`、`fastcgi`、`forward_proxy`；把 WebSocket 桥接到 TCP 服务（如 noVNC）的 `websockify`；WebRTC 用的 `whip`、`whep` 和 `webrtc_proxy`；流媒体用的 `httpflv`、`hls`、`stream_whip` 和 `stream_whep`；媒体库用的 `vod`；边下载边播放种子文件的 `bt_stream`、提供客户端所发布种子的 `bt_publish` 和 tracker 的 HTTP announce 用的 `bt_tracker` | [Handlers](reference/config.md#handlers) |

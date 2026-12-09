@@ -23,6 +23,7 @@ var doc embed.FS
 var chapters = []struct{ field, title, anchor, file string }{
 	{"listeners", "Listeners", "listeners", "listeners.md"},
 	{"routes", "Routes", "routes", "routes.md"},
+	{"hosts", "Hosts", "hosts", "hosts.md"},
 	{"upstreams", "Upstreams", "upstreams", "upstreams.md"},
 	{"services", "Services", "services", "services.md"},
 	{"log", "Log", "log", "log.md"},
