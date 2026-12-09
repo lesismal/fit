@@ -1,0 +1,28 @@
+{"ts":"2026-12-10T02:09:59+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"project.init","to":"cli","note":"fit"}
+{"ts":"2026-12-10T02:16:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"project.update"}
+{"ts":"2026-12-10T02:16:26+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M0","to":"planned","note":"工作台管理页优化"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T01","to":"todo","note":"菜单：子项默认折叠并持久化；引擎在监听之上；去掉角色分组；功能顺序 WebDav/BitTorrent/数据同步"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T02","to":"todo","note":"监听页列出自动生成的 80/443 监听与配置监听，并标注类型"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T03","to":"todo","note":"新增 config.hosts 顶层成员（可编辑的 Host 清单）"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T04","to":"todo","note":"新增 Host 管理页，聚合引擎主机并可增删改配置主机"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T05","to":"todo","note":"配置版本显示 v序号-哈希，菜单改名；fit/fib 版本按 go module 规则显示"}
+{"ts":"2026-12-10T02:16:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M0-T06","to":"todo","note":"概览按菜单顺序分块显示引擎、监听、Host 与每个已配置功能"}
+{"ts":"2026-12-10T02:16:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-021635","to":"open","note":"lead TM1: 优化 fit 工作台管理页：菜单折叠/排序、监听与 Host 管理、配置版本号、概览分块"}
+{"ts":"2026-12-10T02:16:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.start","id":"TM1","to":"running","note":"优化 fit 工作台管理页：菜单折叠/排序、监听与 Host 管理、配置版本号、概览分块","meta":{"branch":"main","mode":"team","pipeline":"impl,review","scope":"M0"}}
+{"ts":"2026-12-10T02:17:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.add","id":"TM1","to":"impl-a","note":"impl","meta":{"agent":"dsh","launch":"host","tasks":"M0-T01,M0-T05"}}
+{"ts":"2026-12-10T02:17:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.add","id":"TM1","to":"impl-b","note":"impl","meta":{"agent":"dsh","launch":"host","tasks":"M0-T02,M0-T03,M0-T04"}}
+{"ts":"2026-12-10T02:18:04+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.join","id":"TM1","to":"S20261210-021804","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:18:04+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.join","id":"TM1","to":"S20261210-021805","meta":{"member":"impl-b","team":"TM1"}}
+{"ts":"2026-12-10T02:18:05+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M0-T06"}
+{"ts":"2026-12-10T02:18:05+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M0-T01","to":"impl","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:18:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M0-T01","from":"todo","to":"doing","note":"pickup TM1/impl-a","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:18:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M0","from":"planned","to":"active"}
+{"ts":"2026-12-10T02:18:05+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M0-T02","to":"impl","meta":{"member":"impl-b","team":"TM1"}}
+{"ts":"2026-12-10T02:18:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M0-T02","from":"todo","to":"doing","note":"pickup TM1/impl-b","meta":{"member":"impl-b","team":"TM1"}}
+{"ts":"2026-12-10T02:19:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"project.update"}
+{"ts":"2026-12-10T02:23:07+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.submit","id":"M0-T01","from":"impl","to":"review","note":"M0-T01: 菜单子项默认折叠并持久化，进入页面不自动展开；网关顺序 概览/引擎/监听/Host；去掉角色与数据分组（隧道与 LLM 角色归入功能）；功能末尾 WebDav/BitTorrent/数据同步（sync order 15）；新增 Go 测试校验 RANK 与折叠默认","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:24:13+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M0-T01","from":"doing","to":"review","note":"submit TM1/impl-a M0-T01: 菜单子项默认折叠并持久化，进入页面不自动展开；网关顺序 概览/引擎/监听/Host；去掉角色与数据分组（隧道与 LLM 角色归入功能）；功能末尾 WebDav/BitTorrent/数据同步（sync order 15）；新增 Go 测试校验 RANK 与折叠默认","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:23:07+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M0-T05","to":"impl","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:24:13+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M0-T05","from":"todo","to":"doing","note":"pickup TM1/impl-a","meta":{"member":"impl-a","team":"TM1"}}
+{"ts":"2026-12-10T02:24:25+08:00","by":"lesismal","actor":"human","kind":"team.approve","id":"M0-T01","from":"review","to":"merge","meta":{"member":"lead","team":"TM1"}}
+{"ts":"2026-12-10T02:24:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"init: wd2law 项目与 TM1 团队；CLAUDE/AGENTS 托管块"}

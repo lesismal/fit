@@ -1,0 +1,28 @@
+schema_version: 1
+name: fit
+type: cli
+language: zh
+timezone: Asia/Singapore
+stack:
+    - go
+    - docker
+agents:
+    - claude
+    - codex
+    - gemini
+    - dsh
+conventions:
+    branch: main
+    build: go build ./...
+    test: make test-changed
+    verify: "true"
+members:
+    - id: lesismal
+      name: lesismal
+      kind: human
+      key: 46db5434851d
+    - id: agent:dsh
+      name: dsh
+      kind: agent
+created_at: "2026-12-10T02:09:59+08:00"
+created_by: lesismal

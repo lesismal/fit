@@ -1,0 +1,4 @@
+- 开发规则以 [docs/rules.md](docs/rules.md) 为准，本文件只是提醒，不替代它。
+- 功能任务只跑基本 CI 测试（规则 26）：工作中 `make test-changed`，推送前跑一次完整的 `go test -race ./...`；不在本机跑压测、基准、A/B 或性能剖析（规则 16-18）。
+- 收尾清理二进制、测试二进制、临时文件、容器与 worktree（规则 25）。
+- 迭代完成时同步更新 `docs/dev-plan.md`、`docs/dev-plan.zh-CN.md`、`docs/progress.md`、`docs/progress.zh-CN.md`。

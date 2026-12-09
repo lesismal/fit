@@ -1,0 +1,10 @@
+{"ts":"2026-11-04T18:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":".claude","in":50313,"out":9674,"cr":2485059,"n":63}
+{"ts":"2026-11-04T18:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":"admin","in":50283,"out":9648,"cr":2485032,"n":0}
+{"ts":"2026-11-04T18:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":"docs","in":50261,"out":9627,"cr":2485013,"n":0}
+{"ts":"2026-11-04T19:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":".claude","in":42319,"out":50669,"cr":16198451,"n":144}
+{"ts":"2026-11-04T19:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":"admin","in":40739,"out":44751,"cr":15343864,"n":0}
+{"ts":"2026-11-04T19:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":"docs","in":40689,"out":44711,"cr":15343829,"n":0}
+{"ts":"2026-11-04T20:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":".claude","in":79565,"out":82807,"cr":47536896,"n":90}
+{"ts":"2026-11-04T21:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":".claude","in":34990,"out":38439,"cr":26284288,"n":42}
+{"ts":"2026-11-04T22:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":".claude","in":649440,"out":56665,"cr":36665344,"n":54}
+{"ts":"2026-11-04T22:00:00+08:00","agent":"dsh","src":"session-2f0bc010-e8f2-4f70-9135-93a529583181","model":"deepseek-flash","by":"lesismal","module":"-","in":13144,"out":11862,"cr":13566592,"n":20}
