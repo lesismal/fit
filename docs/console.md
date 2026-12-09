@@ -289,7 +289,7 @@ change a user made with the config version it applied.
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Gateway** (overview, the engine, the listeners), **Configuration** (the global settings,
+headings: **Gateway** (overview, the engine, the listeners, the hosts), **Configuration** (the global settings,
 the whole config as JSON, the config history, the consistency check, the logs), **Cluster**,
 **Features** (the protocol and feature pages, a module for each role running, and last of all WebDav,
 BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
@@ -313,13 +313,22 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 `/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
 features, and are removed in a later release.
 
-- **Global**: an overview of the running config (status, routes, services, upstreams and their
-  health, certificates, the version); the listeners; the rest of the config, part by part (log,
+- **Global**: an overview of the running config, as blocks in the menu's order: the engine's ports
+  and the features each serves, the listeners (each with its type — configured, or made by HTTPS by
+  default — and its ACME names), the hosts (the engine's and the config's `hosts` member), the config's
+  sources and versions, then one block for every configured feature module of the Features section
+  (reverse and forward proxy, layer 4, TLS and certificates, cache, streaming, media auth, the media
+  library, WebRTC, the tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the
+  config having no block; and the rest of the config, part by part (log,
   access log, telemetry, metrics, profiling, limits, engine, providers, and whatever else the schema
   holds; Profiling turns `pprof` on and off at once, and the Admin API, not the console, then serves
   the profiles at `/debug/pprof/`); the
   whole config as JSON; and the config history: the versions applied (`admin.history` of them), each
   as v<number>-<the start of its hash>, where each came from, its text, and a button to roll back to it.
+- **Host**: every host name fit serves or is configured with, once, with its type: the engine's (the
+  routes' match hosts, the listeners' ACME names, HTTPS by default and the layer 4 services' server
+  names) and the config's (`hosts`, with its listeners and note), its listeners and sources joined.
+  The configured hosts are added, edited and deleted as any list of the config's is.
 - **Logs**: the files fit's own log and the access log write, what each rotates and keeps, the files
   on disk with their sizes and ages, **Rotate now** and **Clean up now** (the second previewing what
   it removes), and the forms of `log` and `access_log`, `time_zone` and `rotate` among them; Save and
@@ -389,8 +398,10 @@ features, and are removed in a later release.
   for the rates.
 - **Account**: the signed-in user's password, and the console users' (below); **This node**, who
   this fit is, as `GET /api/node` says: its node ID (copied with a click), where the ID is kept, the
-  host, fit's, fib's and Go's versions, the start and uptime, the running config's version, ETag and
-  source, the roles running, the schema's digest and the capabilities a manager checks.
+  host, fit's, fib's and Go's versions (a release tag as it is; a build from a checkout as its Go
+  pseudo-version, `v0.0.0-<time>-<hash>`), the start and uptime, the running config's version
+  (`v<number>-<hash>`), ETag and source, the roles running, the schema's digest and the capabilities a
+  manager checks.
 - **Tunnel** and **LLM**: a module for each role running, as `tunnel.hub` or `llm.node`, with the
   role's pages; a hub's Tokens page, and the LLM roles' links page, issue and revoke the link tokens
   their peers link with ([the tunnel](tunnel.md#tokens), [the LLM feature](llm.md#tokens)), which
