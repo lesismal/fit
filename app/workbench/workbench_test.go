@@ -181,3 +181,64 @@ func TestSchemaZh(t *testing.T) {
 		t.Errorf("SchemaZh has %d descriptions, the file %d", len(got), len(zh))
 	}
 }
+
+// TestMenuOrder keeps the workbench menu's order and its collapsed-by-default
+// nodes what M0-T01 made them: the gateway's pages first (overview, engine,
+// listeners, hosts), the Features section ending with WebDav, BitTorrent and
+// sync, no Roles or Data section, and a module opened only by a click.
+func TestMenuOrder(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "core/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	// RANK, the modules the menu names first, in order.
+	start := strings.Index(s, "var RANK = [")
+	if start < 0 {
+		t.Fatal("core/workbench.js has no RANK")
+	}
+	end := strings.Index(s[start:], "];")
+	if end < 0 {
+		t.Fatal("core/workbench.js's RANK has no end")
+	}
+	var rank []string
+	for _, m := range regexp.MustCompile(`'([^']+)'`).FindAllStringSubmatch(s[start:start+end], -1) {
+		rank = append(rank, m[1])
+	}
+	at := func(id string) int {
+		for i, x := range rank {
+			if x == id {
+				return i
+			}
+		}
+		return -1
+	}
+	// The gateway's pages come first, in the order 概览, 引擎, 监听, then hosts.
+	gw := []string{"gw.overview", "engine", "gw.listeners", "hosts"}
+	for i, id := range gw {
+		if got := at(id); got != i {
+			t.Errorf("RANK[%d] is %q, want %q", got, id, gw[i])
+		}
+	}
+	// The Features section ends with WebDav, BitTorrent and sync: the last two
+	// are not named in RANK but sort by their order after the one WebDav gets.
+	for _, id := range []string{"gw.webdav", "bittorrent", "sync"} {
+		if at(id) >= 0 {
+			t.Errorf("RANK names %s: it must sort at the end of Features", id)
+		}
+	}
+	// No Roles and no Data section: the tunnel's and the LLM's roles are features.
+	for _, sec := range []string{"sec.roles", "sec.data"} {
+		if strings.Contains(s, "'"+sec+"'") {
+			t.Errorf("core/workbench.js still has the %s section", sec)
+		}
+	}
+	// A module's node and a port's node are collapsed unless localStorage says
+	// an open one, and visiting a page never opens its module.
+	if !strings.Contains(s, "'m:' + m.id, isOpen = open[mkey] === true") {
+		t.Error("core/workbench.js opens a module's node by default")
+	}
+	if strings.Contains(s, "setOpen(mk, true") {
+		t.Error("core/workbench.js opens the module shown from its page")
+	}
+}

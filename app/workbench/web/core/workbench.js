@@ -40,8 +40,12 @@
 // top bar, side in the sidebar's tools above the menu's filter (the assistant's entry), band between the top bar and the
 // page, cls a class of the shell and color its --member colour.
 //
-// The menu groups the modules under small section headings (SECTIONS); its filter (Ctrl+K, ⌘K or /) keeps the entries
-// that match, and Enter in it opens the first. The sidebar's foot links the deprecated design kept at legacy/.
+// The menu groups the modules under small section headings (SECTIONS): Gateway (overview, engine, listeners and hosts),
+// Configuration, Cluster, Features (every protocol and feature module, the tunnel's and the LLM's roles, and last of all
+// WebDav, BitTorrent and sync) and Administration. A module's pages and a port's features start collapsed; only a click on
+// their head opens them, and which ones are open is kept in localStorage (OPEN_KEY), so a refresh keeps it. The menu's
+// filter (Ctrl+K, ⌘K or /) keeps the entries that match, and Enter in it opens the first. The sidebar's foot links the
+// deprecated design kept at legacy/.
 //
 // WB.page() is the page shown, as a panel sends it for context: {module, page, title, crumb, hash, selection, editable},
 // where selection is what the page last gave WB.select(value) (a port, a route, a difference), cleared when the page
@@ -64,7 +68,9 @@
 // 菜单行上，每次重建时再次调用（如集群菜单上正在触发的告警数，I147）。节点切换器（I143）：URL 带 ?node=<成员> 的页面针对管理端的该
 // 成员绘制，模块的请求由管理端转发（UI.target()）；菜单为管理端可打开的成员模块（GET /api/n/<成员>/workbench），不含管理端
 // 自己的模块；WB.frame(fn) 不论提供哪些模块都向外框添加内容：fn({wb, target}) → {title, top, side, band, cls, color} 或 null，side 放在
-// 侧栏菜单筛选框之上（助手入口）。菜单以小标题分组（SECTIONS）；筛选框（Ctrl+K、⌘K 或 /）保留匹配项，按 Enter 打开第一项。
+// 侧栏菜单筛选框之上（助手入口）。菜单以小标题分组（SECTIONS）：网关（概览、引擎、监听、Host）、配置、集群、功能（各协议与功能模块、
+// 隧道与 LLM 各角色，末尾依次为 WebDav、BitTorrent、数据同步）与管理。模块页面与端口功能默认收起，只有用户点击其头部才展开，展开状态
+// 存入 localStorage（OPEN_KEY），刷新后保持。筛选框（Ctrl+K、⌘K 或 /）保留匹配项，按 Enter 打开第一项。
 // 侧栏底部链接到保留在 legacy/ 的旧版设计。
 (function () {
   'use strict';
@@ -77,7 +83,7 @@
       'wb.global': 'Global', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
       'sec.gateway': 'Gateway', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Features',
-      'sec.data': 'Data & transfer', 'sec.roles': 'Roles', 'sec.admin': 'Administration',
+      'sec.admin': 'Administration',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': 'media tokens', 'tag.webrtc': 'WebRTC',
       'tag.tunnel': 'Tunnel', 'tag.llm': 'LLM',
@@ -99,7 +105,7 @@
       'wb.global': '全局配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
       'sec.gateway': '网关', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能',
-      'sec.data': '数据与传输', 'sec.roles': '角色', 'sec.admin': '管理',
+      'sec.admin': '管理',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': '媒体令牌', 'tag.webrtc': 'WebRTC',
       'tag.tunnel': '隧道', 'tag.llm': 'LLM',
@@ -117,12 +123,14 @@
     }
   });
 
-  // RANK is the menu's order: the global/common pages first, then the Cluster menu (a manager's), the account pages,
-  // then the protocol and feature modules. The modules it does not name sort after those by group and order, so a
-  // role keeps its place without renumbering. / RANK 即菜单顺序：先全局/常用页，再集群菜单（管理端的），再账户页面，
-  // 再各协议与功能模块。未列出的模块按组与 order 排在后面，角色因此无需改 order。
-  var RANK = ['gw.overview', 'gw.listeners', 'engine', 'sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs', 'cluster', 'account', 'ai',
-    'gw.reverse', 'gw.forward', 'gw.l4', 'gw.tls', 'gw.cache', 'gw.streaming', 'gw.mediaauth', 'gw.medialib', 'gw.webrtc', 'gw.tunnel', 'gw.llm', 'sync', 'bittorrent'];
+  // RANK is the menu's order: the gateway's global pages first (overview, engine, listeners, hosts), then the
+  // Configuration pages, the Cluster menu (a manager's) and the account pages, then the protocol and feature modules,
+  // whose Features section ends with WebDav, BitTorrent and sync. The modules it does not name sort after those by group
+  // and order, so a role keeps its place without renumbering. / RANK 即菜单顺序：先网关的全局页（概览、引擎、监听、Host），
+  // 再配置页面、集群菜单（管理端的）与账户页面，再各协议与功能模块（其“功能”分组末尾依次为 WebDav、BitTorrent、数据同步）。
+  // 未列出的模块按组与 order 排在后面，角色因此无需改 order。
+  var RANK = ['gw.overview', 'engine', 'gw.listeners', 'hosts', 'sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs', 'cluster', 'account', 'ai',
+    'gw.reverse', 'gw.forward', 'gw.l4', 'gw.tls', 'gw.cache', 'gw.streaming', 'gw.mediaauth', 'gw.medialib', 'gw.webrtc', 'gw.tunnel', 'gw.llm'];
   // TAGS are the small muted protocol or feature tags under a module's label. / 模块标签下方的小号协议或功能标记。
   var TAGS = { 'gw.reverse': 'tag.http', 'gw.forward': 'tag.connect', 'gw.l4': 'tag.tcpudp', 'gw.tls': 'tag.tls', 'gw.cache': 'tag.http',
     'gw.streaming': 'tag.streaming', 'gw.mediaauth': 'tag.mediaauth', 'gw.webrtc': 'tag.webrtc', 'gw.tunnel': 'tag.tunnel', 'gw.llm': 'tag.llm' };
@@ -133,20 +141,18 @@
   // MANAGER_ONLY are the modules of the manager's own, beside those with managerOnly, never drawn against a member.
   // MANAGER_ONLY 为管理端自己的模块（另有带 managerOnly 的模块），从不针对成员绘制。
   var MANAGER_ONLY = ['account'];
-  // SECTIONS group the menu under small headings, in this order; a module none names is a feature, or a role's when it
-  // has a group. / SECTIONS 以小标题对菜单分组（按此顺序）；未列出的模块归入“功能”，有 group 的归入“角色”。
+  // SECTIONS group the menu under small headings, in this order; a module none names is a feature (its tunnel and LLM
+  // roles included). / SECTIONS 以小标题对菜单分组（按此顺序）；未列出的模块归入“功能”（隧道与 LLM 角色同样归入）。
   var SECTIONS = [
-    ['sec.gateway', ['gw.overview', 'gw.listeners', 'engine']],
+    ['sec.gateway', ['gw.overview', 'engine', 'gw.listeners', 'hosts']],
     ['sec.config', ['sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs']],
     ['sec.cluster', ['cluster']],
     ['sec.features', null],
-    ['sec.data', ['sync', 'bittorrent']],
-    ['sec.roles', 'group'],
     ['sec.admin', ['ai', 'account']]
   ];
   function sectionOf(m) {
     for (var i = 0; i < SECTIONS.length; i++) if (Array.isArray(SECTIONS[i][1]) && SECTIONS[i][1].indexOf(m.id) >= 0) return i;
-    return m.group === 'tunnel' || m.group === 'llm' ? 5 : 3;
+    return 3;
   }
   var defs = [], frames = [];
   var OPEN_KEY = 'fit_wb_open', MINI_KEY = 'fit_wb_mini';
@@ -425,7 +431,7 @@
         items[m.id + '/' + one.id] = a;
         return a;
       }
-      var mkey = 'm:' + m.id, isOpen = open[mkey] !== false;
+      var mkey = 'm:' + m.id, isOpen = open[mkey] === true;
       var kids = h('div.tree__kids');
       m.nav.forEach(function (p) { kids.appendChild(item(m, p)); });
       var node = h('div.tree__node' + (isOpen ? '.is-open' : ''), { 'data-key': mkey },
@@ -585,11 +591,10 @@
     return {
       tools: toolsEl,
       page: function (navId, title, crumb) {
-        // The page shown is what a menu rebuild marks again. / 所显示的页面在菜单重建时再次被标记。
+        // The page shown is what a menu rebuild marks again. Visiting a page never opens its module's node: only a
+        // click on the node's head does. / 所显示的页面在菜单重建时再次被标记。进入页面从不展开其模块节点：只有点击节点头部才展开。
         shownPage = { module: m.id, navId: navId };
         markActive();
-        var mk = 'm:' + m.id;
-        if (nodes[m.id] && !nodes[m.id].classList.contains('is-open')) setOpen(mk, true, nodes[m.id]);
         // The breadcrumb is the module, then the page for a module that has several. / 面包屑为模块，多页模块再加页面。
         var where = [labelOf(m)];
         var nav = m.nav.filter(function (n) { return n.id === navId; })[0];
