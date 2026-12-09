@@ -36,7 +36,7 @@ func (c *Config) Validate() Errors {
 	case !auto.on():
 		errs = append(errs, &Error{Path: "listeners", Msg: "at least one listener is needed"})
 	case len(c.autoNames("")) == 0:
-		errs = append(errs, &Error{Path: "listeners", Msg: "at least one listener is needed, or a route that matches a host name for HTTPS by default"})
+		errs = append(errs, &Error{Path: "listeners", Msg: "at least one listener is needed, or a route or host whose name HTTPS by default can certify"})
 	case auto.redirects() && auto.HTTP() == auto.HTTPS():
 		add(auto.At.Field("http_port"), "the HTTP port is the HTTPS port, %d", auto.HTTP())
 	}
@@ -139,6 +139,30 @@ func (c *Config) Validate() Errors {
 					add(t.At.Field("acme").Index(i), "%q is listed twice", name)
 				}
 				names[strings.ToLower(name)] = true
+			}
+		}
+	}
+
+	// A host is a name, once, and the listeners it names exist: those
+	// written, or the ones HTTPS by default makes. Names are compared
+	// ignoring case.
+	hosts := map[string]bool{}
+	for _, h := range c.Hosts {
+		name := h.Name
+		if rest, ok := strings.CutPrefix(name, "**."); ok {
+			name = "*." + rest
+		}
+		key := strings.ToLower(h.Name)
+		switch msg := checkHost(name); {
+		case msg != "":
+			add(h.At.Field("name"), "%s", msg)
+		case hosts[key]:
+			add(h.At.Field("name"), "another host is already named %q", h.Name)
+		}
+		hosts[key] = true
+		for i, l := range h.Listeners {
+			if !listeners[l] {
+				add(h.At.Field("listeners").Index(i), "there is no listener named %q", l)
 			}
 		}
 	}

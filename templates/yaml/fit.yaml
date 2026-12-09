@@ -2035,6 +2035,29 @@ routes:
         # # string.
         # auth: ""
 
+# Host names fit serves beyond those its routes match: HTTPS by default obtains certificates
+# for them, and each names the listeners it belongs to and may note what it is for. The
+# console's Host page lists them with the names the routes, listeners and services already
+# serve.
+# list of object.
+# hosts:
+  # -
+    # # The host name, exact, or with a leading "*." wildcard, which stands for one label, or a
+    # # leading "**." wildcard, which stands for one label or more, as a route's match.host is
+    # # written. Names are compared ignoring case, so a name is listed once.
+    # # string; required.
+    # name: ""
+
+    # # The names of the listeners the host belongs to: HTTPS by default obtains its certificate for
+    # # those listeners, and a listener must exist, written or made by HTTPS by default. Every
+    # # listener when left out.
+    # # list of string.
+    # listeners: []
+
+    # # What the host is for, in free text: shown in the console, and used for nothing else.
+    # # string.
+    # note: ""
+
 # The servers requests can be proxied to, by name.
 # list of object.
 upstreams:

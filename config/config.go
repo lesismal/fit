@@ -26,6 +26,7 @@ type Config struct {
 	SchemaVersion int            `json:"schema_version,omitempty" min:"1" max:"1" default:"1" doc:"The version of fit's config this one is written for, 1; fit refuses a config written for a version it does not read, rather than read it wrongly. Optional: a config that leaves it out is read as version 1."`
 	Listeners     []Listener     `json:"listeners,omitempty" doc:"The addresses fit listens on, and the protocols each one serves. When left out, HTTPS by default makes them from the routes' host names; see auto_https."`
 	Routes        []Route        `json:"routes,omitempty" doc:"How requests are matched, and what handles them."`
+	Hosts         []Host         `json:"hosts,omitempty" doc:"Host names fit serves beyond those its routes match: HTTPS by default obtains certificates for them, and each names the listeners it belongs to and may note what it is for. The console's Host page lists them with the names the routes, listeners and services already serve."`
 	Upstreams     []Upstream     `json:"upstreams,omitempty" doc:"The servers requests can be proxied to, by name."`
 	Services      []Service      `json:"services,omitempty" doc:"Layer 4 services: the upstreams the connections of tcp listeners are proxied to, byte for byte, and the datagrams of udp listeners, one for one."`
 	Log           *Log           `json:"log,omitempty" doc:"fit's own log: what it says about starting, reloading, certificates, providers and the engine, by logger, each with the least level written, and the format and output it writes in, as fib writes its own. Messages at info and debug to stdout and the rest to stderr, at info and above, as lines, when left out."`
@@ -727,6 +728,19 @@ type Match struct {
 	Query      map[string][]string `json:"query,omitempty" doc:"Query parameters the request must have, each with one of the values listed, or with any value when none are listed; compared once unescaped."`
 	RemoteIP   []string            `json:"remote_ip,omitempty" doc:"IP addresses and CIDR prefixes, as in \"10.0.0.0/8\", the client's address must be in: the address of the connection, not of X-Forwarded-For."`
 	Expr       string              `json:"expr,omitempty" doc:"An expression the request must match, combining matchers with &&, ||, ! and parentheses, as in Host(\"a.example\") && (PathPrefix(\"/api/\") || Method(\"POST\")). Its matchers are Host, Path, PathPrefix, PathRegexp, Method, Header(name, value...), Query(key, value...) and RemoteIP, whose arguments are strings quoted as in Go. It counts as one matcher in the order of routes, and its hosts and paths do not make a route more specific: give it a priority."`
+
+	At Value `json:"-" fit:"self"`
+}
+
+// Host is a host name fit serves beyond those its routes match: a name
+// HTTPS by default obtains a certificate for, the listeners it belongs to,
+// and a note on what it is for. It serves no requests of its own; the
+// console's Host page lists it with the names the routes, listeners and
+// services already serve.
+type Host struct {
+	Name      string   `json:"name" fit:"required" doc:"The host name, exact, or with a leading \"*.\" wildcard, which stands for one label, or a leading \"**.\" wildcard, which stands for one label or more, as a route's match.host is written. Names are compared ignoring case, so a name is listed once."`
+	Listeners []string `json:"listeners,omitempty" doc:"The names of the listeners the host belongs to: HTTPS by default obtains its certificate for those listeners, and a listener must exist, written or made by HTTPS by default. Every listener when left out."`
+	Note      string   `json:"note,omitempty" doc:"What the host is for, in free text: shown in the console, and used for nothing else."`
 
 	At Value `json:"-" fit:"self"`
 }
