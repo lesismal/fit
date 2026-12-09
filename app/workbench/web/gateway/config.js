@@ -1906,12 +1906,26 @@
     return UI.table(cols, list, { empty: t('cf.c.none') });
   }
 
+  // versionLabel names a config version as the versions page and the overview show it: v<number>-<hash>, v3-5f3a9c2d.
+  // Its number is the one the runtime gave the config's graph (Version.Number, json version, monotonic), and its hash
+  // the first 8 hex of the version's ETag, the quotes of a strong ETag aside, so that two configs applied under one
+  // number still read apart. A version without an ETag is its number alone.
+  // versionLabel 命名一个配置版本，与版本页和概览页一致：v<序号>-<哈希>，如 v3-5f3a9c2d。序号为运行时给该配置图分配的
+  // 版本号（Version.Number，JSON 中的 version，单调递增），哈希为其 ETag（强 ETag 两侧的引号不计）的前 8 位十六进制，
+  // 因此同一序号下的不同配置仍可分辨。没有 ETag 时只显示序号。
+  function versionLabel(v) {
+    v = v || {};
+    var n = v.version == null ? '' : String(v.version), hash = String(v.etag || '').replace(/"/g, '').slice(0, 8);
+    return 'v' + n + (hash ? '-' + hash : '');
+  }
+
   window.FitConfig = {
     with: function (ui) {
       if (!S.ui) S.ui = ui;
       return api;
     },
-    certTable: certTable
+    certTable: certTable,
+    versionLabel: versionLabel
   };
   var api = {
     ensure: function () { return ensure(); },
