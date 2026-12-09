@@ -101,7 +101,7 @@
   // features.js, and the protocol pages above. A member in ELSEWHERE is not listed by the "other" page either.
   // Global 菜单编辑的成员，以及在各自独立页面编辑的成员（features.js 中的功能页面与上面的协议页面）。“其他”页面也不再列出它们。
   var SYS = ['log', 'access_log', 'telemetry', 'metrics', 'pprof', 'limits', 'engine', 'providers'];
-  var ELSEWHERE = { listeners: 1, routes: 1, upstreams: 1, services: 1, auto_https: 1, acme: 1, admin: 1,
+  var ELSEWHERE = { listeners: 1, routes: 1, upstreams: 1, services: 1, hosts: 1, auto_https: 1, acme: 1, admin: 1,
     tunnel: 1, llm: 1, webrtc: 1, streaming: 1, media_auth: 1, sync: 1, bittorrent: 1 };
   var SYS_ICONS = { log: 'log', access_log: 'book', telemetry: 'activity', metrics: 'activity', pprof: 'zap', limits: 'shield', engine: 'cpu',
     providers: 'plug', other: 'cube' };
@@ -133,6 +133,7 @@
         case 'routes': return i != null && isForward((d.routes || [])[+i]) ? '#/gw.forward/routes' : '#/gw.reverse/routes';
         case 'upstreams': return '#/gw.reverse/upstreams';
         case 'services': return '#/gw.l4/services';
+        case 'hosts': return '#/hosts/hosts';
         case 'auto_https': case 'acme': return '#/gw.tls/' + sec;
         case 'admin': return null;
         // The feature members' pages are registered by features.js (sync's by sync/sync.js, bittorrent's by

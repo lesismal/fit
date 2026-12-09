@@ -32,6 +32,11 @@
   <script src="gateway/config.js"></script>
   <script src="gateway/overview.js"></script>
   <script src="gateway/modules.js"></script>
+  <!-- The Host page: the host names the engine serves, from the routes, the listeners' tls.acme names, automatic HTTPS
+       and the L4 services' server_names, grouped by name; and the config's hosts member edited below. /
+       Host 页面：引擎提供的主机名（来自路由、监听的 tls.acme、自动 HTTPS 与四层服务的 server_names），按名称分组；
+       下方编辑配置的 hosts 成员。 -->
+  <script src="gateway/hosts.js"></script>
   <!-- The Engine menu: every listener port and the features it serves. / 引擎菜单：各监听端口及其提供的功能。 -->
   <script src="gateway/engine.js"></script>
   <!-- The media library's pages, before features.js so that their places of a save's problems come first: libraries, items
