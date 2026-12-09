@@ -6,7 +6,7 @@ owner: lesismal
 started_at: "2026-12-10T02:16:35+08:00"
 created_at: "2026-12-10T02:16:35+08:00"
 created_by: lesismal
-updated_at: "2026-12-10T02:31:45+08:00"
+updated_at: "2026-12-10T02:36:16+08:00"
 updated_by: lesismal
 lead: S20261210-021635
 mode: team
@@ -25,7 +25,7 @@ members:
       worktree: ~/Documents/GitHub/lesismal/fit-team/TM1-impl-a
       sessions:
         - S20261210-021804
-      status: active
+      status: idle
     - id: impl-b
       role: impl
       agent: dsh
