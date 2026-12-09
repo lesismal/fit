@@ -1,12 +1,13 @@
 ---
 id: M1
 title: 工作台 AI 助手：网页开启/关闭与配置
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-10T03:34:46+08:00"
+finished_at: "2026-12-10T03:47:45+08:00"
 created_at: "2026-12-10T03:34:39+08:00"
 created_by: lesismal
-updated_at: "2026-12-10T03:34:46+08:00"
+updated_at: "2026-12-10T03:47:45+08:00"
 updated_by: lesismal
 order: 1
 ---

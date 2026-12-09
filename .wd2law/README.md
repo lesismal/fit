@@ -3,14 +3,14 @@
 
 > 生成于 / Generated 2026-12-10T03:47 · 生成人 / by lesismal
 
-**完成率 / complete 70.0%** (7/10) · 进行中 / doing 0 · 未开始 / todo 3 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 7
+**完成率 / complete 100.0%** (10/10) · 进行中 / doing 0 · 未开始 / todo 0 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 10
 
 ## 里程碑流程 / Milestone flow
 
 ```mermaid
 flowchart LR
   M0["M0 工作台管理页优化<br/>100%"]:::done
-  M1["M1 工作台 AI 助手：网页开启/关闭与配置<br/>25%"]:::active
+  M1["M1 工作台 AI 助手：网页开启/关闭与配置<br/>100%"]:::done
   M0 --> M1
   classDef done fill:#16a34a,color:#fff,stroke:#15803d
   classDef active fill:#2563eb,color:#fff,stroke:#1d4ed8
@@ -22,7 +22,7 @@ flowchart LR
 | 编号 / ID | 名称 / Title | 状态 / Status | 进度 / Progress | 负责人 / Owner | 截止 / Due | 偏差(天) / Slip (days) |
 |---|---|---|---|---|---|---|
 | M0 | 工作台管理页优化 | 已完成 / done | ██████████ 100% (6/6) | lesismal |  |  |
-| M1 | 工作台 AI 助手：网页开启/关闭与配置 | 进行中 / active | ███░░░░░░░ 25% (1/4) | lesismal |  |  |
+| M1 | 工作台 AI 助手：网页开启/关闭与配置 | 已完成 / done | ██████████ 100% (4/4) | lesismal |  |  |
 
 ## 排期：计划 vs 实际 / Schedule: plan vs actual
 
@@ -39,6 +39,9 @@ gantt
   M0-T06 概览按菜单顺序分块显示引擎、监听、Host 与每个已配置功能 :done, m0t06, 2026-12-10, 2026-12-10
   section M1
   M1-T01 后端：助手常驻提供、enabled 状态与网页开关 API :done, m1t01, 2026-12-10, 2026-12-10
+  M1-T02 工作台：设置页开关、未启用引导页、入口随状态显示 :done, m1t02, 2026-12-10, 2026-12-10
+  M1-T03 Global 概览：Assistant 区块与快速开关 :done, m1t03, 2026-12-10, 2026-12-10
+  M1-T04 文档与决定：助手网页开关 :done, m1t04, 2026-12-10, 2026-12-10
 ```
 
 ## 任务 / Tasks
@@ -52,49 +55,49 @@ gantt
 | M0-T05 | 配置版本显示 v序号-哈希，菜单改名；fit/fib 版本按 go module 规则显示 | 已完成 / done | lesismal | 2026-12-10 |  | 2026-12-10 |  |
 | M0-T06 | 概览按菜单顺序分块显示引擎、监听、Host 与每个已配置功能 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 | M1-T01 | 后端：助手常驻提供、enabled 状态与网页开关 API | 已完成 / done | lesismal | 2026-12-10 |  | 2026-12-10 |  |
-| M1-T02 | 工作台：设置页开关、未启用引导页、入口随状态显示 | 未开始 / todo |  |  |  |  |  |
-| M1-T03 | Global 概览：Assistant 区块与快速开关 | 未开始 / todo |  |  |  |  |  |
-| M1-T04 | 文档与决定：助手网页开关 | 未开始 / todo |  |  |  |  |  |
+| M1-T02 | 工作台：设置页开关、未启用引导页、入口随状态显示 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
+| M1-T03 | Global 概览：Assistant 区块与快速开关 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
+| M1-T04 | 文档与决定：助手网页开关 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 
 ## 成员贡献 / Contributors
 
 | 负责人 / Owner | | 完成任务 / tasks done | 小时 / hours |
 |---|---|---|---|
-| lesismal | 人员 / People | 7 | 1.9 |
-| dsh | Agent / Agents | 7 | 1.9 |
+| lesismal | 人员 / People | 10 | 1.9 |
+| dsh | Agent / Agents | 10 | 1.9 |
 
 ## Token 用量 / Token usage
 
-**367M** · 输入 / input 1.9M · 输出 / output 959K · 缓存 / cache 364M/0 · 1417 次模型调用 / model calls
+**368M** · 输入 / input 1.9M · 输出 / output 960K · 缓存 / cache 365M/0 · 1419 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| lesismal | 367M | 100% | 1.9M | 959K | 364M |
+| lesismal | 368M | 100% | 1.9M | 960K | 365M |
 
 | 按 agent / By agent | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| dsh | 367M | 100% | 1.9M | 959K | 364M |
+| dsh | 368M | 100% | 1.9M | 960K | 365M |
 
 | 按模型 / By model | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| deepseek-flash | 367M | 100% | 1.9M | 959K | 364M |
+| deepseek-flash | 368M | 100% | 1.9M | 960K | 365M |
 
 | 按功能模块 / By module | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
 | .claude | 130M | 35% | 857K | 238K | 129M |
 | .team-worktrees | 100M | 27% | 385K | 293K | 99.3M |
 | (未归属 / unattributed) | 53.7M | 15% | 379K | 211K | 53.1M |
-| docs | 27.2M | 7% | 113K | 74.9K | 27M |
+| docs | 27.3M | 7% | 113K | 75K | 27.1M |
 | admin | 18M | 5% | 91K | 54.4K | 17.8M |
-| app/workbench | 9.2M | 3% | 22.2K | 20.7K | 9.2M |
-| assistant | 9.2M | 3% | 22.1K | 20.7K | 9.2M |
-| config | 9.2M | 3% | 22.1K | 20.7K | 9.2M |
-| module | 9.2M | 3% | 22K | 20.6K | 9.2M |
+| app/workbench | 9.3M | 3% | 22.3K | 20.8K | 9.3M |
+| assistant | 9.3M | 3% | 22.2K | 20.8K | 9.3M |
+| config | 9.3M | 3% | 22.2K | 20.8K | 9.3M |
+| module | 9.3M | 3% | 22.1K | 20.7K | 9.3M |
 | tmp-authcheck | 1.4M | 0% | 3.2K | 5.3K | 1.4M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| (未归属 / unattributed) | 321M | 87% | 1.8M | 856K | 319M |
+| (未归属 / unattributed) | 322M | 87% | 1.8M | 857K | 319M |
 | M1 | 46M | 13% | 110K | 103K | 45.8M |
 
 ## 团队 / Teams
@@ -113,4 +116,4 @@ gantt
 
 ## 风险与阻塞 / Risks & blockers
 
-- **M1-T04** 文档与决定：助手网页开关 — 未开始 / todo, 等待 / Waiting on M1-T02, M1-T03
+没有阻塞或延期的任务。 / No blocked or overdue tasks.
