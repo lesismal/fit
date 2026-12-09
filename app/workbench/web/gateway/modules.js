@@ -1,11 +1,11 @@
 // The gateway's and the system's modules that edit the config (the admin server module): listeners, the reverse
 // proxy (routes and upstreams), the forward proxy, layer 4 services, TLS, the cache zones, then the rest of the
-// config's members, the config as JSON and its versions. They share config.js's draft and its save bar.
+// config's members, the config as JSON and the config's history. They share config.js's draft and its save bar.
 // Needs ui.js, workbench.js and config.js. A route of the Routes page, and an upstream with backends down on the
 // Upstreams page, have an Ask AI button (I128) that asks the skill diagnose about it.
 //
 // 编辑配置的网关与系统模块（admin 服务端模块）：监听、反向代理（路由与上游）、正向代理、四层代理、TLS、缓存，以及
-// 配置的其余成员、JSON 形式的配置与配置版本。它们共用 config.js 的草稿与保存栏。依赖 ui.js、workbench.js 与 config.js。
+// 配置的其余成员、JSON 形式的配置与配置历史。它们共用 config.js 的草稿与保存栏。依赖 ui.js、workbench.js 与 config.js。
 // “路由”页的每条路由，以及“上游”页中有后端不可用的上游，都有“问 AI”按钮（I128），以技能 diagnose 诊断它。
 (function () {
   'use strict';
@@ -14,7 +14,7 @@
   var WORDS = [
     ['m.listeners', 'Listeners', '监听'], ['m.reverse', 'Reverse proxy', '反向代理'], ['m.forward', 'Forward proxy', '正向代理'],
     ['m.l4', 'L4 proxy', '四层代理'], ['m.tls', 'TLS', 'TLS 证书'], ['m.cache', 'Cache', '缓存'],
-    ['m.config', 'Global', '全局配置'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Versions', '版本'],
+    ['m.config', 'Global', '全局配置'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Config history', '配置历史'],
     ['s.listeners', 'Listeners', '监听'], ['s.routes', 'Routes', '路由'], ['s.upstreams', 'Upstreams', '上游'],
     ['s.services', 'Layer 4 services', '四层服务'], ['s.auto_https', 'Automatic HTTPS', '自动 HTTPS'], ['s.acme', 'ACME', 'ACME'],
     ['s.certs', 'Certificates', '证书'], ['s.zones', 'Cache zones', '缓存区'],
@@ -22,7 +22,7 @@
     ['s.metrics', 'Metrics', '指标'], ['s.pprof', 'Profiling', '性能剖析'], ['s.limits', 'Limits', '限制'], ['s.engine', 'Engine', '引擎'],
     ['s.providers', 'Providers', '配置来源'], ['s.tunnel', 'Tunnel roles', '隧道角色'], ['s.llm', 'LLM roles', 'LLM 角色'],
     ['s.webrtc', 'WebRTC', 'WebRTC'], ['s.other', 'Other', '其他'], ['s.json', 'Config as JSON', 'JSON 配置'],
-    ['s.versions', 'Config versions', '配置版本'],
+    ['s.versions', 'Config history', '配置历史'],
     // routes / 路由
     ['r.all', 'All', '全部'], ['r.add', 'Add route', '添加路由'], ['r.none', 'No routes here.', '这里还没有路由。'],
     ['r.reverse.note', 'Routes match requests and hand them to a handler: proxy passes them to an upstream, static serves files, respond answers itself. Forward proxy routes are on their own page.',
@@ -87,13 +87,13 @@
     ['j.bad', 'Does not parse: {e}', '无法解析：{e}'], ['j.import', 'Open file', '打开文件'], ['j.drop', 'Drop a .json file to load it into the editor', '放下 .json 文件以载入编辑器'], ['j.export', 'Download', '下载'],
     ['j.format', 'Format', '格式化'], ['j.eff.note', 'The config as it runs: the base config with what the providers provide, read only.', '实际运行的配置：基础配置加上各配置来源提供的内容，只读。'],
     ['j.precedence', 'Precedence', '优先级'], ['j.sources', 'Sources', '来源'], ['j.path', 'Path', '路径'], ['j.source', 'Source', '来源'],
-    ['v.version', 'Version', '版本'], ['v.applied', 'Applied', '应用时间'], ['v.source', 'Source', '来源'], ['v.size', 'Size', '大小'],
+    ['v.version', 'Config version', '配置版本'], ['v.applied', 'Applied', '应用时间'], ['v.source', 'Source', '来源'], ['v.size', 'Size', '大小'],
     ['v.etag', 'ETag', 'ETag'], ['v.running', 'running', '运行中'], ['v.view', 'View', '查看'], ['v.rollback', 'Roll back', '回滚'],
-    ['v.title', 'Version {n}', '版本 {n}'], ['v.review', 'rolling back to version {n}, as a new version', '回滚到版本 {n}（作为新版本）'], ['v.rollback.q', 'Apply version {n} again, as a new version?', '将版本 {n} 重新应用为一个新版本？'],
+    ['v.title', 'Config version {v}', '配置版本 {v}'], ['v.review', 'rolling back to {v}, as a new version', '回滚到 {v}（作为新版本）'], ['v.rollback.q', 'Apply {v} again, as a new version?', '将 {v} 重新应用为一个新版本？'],
     ['v.dirty.q', 'Rolling back discards the changes not saved. Go on?', '回滚会放弃尚未保存的修改。继续？'],
-    ['v.done', 'Version {n} applied again as version {v}.', '版本 {n} 已重新应用为版本 {v}。'],
-    ['v.note', 'The configs applied, newest first, as many as fit keeps. Rolling back applies an old one again as a new version.',
-      '已应用的配置，最新的在前，保留数量由 fit 决定。回滚即把旧版本重新应用为新版本。']
+    ['v.done', 'Applied {v} again, as {new}.', '已重新应用 {v} 为 {new}。'],
+    ['v.note', 'The configs applied, newest first, as many as fit keeps, each as v<number>-<start of its hash>. Rolling back applies an old one again as a new version.',
+      '已应用的配置，最新的在前，保留数量由 fit 决定，每项为 v<序号>-<哈希前几位>。回滚即把旧配置重新应用为新版本。']
   ];
 
   var ROLES = { tunnel: 1, llm: 1 };
@@ -695,36 +695,38 @@
     }
   });
 
-  // ---- System: versions / 系统：版本 ----
+  // ---- System: the config's history / 系统：配置历史 ----
   WB.module({
     id: 'sys.versions', server: 'admin', group: 'system', order: 3, icon: 'history', label: 'm.versions', words: WORDS,
     nav: [{ id: 'versions', icon: 'history', label: 'm.versions' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       function bytes(n) { return n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KiB'; }
-      function rollback(n, after) {
-        var C = FitConfig.with(UI);
+      // label names a version as the table, the dialog and the prompts do: v<number>-<hash>. / 版本名与表格、对话框与提示一致。
+      function label(v) { return FitConfig.versionLabel(v); }
+      function rollback(ver, after) {
+        var C = FitConfig.with(UI), n = ver.version, shown = label(ver);
         return (C.dirty ? UI.confirm(t('v.dirty.q'), t('v.rollback'), true) : Promise.resolve(true)).then(function (ok) {
           if (!ok) return false;
           // The person confirms what the rollback changes, listed against the running config. / 用户确认回滚相对运行中配置的变更。
           return Promise.all([UI.api('GET', '/api/versions/' + encodeURIComponent(n)), UI.api('GET', '/api/config')]).then(function (r) {
-            return UI.review({ what: t('v.review', { n: n }), before: r[1], after: r[0] });
+            return UI.review({ what: t('v.review', { v: shown }), before: r[1], after: r[0] });
           });
         }).then(function (ok) {
           if (!ok) return false;
-          return C.rollback(n).then(function (res) { UI.toast(t('v.done', { n: n, v: res.version })); if (after) after(); });
+          return C.rollback(n).then(function (res) { UI.toast(t('v.done', { v: shown, new: label(res) })); if (after) after(); });
         });
       }
-      function view(n, running, after) {
-        UI.raw('GET', '/api/versions/' + encodeURIComponent(n)).then(function (r) {
+      function view(ver, running, after) {
+        UI.raw('GET', '/api/versions/' + encodeURIComponent(ver.version)).then(function (r) {
           return r.text().then(function (x) {
             if (!r.ok) { var j = {}; try { j = JSON.parse(x); } catch (e) { /* text / 文本 */ } throw new Error(j.error || r.status + ' ' + r.statusText); }
             var pretty = x;
             try { pretty = JSON.stringify(JSON.parse(x), null, 2); } catch (e) { /* as written / 原样 */ }
             var actions = [{ label: t('copy'), onclick: function () { UI.copy(pretty); return false; } }];
-            if (!running) actions.push({ label: t('v.rollback'), kind: 'danger', onclick: function () { return rollback(n, after); } });
+            if (!running) actions.push({ label: t('v.rollback'), kind: 'danger', onclick: function () { return rollback(ver, after); } });
             actions.push({ label: t('close') });
-            UI.modal({ title: t('v.title', { n: n }), wide: true, body: h('pre.cf-pre', pretty), actions: actions });
+            UI.modal({ title: t('v.title', { v: label(ver) }), wide: true, body: h('pre.cf-pre', pretty), actions: actions });
           });
         }).catch(UI.fail);
       }
@@ -740,15 +742,15 @@
             UI.api('GET', '/api/versions').then(function (vs) {
               var list = (vs.versions || []).slice().reverse();
               UI.mount(box, UI.table([
-                { label: t('v.version'), render: function (v) { return h('span', h('b', String(v.version)), v.version === vs.current ? [' ', UI.badge(t('v.running'), 'ok', true)] : null); } },
+                { label: t('v.version'), render: function (v) { return h('span', h('b', label(v)), v.version === vs.current ? [' ', UI.badge(t('v.running'), 'ok', true)] : null); } },
                 { label: t('v.applied'), render: function (v) { var s = Date.parse(v.applied) / 1000; return h('span', UI.fmtTime(s), ' ', h('span.muted.small', UI.ago(s))); } },
                 { label: t('v.source'), render: function (v) { return UI.badge(v.source); } },
                 { label: t('v.size'), cls: 'num', render: function (v) { return bytes(v.bytes); } },
                 { label: t('v.etag'), render: function (v) { return h('code.small', v.etag); } },
                 { label: '', cls: 'actions', render: function (v) {
                   var running = v.version === vs.current;
-                  var b = running ? null : UI.btn(t('v.rollback'), 'undo', function () { UI.busy(b, rollback(v.version, load)).catch(UI.fail); }, 'ghost sm');
-                  return h('span.btn-row', { style: { justifyContent: 'flex-end' } }, UI.btn(t('v.view'), 'log', function () { view(v.version, running, load); }, 'ghost sm'), b);
+                  var b = running ? null : UI.btn(t('v.rollback'), 'undo', function () { UI.busy(b, rollback(v, load)).catch(UI.fail); }, 'ghost sm');
+                  return h('span.btn-row', { style: { justifyContent: 'flex-end' } }, UI.btn(t('v.view'), 'log', function () { view(v, running, load); }, 'ghost sm'), b);
                 } }
               ], list));
             }).catch(UI.fail);

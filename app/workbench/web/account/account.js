@@ -44,7 +44,7 @@
     ['nd.kept.memory', 'memory only: a new ID after each restart', '仅内存：每次重启后会生成新的 ID'],
     ['nd.host', 'Host name', '主机名'], ['nd.started', 'Started', '启动时间'], ['nd.uptime', 'Uptime', '运行时长'],
     ['nd.fit', 'fit', 'fit'], ['nd.fib', 'fib', 'fib'], ['nd.go', 'Go and platform', 'Go 与平台'],
-    ['nd.version', 'Version', '版本'], ['nd.etag', 'ETag', 'ETag'], ['nd.applied', 'Applied', '应用时间'], ['nd.source', 'Source', '来源'],
+    ['nd.version', 'Config version', '配置版本'], ['nd.etag', 'ETag', 'ETag'], ['nd.applied', 'Applied', '应用时间'], ['nd.source', 'Source', '来源'],
     ['nd.roles', 'Roles running', '运行中的角色'], ['nd.noroles', 'none', '无'],
     ['nd.schema', 'Config schema', '配置 schema'], ['nd.caps', 'Capabilities', '能力'],
     ['nd.copy', 'Copy the node ID', '复制节点 ID']

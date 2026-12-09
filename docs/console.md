@@ -289,12 +289,14 @@ change a user made with the config version it applied.
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Gateway** (overview, listeners, the engine), **Configuration** (the global settings, the
-whole config as JSON, the versions, the consistency check, the logs), **Cluster**, **Features** (the
-protocol and feature pages), **Data & transfer** (sync, BitTorrent), **Roles** (a module for each role
-running) and **Administration** (the assistant's pages and the account pages). A module's pages open
-under it, hanging from a guide rail under its icon, and a port's features from one under the port, so
-each level reads at a glance; a module with one page is a link.
+headings: **Gateway** (overview, the engine, the listeners), **Configuration** (the global settings,
+the whole config as JSON, the config history, the consistency check, the logs), **Cluster**,
+**Features** (the protocol and feature pages, a module for each role running, and last of all WebDav,
+BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
+pages open under it, hanging from a guide rail under its icon, and a port's features from one under the
+port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
+features start collapsed and open only when the person clicks their head; what is open is kept in the
+browser, so a reload shows it again.
 The **Engine** entry is the running listeners seen from their ports: each port opens to the features it
 serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
@@ -316,8 +318,8 @@ features, and are removed in a later release.
   access log, telemetry, metrics, profiling, limits, engine, providers, and whatever else the schema
   holds; Profiling turns `pprof` on and off at once, and the Admin API, not the console, then serves
   the profiles at `/debug/pprof/`); the
-  whole config as JSON; and the versions applied (`admin.history` of them), where each came from, each
-  one's text, and a button to roll back to it.
+  whole config as JSON; and the config history: the versions applied (`admin.history` of them), each
+  as v<number>-<the start of its hash>, where each came from, its text, and a button to roll back to it.
 - **Logs**: the files fit's own log and the access log write, what each rotates and keeps, the files
   on disk with their sizes and ages, **Rotate now** and **Clean up now** (the second previewing what
   it removes), and the forms of `log` and `access_log`, `time_zone` and `rotate` among them; Save and
@@ -649,7 +651,7 @@ The panel shows the pending proposal above the composer: its steps, the members 
 it checks, its diff in `.conf`, `.yaml` and `.json` (redacted), **Review and apply…** and
 **Discard**. Apply opens a dialog with the whole diff; only its **Apply** applies, as the user, with
 `If-Match` the ETag shown and the revision confirmed: one new version, the console's, saved to the
-store and listed in **Versions**, then the purges. Cancelling the dialog sends nothing. When the
+store and listed in the config history, then the purges. Cancelling the dialog sends nothing. When the
 config changed since the proposal was checked, the apply is refused and the proposal is moved to
 the new version and offered again, to be reviewed and confirmed anew; a change the Admin API
 refuses applies nothing, and the proposal stays with the reason, which the model is told too. Only
@@ -707,7 +709,7 @@ check of a text (`POST /config/parse`, as for a typed one), marks the fields it 
 the forms with **Revert the assistant's draft**, and an **Assistant draft** badge beside **Unsaved
 changes** in the top bar, and answers with what it changed. No page tool calls `PUT` or `PATCH
 /config`, `/config/text`, a reconcile, a rollback or a purge, nor saves: the version, the ETag and
-**Versions** stay as they were until the person saves, and the audit log has the page tools' calls
+the config history stays as it was until the person saves, and the audit log has the page tools' calls
 as tool calls of the chat, never as a change. A save, a discard or a read of the config again ends
 the draft's marks.
 
@@ -1137,7 +1139,7 @@ serves the same workbench, with the role's module alone in its menu. Their users
 sessions, `access` and the TLS rule work as the console's do, with tables of their own. What a role's pages
 change, on its own console or as a module of `admin.console`'s workbench, is written back into its
 member of the config, applied by the same path as the console's changes, so it shows in the
-Versions page and, with a store, is sealed in the store. The config's own pages edit the same
+config history page and, with a store, is sealed in the store. The config's own pages edit the same
 members as a whole: a role's pages are for working with the role, the config's for the config.
 
 ## The workbench's modules
