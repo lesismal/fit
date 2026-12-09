@@ -14,6 +14,7 @@ import (
 // does not say. The dashboard reads it.
 type Status struct {
 	Version     uint64             `json:"version"`
+	FitVersion  string             `json:"fit_version"`
 	Applied     time.Time          `json:"applied"`
 	Source      string             `json:"source"`
 	Reloads     reloadsStatus      `json:"reloads"`
@@ -81,7 +82,7 @@ type certificateState struct {
 func (cs *Configs) Status() Status {
 	cur := cs.Current()
 	tried, failed := cs.Reloads()
-	st := Status{Version: cur.Number, Applied: cur.Applied, Source: cur.Source,
+	st := Status{Version: cur.Number, FitVersion: cs.Node().FitVersion, Applied: cur.Applied, Source: cur.Source,
 		Reloads: reloadsStatus{Succeeded: tried - failed, Failed: failed}}
 	st.Listeners = listeners(cs.server.Addrs())
 	ss := cs.server.Stats()

@@ -72,7 +72,7 @@
 
   UI.addI18n({
     'en': {
-      'wb.sub': 'Workbench', 'wb.home': 'Home', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
+      'wb.sub': 'Workbench', 'wb.version': 'fit version', 'wb.home': 'Home', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
       'wb.global': 'Global', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
@@ -94,7 +94,7 @@
       'dp.expired': 'The default password has expired and no longer works. Restart fit with -admin to get a new one, then sign in and change it in time.'
     },
     'zh-CN': {
-      'wb.sub': '工作台', 'wb.home': '主页', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
+      'wb.sub': '工作台', 'wb.version': 'fit 版本', 'wb.home': '主页', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
       'wb.global': '全局配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
@@ -750,6 +750,12 @@
       h('div.sidebar__tools', fr.map(function (x) { return x.side || null; }), search), navEl, foot);
     var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
     var extra = h('div.row.topbar__extra');
+    // The running fit's version, read from /status, in the top bar of every page. / 顶栏显示正在运行的 fit 版本，数据来自 /status。
+    var versionEl = h('span', { title: t('wb.version') });
+    extra.appendChild(versionEl);
+    UI.api('GET', '/api/status').then(function (st) {
+      if (st && st.fit_version) UI.mount(versionEl, UI.badge('fit ' + st.fit_version));
+    }).catch(function () {});
     var top = h('header.topbar', menu, fr.map(function (x) { return x.title || null; }), h('div.topbar__head', titleEl, crumbEl), h('div.topbar__spacer'), toolsEl,
       fr.map(function (x) { return x.top || null; }), extra, h('div.topbar__sep'), UI.prefs());
     root = h('div.shell' + (load(MINI_KEY) === '1' ? '.is-mini' : ''), side, h('div.main', top, fr.map(function (x) { return x.band || null; }), content));

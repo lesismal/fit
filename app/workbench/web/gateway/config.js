@@ -111,6 +111,7 @@
     ['cf.c.listener', 'Listener', '监听'], ['cf.c.names', 'Names', '域名'], ['cf.c.issuer', 'Issuer', '签发者'], ['cf.c.from', 'Valid from', '生效时间'],
     ['cf.c.until', 'Expires', '过期时间'], ['cf.c.serial', 'Serial', '序列号'], ['cf.c.left', '{n} days left', '剩余 {n} 天'], ['cf.c.expired', 'expired', '已过期'],
     ['cf.c.none', 'No listener serves a certificate.', '没有监听在提供证书。'],
+    ['cf.c.type', 'Type', '类型'], ['cf.c.type.explicit', 'Explicit listener', '显式监听'], ['cf.c.type.auto', 'Automatic HTTPS', '自动 HTTPS'],
     // import / export / 导入与导出
     ['cf.ie.export', 'Export', '导出'], ['cf.ie.import', 'Import', '导入'],
     ['cf.ie.export.title', 'Export {what}', '导出{what}'], ['cf.ie.import.title', 'Import {what}', '导入{what}'],
@@ -1870,8 +1871,12 @@
   }
 
   // certTable lists the certificates of /status, for the overview and the TLS pages. / 列出 /status 中的证书，供概览与 TLS 页面使用。
-  function certTable(UI, list) {
-    return UI.table([
+  // listeners, when given, classifies each certificate: one whose listener is in
+  // the config with tls of its own is explicit; every other one is automatic HTTPS.
+  // 传入 listeners 时，为每张证书标注类型：监听在配置中且自带 tls 的为显式监听，
+  // 其余为自动 HTTPS。
+  function certTable(UI, list, listeners) {
+    var cols = [
       { label: t('cf.c.listener'), render: function (c) { return h('b', c.listener); } },
       { label: t('cf.c.names'), render: function (c) { return (c.names || []).map(function (n) { return UI.badge(n); }); } },
       { label: t('cf.c.issuer'), render: function (c) { return h('span.small', c.issuer); } },
@@ -1882,7 +1887,23 @@
           UI.badge(left < 0 ? t('cf.c.expired') : t('cf.c.left', { n: Math.floor(left) }), left < 0 ? 'danger' : left < 14 ? 'warn' : 'ok'));
       } },
       { label: t('cf.c.serial'), render: function (c) { return h('code.small', c.serial); } }
-    ], list, { empty: t('cf.c.none') });
+    ];
+    if (listeners) {
+      cols.splice(1, 0, {
+        label: t('cf.c.type'), render: function (c) {
+          var explicit = false;
+          for (var i = 0; i < listeners.length; i++) {
+            var l = listeners[i];
+            if (!l || l.name !== c.listener) continue;
+            var tls = l.tls || {};
+            explicit = !!((tls.acme && tls.acme.length) || (tls.certificates && tls.certificates.length) || tls.on_demand);
+            break;
+          }
+          return UI.badge(explicit ? t('cf.c.type.explicit') : t('cf.c.type.auto'));
+        }
+      });
+    }
+    return UI.table(cols, list, { empty: t('cf.c.none') });
   }
 
   window.FitConfig = {

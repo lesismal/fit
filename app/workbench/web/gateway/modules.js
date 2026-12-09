@@ -41,9 +41,10 @@
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
-    ['c.note', 'The certificates the listeners serve now, files and ACME alike, and each listener\'s tls, edited here as on the Listeners page; ACME and automatic HTTPS have their own pages.',
-      '各监听当前提供的证书（文件证书与 ACME 证书），以及各监听的 tls（在此编辑，与“监听”页相同）；ACME 与自动 HTTPS 各有单独页面。'],
-    ['c.tls', 'Listener TLS', '监听的 TLS'], ['c.nolisteners', 'No listener yet: add one on the Listeners page.', '还没有监听：请在“监听”页添加。'],
+    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. Each listener\'s tls is edited here as on the Listeners page; ACME and automatic HTTPS have their own pages.',
+      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。各监听的 tls 在此编辑（与“监听”页相同）；ACME 与自动 HTTPS 各有单独页面。'],
+    ['c.tls', 'Explicit listener TLS', '显式监听的 TLS'],
+    ['c.nolisteners', 'No explicit listener TLS is configured; the certificates above are provided by automatic HTTPS.', '没有显式配置 TLS 的监听；上方证书由自动 HTTPS 提供。'],
     ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
     // cache / 缓存
     ['z.routes', 'Cached routes', '缓存的路由'],
@@ -367,10 +368,11 @@
         var box = h('div');
         var status = UI.card(t('s.certs'), box, null, true);
         function load() {
-          UI.api('GET', '/api/status').then(function (st) { UI.mount(box, FitConfig.certTable(UI, st.certificates || [])); }).catch(UI.fail);
+          var ls = FitConfig.with(UI).draft.listeners || [];
+          UI.api('GET', '/api/status').then(function (st) {
+            UI.mount(box, FitConfig.certTable(UI, st.certificates || [], ls));
+          }).catch(UI.fail);
         }
-        load();
-        UI.every(30000, load);
         edit(UI, sh, 'certs', t('s.certs'), function (body) {
           var C = FitConfig.with(UI);
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
@@ -381,6 +383,8 @@
               C.subsection('listeners[' + i + '].tls', { noDoc: i > 0 }));
           });
           body.appendChild(UI.card(t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
+          load();
+          UI.every(30000, load);
         }, { members: ['listeners'], rawNote: t('c.raw.note') });
       }
       function sec(name) {
