@@ -55,7 +55,7 @@ func TestValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _, stderr := runFit("validate", "-c", bad)
-	if want := bad + ": listeners: at least one listener is needed, or a route that matches a host name for HTTPS by default\n"; code != 1 || stderr != want {
+	if want := bad + ": listeners: at least one listener is needed, or a route or host whose name HTTPS by default can certify\n"; code != 1 || stderr != want {
 		t.Fatalf("bad config: %d %q, want %q", code, stderr, want)
 	}
 
@@ -158,7 +158,7 @@ func TestRun(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte(`{"listeners": []}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, stderr := runFit("run", "-c", cfg); code != 1 || stderr != cfg+": listeners: at least one listener is needed, or a route that matches a host name for HTTPS by default\n" {
+	if code, _, stderr := runFit("run", "-c", cfg); code != 1 || stderr != cfg+": listeners: at least one listener is needed, or a route or host whose name HTTPS by default can certify\n" {
 		t.Fatalf("bad config: %d %q", code, stderr)
 	}
 	if code, _, _ := runFit("run", "extra"); code != 2 {

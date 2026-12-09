@@ -149,12 +149,12 @@ func TestValidate(t *testing.T) {
 		{
 			name: "no listeners",
 			doc:  `{"listeners": []}`,
-			want: []string{`listeners: at least one listener is needed, or a route that matches a host name for HTTPS by default`},
+			want: []string{`listeners: at least one listener is needed, or a route or host whose name HTTPS by default can certify`},
 		},
 		{
 			name: "no listeners, and no host names for HTTPS by default",
 			doc:  `{"routes": [{"match": {"host": ["localhost", "*.a.example", "10.0.0.1", "intranet"]}, "handler": {"module": "respond"}}]}`,
-			want: []string{`listeners: at least one listener is needed, or a route that matches a host name for HTTPS by default`},
+			want: []string{`listeners: at least one listener is needed, or a route or host whose name HTTPS by default can certify`},
 		},
 		{
 			name: "no listeners, HTTPS by default off",

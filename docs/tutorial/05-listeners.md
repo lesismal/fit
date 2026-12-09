@@ -27,10 +27,10 @@ The listeners divide the work with the rest of the config:
 A config that writes no listener at all is served by
 [HTTPS by default](../reference/config.md#https-by-default): a 443 with certificates from ACME for
 the host names its routes match, and an 80 that redirects to it (the redirect can be turned off in
-`auto_https`). Such a config needs a route that matches a host name a public CA certifies, or it is
-refused: "at least one listener is needed, or a route that matches a host name for HTTPS by
-default". A listener whose `tls` is empty (`{}`) gets certificates for the host names of the routes
-it serves.
+`auto_https`). Such a config needs a route that matches, or a host that names, a host name a public CA
+certifies, or it is refused: "at least one listener is needed, or a route or host whose name HTTPS
+by default can certify". A listener whose `tls` is empty (`{}`) gets certificates for the host names
+of the routes and hosts it serves.
 
 This page edits the listeners themselves; each port, and the features it serves, is listed in the
 [Engine](06-engine.md) menu.

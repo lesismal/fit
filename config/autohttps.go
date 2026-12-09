@@ -20,10 +20,10 @@ const (
 )
 
 // AutoHTTPS is HTTPS by default: a config that writes no listeners is served
-// over HTTPS, with certificates obtained with ACME for its routes' host
-// names, and over HTTP only to be redirected; and a listener whose tls is
-// empty gets certificates for the host names of the routes it serves.
-// Listeners written out are served as written.
+// over HTTPS, with certificates obtained with ACME for the host names its
+// routes match and its hosts name, and over HTTP only to be redirected; and
+// a listener whose tls is empty gets certificates for the host names of the
+// routes and hosts it serves. Listeners written out are served as written.
 type AutoHTTPS struct {
 	Disable          bool `json:"disable,omitempty" doc:"Turn HTTPS by default off: no listeners are made for a config that writes none, and an empty tls gets no certificates."`
 	DisableRedirects bool `json:"disable_redirects,omitempty" doc:"Make no listener in the clear to redirect to HTTPS. ACME's HTTP-01 challenge is then answered by none, and certificates come through TLS-ALPN-01."`
@@ -75,20 +75,30 @@ func AutoHTTPSName(host string) bool {
 }
 
 // autoNames returns the host names HTTPS by default obtains certificates
-// for among the routes listener serves, or every route's when listener is
-// empty; in lower case, each once, in the order written.
+// for among the routes and hosts listener serves, or every route's and
+// host's when listener is empty; in lower case, each once, in the order
+// written. A host names its listeners, none standing for every one.
 func (c *Config) autoNames(listener string) []string {
 	var names []string
+	add := func(host string) {
+		host = strings.ToLower(strings.TrimSuffix(host, "."))
+		if AutoHTTPSName(host) && !slices.Contains(names, host) {
+			names = append(names, host)
+		}
+	}
 	for _, r := range c.Routes {
 		if r.Match == nil || listener != "" && len(r.Listeners) > 0 && !slices.Contains(r.Listeners, listener) {
 			continue
 		}
 		for _, h := range r.Match.Host {
-			h = strings.ToLower(strings.TrimSuffix(h, "."))
-			if AutoHTTPSName(h) && !slices.Contains(names, h) {
-				names = append(names, h)
-			}
+			add(h)
 		}
+	}
+	for _, h := range c.Hosts {
+		if listener != "" && len(h.Listeners) > 0 && !slices.Contains(h.Listeners, listener) {
+			continue
+		}
+		add(h.Name)
 	}
 	return names
 }
@@ -100,12 +110,13 @@ func emptyTLS(t *TLS) bool {
 }
 
 // Effective returns the listeners c is served on. Those written are
-// returned as written, but for one whose tls is empty, which gets its
-// routes' host names as tls.acme while HTTPS by default is on. A config
-// that writes none gets, while it is on, an https listener whose tls.acme
-// is every route's host names and, unless redirects are off, an http
-// listener that redirects to it: redirect holds the HTTPS port each
-// redirecting listener redirects to, by name. c is not changed.
+// returned as written, but for one whose tls is empty, which gets the host
+// names of the routes and hosts it serves as tls.acme while HTTPS by
+// default is on. A config that writes none gets, while it is on, an https
+// listener whose tls.acme is every route's and host's names and, unless
+// redirects are off, an http listener that redirects to it: redirect holds
+// the HTTPS port each redirecting listener redirects to, by name. c is not
+// changed.
 func (c *Config) Effective() (listeners []Listener, redirect map[string]int) {
 	auto := c.AutoHTTPS
 	if len(c.Listeners) > 0 {
