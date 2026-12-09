@@ -28,7 +28,24 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Build and pack
-        run: scripts/dist.sh
+        env:
+          # On a tag, pass the tag explicitly: dist.sh embeds it with
+          # -ldflags "-X main.version=..." and names the archives with it.
+          # Manual runs keep git describe's version, a commit or a branch's.
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            scripts/dist.sh "$VERSION"
+          else
+            scripts/dist.sh
+          fi
+      - name: Verify the embedded version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -eu
+          dir=$(mktemp -d)
+          tar -xzf dist/fit_*_linux_amd64.tar.gz -C "$dir"
+          "$dir"/fit_*/fit version | grep -F "${{ github.ref_name }}"
       - uses: actions/upload-artifact@v4
         with:
           name: fit-binaries
