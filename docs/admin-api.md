@@ -12,6 +12,7 @@ and **Overview** pages. The design is [decision 041](decisions/041-admin-api-tun
 - [Tokens](#tokens)
 - [The encrypted tunnel](#the-encrypted-tunnel)
 - [Certificates](#certificates)
+- [Checking certificate files](#checking-certificate-files)
 - [Using it](#using-it)
 - [The workbench's page](#the-workbenchs-page)
 - [Troubleshooting](#troubleshooting)
@@ -93,6 +94,16 @@ at each restart.
 
 `client_ca_file` asks for a client certificate too, on any source: a program presents it besides
 the token, and a browser session would need a certificate in its key store.
+
+## Checking certificate files
+
+`GET /tls/inspect?cert_file=…&key_file=…`, with the two fields repeated for more pairs, or
+`POST /tls/inspect` with `{"certificates":[{"cert_file":…,"key_file":…}, …]}`, answers what each
+certificate and key file pair says: its names, subject and issuer, serial, validity, key type,
+chain and SHA-256 fingerprint, or the error that keeps the pair from loading. At most 100 pairs are
+read at once, each file up to a megabyte; nothing of a key is returned but its type. The workbench's
+certificates page uses it to show a configured certificate, and to refuse a duplicate, before Save
+and apply serves it.
 
 ## Using it
 

@@ -73,7 +73,7 @@ func readTools() []*Tool {
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
 			Run:         toolConsistencyCheck},
 		{Name: "certs_list", Group: GroupRuntime, Level: config.AssistantRead,
-			Description: "The certificates served: listener, names, issuer, validity and days left; with the acme and auto_https settings.",
+			Description: "The certificates served: listener, names, where each comes from (the config's file every TLS listener serves, a listener's own file, ACME or on-demand TLS), issuer, subject, serial, validity and days left, key type, chain and SHA-256 fingerprint; with the acme and auto_https settings.",
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
 			Run:         toolCertsList},
 		{Name: "cache_zones", Group: GroupRuntime, Level: config.AssistantRead,

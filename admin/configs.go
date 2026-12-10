@@ -78,6 +78,12 @@ type Configs struct {
 	// loading on, and those that failed.
 	reloads, failures atomic.Uint64
 
+	// certSrcMu guards certSrc, where the running config's certificates
+	// come from, which its served certificates are matched with.
+	// certSrcMu 保护 certSrc：运行中配置的证书来源，用于匹配所服务的证书。
+	certSrcMu sync.Mutex
+	certSrc   *certSourceIndex
+
 	// With a store, admin is the bootstrap file's, put into every config
 	// as it loads, save writes a base config to the store, and saved is
 	// the hash of what was written last; all under mu.

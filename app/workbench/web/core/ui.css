@@ -265,6 +265,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 .stat__icon--ok { background: var(--ok-soft); color: var(--ok); }
 .stat__icon--warn { background: var(--warn-soft); color: var(--warn); }
 .stat__icon--info { background: var(--info-soft); color: var(--info); }
+.stat__icon--danger { background: var(--danger-soft); color: var(--danger); }
 .stat__label { color: var(--muted); font-size: 12px; font-weight: 500; }
 .stat__value { font-size: 21px; font-weight: 650; letter-spacing: -.015em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .stat__sub { color: var(--muted); font-size: 11.5px; }

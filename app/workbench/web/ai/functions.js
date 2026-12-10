@@ -31,7 +31,7 @@
     ['t.metrics_query', 'The metrics as they stand, filtered by name, route, upstream or listener.', '当前指标，可按名称、路由、上游或监听器筛选。'],
     ['t.upstream_health', 'Each upstream pool\'s backends: up or down, in flight, succeeded and failed.', '每个上游池的后端：是否可用、进行中、成功与失败数。'],
     ['t.consistency_check', 'The differences between what runs and the config, as the Consistency page shows them.', '运行状态与配置之间的差异，与一致性页面相同。'],
-    ['t.certs_list', 'The certificates served, their names, issuers and days left, with the ACME settings.', '提供的证书、名称、签发者与剩余天数，以及 ACME 设置。'],
+    ['t.certs_list', 'The certificates served: names, source (all TLS listeners or a listener, ACME or on-demand), issuer, validity and days left, key type and fingerprint, with the ACME settings.', '提供的证书：名称、来源（全部 TLS 监听或某个监听、ACME 或按需）、签发者、有效期与剩余天数、密钥类型与指纹，以及 ACME 设置。'],
     ['t.cache_zones', 'The cache\'s zones, their sizes and hit rates.', '缓存区、大小与命中率。'],
     ['t.log_tail', 'The latest lines of fit\'s own log, from a bounded ring in memory, by logger, level and text.', 'fit 自身日志的最新行（来自内存中的有界环形缓冲），可按记录器、级别与文字筛选。'],
     ['t.access_log_sample', 'Recent lines of the access log\'s file matching a route, status, client or text.', '访问日志文件中与路由、状态码、客户端或文字匹配的最近行。'],

@@ -417,6 +417,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I250 | 在工作台里开启与关闭助手：`admin.assistant.enabled`、store 中的开关与 `POST /api/m/ai/state`；关闭时模块仍提供，新增“开始”页、设置页开关与 Global 区块 | I124 | done |
 | I251 | Admin API 与集群 API 的 API 令牌：命名令牌以哈希保存在 store 的 `api_tokens` 分区，与 `token_file` 的令牌并列接受（存在任一时要求），在工作台账户页面及 `GET`、`POST`、`PATCH`、`DELETE /api-tokens` 上签发、过期与吊销 | I104, I141 | done |
 | I254 | Admin API 的加密隧道：`admin.tunnel` 是转发到回环 API 并校验其令牌的 TLS 监听；证书可用 API 的、隧道自己的或自签名，可选客户端 CA 与 `max_conns`；API 令牌页面实时启用与修改（store `admin_tunnel`），`GET /admin-api` 与 `PUT`/`DELETE /admin-api/tunnel` 亦可管理，监听页与概览都列出两个监听；`admin_api`/`admin_tokens` 工具与 `admin-api-access` 技能 | I251, I141 | done |
+| I259 | 证书页重设计：运行中所服务的证书及各自的来源、签发者、有效期与详情弹窗；已配置的证书按提供者分组、按顺序排列，显示检查到的名称、到期、密钥与证书链、是否在提供，可添加、编辑（含移动）、排序、启停、删除与全部检查，全部写入草稿；新增 `GET`/`POST /tls/inspect`，`/status` 的证书带来源、密钥类型、证书链与指纹 | I257, I258 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7963,3 +7964,31 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   生成的 schema、模板与参考。
 - **基准**：未运行（规则 26）；只涉及控制面与工作台。
 - **下一步**：里程碑为 wd2law 的 M10。
+
+### I259 证书页重设计：完整展示与明确的管理 — done
+
+- **为什么**：用户于 2026-12-11 要求重新设计证书页：展示信息不完整、管理操作的交互不明确。所服务的证书说明太少，已配置的证书只是
+  一张平表，没有顺序、不检查文件、与正在提供的证书没有对应，也没有“尚未应用”的清晰状态。
+- **改动**：
+  - **应用前先读文件**：`tlsmgr.Inspect` 像加载器一样读取证书与私钥对，返回名称、主体、签发者、序列号、有效期、密钥类型、证书链
+    与 SHA-256 指纹，或指出出错文件的错误；私钥只返回类型，不返回内容。`GET /tls/inspect`（重复的 `cert_file`/`key_file` 字段）与
+    `POST`（JSON 列表）一次最多检查 100 对、每个文件至多 1 MiB，位于 Admin API 令牌之后。
+  - **`/status` 说明每张所服务证书的来源**：新增主体、密钥类型、证书链与指纹，以及 `source`（`all` 表示配置自身、每个 TLS 监听都
+    提供的证书，`listener`、`acme`、`on_demand`），前两者带文件路径。来源索引每个配置版本建立一次，届时读取文件并按指纹匹配所服务
+    的证书。
+  - **页面**：概览（正在提供、已配置、14 天内过期、问题，以及草稿与运行中不同时的提示）；**正在提供**列出监听与地址、名称、来源与
+    文件、签发者、有效期与剩余天数，可按即将过期或已过期筛选，详情弹窗含主体、序列号、密钥类型、证书链、指纹与复制名称，临近或
+    已经过期时提供问 AI；其下已配置的证书按提供者分组——先全部 TLS 监听，再各监听——按客户端尝试的顺序排列，每行有证书与私钥文件
+    （路径开头与文件名）、从文件读取的名称、到期、密钥类型与证书链、启停开关、是否正在提供及原因，以及**↑**/**↓**、检查、编辑与
+    删除。添加与编辑选择监听（因此编辑即可移动证书）、在弹窗中检查文件、复用已有路径、拒绝同一列表中的同一对文件、提示已过期证书与
+    已停用监听，并说明修改留在草稿中。所有修改都写入草稿，由“保存并应用”应用，之后立即重新读取所服务的证书（`fit:config`）。
+    各监听其余的 TLS 设置折叠在下方。
+  - **助手与文档**：`certs_list` 与函数页说明来源与新增字段；`tls-acme` 技能说明已配置但未提供的证书、页面的检查与顺序；提示词的
+    监听概念写明配置的证书、顺序与 `disabled`；控制台指南与 Admin API 指南中英文描述页面与 `/tls/inspect`。
+- **测试**：`tlsmgr` 的 `TestInspect`、`TestInspectErrors`、`TestNames`、`TestName`、`TestKeyType`、`TestFingerprint`；`admin` 的
+  `TestInspectCertificates`（POST）、`TestInspectCertificatesGet`、`TestInspectCertificatesBounds`、
+  `TestInspectCertificatesToken`、`TestStatusCertificateSource`、`TestCertSourceACME`；`app/workbench` 的
+  `TestCertificateManagement`（概览、来源、分组、顺序、检查、增删改、草稿、原始文本标签）与 `TestWordsDefined`；`assistant` 的
+  技能测试；docs 的链接测试。`make test-changed`（对可达包跑竞态检测）通过。
+- **基准**：无；只涉及控制面与工作台（规则 26）。
+- **下一步**：里程碑为 wd2law 的 M11。

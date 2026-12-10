@@ -416,12 +416,21 @@ features, and are removed in a later release.
   layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME. The cache page's
   **General** edits the `cache` member — the default `max_size` of every zone, the `default_ttl` of a response that
   names none, and whether a full zone evicts the least recently used responses (`lru`, on by default) — and its zones
-  page edits the routes with the `cache` middleware. The certificates page lists the certificates served, then the
-  configured certificates — one row per certificate from files, for all TLS listeners (served by the listeners HTTPS by
-  default makes too) or for one, with **Add**, **Edit**, **Delete** and an on/off switch; a certificate turned off keeps
-  its files and settings and is not served — above each listener's other TLS settings, all applied by Save and apply
-  like the rest of the config. The certificates Automatic HTTPS obtains with ACME are managed on the Automatic HTTPS
-  and ACME pages.
+  page edits the routes with the `cache` middleware. The certificates page starts with an overview — how many
+  certificates are served, how many from files are configured (enabled and disabled), how many expire within 14 days,
+  and how many problems there are (expired certificates, or files that do not load) — and says when the draft differs
+  from what runs. **Served now** lists what the running config serves, each with its listener, names, source (the
+  config's certificate every TLS listener serves, a listener's own file, ACME or on-demand TLS), issuer, validity and
+  days left, and a **Details** dialog with the subject, serial, key type, chain and SHA-256 fingerprint; it can be
+  filtered to the certificates expiring or expired. Below it, **Configured certificates** are grouped by who serves
+  them — all TLS listeners, then each listener — in the order a client tries them, each row with its certificate and
+  key files, the names, expiry, key type and chain read from the files, its on/off switch and whether it serves now.
+  **Add** and **Edit** choose a listener (all TLS listeners or one, so an edit can move a certificate), **Check the
+  files** reads them on the fit host before Save and apply and says what they hold or why they do not load, and the
+  same files may not be added twice to one list; **↑** and **↓** reorder, **Delete** asks first, and a certificate
+  turned off keeps its files and settings and is not served. Every change is a change to the draft, and the save bar
+  applies it. Each listener's other TLS settings are below; the certificates Automatic HTTPS obtains with ACME are
+  managed on the Automatic HTTPS and ACME pages.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.

@@ -542,20 +542,41 @@ func TestGeneralConfigMenu(t *testing.T) {
 	}
 }
 
-// TestCertificateManagement keeps the certificates page's regular operations: Add, Edit, Delete and an on/off switch
-// for each certificate from files, and the config field and loader behind the switch.
+// TestCertificateManagement keeps the certificates page's display and its regular operations: what the running
+// config serves with its source and details, the configured certificates grouped by who serves them, order, add, edit
+// (moving included), delete, the on/off switch and a check of the files, all in the draft; and the API and config
+// behind them.
 func TestCertificateManagement(t *testing.T) {
 	checks := []struct{ file, want string }{
-		{"gateway/modules.js", "['c.configured', 'Configured certificates', '已配置的证书']"},
-		{"gateway/modules.js", "function configured()"},
-		{"gateway/modules.js", "function add()"},
-		{"gateway/modules.js", "function editCert(row)"},
-		{"gateway/modules.js", "function del(row)"},
-		{"gateway/modules.js", "r.cc.disabled = !cb.checked"},
+		{"gateway/modules.js", "function certs()"},
+		{"gateway/modules.js", "function summaryContent()"},
+		{"gateway/modules.js", "function servedContent()"},
+		{"gateway/modules.js", "function configuredContent()"},
+		{"gateway/modules.js", "function groupCard(g)"},
+		{"gateway/modules.js", "function add(owner)"},
+		{"gateway/modules.js", "function editCert(r)"},
+		{"gateway/modules.js", "function del(r)"},
+		{"gateway/modules.js", "function certForm(owner, row)"},
+		{"gateway/modules.js", "r.cc.disabled = !on"},
 		{"gateway/modules.js", "C.draft.certificates.push({ cert_file: v.cert_file, key_file: v.key_file })"},
 		{"gateway/modules.js", "l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file })"},
-		{"gateway/modules.js", "['c.all.listeners', 'All TLS listeners', '全部 TLS 监听']"},
-		{"gateway/modules.js", "if (r.global) return UI.badge(t('c.all.listeners')"},
+		{"gateway/modules.js", "['c.source.file.all', 'All TLS listeners', '全部 TLS 监听']"},
+		// The order is editable, and a move swaps the two entries in the draft. / 顺序可编辑，上移/下移交换草稿中的两项。
+		{"gateway/modules.js", "function move(r, dir)"},
+		{"gateway/modules.js", "arr[r.ci] = arr[j]"},
+		// What is served says where it comes from, and whether a configured certificate serves now. / 所服务的证书说出处，
+		// 已配置的证书说出是否正在提供。
+		{"gateway/modules.js", "function sourceCell(c)"},
+		{"gateway/modules.js", "function statusCell(r)"},
+		{"gateway/modules.js", "function detailsCert(c)"},
+		{"gateway/modules.js", "function servedBy(fp)"},
+		// The files are checked before they are added, and the check is the Admin API's. / 添加前检查文件，检查走 Admin API。
+		{"gateway/modules.js", "function loadInspect()"},
+		{"gateway/modules.js", "function checkOne(cc)"},
+		{"gateway/modules.js", "'/api/tls/inspect?'"},
+		{"gateway/modules.js", "function duplicate(v)"},
+		// The page's raw tabs cover both members it edits. / 页面的原始文本标签覆盖它编辑的两个成员。
+		{"gateway/modules.js", "members: ['listeners', 'certificates']"},
 		{"gateway/modules.js", "omit: ['certificates']"},
 		{"gateway/config.js", "if (opts.omit && s.properties)"},
 	}
@@ -579,6 +600,13 @@ func TestCertificateManagement(t *testing.T) {
 		{"runtime/graph.go", "merged.Certificates = append(append([]config.Certificate{}, t.Certificates...), c.Certificates...)"},
 		{"tlsmgr/static.go", "if cc.Disabled {"},
 		{"tlsmgr/static.go", "return nil, cc.At.Errorf(\"%v\", err)"},
+		// What a configured pair says, and what a served certificate comes from. / 已配置文件对的内容，与所服务证书的来源。
+		{"tlsmgr/inspect.go", "func Inspect(certFile, keyFile string) (Details, error)"},
+		{"tlsmgr/inspect.go", "func Fingerprint(leaf *x509.Certificate) string"},
+		{"admin/tlsinspect.go", "const maxInspectCerts = 100"},
+		{"admin/tlsinspect.go", "func (s *Server) inspectCerts(w http.ResponseWriter, r *http.Request)"},
+		{"admin/certsource.go", "func (cs *Configs) certSources(version uint64, cfg *config.Config) *certSourceIndex"},
+		{"admin/status.go", "Fingerprint: tlsmgr.Fingerprint(c.Leaf)"},
 	} {
 		b, err := os.ReadFile("../../" + c.file)
 		if err != nil {

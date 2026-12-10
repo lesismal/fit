@@ -46,34 +46,133 @@
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
-    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. The configured certificates are managed in the table below; each listener\'s other TLS settings are edited here too, and the certificates Automatic HTTPS obtains with ACME are managed on the Automatic HTTPS and ACME pages.',
-      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。已配置的证书在下面的表格中管理；各监听其余的 TLS 设置也在此编辑；自动 HTTPS 用 ACME 获得的证书在“自动 HTTPS”与 ACME 页面管理。'],
-    ['c.tls', 'Explicit listener TLS', '显式监听的 TLS'],
-    ['c.nolisteners', 'No explicit listener TLS is configured; the certificates above are provided by automatic HTTPS.', '没有显式配置 TLS 的监听；上方证书由自动 HTTPS 提供。'],
-    ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
+    ['c.note', 'Every certificate this fit serves, and every certificate from files its config holds. A listener serves its own certificates first, then those all TLS listeners share, and a client is given the first whose names match. Each change on this page is a change to the draft; Save and apply makes it serve.',
+      '本 fit 正在提供的每张证书，以及配置中从文件加载的每张证书。监听先提供自己的证书，再提供所有 TLS 监听共用的，客户端会拿到第一张名称匹配的。本页的每次修改都写入草稿；保存并应用后才会生效。'],
+    ['c.overview', 'Overview', '概览'],
+    ['c.sum.served', 'Served now', '正在提供'],
+    ['c.sum.served.sub', 'on {n} listeners', '在 {n} 个监听上'],
+    ['c.sum.configured', 'Configured', '已配置'],
+    ['c.sum.configured.sub', '{n} enabled · {m} disabled', '已启用 {n} · 已停用 {m}'],
+    ['c.sum.expiring', 'Expiring within 14 days', '14 天内过期'],
+    ['c.sum.expiring.sub', 'already expired: {n}', '已过期：{n}'],
+    ['c.sum.problems', 'Problems', '问题'],
+    ['c.sum.problems.sub', 'expired, or files that do not load', '已过期或文件无法加载'],
+    ['c.sum.dirty', 'Changes are in the draft. Until you Save and apply, the certificates under "Served now" are still the running ones.',
+      '修改在草稿中。在点击“保存并应用”之前，“正在提供”下仍是在运行的证书。'],
+    ['c.sum.read', 'Read {time} · refreshed every 30 seconds', '{time} 读取 · 每 30 秒刷新'],
+    ['c.sum.reading', 'Reading the running certificates…', '正在读取运行中的证书…'],
+    ['c.sum.read.err', 'The running certificates could not be read: {e}', '无法读取运行中的证书：{e}'],
+    ['c.sum.inspect.err', 'The certificate files could not be checked: {e}', '无法检查证书文件：{e}'],
+    ['c.sum.soon', '{n} certificates expire within 14 days: {list}', '{n} 张证书将在 14 天内过期：{list}'],
+    ['c.sum.expired', '{n} certificates have expired: {list}', '{n} 张证书已过期：{list}'],
+    ['c.check', 'Check', '检查'],
+    ['c.check.all', 'Check all files', '检查全部文件'],
+    ['c.check.all.done', 'Checked {n} certificates: {bad} do not load.', '已检查 {n} 张证书：{bad} 张无法加载。'],
+    ['c.check.failed', 'Does not load', '无法加载'],
+    ['c.check.done', 'The certificate and key load; the key matches the certificate.', '证书与私钥可加载，且私钥与证书匹配。'],
+    ['c.check.err', 'The files do not load: {e}', '文件无法加载：{e}'],
+    ['c.check.checking', 'Checking the files…', '正在检查文件…'],
+    ['c.check.none', 'No configured certificate to check yet.', '还没有可检查的已配置证书。'],
+    ['c.served', 'Served now', '正在提供'],
+    ['c.served.note', 'What the running config serves, read from the Admin API. A client is given the first certificate of the listener whose names match it; the order of the lists below is that preference.',
+      '运行中的配置正在提供的证书，读取自 Admin API。客户端会拿到该监听上第一张名称匹配的证书；下面各列表的顺序就是这一优先级。'],
+    ['c.served.empty', 'No listener serves a certificate now. Add one below, or let automatic HTTPS obtain them with ACME.', '目前没有监听在提供证书。请在下方添加，或让自动 HTTPS 用 ACME 获取。'],
+    ['c.served.empty.filter', 'No served certificate matches this filter.', '没有符合该筛选条件的正在提供的证书。'],
+    ['c.filter.all', 'All', '全部'],
+    ['c.filter.soon', 'Expiring', '即将过期'],
+    ['c.filter.expired', 'Expired', '已过期'],
+    ['c.source', 'Source', '来源'],
+    ['c.source.file.all', 'All TLS listeners', '全部 TLS 监听'],
+    ['c.source.file.listener', 'Listener file', '监听文件'],
+    ['c.source.on_demand', 'On-demand TLS', '按需 TLS'],
+    ['c.source.none', 'Not identified', '未识别'],
+    ['c.col.cert', 'Certificate', '证书'],
+    ['c.col.status', 'Served', '提供状态'],
+    ['c.col.valid', 'Validity', '有效期'],
+    ['c.tls.port.none', 'The listener {port} has no TLS settings yet.', '监听 {port} 还没有 TLS 设置。'],
+    ['c.source.acme.note', 'Obtained by ACME for {names}', '由 ACME 为 {names} 签发'],
+    ['c.details', 'Details', '详情'],
+    ['c.details.title', 'Certificate details', '证书详情'],
+    ['c.details.listener', 'Listener', '监听'],
+    ['c.details.names', 'Names', '名称'],
+    ['c.details.subject', 'Subject', '主体'],
+    ['c.details.issuer', 'Issuer', '签发者'],
+    ['c.details.serial', 'Serial', '序列号'],
+    ['c.details.valid', 'Valid from', '生效时间'],
+    ['c.details.until', 'Expires', '过期时间'],
+    ['c.details.days', 'Days left', '剩余天数'],
+    ['c.details.key', 'Key', '密钥'],
+    ['c.details.chain', 'Certificates in the file', '文件中的证书'],
+    ['c.details.fingerprint', 'SHA-256 fingerprint', 'SHA-256 指纹'],
+    ['c.details.copy.names', 'Copy names', '复制名称'],
+    ['c.details.copy.file', 'Copy certificate file', '复制证书文件'],
+    ['c.details.ask', 'Ask AI about this certificate', '就这张证书询问 AI'],
+    ['c.order', 'Order', '顺序'],
+    ['c.order.up', 'Move up: try this certificate earlier', '上移：更早尝试这张证书'],
+    ['c.order.down', 'Move down: try this certificate later', '下移：更晚尝试这张证书'],
+    ['c.order.done', 'Order changed in the draft — Save and apply.', '顺序已在草稿中修改，保存并应用后生效。'],
+    ['c.order.note', 'The order is the preference: when two certificates cover a name, a client is given the first.', '顺序即优先级：两张证书都覆盖某个名称时，客户端会拿到第一张。'],
+    ['c.group.all.note', 'Served by every TLS listener after its own certificates, the listeners automatic HTTPS makes included. When names overlap, the order decides which one a client gets.',
+      '每个 TLS 监听在提供自己的证书之后，再提供这些证书（含自动 HTTPS 生成的监听）。名称重叠时，顺序决定客户端拿到哪一张。'],
+    ['c.group.listener.note', 'This listener\'s own certificates, tried before the ones all TLS listeners share.', '该监听自己的证书，先于所有 TLS 监听共用的证书尝试。'],
+    ['c.group.empty', 'No certificate from files here yet.', '这里还没有从文件加载的证书。'],
+    ['c.group.none', 'No listener in the config has TLS yet; a certificate added for all TLS listeners waits for one.',
+      '配置中还没有启用 TLS 的监听；添加到“全部 TLS 监听”的证书会等有监听后再提供。'],
+    ['c.listener.disabled', 'This listener is disabled: its certificates are kept but not served until it is enabled on the Listeners page.',
+      '该监听已停用：其证书保留，但在“监听”页面启用之前不会提供。'],
+    ['c.status.serving', 'Serving on {list}', '在 {list} 上提供'],
+    ['c.status.not', 'Not served', '未提供'],
+    ['c.status.not.dirty', 'Not served yet — Save and apply', '尚未提供：保存并应用后生效'],
+    ['c.status.not.disabled', 'Not served: disabled', '未提供：已停用'],
+    ['c.status.not.error', 'Not served: the files do not load', '未提供：文件无法加载'],
+    ['c.status.not.tls', 'Not served: no TLS listener', '未提供：没有 TLS 监听'],
+    ['c.status.checking', 'Checking…', '检查中…'],
+    ['c.status.unknown', 'Not checked', '尚未检查'],
+    ['c.chain', '{n} certificates', '{n} 张证书'],
+    ['c.add', 'Add certificate', '添加证书'], ['c.add.title', 'Add certificate', '添加证书'],
+    ['c.add.note', 'The files are read on the fit host, by path, when the config is applied. All TLS listeners serve it, the listeners automatic HTTPS makes included; a listener may have its own instead. New certificates are checked here before they are added, but only Save and apply serves them.',
+      '文件按路径在 fit 所在主机上读取，在配置应用时生效。所有 TLS 监听都提供它（含自动 HTTPS 生成的监听）；也可以只加到某个监听。新证书会先在这里检查，但只有保存并应用后才会提供。'],
+    ['c.edit.title', 'Edit certificate', '编辑证书'],
+    ['c.edit.note', 'The files are read on the fit host when the config is applied. Moving the certificate to another listener changes which clients are served it; its files and state stay.',
+      '文件按路径在 fit 所在主机上读取，在配置应用时生效。把证书移到另一个监听会改变哪些客户端会收到它；其文件与启停状态保持不变。'],
+    ['c.listener', 'Served by', '提供者'], ['c.certfile', 'Certificate file', '证书文件'], ['c.keyfile', 'Key file', '私钥文件'],
+    ['c.state', 'State', '状态'], ['c.on', 'Enabled', '已启用'], ['c.off', 'Disabled', '已停用'],
+    ['c.on.done', 'Enabled in the draft — Save and apply.', '已在草稿中启用，保存并应用后生效。'],
+    ['c.off.done', 'Disabled in the draft — Save and apply. Its files and settings are kept.', '已在草稿中停用，保存并应用后生效。其文件与设置保留。'],
+    ['c.add.done', 'Added to the draft — Save and apply to serve it.', '已加入草稿，保存并应用后开始提供。'],
+    ['c.edit.done', 'Saved to the draft — Save and apply.', '已保存到草稿，保存并应用后生效。'],
+    ['c.move.done', 'Moved to {where} in the draft — Save and apply.', '已在草稿中移到 {where}，保存并应用后生效。'],
+    ['c.del.q', 'Delete the certificate {file} from {where}? A client then falls to the next certificate for its names. Save and apply to stop serving it.',
+      '从 {where} 删除证书 {file}？客户端随后会拿到其名称的下一个匹配证书。保存并应用后停止提供。'],
+    ['c.del.done', 'Deleted from the draft — Save and apply.', '已从草稿删除，保存并应用后生效。'],
+    ['c.need.files', 'Enter the certificate file and the key file.', '请填写证书文件与私钥文件。'],
+    ['c.form.check', 'Check the files', '检查文件'],
+    ['c.form.need', 'Enter both files before checking them.', '检查前请先填写两个文件。'],
+    ['c.form.dup', 'The same certificate and key are already configured for {where}.', '相同的证书与私钥已配置在 {where}。'],
+    ['c.form.expired', 'This certificate has expired; browsers refuse it.', '该证书已过期，浏览器会拒绝它。'],
+    ['c.form.disabled.listener', 'The listener {name} is disabled; the certificate is kept but not served until it is enabled.', '监听 {name} 已停用；证书会保留，但在启用该监听前不会提供。'],
+    ['c.form.hint.cert', 'The certificate followed by any intermediates, as a path on the fit host.', '证书及其中间证书，填写 fit 所在主机上的路径。'],
+    ['c.form.hint.key', 'The private key, as a path on the fit host. This page never shows the key itself.', '私钥，填写 fit 所在主机上的路径。本页从不显示私钥内容。'],
+    ['c.form.duplicate.check', 'Checking for another entry with the same files…', '正在检查是否有相同文件的条目…'],
+    ['c.ask.expiring', 'The certificate for {names} on {listener} expires in {days} days. What should I do, and what happens if I do nothing?',
+      '监听 {listener} 上为 {names} 提供的证书将在 {days} 天后过期。应该怎么做？如果什么都不做会怎样？'],
+    ['c.ask.notserved', 'The certificate {file} is configured for {where} but is not served. Why, and what should I fix?',
+      '证书 {file} 已配置在 {where}，但没有在提供。原因是什么？应该修复什么？'],
+    ['c.ask.expired', 'The certificate for {names} on {listener} expired {days} days ago. What still works, and what should I do?',
+      '监听 {listener} 上为 {names} 提供的证书已在 {days} 天前过期。现在还有什么能用？应该怎么做？'],
+    ['c.tls', 'Other TLS settings', '其余 TLS 设置'],
+    ['c.tls.note', 'Each listener\'s remaining TLS: the ACME names, on-demand TLS, a client CA and the versions. The certificates are managed above; these settings are part of the same draft.',
+      '各监听其余的 TLS 设置：ACME 名称、按需 TLS、客户端 CA 与版本。证书在上方管理；这些设置同样属于草稿。'],
+    ['c.nolisteners', 'No listener in the config has TLS yet. Add a certificate to all TLS listeners, or enable TLS on a listener.', '配置中还没有启用 TLS 的监听。可以把证书添加到“全部 TLS 监听”，或在监听上启用 TLS。'],
+    ['c.raw.note', 'This is the listeners and certificates members of the config: every listener, whole, and every certificate from files that all TLS listeners share.', '这是配置的 listeners 与 certificates 成员：全部监听的完整内容，以及所有 TLS 监听共用的文件证书。'],
     ['c.port', 'Listener {port}', '监听 {port}'],
-    ['c.port.note', 'Only this listener\'s TLS is shown below; its certificates, and those all TLS listeners serve, are in the table above and every listener is on the full page.', '下面只显示该监听的 TLS；它的证书与所有 TLS 监听共用的证书在上面的表格中；全部监听在完整页面中。'],
+    ['c.port.note', 'Only this listener\'s certificates and settings are shown; the shared certificates are above, and every listener is on the full page.', '下面只显示该监听的证书与设置；共用的证书在上方，全部监听在完整页面中。'],
     ['c.certs.port', 'Certificates of {port}', '{port} 的证书'],
     ['c.tls.port', '{port} TLS', '{port} 的 TLS'],
     ['c.noport', 'No listener is named {port}.', '没有名为 {port} 的监听。'],
     ['c.auto.note', 'HTTPS by default makes the listeners for a config that writes none: HTTPS on https_port, with certificates for the routes\' and hosts\' names, and HTTP on http_port only to redirect. A listener whose tls is empty gets its certificates too.', '默认 HTTPS 为未写监听的配置生成监听：在 https_port 上提供 HTTPS，为路由与 hosts 中的名称获取证书，并在 http_port 上仅作重定向。tls 为空的监听也因此获得证书。'],
     ['c.auto.port', 'The listener {port}, made by automatic HTTPS', '自动 HTTPS 生成的监听 {port}'],
     ['c.acme.port', 'ACME settings for the listener {port}', '监听 {port} 的 ACME 设置'],
-    ['c.configured', 'Configured certificates', '已配置的证书'],
-    ['c.configured.note', 'The certificates from files: those of all TLS listeners, then each listener\'s own. Add, edit, delete or turn one off; Save and apply makes the change. A disabled certificate keeps its files and settings, and is not served. A certificate of all TLS listeners is served by the listeners HTTPS by default makes too.',
-      '从文件加载的证书：先列出所有 TLS 监听共用的，再列出各监听自己的。可添加、编辑、删除或停用；修改由“保存并应用”生效。停用的证书保留其文件与设置，但不再提供。所有 TLS 监听共用的证书也由默认 HTTPS 生成的监听提供。'],
-    ['c.all.listeners', 'All TLS listeners', '全部 TLS 监听'],
-    ['c.add', 'Add certificate', '添加证书'], ['c.add.title', 'Add certificate', '添加证书'],
-    ['c.add.note', 'The files are read on the fit host, by path, when the config is applied. All TLS listeners serve it, the listeners HTTPS by default makes included; a listener may have its own instead.',
-      '文件按路径在 fit 所在主机上读取，在配置应用时生效。所有 TLS 监听都提供它（含默认 HTTPS 生成的监听）；也可以只加到某个监听。'],
-    ['c.edit.title', 'Edit certificate', '编辑证书'],
-    ['c.edit.note', 'The listener stays as it is; the files are read on the fit host, by path, when the config is applied.', '监听不变；文件按路径在 fit 所在主机上读取，在配置应用时生效。'],
-    ['c.listener', 'Listener', '监听'], ['c.certfile', 'Certificate file', '证书文件'], ['c.keyfile', 'Key file', '私钥文件'],
-    ['c.state', 'State', '状态'], ['c.on', 'Enabled', '已启用'], ['c.off', 'Disabled', '已停用'],
-    ['c.none', 'No certificate from files is configured. Add one (all TLS listeners serve it), or use ACME on the Automatic HTTPS page.', '还没有从文件加载的证书。添加一个（所有 TLS 监听都会提供），或在“自动 HTTPS”页使用 ACME。'],
-    ['c.need.listener', 'Add a listener first: a certificate belongs to one.', '请先添加监听：证书属于某个监听。'],
-    ['c.need.files', 'Enter the certificate file and the key file.', '请填写证书文件与私钥文件。'],
-    ['c.del.q', 'Delete the certificate {file}?', '删除证书 {file}？'],
     // cache / 缓存
     ['z.routes', 'Cached routes', '缓存的路由'],
     ['z.routes.note', 'Routes with the cache middleware: its zone, sizes and rules are set in each route\'s middleware.', '带 cache 中间件的路由：缓存区、大小与规则在各路由的中间件中设置。'],
@@ -382,166 +481,687 @@
     nav: [FitFeatureOverview.nav(), { id: 'certs', icon: 'shield', label: 's.certs' }, { id: 'auto_https', icon: 'lock', label: 's.auto_https' }, { id: 'acme', icon: 'key', label: 's.acme' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
-      // certs shows the certificates served, then the configured certificates — one row per listener's certificate,
-      // with Add, Edit, Delete and an on/off switch, the changes going into the draft to be saved and applied — and
-      // then each listener's remaining tls settings (ACME, on-demand TLS, a client CA, the TLS versions), edited in
-      // place. / certs 页显示所服务的证书，然后是已配置的证书——每个监听的一张证书一行，可添加、编辑、删除并用开关启停，
-      // 修改写入草稿、由“保存并应用”保存——最后是各监听其余的 tls 设置（ACME、按需证书、客户端 CA、TLS 版本），就地编辑。
+      // certs is the certificates page: what the running config serves, in one table with each certificate's
+      // listener, names, source, issuer, validity and details; then the certificates from files the draft holds,
+      // grouped by the listeners that serve them (all TLS listeners, then each listener's own), each row with its
+      // order, files, what the files say, its state and whether it serves now; then the listeners' remaining TLS
+      // settings. Add, edit, move, turn on or off, check and delete all change the draft, and the page says so until
+      // Save and apply. / certs 即证书页：先是运行中的配置所服务的证书，一张表列出监听、名称、来源、签发者、有效期与详情；
+      // 然后是草稿中从文件加载的证书，按提供它们的监听分组（全部 TLS 监听，然后各监听自己的），每行有顺序、文件、文件内容、
+      // 启停与当前是否在提供；最后是各监听其余的 TLS 设置。添加、编辑、移动、启停、检查与删除都只改草稿，页面会说明直到
+      // “保存并应用”才生效。
       function certs() {
         var C = FitConfig.with(UI), port = C.pagePort();
-        var box = h('div'), timer = null;
-        // load redraws the served certificates from /api/status, into the box shown now. / load 从 /api/status 重绘所服务的
-        // 证书，绘制到当前显示的那个框中。
-        function load() {
-          UI.api('GET', '/api/status').then(function (st) {
-            var certs = st.certificates || [];
-            if (port) certs = certs.filter(function (c) { return c && c.listener === port; });
-            UI.mount(box, FitConfig.certTable(UI, certs, C.draft.listeners || []));
-          }).catch(UI.fail);
+        // read is the running config's certificates, as GET /status answered them; insp is what each configured
+        // pair says, by cert_file and key_file. / read 为运行中配置的证书（GET /status）；insp 为每个已配置文件对的内容。
+        var read = { all: [], listeners: {}, at: 0, err: null, busy: false };
+        var insp = { byKey: {}, at: 0, err: null, busy: false };
+        var filter = 'all';
+        var boxes = { summary: null, served: null, configured: null };
+        var started = false;
+
+        function days(iso) {
+          var ms = Date.parse(iso);
+          return isNaN(ms) ? null : Math.floor((ms - Date.now()) / 86400e3);
         }
-        function start() {
-          if (timer) return;
-          timer = UI.every(30000, function () { if (document.body.contains(box)) load(); });
-          load();
+        // expiry is how long a certificate has left, as the badge the page shows everywhere. / 证书剩余有效期的徽标。
+        function expiry(iso) {
+          var d = days(iso);
+          if (d == null) return null;
+          return UI.badge(d < 0 ? t('cf.c.expired') : t('cf.c.left', { n: d }), d < 0 ? 'danger' : d <= 14 ? 'warn' : 'ok', true);
         }
-        // rowsOf lists the configured certificates: those all TLS listeners serve, then each listener's own, disabled
-        // ones included. / rowsOf 列出已配置的证书：先列出所有 TLS 监听共用的，再列出各监听自己的，含已停用的。
-        function rowsOf() {
-          var out = [], certs = C.draft.certificates || [];
-          certs.forEach(function (cc, ci) { out.push({ global: true, cc: cc, ci: ci }); });
-          var ls = C.draft.listeners || [];
-          ls.forEach(function (l, li) {
+        function shortPath(p) {
+          p = String(p || '');
+          var i = p.lastIndexOf('/');
+          return i < 0 ? p : p.slice(i + 1) || p;
+        }
+        // elidePath keeps a file path's start and its file name, which is what tells two paths apart in a table.
+        // elidePath 保留路径开头与文件名，表格中据此分辨两个路径。
+        function elidePath(p) {
+          p = String(p || '');
+          if (p.length <= 52) return p;
+          var parts = p.split('/'), base = parts.pop();
+          return '…/' + parts.slice(-3).join('/') + '/' + base;
+        }
+        function keyOf(cc) { return ((cc && cc.cert_file) || '') + '\n' + ((cc && cc.key_file) || ''); }
+        function callout(kind, name, text) {
+          return h('div.callout' + (kind ? '.callout--' + kind : ''), UI.icon(name || 'info'), ' ', text);
+        }
+        function namesNode(names, limit) {
+          names = names || [];
+          var out = names.slice(0, limit).map(function (n) { return UI.badge(n); });
+          if (names.length > limit) {
+            var more = UI.badge('+' + (names.length - limit), '');
+            more.title = names.slice(limit).join(', ');
+            out.push(more);
+          }
+          if (!out.length) out.push(h('span.muted.small', '—'));
+          return h('div.row', { style: { gap: '4px' } }, out);
+        }
+        // iconBtn is a button with an icon only, named for people who cannot see it. / 只有图标的按钮，带可读的名称。
+        function iconBtn(label, name, fn, cls) {
+          var b = UI.btn('', name, fn, cls || 'ghost sm');
+          b.title = label;
+          b.setAttribute('aria-label', label);
+          return b;
+        }
+
+        // groups lists the configured certificates by where they are written: the config's, which every TLS
+        // listener serves, then each listener's own. / groups 按配置中的位置分组：配置自身的（每个 TLS 监听都提供），
+        // 然后各监听自己的。
+        function groups() {
+          var out = [];
+          var g = { global: true, owner: -1, label: t('c.source.file.all'), note: t('c.group.all.note'), arr: C.draft.certificates || [] };
+          g.rows = g.arr.map(function (cc, i) { return { g: g, cc: cc, ci: i, owner: -1 }; });
+          out.push(g);
+          (C.draft.listeners || []).forEach(function (l, li) {
             if (!l || !l.tls) return;
             if (port && l.name !== port) return;
-            (l.tls.certificates || []).forEach(function (cc, ci) { out.push({ l: l, li: li, cc: cc, ci: ci }); });
+            var lg = { global: false, owner: li, l: l, li: li, label: (l.name || '#' + (li + 1)) + (l.address ? ' · ' + l.address : ''),
+              note: t('c.group.listener.note'), arr: l.tls.certificates || [] };
+            lg.rows = lg.arr.map(function (cc, i) { return { g: lg, cc: cc, ci: i, owner: li }; });
+            out.push(lg);
           });
           return out;
         }
-        // changed marks the draft and redraws the page, so that the tls forms below show the same certificates.
-        // changed 标记草稿并重绘页面，使下方的 tls 表单与证书表一致。
-        function changed() { C.changed(); C.redraw(); }
-        // form is the certificate's editor: the listener it belongs to (all TLS listeners, -1, or one of them), the
-        // certificate file and the key file. / form 是证书编辑器：它所属的监听（全部 TLS 监听为 -1，或某个监听）、
-        // 证书文件与私钥文件。
-        function form(owner, cc, isNew) {
-          var ls = C.draft.listeners || [];
-          var opts = [h('option', { value: 'all', selected: owner < 0 }, t('c.all.listeners'))].concat(ls.map(function (l, i) {
-            return h('option', { value: String(i), selected: String(i) === String(owner) }, (l && l.name ? l.name : '#' + (i + 1)) + ' ' + ((l && l.address) || ''));
-          }));
-          var sel = h('select.select', opts);
-          sel.disabled = !isNew;
-          var cert = h('input.input', { value: (cc && cc.cert_file) || '', placeholder: '/etc/fit/example.com.pem', spellcheck: 'false' });
-          var key = h('input.input', { value: (cc && cc.key_file) || '', placeholder: '/etc/fit/example.com.key', spellcheck: 'false' });
-          return {
-            body: h('div.form', UI.field(t('c.listener'), sel), UI.field(t('c.certfile'), cert), UI.field(t('c.keyfile'), key)),
-            read: function () {
-              if (!cert.value.trim() || !key.value.trim()) return null;
-              return { owner: sel.value === 'all' ? -1 : +sel.value, cert_file: cert.value.trim(), key_file: key.value.trim() };
-            }
-          };
+        function allRows() {
+          var out = [];
+          groups().forEach(function (g) { out = out.concat(g.rows); });
+          return out;
         }
-        // add opens the editor for a new certificate, on the port the page names when it has one, else for all TLS
-        // listeners. / add 打开新证书的编辑器；页面带端口时默认加到该监听，否则加到所有 TLS 监听。
-        function add() {
-          var ls = C.draft.listeners || [], owner = -1;
-          ls.forEach(function (l, i) { if (port && l.name === port) owner = i; });
-          var f = form(owner, null, true);
+        function inspectOf(cc) { return cc ? insp.byKey[keyOf(cc)] : null; }
+        function tlsListeners() { return (C.draft.listeners || []).filter(function (l) { return l && l.tls; }); }
+        function listenerOf(name) {
+          var ls = C.draft.listeners || [];
+          for (var i = 0; i < ls.length; i++) if (ls[i] && ls[i].name === name) return ls[i];
+          return null;
+        }
+        function addrOf(name) {
+          var l = read.listeners[name] || listenerOf(name);
+          return (l && l.address) || '';
+        }
+        function whereOf(owner) {
+          if (owner < 0) return t('c.source.file.all');
+          var l = (C.draft.listeners || [])[owner];
+          return (l && (l.name || l.address)) || ('#' + (owner + 1));
+        }
+        function servedBy(fp) {
+          var out = [];
+          if (!fp) return out;
+          read.all.forEach(function (c) { if (c.fingerprint === fp && out.indexOf(c.listener) < 0) out.push(c.listener); });
+          return out;
+        }
+        // matchConfigured finds the configured certificate with fp, for a fit whose /status does not say its
+        // source yet: its own listener's first, then the config's. / 为尚未报告来源的 fit 按指纹找到已配置的证书。
+        function matchConfigured(fp, listener) {
+          if (!fp) return null;
+          var best = null;
+          groups().forEach(function (g) {
+            g.rows.forEach(function (r) {
+              var info = inspectOf(r.cc);
+              if (!info || !info.details || info.details.fingerprint !== fp) return;
+              if (g.global) { if (!best) best = { scope: 'all', file: r.cc.cert_file }; return; }
+              if (g.l && g.l.name === listener) best = { scope: 'listener', file: r.cc.cert_file };
+            });
+          });
+          return best;
+        }
+        // sourceCell says where a served certificate comes from: whose file it is, or ACME. / 所服务证书的来源。
+        function sourceCell(c) {
+          var s = c.source, label;
+          if (s === 'all' || s === 'listener') {
+            label = s === 'all' ? t('c.source.file.all') : t('c.source.file.listener');
+            return h('div', UI.badge(label, 'primary'),
+              c.source_file ? h('div.small.muted', { title: c.source_file }, h('code', shortPath(c.source_file))) : null);
+          }
+          if (s === 'acme') return UI.badge('ACME', 'ok');
+          if (s === 'on_demand') return UI.badge(t('c.source.on_demand'), 'info');
+          var m = matchConfigured(c.fingerprint, c.listener);
+          if (m) {
+            return h('div', UI.badge(m.scope === 'all' ? t('c.source.file.all') : t('c.source.file.listener'), 'primary'),
+              h('div.small.muted', h('code', shortPath(m.file))));
+          }
+          var l = listenerOf(c.listener), tls = l && l.tls;
+          if (tls && tls.acme && tls.acme.length) return UI.badge('ACME', 'ok');
+          if (tls && tls.on_demand) return UI.badge(t('c.source.on_demand'), 'info');
+          return h('span.muted.small', t('c.source.none'));
+        }
+
+        // ---- the running config's certificates / 运行中配置的证书 ----
+        function servedRows() { return read.all.filter(function (c) { return !port || c.listener === port; }); }
+        function servedCounts() {
+          var rows = servedRows(), soon = 0, expired = 0, ls = {};
+          rows.forEach(function (c) {
+            ls[c.listener] = 1;
+            var d = days(c.not_after);
+            if (d == null) return;
+            if (d < 0) expired++; else if (d <= 14) soon++;
+          });
+          return { total: rows.length, soon: soon, expired: expired, listeners: Object.keys(ls).length };
+        }
+        function dueList(expiredOnly) {
+          return servedRows().filter(function (c) {
+            var d = days(c.not_after);
+            return d != null && (expiredOnly ? d < 0 : d <= 14);
+          }).sort(function (a, b) { return Date.parse(a.not_after) - Date.parse(b.not_after); }).slice(0, 5).map(function (c) {
+            return ((c.names || []).slice(0, 2).join(', ') || '?') + ' · ' + c.listener;
+          }).join('; ');
+        }
+        function servedAsk(c) {
+          var d = days(c.not_after) || 0;
+          return { skill: 'tls-acme',
+            message: d < 0 ? t('c.ask.expired', { names: (c.names || []).slice(0, 3).join(', '), listener: c.listener, days: -d })
+              : t('c.ask.expiring', { names: (c.names || []).slice(0, 3).join(', '), listener: c.listener, days: d }),
+            inputs: { hosts: (c.names || []).join(', ') },
+            selection: { certificate: { listener: c.listener, names: c.names, issuer: c.issuer, serial: c.serial, not_after: c.not_after,
+              source: c.source, source_file: c.source_file, fingerprint: c.fingerprint } } };
+        }
+        function detailsCert(c) {
+          var body = h('div.stack', UI.kv([
+            [t('c.details.listener'), h('span', h('b', c.listener), ' ', h('code.small', addrOf(c.listener)))],
+            [t('c.source'), sourceCell(c)],
+            [t('c.details.names'), h('div.row', (c.names || []).map(function (n) { return UI.badge(n); }))],
+            [t('c.details.subject'), c.subject || '—'],
+            [t('c.details.issuer'), c.issuer || '—'],
+            [t('c.details.serial'), h('code.small', c.serial || '—')],
+            [t('c.details.valid'), UI.fmtTime(Date.parse(c.not_before) / 1000)],
+            [t('c.details.until'), h('span', UI.fmtTime(Date.parse(c.not_after) / 1000), ' ', expiry(c.not_after))],
+            [t('c.details.key'), c.key_type || '—'],
+            [t('c.details.chain'), String(c.chain || 0)],
+            [t('c.details.fingerprint'), h('code.small', c.fingerprint || '—')]
+          ]));
+          var ask = askOf(servedAsk(c), { label: false });
+          if (ask) body.appendChild(h('div.btn-row', ask));
           UI.modal({
-            title: t('c.add.title'),
-            body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.add.note')), f.body),
+            title: t('c.details.title'), wide: true, body: body,
+            actions: [{ label: t('c.details.copy.names'), onclick: function () { UI.copy((c.names || []).join(', ')); return false; } },
+              { label: t('close') }]
+          });
+        }
+        function servedContent() {
+          var rows = servedRows(), soon = 0, expired = 0;
+          rows.forEach(function (c) { var d = days(c.not_after); if (d == null) return; if (d < 0) expired++; else if (d <= 14) soon++; });
+          var shown = rows;
+          if (filter === 'soon') shown = rows.filter(function (c) { var d = days(c.not_after); return d != null && d >= 0 && d <= 14; });
+          else if (filter === 'expired') shown = rows.filter(function (c) { var d = days(c.not_after); return d != null && d < 0; });
+          var title = h('span', t('c.served'), ' ', UI.badge(String(rows.length), ''),
+            read.busy ? h('span.small.muted', ' · ' + t('c.sum.reading')) : null);
+          var body = h('div.stack',
+            h('div.small.muted', t('c.served.note')),
+            UI.tabs([['all', t('c.filter.all') + ' · ' + rows.length], ['soon', t('c.filter.soon') + ' · ' + soon],
+              ['expired', t('c.filter.expired') + ' · ' + expired]], filter, function (k) { filter = k; paint(); }),
+            UI.table([
+              { label: t('cf.c.listener'), render: function (c) { return h('div', h('b', c.listener), h('div.small.muted', addrOf(c.listener))); } },
+              { label: t('cf.c.names'), render: function (c) { return namesNode(c.names, 3); } },
+              { label: t('c.source'), render: sourceCell },
+              { label: t('cf.c.issuer'), render: function (c) { return h('span.small', c.issuer || '—'); } },
+              { label: t('c.col.valid'), render: function (c) {
+                return h('div.stack', { style: { gap: '2px' } }, h('div.small', UI.fmtTime(Date.parse(c.not_before) / 1000)), expiry(c.not_after));
+              } },
+              { label: '', cls: 'actions', render: function (c) {
+                var out = [UI.btn(t('c.details'), 'file', function () { detailsCert(c); }, 'ghost sm')];
+                var d = days(c.not_after);
+                if (d != null && d <= 14) out.push(askOf(servedAsk(c), { label: false }));
+                return h('span.btn-row', { style: { justifyContent: 'flex-end' } }, out);
+              } }
+            ], shown, { empty: rows.length ? t('c.served.empty.filter') : t('c.served.empty') }));
+          var refreshBtn = iconBtn(t('refresh'), 'refresh', function () { UI.busy(refreshBtn, refresh()).catch(UI.fail); });
+          return UI.card(title, body, h('div.btn-row', refreshBtn));
+        }
+
+        // ---- the configured certificates / 已配置的证书 ----
+        function configCounts() {
+          var rows = allRows(), enabled = 0;
+          rows.forEach(function (r) { if (!r.cc.disabled) enabled++; });
+          return { total: rows.length, enabled: enabled, disabled: rows.length - enabled };
+        }
+        function brokenCount() {
+          var n = 0;
+          allRows().forEach(function (r) {
+            var info = inspectOf(r.cc);
+            if (!r.cc.disabled && info && info.error) n++;
+          });
+          return n;
+        }
+        function orderCell(r) {
+          var up = UI.btn('↑', null, function () { move(r, -1); }, 'ghost sm');
+          up.title = t('c.order.up');
+          up.setAttribute('aria-label', t('c.order.up'));
+          up.disabled = UI.readOnly() || r.ci === 0;
+          var down = UI.btn('↓', null, function () { move(r, 1); }, 'ghost sm');
+          down.title = t('c.order.down');
+          down.setAttribute('aria-label', t('c.order.down'));
+          down.disabled = UI.readOnly() || r.ci >= r.g.arr.length - 1;
+          return h('div.row', { style: { gap: '2px', flexWrap: 'nowrap' } }, h('b', String(r.ci + 1)), up, down);
+        }
+        function filesCell(r) {
+          var cc = r.cc;
+          return h('div.cert-files', h('code.small', { title: cc.cert_file || '' }, elidePath(cc.cert_file) || '—'),
+            h('div.small.muted', { title: cc.key_file || '', style: { marginTop: '2px' } }, h('code', elidePath(cc.key_file) || '—')));
+        }
+        function detailsCell(r) {
+          var info = inspectOf(r.cc);
+          if (!info) return h('span.muted.small', insp.busy ? t('c.status.checking') : t('c.status.unknown'));
+          if (info.error) {
+            return h('div.stack', { style: { gap: '2px' } }, UI.badge(t('c.check.failed'), 'danger', true),
+              h('div.small.muted.cert-error', { title: info.error }, info.error.length > 140 ? info.error.slice(0, 137) + '…' : info.error));
+          }
+          var d = info.details || {}, line = [expiry(d.not_after)];
+          if (d.key_type) line.push(UI.badge(d.key_type, ''));
+          if (d.chain > 1) line.push(UI.badge(t('c.chain', { n: d.chain }), ''));
+          return h('div.stack', { style: { gap: '3px' } }, namesNode(d.names, 2), h('div.row', { style: { gap: '4px' } }, line));
+        }
+        function stateCell(r) {
+          var cc = r.cc;
+          var cb = h('input.state-bar__sw', { type: 'checkbox', checked: !cc.disabled, disabled: UI.readOnly(),
+            title: t(cc.disabled ? 'c.off' : 'c.on'), 'aria-label': t('c.state') });
+          cb.onchange = function () { toggle(r, cb.checked); };
+          return h('span.row', { style: { flexWrap: 'nowrap', gap: '6px' } },
+            UI.badge(t(cc.disabled ? 'c.off' : 'c.on'), cc.disabled ? 'warn' : 'ok', true), cb);
+        }
+        function statusCell(r) {
+          var cc = r.cc, info = inspectOf(cc);
+          if (cc.disabled) return UI.badge(t('c.status.not.disabled'), 'warn', true);
+          if (info && info.error) return UI.badge(t('c.status.not.error'), 'danger', true);
+          if (!info) return h('span.muted.small', insp.busy ? t('c.status.checking') : '—');
+          var by = servedBy(info.details && info.details.fingerprint);
+          if (by.length) {
+            var label = by.length > 2 ? by.slice(0, 2).join(', ') + ' +' + (by.length - 2) : by.join(', ');
+            var b = UI.badge(t('c.status.serving', { list: label }), 'ok', true);
+            b.title = by.join(', ');
+            return b;
+          }
+          if (!tlsListeners().length) return UI.badge(t('c.status.not.tls'), '', true);
+          return UI.badge(C.dirty ? t('c.status.not.dirty') : t('c.status.not'), C.dirty ? 'warn' : '', true);
+        }
+        function actionsCell(r) {
+          var out = [];
+          var chk = iconBtn(t('c.check'), 'refresh', function () {
+            if (!r.cc.cert_file || !r.cc.key_file) { UI.toast(t('c.need.files'), 'error'); return; }
+            UI.busy(chk, checkOne(r.cc)).catch(UI.fail);
+          });
+          out.push(chk);
+          var eb = iconBtn(t('edit'), 'edit', function () { editCert(r); });
+          var db = iconBtn(t('delete'), 'trash', function () { del(r); }, 'ghost sm danger');
+          eb.disabled = db.disabled = UI.readOnly();
+          out.push(eb, db);
+          var info = inspectOf(r.cc);
+          if (!UI.readOnly() && !r.cc.disabled && (!info || info.error || servedBy(info.details && info.details.fingerprint).length === 0)) {
+            var ask = askOf(function () {
+              return { skill: 'tls-acme', message: t('c.ask.notserved', { file: r.cc.cert_file, where: r.g.label }),
+                inputs: { hosts: ((info && info.details && info.details.names) || []).join(', ') },
+                selection: { certificate: { cert_file: r.cc.cert_file, key_file: r.cc.key_file, scope: r.g.label,
+                  disabled: !!r.cc.disabled, error: info && info.error, fingerprint: info && info.details && info.details.fingerprint } } };
+            }, { label: false });
+            if (ask) out.push(ask);
+          }
+          return h('span.btn-row', { style: { justifyContent: 'flex-end', flexWrap: 'nowrap' } }, out);
+        }
+        function groupCard(g) {
+          var title = g.global
+            ? h('span', t('c.source.file.all'), ' ', UI.badge(String(g.rows.length), ''))
+            : h('span', h('b', g.l.name || ('#' + (g.li + 1))), ' ', h('code.small', g.l.address || ''), ' ', UI.badge(String(g.rows.length), ''));
+          var body = h('div.stack', h('div.small.muted', g.note));
+          if (g.l && g.l.disabled) body.appendChild(callout('warn', 'alert', t('c.listener.disabled')));
+          body.appendChild(UI.table([
+            { label: '#', render: orderCell },
+            { label: t('c.col.cert'), cls: 'cert-file', render: filesCell },
+            { label: t('c.details'), render: detailsCell },
+            { label: t('c.state'), render: stateCell },
+            { label: t('c.col.status'), render: statusCell },
+            { label: '', cls: 'actions', render: actionsCell }
+          ], g.rows, { empty: t('c.group.empty') }));
+          var addBtn = UI.btn(t('c.add'), 'plus', function () { add(g.owner); }, 'primary sm');
+          addBtn.disabled = UI.readOnly();
+          return UI.card(title, body, addBtn);
+        }
+        function configuredContent() {
+          var out = h('div.stack');
+          if (!tlsListeners().length) out.appendChild(callout(null, 'info', t('c.group.none')));
+          if (port && !listenerOf(port) && !read.listeners[port]) out.appendChild(callout('warn', 'alert', t('c.noport', { port: port })));
+          groups().forEach(function (g) { out.appendChild(groupCard(g)); });
+          return out;
+        }
+
+        // ---- changes, all in the draft / 修改，全部写入草稿 ----
+        function toggle(r, on) {
+          r.cc.disabled = !on;
+          C.changed();
+          UI.toast(t(on ? 'c.on.done' : 'c.off.done'));
+          C.redraw();
+        }
+        function move(r, dir) {
+          if (UI.readOnly()) return;
+          var arr = r.g.arr, j = r.ci + dir;
+          if (j < 0 || j >= arr.length) return;
+          var x = arr[r.ci];
+          arr[r.ci] = arr[j];
+          arr[j] = x;
+          C.changed();
+          UI.toast(t('c.order.done'));
+          C.redraw();
+        }
+        function del(r) {
+          if (UI.readOnly()) return;
+          UI.confirm(t('c.del.q', { file: r.cc.cert_file || '—', where: r.g.label }), t('delete'), true).then(function (ok) {
+            if (!ok) return;
+            var arr = r.g.arr, i = arr.indexOf(r.cc);
+            if (i >= 0) arr.splice(i, 1);
+            C.changed();
+            UI.toast(t('c.del.done'));
+            C.redraw();
+          });
+        }
+        function add(owner) {
+          if (UI.readOnly()) return;
+          var f = certForm(owner, null);
+          UI.modal({
+            title: t('c.add.title'), wide: true,
+            body: h('div.stack', callout(null, 'info', t('c.add.note')), f.body),
             actions: [{ label: t('cancel') }, { label: t('c.add'), kind: 'primary', onclick: function () {
               var v = f.read();
               if (!v) { UI.toast(t('c.need.files'), 'error'); return false; }
+              var dup = f.duplicate(v);
+              if (dup) { UI.toast(t('c.form.dup', { where: dup }), 'error'); return false; }
               if (v.owner < 0) {
                 C.draft.certificates = C.draft.certificates || [];
                 C.draft.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
               } else {
-                var l = ls[v.owner];
+                var l = (C.draft.listeners || [])[v.owner];
+                if (!l) { UI.toast(t('c.noport', { port: v.owner }), 'error'); return false; }
                 l.tls = l.tls || {};
                 l.tls.certificates = l.tls.certificates || [];
                 l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
               }
-              changed();
+              C.changed();
+              UI.toast(t('c.add.done'));
+              C.redraw();
+              loadInspect();
             } }]
           });
         }
-        // editCert opens the editor for a configured certificate. / editCert 打开已配置证书的编辑器。
-        function editCert(row) {
-          var f = form(row.global ? -1 : row.li, row.cc, false);
+        function editCert(r) {
+          if (UI.readOnly()) return;
+          var f = certForm(r.owner, r);
           UI.modal({
-            title: t('c.edit.title'),
-            body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.edit.note')), f.body),
+            title: t('c.edit.title'), wide: true,
+            body: h('div.stack', callout(null, 'info', t('c.edit.note')), f.body),
             actions: [{ label: t('cancel') }, { label: t('save'), kind: 'primary', onclick: function () {
               var v = f.read();
               if (!v) { UI.toast(t('c.need.files'), 'error'); return false; }
-              row.cc.cert_file = v.cert_file;
-              row.cc.key_file = v.key_file;
-              changed();
+              var dup = f.duplicate(v);
+              if (dup) { UI.toast(t('c.form.dup', { where: dup }), 'error'); return false; }
+              if (v.owner === r.owner) {
+                r.cc.cert_file = v.cert_file;
+                r.cc.key_file = v.key_file;
+              } else {
+                var i = r.g.arr.indexOf(r.cc);
+                if (i >= 0) r.g.arr.splice(i, 1);
+                var target;
+                if (v.owner < 0) {
+                  C.draft.certificates = C.draft.certificates || [];
+                  target = C.draft.certificates;
+                } else {
+                  var l = (C.draft.listeners || [])[v.owner];
+                  if (!l) { UI.toast(t('c.noport', { port: v.owner }), 'error'); return false; }
+                  l.tls = l.tls || {};
+                  l.tls.certificates = l.tls.certificates || [];
+                  target = l.tls.certificates;
+                }
+                r.cc.cert_file = v.cert_file;
+                r.cc.key_file = v.key_file;
+                target.push(r.cc);
+              }
+              C.changed();
+              UI.toast(t(v.owner === r.owner ? 'c.edit.done' : 'c.move.done', { where: whereOf(v.owner) }));
+              C.redraw();
+              loadInspect();
             } }]
           });
         }
-        // del removes a configured certificate, after asking. / del 询问后删除一张已配置的证书。
-        function del(row) {
-          UI.confirm(t('c.del.q', { file: row.cc.cert_file || '—' }), t('delete'), true).then(function (ok) {
-            if (!ok) return;
-            if (row.global) {
-              C.draft.certificates.splice(row.ci, 1);
-            } else {
-              row.l.tls.certificates.splice(row.ci, 1);
+        // certForm is the add and edit form: the listener that serves the certificate, its files, a check of them
+        // that says what they hold or why they do not load, and the duplicate in the same list it finds.
+        // certForm 即添加与编辑表单：提供证书的监听、其文件、说明文件内容或无法加载原因的检查，以及同一列表中发现的重复项。
+        function certForm(owner, row) {
+          var ls = C.draft.listeners || [];
+          var opts = [h('option', { value: '-1', selected: owner < 0 }, t('c.source.file.all'))].concat(ls.map(function (l, i) {
+            var label = ((l && (l.name || '#' + (i + 1))) || ('#' + (i + 1))) + (l && l.address ? ' · ' + l.address : '') +
+              (l && l.disabled ? ' (' + t('c.off') + ')' : '');
+            return h('option', { value: String(i), selected: String(i) === String(owner) }, label);
+          }));
+          var sel = h('select.select', opts);
+          var cert = h('input.input', { value: (row && row.cc.cert_file) || '', placeholder: '/etc/fit/example.com.pem', spellcheck: 'false' });
+          var key = h('input.input', { value: (row && row.cc.key_file) || '', placeholder: '/etc/fit/example.com.key', spellcheck: 'false' });
+          var uid = 'cert-paths-' + (certForm.seq = (certForm.seq || 0) + 1);
+          var known = {};
+          allRows().forEach(function (r) { if (r.cc.cert_file) known[r.cc.cert_file] = 1; });
+          cert.setAttribute('list', uid);
+          var dl = h('datalist#' + uid, Object.keys(known).map(function (p) { return h('option', { value: p }); }));
+          var noteBox = h('div'), resBox = h('div');
+          var checkBtn = UI.btn(t('c.form.check'), 'check', function () { check(); }, 'ghost sm');
+
+          function read() {
+            var cf = cert.value.trim(), kf = key.value.trim();
+            if (!cf || !kf) return null;
+            return { owner: sel.value === '-1' ? -1 : +sel.value, cert_file: cf, key_file: kf };
+          }
+          function targetArray(o) {
+            if (o < 0) return C.draft.certificates || [];
+            var l = ls[o];
+            return (l && l.tls && l.tls.certificates) || [];
+          }
+          function duplicate(v) {
+            var arr = targetArray(v.owner);
+            for (var i = 0; i < arr.length; i++) {
+              var cc = arr[i];
+              if (row && cc === row.cc) continue;
+              if (cc.cert_file === v.cert_file && cc.key_file === v.key_file) return whereOf(v.owner);
             }
-            changed();
+            return null;
+          }
+          function listenerNote() {
+            var o = sel.value === '-1' ? -1 : +sel.value, l = o < 0 ? null : ls[o];
+            UI.mount(noteBox, l && l.disabled ? callout('warn', 'alert', t('c.form.disabled.listener', { name: l.name || '#' + (o + 1) })) : null);
+          }
+          function show(d) {
+            var line = [t('c.details.names'), h('div.row', (d.names || []).map(function (n) { return UI.badge(n); }))];
+            UI.mount(resBox, h('div.stack',
+              callout('ok', 'check', t('c.check.done')),
+              UI.kv([
+                line,
+                [t('c.details.issuer'), d.issuer || '—'],
+                [t('c.details.until'), h('span', UI.fmtTime(Date.parse(d.not_after) / 1000), ' ', expiry(d.not_after))],
+                [t('c.details.key'), d.key_type || '—'],
+                [t('c.details.chain'), String(d.chain || 0)],
+                [t('c.details.fingerprint'), h('code.small', d.fingerprint || '—')]
+              ]),
+              d.not_after && days(d.not_after) < 0 ? callout('danger', 'alert', t('c.form.expired')) : null));
+          }
+          function check() {
+            var v = read();
+            if (!v) { UI.toast(t('c.form.need'), 'error'); return Promise.resolve(); }
+            UI.mount(resBox, h('div.muted.small', t('c.check.checking')));
+            return UI.busy(checkBtn, UI.api('GET', inspectPath([v])).then(function (ans) {
+              var r = ans && ans.certificates && ans.certificates[0];
+              if (!r || r.error) {
+                UI.mount(resBox, callout('danger', 'alert', t('c.check.err', { e: (r && r.error) || '?' })));
+                return;
+              }
+              show(r.details || {});
+            }).catch(function (e) {
+              UI.mount(resBox, callout('danger', 'alert', t('c.check.err', { e: e.message || String(e) })));
+            }));
+          }
+          sel.onchange = listenerNote;
+          listenerNote();
+          if (row && row.cc.cert_file && row.cc.key_file) check();
+          return {
+            body: h('div.stack',
+              h('div.form', UI.field(t('c.listener'), sel), UI.field(t('c.certfile'), cert, t('c.form.hint.cert')),
+                UI.field(t('c.keyfile'), key, t('c.form.hint.key')), dl),
+              h('div.btn-row', checkBtn), noteBox, resBox),
+            read: read, duplicate: duplicate
+          };
+        }
+        function checkOne(cc) {
+          if (!cc.cert_file || !cc.key_file) return Promise.resolve();
+          return UI.api('GET', inspectPath([{ cert_file: cc.cert_file, key_file: cc.key_file }])).then(function (ans) {
+            var r = ans && ans.certificates && ans.certificates[0];
+            if (r) insp.byKey[keyOf(r)] = r;
+            insp.err = null;
+            insp.at = Date.now();
+            paint();
           });
         }
-        // configured is the table of the certificates the config holds, each with its state and actions.
-        // configured 是配置中证书的表格，各含状态与操作。
-        function configured() {
-          var rows = rowsOf();
-          return UI.table([
-            { label: t('c.listener'), render: function (r) {
-              if (r.global) return UI.badge(t('c.all.listeners'), 'primary', true);
-              return h('span', h('b', (r.l && r.l.name) || '#' + (r.li + 1)), ' ', h('code.small', (r.l && r.l.address) || ''));
-            } },
-            { label: t('c.certfile'), render: function (r) { return h('code.small', r.cc.cert_file || '—'); } },
-            { label: t('c.keyfile'), render: function (r) { return h('code.small', r.cc.key_file || '—'); } },
-            { label: t('c.state'), render: function (r) {
-              var cb = h('input.state-bar__sw', {
-                type: 'checkbox', checked: !r.cc.disabled, disabled: UI.readOnly(),
-                title: t(r.cc.disabled ? 'c.off' : 'c.on'), 'aria-label': t('c.state')
-              });
-              cb.onchange = function () { r.cc.disabled = !cb.checked; changed(); };
-              return h('span.row', UI.badge(t(r.cc.disabled ? 'c.off' : 'c.on'), r.cc.disabled ? 'warn' : 'ok', true), cb);
-            } },
-            { label: '', cls: 'actions', render: function (r) {
-              var eb = UI.btn(t('edit'), 'edit', function () { editCert(r); }, 'ghost sm');
-              var db = UI.btn(t('delete'), 'trash', function () { del(r); }, 'ghost sm danger');
-              eb.disabled = UI.readOnly();
-              db.disabled = UI.readOnly();
-              return h('span.btn-row', { style: { justifyContent: 'flex-end' } }, eb, db);
-            } }
-          ], rows, { empty: t('c.none') });
+
+        // ---- reading the files and the running config / 读取文件与运行中的配置 ----
+        function inspectPath(pairs) {
+          return '/api/tls/inspect?' + pairs.map(function (p) {
+            return 'cert_file=' + encodeURIComponent(p.cert_file || '') + '&key_file=' + encodeURIComponent(p.key_file || '');
+          }).join('&');
         }
-        edit(UI, sh, 'certs', port ? t('s.certs') + ' · ' + port : t('s.certs'), function (body) {
+        function pairsToCheck() {
+          var seen = {}, out = [];
+          allRows().forEach(function (r) {
+            var cc = r.cc || {};
+            if (!cc.cert_file || !cc.key_file) return;
+            var k = keyOf(cc);
+            if (seen[k]) return;
+            seen[k] = 1;
+            out.push({ cert_file: cc.cert_file, key_file: cc.key_file });
+          });
+          return out;
+        }
+        function loadInspect() {
+          var ps = pairsToCheck();
+          insp.busy = true;
+          insp.err = null;
+          if (!ps.length) { insp.busy = false; insp.at = Date.now(); paint(); return Promise.resolve(); }
+          // Chunks keep each request's URL well inside the server's header
+          // bound, whatever the paths' lengths. / 按 URL 长度分块，使请求 URL 远小于服务端的请求头上限。
+          var chunks = [], cur = [], size = 0;
+          ps.forEach(function (p) {
+            var add = 40 + encodeURIComponent(p.cert_file).length + encodeURIComponent(p.key_file).length;
+            if (cur.length && size + add > 6000) { chunks.push(cur); cur = []; size = 0; }
+            cur.push(p);
+            size += add;
+          });
+          if (cur.length) chunks.push(cur);
+          paint();
+          return Promise.all(chunks.map(function (chunk) { return UI.api('GET', inspectPath(chunk)); })).then(function (answers) {
+            var map = {};
+            answers.forEach(function (ans) {
+              ((ans && ans.certificates) || []).forEach(function (r) { map[keyOf(r)] = r; });
+            });
+            insp.byKey = map;
+            insp.at = Date.now();
+          }).catch(function (e) {
+            insp.err = e && e.message ? e.message : String(e);
+          }).then(function () { insp.busy = false; paint(); });
+        }
+        function loadServed() {
+          read.busy = true;
+          paint();
+          return UI.api('GET', '/api/status').then(function (st) {
+            var byName = {};
+            (st.listeners || []).forEach(function (l) { byName[l.name] = l; });
+            read.listeners = byName;
+            read.all = st.certificates || [];
+            read.at = Date.now();
+            read.err = null;
+          }).catch(function (e) {
+            read.err = e && e.message ? e.message : String(e);
+          }).then(function () { read.busy = false; paint(); });
+        }
+        function refresh() { return Promise.all([loadServed(), loadInspect()]); }
+        function portOwner() {
+          if (!port) return -1;
+          var ls = C.draft.listeners || [];
+          for (var i = 0; i < ls.length; i++) if (ls[i] && ls[i].name === port) return i;
+          return -1;
+        }
+
+        function summaryContent() {
+          var sc = servedCounts(), cc = configCounts(), problems = sc.expired + brokenCount();
+          var parts = [h('div.grid.grid--4',
+            UI.stat('shield', t('c.sum.served'), String(sc.total), t('c.sum.served.sub', { n: sc.listeners }), sc.total ? 'ok' : ''),
+            UI.stat('key', t('c.sum.configured'), String(cc.total), t('c.sum.configured.sub', { n: cc.enabled, m: cc.disabled }), ''),
+            UI.stat('alert', t('c.sum.expiring'), String(sc.soon), sc.expired ? t('c.sum.expiring.sub', { n: sc.expired }) : '',
+              sc.expired ? 'danger' : sc.soon ? 'warn' : 'ok'),
+            UI.stat('zap', t('c.sum.problems'), String(problems), t('c.sum.problems.sub'), problems ? 'danger' : 'ok'))];
+          parts.push(h('div.small.muted', read.busy || !read.at ? t('c.sum.reading') : t('c.sum.read', { time: UI.fmtTime(read.at / 1000) })));
+          if (C.dirty) parts.push(callout('warn', 'alert', t('c.sum.dirty')));
+          if (read.err) parts.push(callout('danger', 'alert', t('c.sum.read.err', { e: read.err })));
+          if (insp.err) parts.push(callout('warn', 'alert', t('c.sum.inspect.err', { e: insp.err })));
+          if (sc.expired) parts.push(callout('danger', 'alert', t('c.sum.expired', { n: sc.expired, list: dueList(true) })));
+          else if (sc.soon) parts.push(callout('warn', 'alert', t('c.sum.soon', { n: sc.soon, list: dueList(false) })));
+          var checkAll = UI.btn(t('c.check.all'), 'check', function () {
+            if (!allRows().length) { UI.toast(t('c.check.none')); return; }
+            UI.busy(checkAll, loadInspect()).then(function () {
+              var bad = brokenCount();
+              UI.toast(t('c.check.all.done', { n: allRows().length, bad: bad }), bad ? 'error' : '');
+            }).catch(UI.fail);
+          }, 'ghost sm');
+          var refreshBtn = UI.btn(t('refresh'), 'refresh', function () { UI.busy(refreshBtn, refresh()).catch(UI.fail); }, 'ghost sm');
+          var addBtn = UI.btn(t('c.add'), 'plus', function () { add(portOwner()); }, 'primary sm');
+          checkAll.disabled = refreshBtn.disabled = addBtn.disabled = UI.readOnly();
+          return UI.card(t('c.overview'), h('div.stack', parts), h('div.btn-row', checkAll, refreshBtn, addBtn));
+        }
+
+        function tlsCard() {
+          var rows = [];
+          (C.draft.listeners || []).forEach(function (l, i) {
+            if (!l || !l.tls) return;
+            if (port && l.name !== port) return;
+            rows.push({ l: l, i: i });
+          });
+          if (!rows.length) {
+            return UI.card(t('c.tls'), h('div.stack', h('div.small.muted', t('c.tls.note')),
+              UI.empty(port ? t('c.tls.port.none', { port: port }) : t('c.nolisteners'))));
+          }
+          return UI.card(t('c.tls'), h('div.stack', h('div.small.muted', t('c.tls.note')), rows.map(function (x) {
+            return h('details.stack', h('summary', h('b', x.l.name || ('#' + (x.i + 1))), ' ', h('code.small', x.l.address || '')),
+              C.subsection('listeners[' + x.i + '].tls', { noDoc: x.i > 0, omit: ['certificates'] }));
+          })));
+        }
+
+        function paint() {
+          if (!boxes.summary || !document.body.contains(boxes.summary)) return;
+          UI.mount(boxes.summary, summaryContent());
+          UI.mount(boxes.served, servedContent());
+          UI.mount(boxes.configured, configuredContent());
+        }
+        function render(body) {
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
           if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.port', { port: port }), ' ',
-            h('a', { href: '#/gw.tls/certs' }, t('r.all'))));
-          body.appendChild(UI.card(port ? t('c.certs.port', { port: port }) : t('s.certs'), box, null, true));
-          var addBtn = UI.btn(t('c.add'), 'plus', add, 'primary sm');
-          addBtn.disabled = UI.readOnly();
-          body.appendChild(UI.card(t('c.configured'), h('div.stack',
-            h('div.small.muted', t('c.configured.note')), configured()), addBtn, true));
-          var ls = C.draft.listeners || [];
-          // A ?port= link from the Listeners menu shows that listener's tls alone; the certificates are the table above.
-          // 监听菜单的 ?port= 链接只显示该监听的 tls；证书由上面的表格管理。
-          var rows = ls.map(function (l, i) { return { l: l, i: i }; });
-          if (port) rows = rows.filter(function (x) { return x.l && x.l.name === port; });
-          var forms = rows.map(function (x) {
-            return h('div.stack', h('b', (x.l && x.l.name) || '#' + (x.i + 1), ' ', h('code.small', (x.l && x.l.address) || '')),
-              C.subsection('listeners[' + x.i + '].tls', { noDoc: x.i > 0, omit: ['certificates'] }));
+            t('c.port.note'), ' ', h('a', { href: '#/gw.tls/certs' }, t('r.all'))));
+          boxes.summary = h('div');
+          boxes.served = h('div');
+          boxes.configured = h('div');
+          body.appendChild(boxes.summary);
+          body.appendChild(boxes.served);
+          body.appendChild(boxes.configured);
+          body.appendChild(tlsCard());
+          paint();
+        }
+        function start() {
+          if (started || !boxes.summary || !document.body.contains(boxes.summary)) return;
+          started = true;
+          refresh();
+          UI.every(30000, function () {
+            if (document.body.contains(boxes.summary)) loadServed();
           });
-          if (port && !forms.length) forms.push(UI.empty(t('c.noport', { port: port })));
-          body.appendChild(UI.card(port ? t('c.tls.port', { port: port }) : t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
-          start();
-        }, { members: ['listeners'], rawNote: t('c.raw.note') });
+          // A save, discard, rollback or reload reads the draft again and dispatches fit:config; the served
+          // certificates and the files' details are read again too, so that Save and apply shows them at once.
+          // 保存、放弃、回滚或重新读取配置都会发出 fit:config；届时重读所服务的证书与文件详情，使“保存并应用”后立即看到结果。
+          function onConfig() {
+            if (!document.body.contains(boxes.summary)) { window.removeEventListener('fit:config', onConfig); return; }
+            refresh();
+          }
+          window.addEventListener('fit:config', onConfig);
+        }
+        edit(UI, sh, 'certs', port ? t('s.certs') + ' · ' + port : t('s.certs'), render,
+          { members: ['listeners', 'certificates'], rawNote: t('c.raw.note') }).then(start);
       }
       // autoHTTPS is the Automatic HTTPS page: the whole member, or with ?port=http|https the part of it that makes that
       // listener — HTTP :80, the redirect, or HTTPS :443. / autoHTTPS 即自动 HTTPS 页：整个成员；带 ?port=http|https 时只

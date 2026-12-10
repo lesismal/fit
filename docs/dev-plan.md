@@ -427,6 +427,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I250 | The assistant turned on and off from the workbench: `admin.assistant.enabled`, the store's switch and `POST /api/m/ai/state`; the module served while off, a Start page, the Settings switch and the Global block | I124 | done |
 | I251 | API tokens for the Admin API and the cluster API: named tokens kept by their hashes in the store's `api_tokens` section, accepted beside `token_file`'s while one exists, issued, expired and revoked on the workbench's Account pages and through `GET`, `POST`, `PATCH` and `DELETE /api-tokens` | I104, I141 | done |
 | I254 | The Admin API's encrypted tunnel: `admin.tunnel`, a TLS listener forwarding to the loopback API and checking its token; the Admin API's, its own or a self-signed certificate, a client CA, `max_conns`; the API tokens page enables and changes it at once (store `admin_tunnel`), `GET /admin-api` and `PUT`/`DELETE /admin-api/tunnel` manage it, and the Listeners and Overview pages list both listeners; `admin_api`/`admin_tokens` tools and the `admin-api-access` skill | I251, I141 | done |
+| I259 | The certificates page redesigned: what the running config serves with each certificate's source, issuer, validity and a details dialog; the configured certificates grouped by who serves them, in order, with the files checked (names, expiry, key, chain, fingerprint), served state, add, edit (moving included), reorder, turn on or off, delete and check all, all in the draft; `GET`/`POST /tls/inspect` and `/status`'s certificate source, key type, chain and fingerprint | I257, I258 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11471,3 +11472,49 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   and reference.
 - **Benchmark**: not run (rule 26); control plane and workbench only.
 - **Next**: the milestone is M10 in wd2law.
+
+### I259 The certificates page redesigned: complete display, explicit management — done
+
+- **Why**: the person asked (2026-12-11) to redesign the certificates page, whose display and
+  management interactions were both incomplete: the served certificates said little, and the
+  configured ones were a flat table with no order, no check of their files, no relation to what was
+  served, and no clear state for a change not applied yet.
+- **Done**:
+  - **The files, read before they are applied**: `tlsmgr.Inspect` reads a certificate and key pair,
+    as the loader does, and returns the names, subject, issuer, serial, validity, key type, chain
+    and SHA-256 fingerprint, or the error naming the file at fault; nothing of the key is returned
+    but its type. `GET /tls/inspect` (repeated `cert_file`/`key_file` fields) and `POST` (a JSON
+    list) answer up to 100 pairs, each file at most a megabyte, behind the Admin API's token.
+  - **`/status` says where each served certificate comes from**: the extra fields are the subject,
+    key type, chain and fingerprint, and `source` (`all` for the config's certificates every TLS
+    listener serves, `listener`, `acme`, `on_demand`), with the file for the first two. The source
+    index is built once per config version, reading the files then and matching the served
+    certificates by their fingerprints.
+  - **The page**: an overview (served, configured, expiring within 14 days, problems, and a warning
+    while the draft differs from what runs); **Served now** with listener and address, names,
+    source and file, issuer, validity and days left, a filter for expiring or expired certificates,
+    a details dialog (subject, serial, key type, chain, fingerprint, copy names) and Ask AI for a
+    certificate near or past its expiry; then the configured certificates grouped by who serves
+    them — all TLS listeners, then each listener — in the order a client tries them, each with its
+    certificate and key files (their starts and file names), the names, expiry, key type and chain
+    read from the files, its on/off switch, whether it serves now and why not, and **↑**/**↓**, a
+    check, an edit and a delete. Add and edit pick the listener (so an edit moves a certificate),
+    check the files in the dialog, name an existing path for reuse, refuse the same pair twice in
+    one list, warn about an expired certificate and about a disabled listener, and say that the
+    change waits in the draft. Every change goes into the draft and is applied by Save and apply,
+    which then reads what is served again at once (`fit:config`). Each listener's other TLS settings
+    are folded below.
+  - **The assistant and the docs**: `certs_list` and the Functions page describe the source and the
+    extra fields; the `tls-acme` skill explains a configured but unserved certificate and the
+    page's check and order; the prompt's listener concept names the config's certificates, the
+    order and `disabled`; the console guide and the Admin API guide, in both languages, describe the
+    page and `/tls/inspect`.
+- **Tests**: `tlsmgr`'s `TestInspect`, `TestInspectErrors`, `TestNames`, `TestName`, `TestKeyType`
+  and `TestFingerprint`; `admin`'s `TestInspectCertificates` (POST), `TestInspectCertificatesGet`,
+  `TestInspectCertificatesBounds`, `TestInspectCertificatesToken`,
+  `TestStatusCertificateSource` and `TestCertSourceACME`; `app/workbench`'s
+  `TestCertificateManagement` (the page's overview, served source, groups, order, check, add, edit,
+  delete, the draft, the raw tabs) and `TestWordsDefined`; `assistant`'s skill tests; the docs'
+  link test. `make test-changed` (the race detector on the packages reached) passes.
+- **Benchmark**: not run (rule 26); the control plane and the workbench only.
+- **Next**: the milestone is M11 in wd2law.

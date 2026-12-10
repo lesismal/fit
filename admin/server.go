@@ -92,6 +92,13 @@ const DryRunHeader = "Fit-Dry-Run"
 //	GET    /status              what fit is doing now: listeners,
 //	                            connections, upstreams and their backends'
 //	                            health, certificates
+//	GET    /tls/inspect         what certificate and key files say, for the
+//	                            workbench's certificates page: names, issuer,
+//	                            serial, validity, key type, chain and
+//	                            fingerprint, or the error that keeps one from
+//	                            loading, by repeated cert_file and key_file
+//	                            fields; POST takes the same pairs as JSON
+//	                            (tlsinspect.go)
 //	POST   /hash-password       the bcrypt hash of {"password"}, as fit
 //	                            hash-password makes it: {"hash"}
 //	GET    /cache               what each cache zone keeps (these two are
@@ -387,6 +394,8 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("GET /versions/{n}", s.version)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("GET /status", s.status)
+	mux.HandleFunc("GET /tls/inspect", s.inspectCerts)
+	mux.HandleFunc("POST /tls/inspect", s.inspectCerts)
 	mux.HandleFunc("GET /node", s.node)
 	mux.HandleFunc("GET /node/managed", s.getManaged)
 	mux.HandleFunc("PUT /node/managed", s.putManaged)

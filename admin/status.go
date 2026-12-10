@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lesismal/fit/observe"
+	"github.com/lesismal/fit/tlsmgr"
 )
 
 // Status is GET /status's answer: what fit is doing now, which the config
@@ -71,12 +72,30 @@ type backendStatus struct {
 }
 
 type certificateState struct {
-	Listener  string    `json:"listener"`
-	Names     []string  `json:"names"`
+	Listener string   `json:"listener"`
+	Names    []string `json:"names"`
+	// Subject and Issuer are the names the certificate and its issuer are
+	// called by: their common names, or an organization when one has none.
+	Subject   string    `json:"subject,omitempty"`
 	Issuer    string    `json:"issuer"`
 	Serial    string    `json:"serial"`
 	NotBefore time.Time `json:"not_before"`
 	NotAfter  time.Time `json:"not_after"`
+	// KeyType is the certificate's public key, as "ECDSA P-256".
+	KeyType string `json:"key_type,omitempty"`
+	// Chain is how many certificates the listener holds for it, the one
+	// served and the intermediates after it.
+	Chain int `json:"chain,omitempty"`
+	// Fingerprint is the SHA-256 of the certificate's DER, in hexadecimal:
+	// the workbench matches a configured certificate with the one served by
+	// it.
+	Fingerprint string `json:"fingerprint,omitempty"`
+	// Source says where the certificate comes from: "all" for the config's
+	// certificates every TLS listener serves, "listener" for the listener's
+	// own files, "acme" for one obtained with ACME, or "on_demand" for one
+	// obtained during a handshake. SourceFile is the file for the first two.
+	Source     string `json:"source,omitempty"`
+	SourceFile string `json:"source_file,omitempty"`
 }
 
 // Status returns what fit is doing now: the running config's version, its
@@ -113,6 +132,13 @@ func (cs *Configs) Status() Status {
 			st.Upstreams = append(st.Upstreams, u)
 		}
 		slices.SortFunc(st.Upstreams, func(a, b upstreamStatus) int { return strings.Compare(a.Name, b.Name) })
+		// Where each served certificate comes from: the config entry whose
+		// file it is, or the ACME or on-demand TLS that obtained it.
+		// 每张所服务证书的来源：其文件所属的配置项，或取得它的 ACME、按需 TLS。
+		var srcs *certSourceIndex
+		if cfg := cs.CurrentConfig(); cfg != nil {
+			srcs = cs.certSources(cur.Number, cfg)
+		}
 		for _, l := range g.Listeners {
 			lister, ok := l.Certificates.(certificateLister)
 			if !ok {
@@ -122,15 +148,16 @@ func (cs *Configs) Status() Status {
 				if c.Leaf == nil {
 					continue
 				}
-				names := slices.Clone(c.Leaf.DNSNames)
-				for _, ip := range c.Leaf.IPAddresses {
-					names = append(names, ip.String())
+				names := tlsmgr.Names(c.Leaf)
+				cert := certificateState{Listener: l.Name, Names: names,
+					Subject: tlsmgr.Name(c.Leaf.Subject), Issuer: tlsmgr.Name(c.Leaf.Issuer),
+					Serial: c.Leaf.SerialNumber.Text(16), NotBefore: c.Leaf.NotBefore, NotAfter: c.Leaf.NotAfter,
+					KeyType: tlsmgr.KeyType(c.Leaf.PublicKey), Chain: len(c.Certificate), Fingerprint: tlsmgr.Fingerprint(c.Leaf)}
+				if srcs != nil {
+					ref := srcs.source(l.Name, cert.Fingerprint, names)
+					cert.Source, cert.SourceFile = ref.Scope, ref.File
 				}
-				if len(names) == 0 {
-					names = []string{c.Leaf.Subject.CommonName}
-				}
-				st.Certs = append(st.Certs, certificateState{Listener: l.Name, Names: names, Issuer: c.Leaf.Issuer.CommonName,
-					Serial: c.Leaf.SerialNumber.Text(16), NotBefore: c.Leaf.NotBefore, NotAfter: c.Leaf.NotAfter})
+				st.Certs = append(st.Certs, cert)
 			}
 		}
 		slices.SortStableFunc(st.Certs, func(a, b certificateState) int {

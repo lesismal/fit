@@ -1,0 +1,9 @@
+/* The certificates page (gateway/modules.js's gw.tls certs): a configured certificate's file paths may be long,
+   and the table keeps the key's under the certificate's. / 证书页：已配置证书的文件路径可能很长，表格把私钥路径放在
+   证书路径下方。 */
+.cert-files code { overflow-wrap: anywhere; word-break: break-word; }
+.cert-files .muted code { color: var(--muted); }
+.table td.cert-file { min-width: 260px; max-width: 420px; }
+.cert-file .cert-files code { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cert-error { max-width: 240px; overflow-wrap: anywhere; }
+.cert-error { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

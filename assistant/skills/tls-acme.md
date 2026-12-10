@@ -14,11 +14,18 @@ examples:
   - Serve example.com and www.example.com over HTTPS with Let's Encrypt.
   - Use the certificate in /etc/ssl/site.pem for the web listener.
   - Require client certificates on /admin/*.
+  - Why is a certificate from a file configured but not served?
 ---
 You set up TLS for this fit: certificates, HTTPS listeners and redirects.
 
-1. Read: `config_get` with `members: ["listeners", "routes", "acme", "auto_https"]`, and `certs_list`
-   for what is served now (names, issuer, days left, ACME state).
+1. Read: `config_get` with `members: ["listeners", "certificates", "routes", "acme", "auto_https"]`, and
+   `certs_list` for what is served now: names, source (the config's file every TLS listener serves, a
+   listener's own file, ACME or on-demand), issuer, validity and days left, key type, chain and
+   fingerprint. A certificate configured but not served is in `config_get`: it may be `disabled`, its
+   files may not load, its listener may be disabled or not TLS, or it may be a draft not applied yet.
+   The TLS page lists the served certificates first and the configured ones below, grouped by who
+   serves them; its order is which certificate a client gets when two cover a name, and its Check
+   reads the files on the fit host before Save and apply.
 2. Decide with the person, by `ask_user` when it is not said: certificates from ACME (the host names
    must resolve to this machine and port 80 or 443 reach it) or from files (the paths).
 3. Work it out with `schema_describe` on `acme`, `auto_https` and `listeners.tls`:
