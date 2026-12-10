@@ -25,8 +25,8 @@
     ['m.engine', 'Engine', '引擎'], ['m.listeners', 'Listeners', '监听'],
     ['e.loading', 'Loading…', '加载中…'], ['e.none', 'No listener', '未配置监听'],
     ['e.config', 'Listener config', '监听配置'],
-    ['e.page.note', 'The listeners the engine serves, from their ports: what each port serves, and the listener form below them. The same ports are in the sidebar, each opening to the pages that edit its features.',
-      '引擎提供的监听，按端口列出：每个端口提供什么，表格下方是监听表单。侧栏中同样的端口展开后是编辑各功能的页面。'],
+    ['e.page.note', 'Every listener fit runs: the engine\'s ports and what each serves, and the roles\' listeners too — the tunnel\'s hub and proxy, the LLM roles\' mesh, console and API, streaming, WebRTC and BitTorrent — with the form that edits the engine\'s listeners below them. The ports are also in the sidebar, each opening to the pages that edit its features.',
+      'fit 运行的全部监听：引擎的各端口及各自提供的功能，以及各角色的监听——隧道 hub 与代理、LLM 各角色的 mesh、控制台与 API、流媒体、WebRTC 与 BitTorrent——表格下方是编辑引擎监听器的表单。这些端口也在侧栏中，展开后可到编辑其功能的页面。'],
     ['e.page.ports', 'Ports and listeners', '端口与监听'], ['e.page.add', 'Add listener', '添加监听'],
     ['e.table.name', 'Listener', '监听'], ['e.table.address', 'Address', '地址'], ['e.table.protocols', 'Protocols and tags', '协议与标签'],
     ['e.table.type', 'Type', '类型'], ['e.table.features', 'Features', '功能'],
@@ -34,6 +34,12 @@
     ['e.table.none', 'No listener is served: the config writes none, and HTTPS by default is off.', '没有提供监听：配置未写入监听，且自动 HTTPS 已关闭。'],
     ['l.bound', 'bound {address}', '实际绑定 {address}'],
     ['e.table.status', 'The addresses the engine bound could not be read; the configured addresses are shown.', '无法读取引擎实际绑定的地址；此处显示配置的地址。'],
+    // the roles' listeners / 各角色的监听
+    ['e.role.http', 'HTTP', 'HTTP'], ['e.role.tunnel', 'Tunnel', '隧道'], ['e.role.llm', 'LLM', 'LLM'],
+    ['e.role.streaming', 'Streaming', '流媒体'], ['e.role.webrtc', 'WebRTC', 'WebRTC'], ['e.role.bt', 'BitTorrent', 'BitTorrent'],
+    ['e.role.config', 'Config', '配置'], ['e.others', 'Other listeners', '其他监听'],
+    ['e.others.note', 'The roles\' listeners too: the tunnel\'s hub and proxy, the LLM roles\' mesh, console and API, streaming, WebRTC and BitTorrent.',
+      '也含各角色的监听：隧道 hub 与代理、LLM 各角色的 mesh、控制台与 API、流媒体、WebRTC 与 BitTorrent。'],
     ['e.status.failed', 'The running addresses could not be read: the addresses the config writes are shown.',
       '无法读取运行中的地址：显示的是配置中写入的地址。'],
     ['e.port.config', 'Port config', '端口配置'],
@@ -394,19 +400,99 @@
   // features it serves, each a link to the page that edits it. The listener form below it edits the bindings.
   // portTable 是本页对端口的视图：每个端口一次，含地址、协议与标签、类型和它提供的功能，每项链接到编辑它的页面；
   // 下方的监听表单编辑绑定。
+  // roleListeners are the listeners a configured role runs besides the engine's ports: the tunnel's hub and proxy, the
+  // LLM roles' mesh, console and API addresses, streaming's ingest ports, WebRTC's TURN, media and proxy ports, and the
+  // BitTorrent client's and tracker's, each with its type and the page that edits it.
+  // roleListeners 为已配置角色在引擎端口之外的监听：隧道 hub 与代理、LLM 各角色的 mesh、控制台与 API、流媒体的接入端口、
+  // WebRTC 的 TURN、媒体与代理端口，以及 BitTorrent 客户端与 tracker 的端口，各含类型与编辑它的页面。
+  function roleListeners(draft) {
+    var out = [];
+    function add(type, name, address, protocols, href) {
+      if (!address) return;
+      out.push({ name: name, address: address, protocols: protocols || [], type: type, href: href });
+    }
+    function consoleOf(type, role, name, href) {
+      if (role && role.console && role.console.address) {
+        add(type, (name ? name + ' console' : 'console'), role.console.address, [role.console.cert_file ? 'https' : 'http'], href);
+      }
+    }
+    var tun = draft.tunnel || {}, llm = draft.llm || {}, st = draft.streaming || {}, wr = draft.webrtc || {}, bt = draft.bittorrent || {};
+    if (tun.hub) {
+      var hn = tun.hub.name || 'hub';
+      (tun.hub.listeners || []).forEach(function (l) {
+        if (l && l.address) add(t('e.role.tunnel'), hn, l.address, [l.protocol || 'tcp'], '#/gw.tunnel/tunnel');
+      });
+      consoleOf(t('e.role.tunnel'), tun.hub, hn, '#/gw.tunnel/tunnel');
+    }
+    if (tun.node) consoleOf(t('e.role.tunnel'), tun.node, tun.node.name || 'node', '#/gw.tunnel/tunnel');
+    if (tun.proxy) {
+      var pn = tun.proxy.name || 'proxy';
+      (tun.proxy.forwards || []).forEach(function (f) {
+        add(t('e.role.tunnel'), pn + ' → ' + (f.node || '') + '/' + (f.service || ''), f.listen, ['tcp'], '#/gw.tunnel/tunnel');
+      });
+      (tun.proxy.web_proxies || []).forEach(function (w) {
+        add(t('e.role.tunnel'), pn + ' web ' + (w.name || ''), w.listen, ['tcp'], '#/gw.tunnel/tunnel');
+      });
+      consoleOf(t('e.role.tunnel'), tun.proxy, pn, '#/gw.tunnel/tunnel');
+    }
+    function llmRole(role, kind) {
+      if (!role) return;
+      var n = role.name || kind;
+      if (role.listen && role.listen.address) add(t('e.role.llm'), n + ' mesh', role.listen.address, ['wss'], '#/gw.llm/llm');
+      consoleOf(t('e.role.llm'), role, n, '#/gw.llm/llm');
+      if (role.api && role.api.address) add(t('e.role.llm'), n + ' API', role.api.address, [role.api.cert_file ? 'https' : 'http'], '#/gw.llm/llm');
+    }
+    llmRole(llm.hub, 'hub');
+    llmRole(llm.node, 'node');
+    llmRole(llm.proxy, 'proxy');
+    [['RTMP', 'rtmp', 'tcp'], ['RTSP', 'rtsp', 'tcp'], ['SRT', 'srt', 'udp'], ['WebRTC', 'webrtc', 'udp']].forEach(function (x) {
+      var r = st[x[1]];
+      if (r && r.listen) add(t('e.role.streaming'), x[0], r.listen, [x[2]], '#/gw.streaming/streaming');
+    });
+    if (wr.turn) {
+      (wr.turn.listen || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN UDP', a, ['udp'], '#/gw.webrtc/webrtc'); });
+      (wr.turn.listen_tcp || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TCP', a, ['tcp'], '#/gw.webrtc/webrtc'); });
+      (wr.turn.listen_tls || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TLS', a, ['tls'], '#/gw.webrtc/webrtc'); });
+    }
+    if (wr.media && wr.media.listen) add(t('e.role.webrtc'), 'Media', wr.media.listen, ['udp'], '#/gw.webrtc/webrtc');
+    if (wr.proxy && wr.proxy.listen) add(t('e.role.webrtc'), 'Proxy', wr.proxy.listen, ['udp'], '#/gw.webrtc/webrtc');
+    if (bt.client && bt.client.listen) add(t('e.role.bt'), 'Client', bt.client.listen, ['tcp', 'udp'], '#/bittorrent/config');
+    if (bt.tracker && bt.tracker.listen) add(t('e.role.bt'), 'Tracker', bt.tracker.listen, ['udp'], '#/bittorrent/config');
+    return out;
+  }
+  // roleNav is the sidebar's "Other listeners": the roles' listeners, each linking to the page that edits it.
+  // roleNav 为侧栏的“其他监听”：各角色的监听，每项链接到编辑它的页面。
+  function roleNav() {
+    var rows = roleListeners((S && S.draft) || {});
+    if (!rows.length) return [];
+    return [{ id: 'others', icon: 'layers', label: t('e.others'), title: t('e.others.note'),
+      kids: rows.map(function (r) { return { label: r.type + ' ' + r.name + ' ' + r.address, href: r.href, icon: 'listen' }; }) }];
+  }
   function portTable(UI) {
     var h2 = UI.h, t2 = UI.t;
-    var rows = ports().filter(function (p) { return p.id && p.kids; });
+    var rows = ports().filter(function (p) { return p.id && p.kids; }).map(function (p) {
+      return { http: true, name: p.label, address: p.address, tag: p.tag, protocols: p.protocols, generated: p.generated, bound: p.bound, kids: p.kids };
+    }).concat(roleListeners(C.draft || {}));
     return UI.table([
-      { label: t2('e.table.name'), render: function (p) { return h2('b', p.label); } },
-      { label: t2('e.table.address'), render: function (p) {
-        return h2('span', h2('code.small', p.address || '—'),
-          p.bound && p.bound.address && p.bound.address !== p.address ? h2('div.muted.small', t2('l.bound', { address: p.bound.address })) : null);
+      { label: t2('e.table.name'), render: function (r) { return h2('b', r.name); } },
+      { label: t2('e.table.address'), render: function (r) {
+        return h2('span', h2('code.small', r.address || '—'),
+          r.bound && r.bound.address && r.bound.address !== r.address ? h2('div.muted.small', t2('l.bound', { address: r.bound.address })) : null);
       } },
-      { label: t2('e.table.protocols'), render: function (p) { return h2('span.small', p.tag || '—'); } },
-      { label: t2('e.table.type'), render: function (p) { return UI.badge(p.generated ? t2('e.table.generated') : t2('e.table.configured'), p.generated ? 'info' : 'ok'); } },
-      { label: t2('e.table.features'), render: function (p) {
-        var links = p.kids.filter(function (k) { return k.href && k.label !== t2('e.port.config'); }).map(function (k) {
+      { label: t2('e.table.protocols'), render: function (r) {
+        if (r.http) return h2('span.small', r.tag || '—');
+        return (r.protocols || []).map(function (p) { return UI.badge(p); });
+      } },
+      { label: t2('e.table.type'), render: function (r) {
+        if (r.http) {
+          return h2('span', UI.badge(t2('e.role.http'), 'primary'),
+            r.generated ? UI.badge(t2('e.table.generated'), 'info') : UI.badge(t2('e.table.configured'), 'ok'));
+        }
+        return UI.badge(r.type, 'info');
+      } },
+      { label: t2('e.table.features'), render: function (r) {
+        if (!r.http) return r.href ? h2('a.small', { href: r.href }, t2('e.role.config')) : h2('span.muted.small', '—');
+        var links = r.kids.filter(function (k) { return k.href && k.label !== t2('e.port.config'); }).map(function (k) {
           return h2('a.small', { href: k.href, title: k.title || k.label }, k.label + (k.count != null ? ' (' + k.count + ')' : ''));
         });
         return links.length ? h2('span', links.reduce(function (a, x) { return a.length ? a.concat([' · ', x]) : [x]; }, [])) : h2('span.muted.small', '—');
@@ -440,7 +526,7 @@
   }
   WB.module({
     id: 'gw.listeners', server: 'admin', group: 'gateway', order: 2, icon: 'listen', label: 'm.listeners', words: WORDS,
-    nav: function () { return ports().concat([{ id: 'listeners', icon: 'settings', label: 'e.config' }]); },
+    nav: function () { return ports().concat(roleNav(), [{ id: 'listeners', icon: 'settings', label: t('e.config') }]); },
     boot: load,
     setup: function (UI, sh) {
       return { routes: { 'listeners': function () { listenerPage(UI, sh); } }, fallback: 'listeners' };

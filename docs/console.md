@@ -301,7 +301,9 @@ features, type, bound address and notes, above the form that edits the listeners
 The **Listeners** entry is the running listeners seen from their ports — the listeners, the ports they bind and the
 features they serve are one view: each port opens to the features it serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
-that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The menu can
+that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The roles'
+listeners — the tunnel's hub and proxy, the LLM roles' mesh, console and API, streaming, WebRTC and
+BitTorrent — are under **Other listeners**, each linking to the page that edits it. The menu can
 be filtered (**Ctrl+K**, **⌘K** or **/** from any page; **Enter** opens the first match, **Esc**
 clears it), folded to icons, and its modules opened and closed; the theme (Light, Dark, Ocean, Sunset
 and Graphite, or the system's) and the language (English or Chinese) are picked at the top right. Each
@@ -421,7 +423,7 @@ its layer 4 services, SOCKS, TLS certificates, ACME, HTTPS by default and
 the redirect to it, and finally a link to the listener form. The bound address is shown beside the
 written one (and the ports HTTPS by default made when the config writes none), and the port's line
 carries its tags: PROXY protocol, HTTP/3, on-demand and client certificates, and VOD when it serves
-`vod` routes. The Listeners page lists the same ports once, above the form that edits the listeners.
+`vod` routes. The Listeners page lists every listener fit runs once — the engine's ports and the roles' listeners, each with its type — above the form that edits the listeners.
 A link to a handler's routes
 opens its module's page for them (I245), or the routes page filtered to that handler when no module
 has one.
