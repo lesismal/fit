@@ -1,8 +1,15 @@
 ---
-created_at: "2026-12-11T05:20:11+08:00"
+created_at: "2026-12-11T06:18:58+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: 9161a88d
-note: 证书页已配置证书增加详情弹窗（文件、状态、名称、主体、签发者、序列号、有效期、密钥、链、指纹，可再次检查），提交 9161a88d；工作树干净，临时文件已清理
+commit: 0faad746
+note: 'lead: M12 计划与 TM2 团队状态'
+sessions:
+    - S20261211-053416
 ---
+
+## S20261211-053416 [open] lead TM2: AI 助手写权限：助手可直接编辑并保存配置、应用提案与页面草稿（面板确认，可按用户关闭）
+- by lesismal (agent:dsh) [main], since 12-11 05:34, tasks 
+
+team TM2 · AI 助手写权限：助手可直接编辑并保存配置、应用提案与页面草稿（面板确认，可按用户关闭） · 2 名成员 · impl 5 · merge 1
