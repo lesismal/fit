@@ -645,13 +645,13 @@ Read the status and each upstream's health, and say what is down and why.
 最多 32 KiB。不符合上述格式的 front matter（未列出的键、类型不对的值、已被占用的名称、无法解析的 YAML）会被拒绝，并给出出错
 的行号。
 
-fit 内置 29 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
+fit 内置 30 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
 `cache-tuning`、`diagnose`、`drift-explain`、`log-analysis`、`security-review`、`migrate`、`media-setup`、
 `llm-mesh-setup`、`tunnel-setup`，媒体库的 `vod-setup`、`channel-scheduler`、`library-health` 与
 `playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`
 （见[下文](#跨集群)），数据同步的 `sync-pipeline`（见[下文](#数据同步)），BitTorrent 的 `bittorrent-setup` 与
 `torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)），以及 `l4-proxy`、
-`forward-proxy`、`access-lists`，和 `change-review`——保存前的审核对话框中的 **让 AI 审核** 运行它。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
+`forward-proxy`、`access-lists`、`service-discovery`，和 `change-review`——保存前的审核对话框中的 **让 AI 审核** 运行它。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
 调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 的用户可以添加技能
 （从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任意技能；内置技能不能修改或删除，但可以导出、改名后作为自己的
 技能添加，再停用内置的那个。添加的技能由所有控制台用户共享，最多 64 个，与停用了哪些内置技能一起保存在 store 的

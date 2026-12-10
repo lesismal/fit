@@ -304,7 +304,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I152 | 助手的媒体库工具与 skill：编目、频道、会话，以及以提议方式进行的重新扫描、密钥轮换与文件修改；`vod-setup`、`channel-scheduler`、`library-health`、`playback-troubleshoot` | I127, I138 | done |
 | I153 | 跨集群的助手：读取成员状态、模板与发布，以发布计划提出修改，检查管理节点的角色；`fleet-health`、`rollout-planner`、`cluster-drift` | I127, I146, I148 | done |
 | I154 | 助手在页面上的修改：`edit` 级别，以及把修改作为未保存草稿写进当前页面编辑器与表单的页面工具，可撤销，从不提交——**保存并应用** 仍由人完成 | I125, I126, I120 | done |
-| I252 | 助手的 WebDAV 工具与后来功能的技能：提示词的概念、`webdav_shares`、`webdav_locks` 与 `webdav_unlock_propose`，技能 `bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与 `access-lists`，以及页面的问 AI 按钮 | I127, I154, I195, I196–I208, I237–I242 | done |
+| I252 | 助手的 WebDAV 工具与后来功能的技能：提示词的概念、`webdav_shares`、`webdav_locks`、`webdav_unlock_propose` 与 `config_sources`，技能 `bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy`、`access-lists` 与 `service-discovery`，以及页面的问 AI 按钮 | I127, I154, I195, I196–I208, I237–I242 | done |
 | **日志** | | | |
 | I155 | 决定 034；文件写入器：有上限的队列与自己的写 goroutine，`log` 的 `time_zone`（默认本地，可设 UTC 或 IANA 时区），按大小和时间切割，按时间、数量和总大小保留，压缩，以及 `log` 的文件输出及其 `rotate` 配置 | I21, I82, I83 | done |
 | I156 | 访问日志的文件走同一个写入器：`access_log.rotate` 与 `time_zone`，`log` 与访问日志对同一路径共用一个写入器，先写尽缓冲再切割，以及配置拒绝同一路径的两组设置 | I155 | done |
@@ -1682,6 +1682,7 @@ API 的客户端（带密钥的托管 API、本地服务器，或本 fit 自己�
 | 配置 | `schema_describe` | read | 某成员的 schema、说明、默认值与示例（中英文） |
 | 配置 | `config_validate` | read | 按 `fit validate` 校验原文或补丁，错误带行列 |
 | 配置 | `versions_diff` | read | 保留的版本，以及两个版本之间的 diff |
+| 配置 | `config_sources` | read | 生效配置的各成员与元素来自哪里：基础配置（文件、store、admin、控制台、集群）或某个提供方（Docker、Consul、Consul KV、etcd、Kubernetes），它们的优先顺序，以及提供方提供但被配置遮挡的部分 |
 | 运行时 | `status_get` | read | 已绑定的监听、运行中的角色、引擎限制、运行时长 |
 | 运行时 | `metrics_query` | read | 按路由、上游、监听的计数与直方图，限定时间窗口 |
 | 运行时 | `upstream_health` | read | 上游池、成员、健康状态与最近的失败 |
@@ -1761,6 +1762,7 @@ skill 嵌入在 bundle 中；用户可在 Skills 页面添加自己的（保存�
 | `l4-proxy`（I252） | 带 upstream 的 tcp 与 udp service、按服务器名透传 TLS、PROXY 协议、多路径 TCP 与 `websockify` | 配置、修改 |
 | `forward-proxy`（I252） | 为允许的客户端与目标提供 HTTP CONNECT 路由与 SOCKS5 监听，并避开 Admin API 与本机地址 | 配置、修改 |
 | `access-lists`（I252） | 各级客户端地址的允许与拒绝名单，可内联或读取防火墙文件，并说明是哪一份决定了结果 | 配置、修改 |
+| `service-discovery`（I252） | Docker、Consul、etcd 与 Kubernetes 提供方：它们把什么合并进配置，以及某个提供方的路由为何未被提供 | 配置、修改 |
 
 ### 设置
 
@@ -2855,8 +2857,9 @@ workbench 的集群菜单，由下列迭代逐步建成：
   `GET /webdav/locks`，可筛选分页，锁的令牌以锁的 `id` 出现（名为 `token` 的成员会被当作机密脱敏），两个工具在管理
   节点上都接受 `member`。`webdav_unlock_propose` 把移除锁加入对话的提案：作为媒体步骤，按当前持有的锁检查，在任何配置
   变更之后经 `DELETE /webdav/locks/{token}` 以应用提案者的身份执行，其间已消失的锁计为已不存在；面板会画出该步骤及其锁。
-  六个技能：`bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与
-  `access-lists`。WebDAV 页面的共享与锁，以及 BitTorrent 页面的种子、tracker 拒绝与订阅源，都带运行它们的**问 AI**
+  七个技能：`bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy`、
+  `access-lists` 与 `service-discovery`，以及说明生效配置各部分来源、提供方被遮挡部分的工具 `config_sources`。
+  WebDAV 页面的共享与锁，以及 BitTorrent 页面的种子、tracker 拒绝与订阅源，都带运行它们的**问 AI**
   按钮。
 - **完成标准**：关于 WebDAV 锁、种子状态或被拒客户端的问题能从工具得到回答，给出锁的 id、种子的 tracker 与对端，或
   做出决定的名单；每个新技能以各自的工具运行，且只列出已注册的工具；不管理集群的 fit 的提示词中不出现集群；经提案移除

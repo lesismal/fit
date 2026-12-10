@@ -46,12 +46,17 @@
 用户的级别与正在使用的模型（是否调用工具）。没有任何工具会写入配置、版本或 store：页面工具只在打开的页面上
 起草，提案工具只向提案加入步骤。较新模块加入的组见下文[工具分组](#工具分组)。
 
+配置组中，除配置工具外还有 `config_sources`：它说明生效配置的各成员与元素来自哪里——按原样书写的配置文件（文件、store、
+admin、控制台或集群），或某个提供方（Docker 容器标签、Consul 目录或 KV、etcd 键、Kubernetes 集群的 Gateway 与
+Ingress）——各来源的优先顺序，以及提供方提供、但因更靠前的来源占用了名称而被遮挡的部分。技能 `service-discovery`
+配置提供方，并找出某个提供方的路由为何未被提供。
+
 ### 技能
 
-所有技能：29 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
-管理端上提供，所以不管理其他 fit 的 fit 列出 26 个；其中有同步角色的 `sync-pipeline`、`bittorrent-setup`、
-`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与 `access-lists`，最后一个是
-`change-review`，由保存前审核的**让 AI 审核**运行。每个技能以工作台的
+所有技能：30 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
+管理端上提供，所以不管理其他 fit 的 fit 列出 27 个；其中有同步角色的 `sync-pipeline`、`bittorrent-setup`、
+`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy`、`access-lists` 与
+`service-discovery`，最后一个是 `change-review`，由保存前审核的**让 AI 审核**运行。每个技能以工作台的
 语言显示标题与用途、它所列的工具（本用户不可调用的会标出原因）以及是否启用。**查看**显示技能全文，**导出**
 保存其 `.md`，**试用**运行它的某个示例，**在对话中使用**在面板中选中它。级别为
 `apply` 的用户才能添加（从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任何技能；内置技能不能

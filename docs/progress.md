@@ -8413,15 +8413,18 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   both taking `member` on a manager. `webdav_unlock_propose` adds a lock's removal to the
   conversation's proposal as a media step, checked against the locks held now, applied after any
   config change through `DELETE /webdav/locks/{token}` as the person who applies it, a lock that
-  went meanwhile counted gone; the panel draws the step with its locks. Six skills:
-  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and
-  `access-lists`. The WebDAV page's shares and locks, and the BitTorrent pages' torrents, tracker
-  refusals and feed errors, have **Ask AI** buttons that run them; the Functions page has the
-  `webdav` group.
+  went meanwhile counted gone; the panel draws the step with its locks. Seven skills:
+  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy`,
+  `access-lists` and `service-discovery`, the last with the tool `config_sources` for where the
+  effective config's parts came from and what a provider's part shadowed. The WebDAV page's shares
+  and locks, and the BitTorrent pages' torrents, tracker refusals and feed errors, have **Ask AI**
+  buttons that run them; the Functions page has the `webdav` group.
 - **Tests**: `assistant/webdav_test.go` against a fake Admin API (the shares, the locks with their
   ids and filters, the 404 of a build without the handler, the proposal's check on the locks held
   now, its apply as the person, a failed removal leaving the rest done, the group and level, and
-  `member`); `TestBuiltinSkills`, `TestBuiltinSkillsRun`, `TestWebDAVToolsServed`, `TestAskSkills`
-  and `TestNoCluster`; `go test -race ./assistant ./app/workbench ./schema` green.
+  `member`); `providers_test.go` for `config_sources` (the precedence, the sources, shadowed, the
+  bound and the note without a provider); `TestBuiltinSkills`, `TestBuiltinSkillsRun`,
+  `TestWebDAVToolsServed`, `TestAskSkills` and `TestNoCluster`; `go test -race ./assistant
+  ./app/workbench ./schema` green.
 - **Benchmark**: none; the assistant's control paths only (rule 26).
 - **Next**: the iteration is I252 in [the development plan](dev-plan.md#i252-the-assistants-webdav-tools-and-the-skills-of-the-features-added-later).

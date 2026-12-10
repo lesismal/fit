@@ -663,7 +663,8 @@ The assistant reads, and never changes anything itself: the tools it calls (the 
 lists them, with the level each needs and whether it is enabled) read the config, the schema, the
 versions, the status, the metrics, the upstreams' health, the Consistency check, the certificates,
 the cache, the media libraries, channels and playback sessions, the WebDAV shares and their locks,
-the BitTorrent torrents, tracker and feeds, the sync pipelines, fit's own log and the access log,
+the BitTorrent torrents, tracker and feeds, the sync pipelines, where the effective config's parts
+came from, fit's own log and the access log,
 check a config as `fit validate` does, convert nginx or Caddyfile text, and ask the user. They run on
 the console's pool, through the Admin API in process, each within 30 seconds. Every result is redacted before the model sees it (keys, password hashes,
 tokens, private keys, the providers' keys, `data.redact`'s patterns, and the members no tool reads:
@@ -875,15 +876,15 @@ may call, and is narrowed again by the user's level and the settings (`ask_user`
 skill is at most 32 KiB. Front matter that is not this — a key not listed, a value of the wrong
 kind, a name taken, YAML that does not parse — is refused with the line it is about.
 
-fit has twenty-nine built-in skills, embedded in the binary: `explain`, `route-builder`,
+fit has thirty built-in skills, embedded in the binary: `explain`, `route-builder`,
 `reverse-proxy`, `tls-acme`, `rate-limit-auth`, `cache-tuning`, `diagnose`, `drift-explain`,
 `log-analysis`, `security-review`, `migrate`, `media-setup`, `llm-mesh-setup`, `tunnel-setup`, the
 media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback-troubleshoot`
 ([below](#the-media-library)), the cluster's `fleet-health`, `rollout-planner` and `cluster-drift`
 ([below](#across-a-cluster)), the sync role's `sync-pipeline` ([below](#sync)), `bittorrent-setup`
 and `torrent-troubleshoot` ([below](#bittorrent)), `webdav-setup` ([below](#webdav)), `l4-proxy`,
-`forward-proxy` and `access-lists`, and `change-review`, which the review dialog's **Ask AI**
-runs on the changes a page is about to save.
+`forward-proxy`, `access-lists` and `service-discovery`, and `change-review`, which the review
+dialog's **Ask AI** runs on the changes a page is about to save.
 The **Skills** page lists them with those users added: each one's title and what it is for, the
 tools it names (those the user may not call struck through), and whether it is enabled; a skill is
 viewed whole, exported as its `.md`, and run from one of its examples with **Try**. A user whose

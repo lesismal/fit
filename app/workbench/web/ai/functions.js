@@ -25,6 +25,8 @@
     ['t.schema_describe', 'Describes a member of the config from its schema: type, values, default and members, in English or Chinese.', '根据 schema 描述配置的某个成员：类型、取值、默认值与子成员，英文或中文。'],
     ['t.config_validate', 'Checks config text, or a patch over the running config, as fit validate does, with each error\'s line and column.', '像 fit validate 一样检查配置文本或基于运行配置的补丁，给出每个错误的行与列。'],
     ['t.versions_diff', 'Lists the kept versions, and what changed between two of them.', '列出保存的版本，以及两个版本之间的变化。'],
+    ['t.config_sources', 'Where the effective config\'s members and elements came from: the base (file, store, admin, console or cluster) or a provider (Docker, Consul, Consul KV, etcd or Kubernetes), in what order they win, and what a provider provided that the config shadowed.',
+      '生效配置的各成员与元素来自哪里：基础配置（文件、store、admin、控制台或集群）或某个提供方（Docker、Consul、Consul KV、etcd 或 Kubernetes）、它们的优先顺序，以及提供方提供但被配置遮挡的部分。'],
     ['t.status_get', 'What runs now: version, listeners, connections, upstreams, roles, engine limits and uptime.', '当前运行情况：版本、监听器、连接、上游、角色、引擎限制与运行时长。'],
     ['t.metrics_query', 'The metrics as they stand, filtered by name, route, upstream or listener.', '当前指标，可按名称、路由、上游或监听器筛选。'],
     ['t.upstream_health', 'Each upstream pool\'s backends: up or down, in flight, succeeded and failed.', '每个上游池的后端：是否可用、进行中、成功与失败数。'],

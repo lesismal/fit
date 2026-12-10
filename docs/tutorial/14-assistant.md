@@ -54,13 +54,20 @@ model in use (whether it calls tools). No tool writes the config, a version or t
 draft into the open page, and the propose tools only add steps to a proposal. The groups the newer modules
 added are in [Tools by group](#tools-by-group) below.
 
+The Config group has `config_sources` beside the config tools: it says where the effective config's
+members and elements came from — the base as written (file, store, admin, console or cluster), or a
+provider, as Docker containers' labels, a Consul catalog or KV, etcd keys and a Kubernetes cluster's
+Gateways and Ingresses — in what order the sources win, and what a provider provided that the config
+shadowed because a source before it took the name. The skill `service-discovery` sets a provider up
+and finds why a provider's route is not served.
+
 ### Skills
 
-Every skill: the 29 built-in ones and those users added. The cluster's three (`fleet-health`,
-`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 26;
+Every skill: the 30 built-in ones and those users added. The cluster's three (`fleet-health`,
+`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 27;
 among them are the sync role's `sync-pipeline`, `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`,
-`l4-proxy`, `forward-proxy` and `access-lists`, and the last is `change-review`, which the save review's
-**Ask AI** runs. Each shows its title and what it is for in the workbench's language,
+`l4-proxy`, `forward-proxy`, `access-lists` and `service-discovery`, and the last is `change-review`, which
+the save review's **Ask AI** runs. Each shows its title and what it is for in the workbench's language,
 the tools it names (those this user may not call marked, with why) and whether it is enabled. **View** shows a
 skill whole, **Export** saves its `.md`, **Try** runs one of its examples, and **Use in chat** picks it in the
 panel. Only a user whose level is

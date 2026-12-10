@@ -314,7 +314,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I152 | The assistant's media library tools and skills: the catalog, channels, sessions, rescans, key rotation and file changes proposed; `vod-setup`, `channel-scheduler`, `library-health`, `playback-troubleshoot` | I127, I138 | done |
 | I153 | The assistant across a cluster: members' state, templates and rollouts read, changes proposed as rollout plans, the manager's roles checked; `fleet-health`, `rollout-planner`, `cluster-drift` | I127, I146, I148 | done |
 | I154 | The assistant's page edits: the `edit` level, and the page tools that draft a change into the open page's editor and forms as an unsaved draft, reverted on request, never submitted — **Save and apply** stays the person's | I125, I126, I120 | done |
-| I252 | The assistant's WebDAV tools and the skills of the features added later: the prompt's concepts, `webdav_shares`, `webdav_locks` and `webdav_unlock_propose`, the skills `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and `access-lists`, and the pages' Ask AI buttons | I127, I154, I195, I196–I208, I237–I242 | done |
+| I252 | The assistant's WebDAV tools and the skills of the features added later: the prompt's concepts, `webdav_shares`, `webdav_locks`, `webdav_unlock_propose` and `config_sources`, the skills `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy`, `access-lists` and `service-discovery`, and the pages' Ask AI buttons | I127, I154, I195, I196–I208, I237–I242 | done |
 | **Logging** | | | |
 | I155 | Decision 034; the file sink: a bounded queue and a writer of its own, the log's `time_zone` (local by default, UTC or an IANA zone), rotation by size and by time, retention by age, number and total size, compression, and `log`'s file outputs and their `rotate` | I21, I82, I83 | done |
 | I156 | The access log's file through the same sink: `access_log.rotate` and `time_zone`, one sink per path, shared with `log`'s, a rotation only after the buffers are written, and the config's refusal of two settings for one path | I155 | done |
@@ -1971,6 +1971,7 @@ disabled by the settings.
 | Config | `schema_describe` | read | a member's schema, description, defaults and examples (English or Chinese) |
 | Config | `config_validate` | read | text or a patch checked as `fit validate` checks it, errors with line and column |
 | Config | `versions_diff` | read | the kept versions, and the diff between two of them |
+| Config | `config_sources` | read | where the effective config's members and elements came from: the base (file, store, admin, console, cluster) or a provider (Docker, Consul, Consul KV, etcd, Kubernetes), in what order they win, and what a provider provided that the config shadowed |
 | Runtime | `status_get` | read | listeners bound, roles running, engine limits, uptime |
 | Runtime | `metrics_query` | read | counters and histograms by route, upstream, listener, over a bounded window |
 | Runtime | `upstream_health` | read | pools, their members, health and recent failures |
@@ -2054,6 +2055,7 @@ name the assistant picks from the enabled skills' descriptions.
 | `l4-proxy` (I252) | tcp and udp services with upstreams, TLS passed through by name, the PROXY protocol, Multipath TCP and `websockify` | config, change |
 | `forward-proxy` (I252) | an HTTP CONNECT route and a SOCKS5 listener, for the clients and destinations allowed, kept off the Admin API and the host's addresses | config, change |
 | `access-lists` (I252) | allow and deny lists of client addresses at every level, inline or from firewall files, and which one decided | config, change |
+| `service-discovery` (I252) | Docker, Consul, etcd and Kubernetes providers: what they merge into the config, and why a provider's route is not served | config, change |
 
 ### Settings
 
@@ -3696,10 +3698,12 @@ also in decision 033 as its items 28–42):
   and both take `member` on a manager. `webdav_unlock_propose` adds a lock's removal to the
   conversation's proposal: a media step, checked against the locks held now, applied after any
   config change through `DELETE /webdav/locks/{token}` as the person who applies it, a lock that
-  went meanwhile counted gone; the panel draws the step with its locks. Six skills:
-  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and
-  `access-lists`. The WebDAV page's shares and locks and the BitTorrent pages' torrents, tracker
-  refusals and feeds have **Ask AI** buttons that run them.
+  went meanwhile counted gone; the panel draws the step with its locks. Seven skills:
+  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy`,
+  `access-lists` and `service-discovery`, with the tool `config_sources` for where the effective
+  config's parts came from and what a provider's part shadowed. The WebDAV page's shares and locks
+  and the BitTorrent pages' torrents, tracker refusals and feeds have **Ask AI** buttons that run
+  them.
 - **Done when**: a question about a WebDAV lock, a torrent's state or a refused client is answered
   from the tools, with the lock's id, the torrent's trackers and peers, or the list that refused;
   every new skill runs with its own tools and names only registered ones; the prompt of a fit that

@@ -50,6 +50,7 @@ var skillRuns = map[string][2]string{
 	"l4-proxy":              {`{"members": ["services", "listeners"]}`, ""},
 	"forward-proxy":         {`{"members": ["routes", "listeners"]}`, ""},
 	"access-lists":          {`{"members": ["access"]}`, ""},
+	"service-discovery":     {`{"members": ["providers"]}`, ""},
 	"change-review":         {`{"members": ["listeners", "routes"]}`, ""},
 }
 
