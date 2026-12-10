@@ -104,36 +104,36 @@ gantt
 
 ## Token 用量 / Token usage
 
-**764M** · 输入 / input 3.6M · 输出 / output 1.8M · 缓存 / cache 758M/0 · 2667 次模型调用 / model calls
+**765M** · 输入 / input 3.6M · 输出 / output 1.8M · 缓存 / cache 759M/0 · 2669 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| lesismal | 764M | 100% | 3.6M | 1.8M | 758M |
+| lesismal | 765M | 100% | 3.6M | 1.8M | 759M |
 
 | 按 agent / By agent | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| dsh | 764M | 100% | 3.6M | 1.8M | 758M |
+| dsh | 765M | 100% | 3.6M | 1.8M | 759M |
 
 | 按模型 / By model | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| deepseek-flash | 764M | 100% | 3.6M | 1.8M | 758M |
+| deepseek-flash | 765M | 100% | 3.6M | 1.8M | 759M |
 
 | 按功能模块 / By module | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
 | (未归属 / unattributed) | 253M | 33% | 1.6M | 635K | 251M |
 | .claude | 130M | 17% | 857K | 238K | 129M |
 | .team-worktrees | 100M | 13% | 385K | 293K | 99.3M |
-| assistant | 94.8M | 12% | 226K | 171K | 94.4M |
-| docs | 54.8M | 7% | 171K | 123K | 54.5M |
-| config | 33M | 4% | 78.8K | 69.7K | 32.9M |
+| assistant | 95M | 12% | 226K | 171K | 94.6M |
+| docs | 55M | 7% | 172K | 124K | 54.7M |
+| config | 33.2M | 4% | 79K | 69.9K | 33.1M |
 | admin | 30M | 4% | 118K | 81.7K | 29.8M |
-| tunnel | 23.4M | 3% | 56.4K | 48.4K | 23.3M |
+| tunnel | 23.6M | 3% | 56.5K | 48.6K | 23.5M |
 | app/workbench | 21.6M | 3% | 49.1K | 48.5K | 21.5M |
 | internal/apitoken | 12M | 2% | 26.6K | 27.1K | 11.9M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| (未归属 / unattributed) | 576M | 75% | 3.1M | 1.4M | 571M |
+| (未归属 / unattributed) | 576M | 75% | 3.1M | 1.4M | 572M |
 | M4 | 84.3M | 11% | 200K | 164K | 84M |
 | M3 | 57.9M | 8% | 166K | 117K | 57.6M |
 | M1 | 46M | 6% | 110K | 103K | 45.8M |

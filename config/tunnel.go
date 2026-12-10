@@ -17,25 +17,33 @@ import (
 // the services it exposes, and a proxy that forwards local ports and web
 // proxies through a hub to them; see docs/tunnel.md.
 
-// The protocols a tunnel listener or endpoint may take: tcp and ws in the
-// clear, tls and wss the same over TLS, and quic.
+// The protocols a tunnel listener or endpoint may take: tcp, ws, h2c and
+// kcp in the clear, tls, wss and h2 the same over TLS, and quic.
 const (
 	TunnelTCP  = "tcp"
 	TunnelTLS  = "tls"
 	TunnelWS   = "ws"
 	TunnelWSS  = "wss"
 	TunnelQUIC = "quic"
+	// TunnelKCP is KCP, the reliable protocol over UDP, wire compatible
+	// with kcp-go and kcptun.
+	TunnelKCP = "kcp"
+	// TunnelH2 is an HTTP/2 connection over TLS, whose stream carries a
+	// link; TunnelH2C is the same in the clear, for a proxy in front of
+	// the hub that does not terminate TLS.
+	TunnelH2  = "h2"
+	TunnelH2C = "h2c"
 )
 
-// TunnelTakesTLS reports whether a tunnel protocol runs TLS: tls, wss and
-// quic.
+// TunnelTakesTLS reports whether a tunnel protocol runs TLS: tls, wss,
+// quic and h2.
 func TunnelTakesTLS(protocol string) bool {
-	return protocol == TunnelTLS || protocol == TunnelWSS || protocol == TunnelQUIC
+	return protocol == TunnelTLS || protocol == TunnelWSS || protocol == TunnelQUIC || protocol == TunnelH2
 }
 
 // The defaults of the tunnel's roles.
 const (
-	// DefaultTunnelWSPath is the path of a ws listener.
+	// DefaultTunnelWSPath is the path of a ws, wss, h2 or h2c listener.
 	DefaultTunnelWSPath          = "/tunnel"
 	DefaultTunnelPoolSize        = 10
 	DefaultTunnelMaxLinks        = 1024
@@ -70,11 +78,11 @@ type TunnelHub struct {
 	Name                 string               `json:"name,omitempty" fit:"common" doc:"The name the hub tells the nodes and proxies that register. The host's name when left out."`
 	Password             string               `json:"password,omitempty" doc:"The password every node and proxy may register with, which they prove they know without sending it: deprecated for tokens, which give each member a credential of its own. Still taken in this release, with a warning on the pages while a member uses it; refused in the next. Without it, only tokens register."`
 	Tokens               []LinkToken          `json:"tokens,omitempty" fit:"common" doc:"The tokens the hub issued, which nodes and proxies register with in place of the password: each its own credential, kept as a hash, with an optional expiry. The hub's pages, its Admin API module and fit token make, list, change and revoke them; not written by hand."`
-	BodyPassword         string               `json:"body_password,omitempty" doc:"When set, the body of every frame on the links is encrypted with AES-256-GCM, and nodes and proxies need the same one: each frame is authenticated, so a tcp or ws listener on an address that is not a loopback one is allowed only with it. A link registered with a token derives its keys from the token and this, by HKDF; one with the password, from the password's PBKDF2. It applies to the links that open after it changes."`
-	Listeners            []TunnelListener     `json:"listeners,omitempty" fit:"common" doc:"Where nodes and proxies link to the hub, each over its protocol. A tcp or ws listener on an address that is not a loopback one needs body_password: use tls, wss or quic there. None when left out: the console's pages add them."`
-	Access               *Access              `json:"access,omitempty" doc:"The client addresses the hub's listeners and its console_socket take, deciding before the global access: a connection it refuses is closed as soon as it is accepted, and the datagrams a quic listener gets from an address it refuses are dropped. A change applies to the connections that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
+	BodyPassword         string               `json:"body_password,omitempty" doc:"When set, the body of every frame on the links is encrypted with AES-256-GCM, and nodes and proxies need the same one: each frame is authenticated, so a tcp, ws, h2c or kcp listener on an address that is not a loopback one is allowed only with it. A link registered with a token derives its keys from the token and this, by HKDF; one with the password, from the password's PBKDF2. It applies to the links that open after it changes."`
+	Listeners            []TunnelListener     `json:"listeners,omitempty" fit:"common" doc:"Where nodes and proxies link to the hub, each over its protocol. A tcp, ws, h2c or kcp listener on an address that is not a loopback one needs body_password: use tls, wss, h2 or quic there. None when left out: the console's pages add them."`
+	Access               *Access              `json:"access,omitempty" doc:"The client addresses the hub's listeners and its console_socket take, deciding before the global access: a connection it refuses is closed as soon as it is accepted, and the datagrams a quic or kcp listener gets from an address it refuses are dropped. A change applies to the connections that open from then on, without listening anew; those already open stay. Its console's pages take console.access."`
 	ConsoleSocket        *TunnelConsoleSocket `json:"console_socket,omitempty" doc:"An encrypted WebSocket that carries the hub's console pages to the web_proxies of proxies that cannot reach them otherwise. Needs console. None when left out."`
-	QUIC                 *TunnelHubQUIC       `json:"quic,omitempty" doc:"The hub's certificate, which its tls, wss and quic listeners present unless they have cert_file, and the connections of the quic listeners. The hub makes a self-signed certificate and writes it here when a listener needs one and none is set."`
+	QUIC                 *TunnelHubQUIC       `json:"quic,omitempty" doc:"The hub's certificate, which its tls, wss, h2 and quic listeners present unless they have cert_file, and the connections of the quic listeners. The hub makes a self-signed certificate and writes it here when a listener needs one and none is set."`
 	RegisterTimeout      Duration             `json:"register_timeout,omitempty" default:"\"10s\"" doc:"How long a link may take to register once it is open; it is closed past it. 10s when left out."`
 	CallTimeout          Duration             `json:"call_timeout,omitempty" default:"\"15s\"" doc:"How long a node may take to answer the hub: to open a tunnel, or to list or set its services. 15s when left out."`
 	MaxLinks             int                  `json:"max_links,omitempty" min:"0" default:"1024" doc:"The most links the hub keeps open at once, registered or not; one past it is closed as soon as it opens. 1024 when left out or 0."`
@@ -91,10 +99,10 @@ type TunnelHub struct {
 
 // TunnelListener is where nodes and proxies link to a hub.
 type TunnelListener struct {
-	Protocol string `json:"protocol" fit:"required" enum:"tcp,tls,ws,wss,quic" doc:"The protocol: tls, TCP over TLS; wss, a WebSocket over TLS, for networks that let only HTTPS through; quic, over UDP; or tcp and ws, the same in the clear, which only a loopback address, or a hub with body_password, may take."`
+	Protocol string `json:"protocol" fit:"required" enum:"tcp,tls,ws,wss,quic,kcp,h2,h2c" doc:"The protocol: tls, TCP over TLS; wss, a WebSocket over TLS, for networks that let only HTTPS through; h2, an HTTP/2 connection over TLS, whose stream carries the link, for networks that let HTTP/2 through; quic, over UDP; kcp, KCP over UDP, wire compatible with kcp-go and kcptun, for networks that drop or delay TCP or that shape it badly; or tcp, ws, h2c (HTTP/2 in the clear, for a proxy in front of the hub that does not terminate TLS) and kcp in the clear, which only a loopback address, or a hub with body_password, may take."`
 	Address  string `json:"address" fit:"required" doc:"The host and port it listens on, as in \":7000\"; an empty host is every address."`
-	Path     string `json:"path,omitempty" default:"\"/tunnel\"" doc:"A ws or wss listener's path. /tunnel when left out."`
-	CertFile string `json:"cert_file,omitempty" doc:"A tls, wss or quic listener's certificate: a PEM file with it, followed by any intermediates, for nodes and proxies that check it with ca_file or the system's roots; with key_file. Read when the hub's member is applied, and again when it changes on disk (fit run -watch-certs). The hub's own certificate, in quic, when left out."`
+	Path     string `json:"path,omitempty" default:"\"/tunnel\"" doc:"A ws, wss, h2 or h2c listener's path. /tunnel when left out."`
+	CertFile string `json:"cert_file,omitempty" doc:"A tls, wss, quic or h2 listener's certificate: a PEM file with it, followed by any intermediates, for nodes and proxies that check it with ca_file or the system's roots; with key_file. Read when the hub's member is applied, and again when it changes on disk (fit run -watch-certs). The hub's own certificate, in quic and h2, when left out."`
 	KeyFile  string `json:"key_file,omitempty" doc:"The PEM private key of cert_file."`
 
 	At Value `json:"-" fit:"self"`
@@ -112,7 +120,7 @@ type TunnelConsoleSocket struct {
 
 // TunnelHubQUIC is the QUIC of a hub's quic listeners.
 type TunnelHubQUIC struct {
-	Cert             string   `json:"cert,omitempty" doc:"The PEM certificate the tls, wss and quic listeners without cert_file present, which nodes and proxies pin by its SHA-256 fingerprint; with key. When a listener needs one and none is set, the hub makes a self-signed one and keeps it: here, with admin.store, or else in a file beside the config, 0600, as fit.tunnel.hub.pem beside fit.json; so that it outlives a restart, and the pins of it stay good."`
+	Cert             string   `json:"cert,omitempty" doc:"The PEM certificate the tls, wss, h2 and quic listeners without cert_file present, which nodes and proxies pin by its SHA-256 fingerprint; with key. When a listener needs one and none is set, the hub makes a self-signed one and keeps it: here, with admin.store, or else in a file beside the config, 0600, as fit.tunnel.hub.pem beside fit.json; so that it outlives a restart, and the pins of it stay good."`
 	Key              string   `json:"key,omitempty" doc:"The PEM private key of cert."`
 	IdleTimeout      Duration `json:"idle_timeout,omitempty" default:"\"30s\"" doc:"How long a QUIC connection may hear nothing from its peer before it is closed. 30s when left out."`
 	KeepAlive        Duration `json:"keep_alive,omitempty" default:"\"10s\"" doc:"How often a quiet QUIC connection is pinged, so that it neither idles out nor loses its NAT mapping. 10s when left out."`
@@ -191,9 +199,9 @@ type TunnelUplink struct {
 	Endpoints     []TunnelEndpoint `json:"endpoints" fit:"required" doc:"The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails."`
 	Token         string           `json:"token,omitempty" fit:"common" doc:"The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both."`
 	Password      string           `json:"password,omitempty" doc:"The hub's shared password: deprecated for token, taken by hubs of this release with a warning, and refused by the next."`
-	BodyPassword  string           `json:"body_password,omitempty" doc:"The hub's body_password, when it has one. A tcp:// or ws:// endpoint whose host is not a loopback one needs it."`
-	Pin           string           `json:"pin,omitempty" fit:"common" renamed:"quic_pin" doc:"The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots."`
-	CAFile        string           `json:"ca_file,omitempty" doc:"A PEM file of the CAs that sign the hub's certificate, which tls://, wss:// and quic:// endpoints check it against, its name too, in place of the system's roots. Read at each dial. Not with pin."`
+	BodyPassword  string           `json:"body_password,omitempty" doc:"The hub's body_password, when it has one. A tcp://, ws://, h2c:// or kcp:// endpoint whose host is not a loopback one needs it."`
+	Pin           string           `json:"pin,omitempty" fit:"common" renamed:"quic_pin" doc:"The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss://, h2:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots."`
+	CAFile        string           `json:"ca_file,omitempty" doc:"A PEM file of the CAs that sign the hub's certificate, which tls://, wss://, h2:// and quic:// endpoints check it against, its name too, in place of the system's roots. Read at each dial. Not with pin."`
 	QUICInsecure  bool             `json:"quic_insecure,omitempty" doc:"Take any QUIC certificate, which lets anyone on the path read and change what the quic links carry: for tests only. Refused for a quic:// endpoint whose host is not a loopback one, unless body_password is set; pin and ca_file override it."`
 	PoolSize      int              `json:"pool_size,omitempty" min:"0" max:"100" default:"10" doc:"How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left out or 0."`
 	DialTimeout   Duration         `json:"dial_timeout,omitempty" default:"\"5s\"" doc:"How long a link's dial may take. 5s when left out."`
@@ -207,7 +215,7 @@ type TunnelUplink struct {
 
 // TunnelEndpoint is one address of a hub.
 type TunnelEndpoint struct {
-	Address  string `json:"address" fit:"required" doc:"The hub's address: tls://host:port for TCP over TLS, wss://host:port/path for a WebSocket over TLS, quic://host:port for QUIC; or, only to a loopback host or with body_password, host:port or tcp://host:port for TCP and ws://host:port/path for a WebSocket in the clear. An address has no query, fragment or user ('?', '#', '@'): pin and ca_file say how the hub's certificate is checked."`
+	Address  string `json:"address" fit:"required" doc:"The hub's address: tls://host:port for TCP over TLS, wss://host:port/path for a WebSocket over TLS, h2://host:port/path for HTTP/2 over TLS, quic://host:port for QUIC, kcp://host:port for KCP; or, only to a loopback host or with body_password, host:port or tcp://host:port for TCP, ws://host:port/path for a WebSocket, h2c://host:port/path for HTTP/2 and kcp://host:port in the clear. An address has no query, fragment or user ('?', '#', '@'): pin and ca_file say how the hub's certificate is checked."`
 	Disabled bool   `json:"disabled,omitempty" doc:"Leave the endpoint out of the dials, keeping it for later."`
 
 	At Value `json:"-" fit:"self"`
@@ -293,13 +301,15 @@ func (q *TunnelHubQUIC) Handshakes() int {
 
 // URL returns the address the listener is dialed on, its scheme naming its
 // protocol: host:port for tcp, ws://host:port/path, wss://host:port/path,
-// tls://host:port, quic://host:port.
+// h2://host:port/path and h2c://host:port/path, tls://host:port,
+// quic://host:port and kcp://host:port.
 func (l TunnelListener) URL() string {
 	switch l.Protocol {
 	case TunnelTCP:
 		return l.Address
-	case TunnelWS, TunnelWSS:
-		return l.Protocol + "://" + l.Address + l.WSPath()
+	}
+	if l.HasPath() {
+		return l.Protocol + "://" + l.Address + l.ListenPath()
 	}
 	return l.Protocol + "://" + l.Address
 }
@@ -307,20 +317,35 @@ func (l TunnelListener) URL() string {
 // IsWS reports whether the listener serves WebSockets: ws or wss.
 func (l TunnelListener) IsWS() bool { return l.Protocol == TunnelWS || l.Protocol == TunnelWSS }
 
-// WSPath returns a ws or wss listener's path, its default when left out.
-func (l TunnelListener) WSPath() string {
+// HasPath reports whether the listener takes a path: ws and wss, and h2 and
+// h2c, whose link is a request on it.
+func (l TunnelListener) HasPath() bool {
+	switch l.Protocol {
+	case TunnelWS, TunnelWSS, TunnelH2, TunnelH2C:
+		return true
+	}
+	return false
+}
+
+// ListenPath returns a ws, wss, h2 or h2c listener's path, its default when
+// left out.
+func (l TunnelListener) ListenPath() string {
 	if l.Path == "" {
 		return DefaultTunnelWSPath
 	}
 	return l.Path
 }
 
+// WSPath returns a ws or wss listener's path, its default when left out; it
+// is ListenPath under the name the WebSocket code has used.
+func (l TunnelListener) WSPath() string { return l.ListenPath() }
+
 // Key returns what tells listeners apart: two with the same key are the
 // same listener.
 func (l TunnelListener) Key() string {
 	k := l.Protocol + " " + l.Address
-	if l.IsWS() {
-		k += " " + l.WSPath()
+	if l.HasPath() {
+		k += " " + l.ListenPath()
 	}
 	return k
 }
@@ -390,7 +415,10 @@ func (u *TunnelUplink) Bare(address string) bool {
 	case TunnelTCP:
 		host, _, err := net.SplitHostPort(strings.TrimPrefix(address, "tcp://"))
 		return err != nil || !TunnelLoopback(host)
-	case TunnelWS:
+	case TunnelWS, TunnelH2C:
+		u, err := url.Parse(address)
+		return err != nil || !TunnelLoopback(u.Hostname())
+	case TunnelKCP:
 		u, err := url.Parse(address)
 		return err != nil || !TunnelLoopback(u.Hostname())
 	}
@@ -446,17 +474,18 @@ func CheckTunnelEndpoint(address string) string {
 		if n, perr := strconv.ParseUint(port, 10, 16); err != nil || perr != nil || host == "" || n == 0 || strings.Contains(hostport, "/") {
 			return "\"" + address + "\" is not a host and port to dial, as in \"hub.example:7000\""
 		}
-	case TunnelWS, TunnelWSS, TunnelTLS, TunnelQUIC:
+	case TunnelWS, TunnelWSS, TunnelTLS, TunnelQUIC, TunnelKCP, TunnelH2, TunnelH2C:
 		u, err := url.Parse(address)
-		needsPort := p == TunnelQUIC || p == TunnelTLS
+		needsPort := p == TunnelQUIC || p == TunnelTLS || p == TunnelKCP || p == TunnelH2 || p == TunnelH2C
 		if err != nil || u.Hostname() == "" || needsPort && u.Port() == "" {
 			return "\"" + address + "\" is not a " + p + ":// URL with a host and port"
 		}
-		if needsPort && u.Path != "" && u.Path != "/" {
+		takesPath := p == TunnelWS || p == TunnelWSS || p == TunnelH2 || p == TunnelH2C
+		if !takesPath && u.Path != "" && u.Path != "/" {
 			return "\"" + address + "\" has a path, which a " + p + ":// address does not"
 		}
 	default:
-		return "\"" + address + "\" has the scheme " + p + ": use tls://, wss://, quic://, or host:port and ws:// with body_password"
+		return "\"" + address + "\" has the scheme " + p + ": use tls://, wss://, quic://, h2://, kcp://, or host:port and ws:// or h2c:// with body_password"
 	}
 	return ""
 }
@@ -526,23 +555,24 @@ func checkTunnelHub(s *TunnelHub, add func(Value, string, ...any)) {
 			add(at.Field("address"), "%s", msg)
 		}
 		switch {
-		case l.Path != "" && !l.IsWS():
-			add(at.Field("path"), "only a ws or wss listener has a path")
+		case l.Path != "" && !l.HasPath():
+			add(at.Field("path"), "only a ws, wss, h2 or h2c listener has a path")
 		case l.Path != "" && !strings.HasPrefix(l.Path, "/"):
 			add(at.Field("path"), "%q does not start with '/'", l.Path)
 		}
 		switch {
 		case (l.CertFile != "" || l.KeyFile != "") && !TunnelTakesTLS(l.Protocol):
-			add(at.Field("cert_file"), "only a tls, wss or quic listener has a certificate")
+			add(at.Field("cert_file"), "only a tls, wss, quic or h2 listener has a certificate")
 		case (l.CertFile == "") != (l.KeyFile == ""):
 			add(at, "cert_file and key_file go together")
 		}
-		// tcp and ws carry the frames after registration unauthenticated
-		// but for body_password: anyone who takes the hub's address could
-		// relay a node's registration and then send it what it likes.
-		if (l.Protocol == TunnelTCP || l.Protocol == TunnelWS) && s.BodyPassword == "" {
+		// tcp, ws, kcp and h2c carry the frames after registration
+		// unauthenticated but for body_password: anyone who takes the hub's
+		// address could relay a node's registration and then send it what it
+		// likes.
+		if (l.Protocol == TunnelTCP || l.Protocol == TunnelWS || l.Protocol == TunnelKCP || l.Protocol == TunnelH2C) && s.BodyPassword == "" {
 			if host, _, err := net.SplitHostPort(l.Address); err == nil && !TunnelLoopback(host) {
-				add(at.Field("protocol"), "a %s listener on %q, which is not a loopback address, carries the links in the clear and unauthenticated: use tls or wss, with the hub's certificate pinned by the nodes and proxies, or quic; or set the hub's body_password", l.Protocol, l.Address)
+				add(at.Field("protocol"), "a %s listener on %q, which is not a loopback address, carries the links in the clear and unauthenticated: use tls, wss or h2, with the hub's certificate pinned by the nodes and proxies, or quic; or set the hub's body_password", l.Protocol, l.Address)
 			}
 		}
 	}
@@ -622,7 +652,7 @@ func checkTunnelUplinks(ups []TunnelUplink, at Value, add func(Value, string, ..
 		}
 		for j, e := range u.Endpoints {
 			if CheckTunnelEndpoint(e.Address) == "" && u.Bare(e.Address) {
-				add(uat.Field("endpoints").Index(j).Field("address"), "%q, whose host is not a loopback one, carries the links in the clear and unauthenticated: use tls:// or wss:// with pin (the fingerprint on the hub's pages) or ca_file, or quic://; or set body_password, as the hub has", e.Address)
+				add(uat.Field("endpoints").Index(j).Field("address"), "%q, whose host is not a loopback one, carries the links in the clear and unauthenticated: use tls://, wss:// or h2:// with pin (the fingerprint on the hub's pages) or ca_file, or quic://; or set body_password, as the hub has", e.Address)
 			}
 		}
 		switch {

@@ -326,6 +326,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | **Agent and tunnel, continued** | | | |
 | I159 | Issued tokens for the tunnel and the LLM feature's mesh: a listener issues, lists, expires and revokes tokens that any role may present in place of the shared password, each token its own credential, with an optional lifetime; a peer that knows no long-lived password, no table of guesses that works everywhere, and no role's password that lets one member pose as another | I106, I113 | done |
 | I160 | The tunnel's and the LLM mesh's TLS, from the review of 2026-11-06: a link's certificate options passed apart from its address, so nothing in the address can override the pin; `quic_insecure` refused off loopback; a self-signed certificate kept across restarts without the store; an LLM listener's certificate reloaded when its file changes | I159 | done |
+| I253 | The tunnel's KCP and HTTP/2 transports: `kcp://`, `h2://` (over TLS) and `h2c://` (HTTP/2 in the clear), with fib's KCP and its HTTP/2 duplex; a hub lists listeners and a node or proxy endpoints of any protocol | I159, I160 | done |
 | I161 | The Admin API's and consoles' unauthenticated connections, and Windows and case-insensitive file names, from the review of 2026-11-06: writes bounded as reads are, slots kept for authenticated clients; fastcgi refusing a backslash as static does; an extension in another case not served as source | — | done |
 | I162 | One address, one server: config validation refuses two parts of the config on one address and transport, across listeners, the Admin API, consoles and every role, with an error naming both; every binding checks at bind time that no other socket holds its address; fib's TURN relays never share a port of the range (A70) | — | done |
 | **Sync** | | | |
@@ -2041,7 +2042,7 @@ name the assistant picks from the enabled skills' descriptions.
 | `migrate` | an nginx, Caddy or Traefik config to fit: the converter first, the model for what it left | convert, config, change |
 | `media-setup` | streaming, media auth, WebRTC and media pages from a description of the service | config, change |
 | `llm-mesh-setup` | LLM hub, node and proxy roles, and their models, from the machines described | config, roles, change |
-| `tunnel-setup` | tunnel hub, node and proxy for services behind NAT | config, roles, change |
+| `tunnel-setup` | tunnel hub, node and proxy for services behind NAT, their protocols (tcp, tls, ws, wss, h2, h2c, quic, kcp), and why a link does not come up | config, roles, change |
 | `vod-setup` (I152) | a library, its `vod` routes and `url_signing` for a site's titles, from a description of the site | config, media, change |
 | `channel-scheduler` (I152) | a channel's list or schedule from items described in words, and its push targets | media, config, change |
 | `library-health` (I152) | probe errors, missing renditions or subtitles, codecs players cannot play, and the ffmpeg steps of `scripts/` to prepare them | media |
@@ -11214,3 +11215,56 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   store; accepted beside `token_file`'s; a token, once there is one, is required; managed on the
   Account page and `/api-tokens`; a token acts as `Admin API` (a cluster-wide administrator); the
   tokens are not in the config.
+
+### I253 The tunnel's KCP and HTTP/2 transports — done
+
+- **Why**: the tunnel carried its links over tcp, tls, ws, wss and quic. Two kinds of network that
+  fib can already reach were not served: one that loses, delays or shapes TCP badly, where KCP
+  beats it, and one that lets only HTTP/2 through, or where a proxy terminates TLS in front of the
+  hub and speaks HTTP/2 to it. The person asked (2026-12-10) for every protocol fib supports that
+  can carry the tunnel, and for each role to be able to list several of them.
+- **Done**: two transports and three protocols, `kcp`, `h2` and `h2c`, registered beside tcp, tls,
+  ws, wss and quic:
+  - **KCP** (`tunnel/internal/transport/kcp`): one conversation per link on a UDP binding of the
+    engine, kcptun's "fast3" in stream mode; no handshake, so a dial is ready at once and the
+    listener opens the session on the first frame; `CloseAfterSend` waits for the queued segments
+    to be acknowledged, at most 10s; sessions bounded by the hub's `max_links`; a 32 KiB read
+    buffer and the link's bounded send queue; the access filter applied when a session is
+    accepted. KCP's own crypt is not used: `body_password` seals every frame, so a kcp listener
+    off loopback needs it, as a tcp one does.
+  - **HTTP/2** (`tunnel/internal/transport/h2`): a link is one POST on the listener's path
+    (`/tunnel` by default), served with fib's `Context.ServeDuplex`: the request body carries what
+    the node or proxy sends, the response body what the hub sends, and the stream is full duplex.
+    The server answers 200 and leaves the stream open; the client opens its side when the answer
+    arrives, streams the request body through a pipe from a writer goroutine, and takes the
+    response with `OnBody`. `h2` is TLS 1.3 with ALPN `h2`; `h2c` is HTTP/2 with prior knowledge,
+    for a proxy that terminates TLS in front of the hub. A listener bounds a request header at
+    16 KiB and 10s, serves HTTP/2 only, and retires a connection with no stream after 5 minutes.
+    A bounded queue and a writer goroutine keep `Send` off the fib workers; a panic in a handler
+    closes the link, as the engine closes a connection whose handler panicked.
+  - **Config and roles**: `TunnelKCP`, `TunnelH2`, `TunnelH2C`; `TunnelTakesTLS(h2)`;
+    `HasPath`/`ListenPath` for ws, wss, h2 and h2c; `CheckTunnelEndpoint`, `Bare`, the UDP binding
+    conflict and the enum take them, so `fit validate` and the pages refuse what is wrong. A hub
+    lists listeners and a node or proxy endpoints, each of any protocol, so a role carries as many
+    protocols as its member lists.
+  - **The workbench**: the protocol names, badges and address hints; the listener editor's path
+    field for h2 and h2c; the endpoint editor's defaults; and **Ask AI** on a failing listener and
+    on an uplink in error, which runs `tunnel-setup`.
+  - **The assistant**: the prompt's concepts name the protocols and the several-per-role lists;
+    `tunnel-setup` says which protocol to pick, why, and how to find why a link does not come up;
+    the console guide's Ask AI table has the two new buttons.
+  - **The docs**: `tunnel.md` and its Chinese, the tutorial's tunnel chapter, the config reference
+    and the JSON schema with their Chinese, and [decision 041](decisions/041-tunnel-transports.md).
+- **Tests**: `tunnel/internal/transport/kcp` and `.../h2` carry bytes both ways and hear the close;
+  `TestTunnel` over `kcp`, `h2`, `h2c`, `kcp+body`, `h2c+body` and `h2+tokens` (echo, a 16 MiB
+  transfer each way, a slow service, a slow proxy, a cut service, a cut proxy, the pages' listener,
+  service and forward edits), `TestMultiProtocol` (a hub with an h2 and a kcp listener, a node with
+  both endpoints, a proxy on the kcp address), `tunnel/config_test.go`'s new protocols and
+  refusals, and `go test -race` over the tunnel, config, schema, workbench and assistant packages.
+- **Benchmark**: not run (rule 26, a feature task). Worth measuring later: an h2 link's throughput
+  and CPU against tls and wss over a WAN-like path, and a kcp link against tls on a lossy one.
+- **Decisions**: [041](decisions/041-tunnel-transports.md), accepted: KCP in kcptun's fast3, stream
+  mode; HTTP/2 as a duplex POST on fib's server and client rather than extended CONNECT, which
+  fib's HTTP client does not offer; a role lists its protocols rather than being pinned to one;
+  tcp, ws, h2c and kcp need `body_password` off loopback; no h3 yet, `quic://` already carrying
+  QUIC.

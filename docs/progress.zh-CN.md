@@ -5925,3 +5925,35 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   `go test -race ./assistant ./app/workbench ./schema` 通过。
 - **基准**：无；只涉及助手的控制面（规则 26）。
 - **下一步**：该迭代见[开发计划](dev-plan.zh-CN.md#i252-助手的-webdav-工具以及后来功能的技能)中的 I252。
+
+### I253 隧道的 KCP 与 HTTP/2 传输 — done
+
+- **为什么**：隧道的链路此前只有 tcp、tls、ws、wss 与 quic。严重丢包、延迟或限制 TCP 的网络（KCP 的用武
+  之地）、只放行 HTTP/2 的网络，以及 hub 前面终止 TLS 的代理都没有覆盖，而 fib 早已有 KCP 与 HTTP/2。用户于
+  2026-12-10 要求把 fib 支持的、能做隧道载体的协议都做成隧道协议，并要求每个角色都能配置多种。
+- **改动**：三个协议、两个传输：
+  - `kcp://` 是每条链路一个 KCP 会话，跑在 UDP 绑定上，kcptun 的 “fast3”、流模式；没有握手（监听器收到第一
+    帧时才打开会话），`CloseAfterSend` 最多等 10 秒让已排队的段被确认，会话数以 `max_links` 为上限，读取用
+    32 KiB 缓冲、发送用链路有界队列，访问过滤在接受会话时执行。`body_password` 加密帧，所以非回环地址上的
+    kcp 监听需要它。
+  - `h2://`（TLS 1.3，ALPN `h2`）与 `h2c://`（带先验知识的 HTTP/2）是监听路径（默认 `/tunnel`）上每条链路
+    一个 POST，由 fib 的 `Context.ServeDuplex` 处理：请求体承载节点或 proxy 的字节，响应体承载 hub 的字节，
+    流是全双工的。服务器以 200 接受并保持打开；客户端随后打开自己的一侧，经管道由写 goroutine 流式发送请求体，
+    用 `OnBody` 读响应。有界队列让 `Send` 不占用 fib worker，处理器的 panic 会关闭链路，请求头上限 16 KiB、
+    到达限 10 秒，监听器只提供 HTTP/2。`h2c` 用于在 hub 前面终止 TLS 的代理。
+  - `config.TunnelKCP`、`TunnelH2`、`TunnelH2C`；`h2` 需要 TLS 并带路径；`h2c` 与 `kcp` 在非回环地址上需要
+    `body_password`；enum、`CheckTunnelEndpoint`、`Bare`、`HasPath`/`ListenPath` 与 UDP 绑定冲突都接受它们。
+    hub 列出监听、节点或 proxy 列出任意协议的端点，所以角色能配置成员里列出的每一种协议。
+  - 工作台显示协议名称、徽标与地址提示，为 h2 与 h2c 显示路径字段，并把它们加入默认端点；失败的监听与出错的
+    上联上的**问 AI** 运行 `tunnel-setup`。助手提示词与该技能说明这些协议、如何选择、如何找出链路起不来的
+    原因；控制台指南的问 AI 表加入这些按钮。
+  - 文档：`tunnel.md` 及中文、教程的隧道章节、配置参考与 JSON schema 及其中文与 `schema-zh.js`，以及
+    [决定 041](decisions/041-tunnel-transports.zh-CN.md)。
+- **测试**：kcp 与 h2/h2c 的传输测试（双向字节、关闭）；`TestTunnel` 覆盖 `kcp`、`h2`、`h2c`、`kcp+body`、
+  `h2c+body` 与 `h2+tokens`（echo、双向 16 MiB、慢服务与慢 proxy、切断服务与切断 proxy、页面的修改），
+  `TestMultiProtocol`（hub 同时开 h2 与 kcp、节点两个端点、proxy 只走 kcp），config 测试的新协议与拒绝，以及
+  隧道、config、schema、workbench、assistant 的 `go test -race`。
+- **基准**：无；功能任务（规则 26）。以后值得测：类 WAN 路径上 h2 链路相对 tls、wss 的表现，以及丢包链路上
+  kcp 相对 tls 的表现。
+- **下一步**：该迭代见[开发计划](dev-plan.zh-CN.md#i253-隧道的-kcp-与-http2-传输--done)中的 I253；设计见
+  [041](decisions/041-tunnel-transports.zh-CN.md)，已接受。

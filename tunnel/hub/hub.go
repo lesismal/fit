@@ -47,7 +47,9 @@ import (
 	"github.com/lesismal/fit/tunnel/internal/transport"
 	"github.com/lesismal/fit/tunnel/internal/wscrypt"
 
-	// Nodes and proxies may link over QUIC and WebSocket.
+	// Nodes and proxies may link over QUIC, KCP, HTTP/2 and WebSocket.
+	_ "github.com/lesismal/fit/tunnel/internal/transport/h2"
+	_ "github.com/lesismal/fit/tunnel/internal/transport/kcp"
 	_ "github.com/lesismal/fit/tunnel/internal/transport/quic"
 	_ "github.com/lesismal/fit/tunnel/internal/transport/ws"
 )
@@ -582,7 +584,7 @@ func (s *Hub) applyListeners(want []config.TunnelListener) []error {
 			continue
 		}
 		q := s.settings().cfg.QUIC
-		o := transport.ListenOptions{Cert: certs[i].cert, Log: s.log, Filter: s.gate.Allows,
+		o := transport.ListenOptions{Cert: certs[i].cert, Log: s.log, Filter: s.gate.Allows, MaxConns: s.settings().cfg.Links(),
 			QUIC: transport.QUIC{IdleTimeout: q.Idle(), KeepAlive: q.Ping(), HandshakeTimeout: q.Handshake(), MaxHandshakes: q.Handshakes(), MaxConns: s.settings().cfg.Links()}}
 		tl, err := transport.Listen(s.h.Engine, lc.URL(), o, s.accept)
 		if err != nil {

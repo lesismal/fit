@@ -34,9 +34,10 @@ import (
 	"github.com/lesismal/fit/tunnel/internal/transport"
 	"github.com/lesismal/fit/tunnel/internal/tunnel"
 
+	// Hubs may be reached over QUIC, KCP, HTTP/2 and WebSocket.
+	_ "github.com/lesismal/fit/tunnel/internal/transport/h2"
+	_ "github.com/lesismal/fit/tunnel/internal/transport/kcp"
 	_ "github.com/lesismal/fit/tunnel/internal/transport/quic"
-
-	// Hubs may be reached over WebSocket, in the clear or over TLS.
 	_ "github.com/lesismal/fit/tunnel/internal/transport/ws"
 )
 

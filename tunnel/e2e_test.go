@@ -246,7 +246,7 @@ func (p *page) bind(network, add, del string, body func(addr string) any) string
 func (p *page) listener(protocol string) string {
 	p.t.Helper()
 	network := "tcp"
-	if protocol == "quic" {
+	if protocol == "quic" || protocol == "kcp" {
 		network = "udp"
 	}
 	// A listener that cannot listen is added with a warning, and kept
@@ -364,7 +364,7 @@ func uplinkJSON(url, password, body string) string {
 	switch {
 	case strings.HasPrefix(url, "quic://"):
 		extra += `, "quic_insecure": true`
-	case strings.HasPrefix(url, "tls://"), strings.HasPrefix(url, "wss://"):
+	case strings.HasPrefix(url, "tls://"), strings.HasPrefix(url, "wss://"), strings.HasPrefix(url, "h2://"):
 		_, pin := hubCert()
 		extra += fmt.Sprintf(`, "pin": %q`, pin)
 	}
@@ -385,7 +385,7 @@ func startHub(t *testing.T, o hubOpts) *hub {
 	if o.bodyPassword != "" {
 		body = fmt.Sprintf(`, "body_password": %q`, o.bodyPassword)
 	}
-	if o.protocol == "tls" || o.protocol == "wss" {
+	if o.protocol == "tls" || o.protocol == "wss" || o.protocol == "h2" {
 		pem, _ := hubCert()
 		body += fmt.Sprintf(`, "quic": {"cert": %q, "key": %q}`, pem[0], pem[1])
 	}
@@ -403,10 +403,10 @@ func startHub(t *testing.T, o hubOpts) *hub {
 		h.hubCon, h.nodeCon, h.cliCon = freeAddr(t), freeAddr(t), freeAddr(t)
 		var listen string
 		switch o.protocol {
-		case "quic":
+		case "quic", "kcp":
 			listen = freeUDPAddr(t)
-			h.url = "quic://" + listen
-		case "ws", "wss":
+			h.url = o.protocol + "://" + listen
+		case "ws", "wss", "h2", "h2c":
 			listen = freeAddr(t)
 			h.url = o.protocol + "://" + listen + "/tunnel"
 		case "tls":
@@ -473,8 +473,9 @@ func echoOnce(t *testing.T, addr, msg string) {
 }
 
 func TestTunnel(t *testing.T) {
-	for _, o := range []hubOpts{{protocol: "tcp"}, {protocol: "ws"}, {protocol: "quic"}, {protocol: "tls"}, {protocol: "wss"}, {protocol: "tcp", bodyPassword: "aes"}, {protocol: "wss", bodyPassword: "aes"},
-		{protocol: "tls", tokens: true}, {protocol: "wss", tokens: true}, {protocol: "quic", tokens: true}, {protocol: "tcp", bodyPassword: "aes", tokens: true}} {
+	for _, o := range []hubOpts{{protocol: "tcp"}, {protocol: "ws"}, {protocol: "quic"}, {protocol: "tls"}, {protocol: "wss"}, {protocol: "kcp"}, {protocol: "h2"}, {protocol: "h2c"},
+		{protocol: "tcp", bodyPassword: "aes"}, {protocol: "wss", bodyPassword: "aes"}, {protocol: "kcp", bodyPassword: "aes"}, {protocol: "h2c", bodyPassword: "aes"},
+		{protocol: "tls", tokens: true}, {protocol: "wss", tokens: true}, {protocol: "quic", tokens: true}, {protocol: "h2", tokens: true}, {protocol: "tcp", bodyPassword: "aes", tokens: true}} {
 		name := o.protocol
 		if o.bodyPassword != "" {
 			name += "+body"
@@ -1016,4 +1017,57 @@ func TestMaxTunnels(t *testing.T) {
 		_, err = c.Read(make([]byte, 1))
 		return err == nil
 	})
+}
+
+// TestMultiProtocol checks that a role may carry links over more than one
+// protocol at once: a hub with an h2 listener and a kcp one, a node whose
+// uplink lists both, and a proxy on the kcp address alone.
+func TestMultiProtocol(t *testing.T) {
+	echo := tunneltest.Echo(t, "")
+	h2Addr, kcpAddr := freeAddr(t), freeUDPAddr(t)
+	pem, pin := hubCert()
+	hubCon, nodeCon, cliCon := freeAddr(t), freeAddr(t), freeAddr(t)
+	echoListen := freeAddr(t)
+	proc := startFit(t, func() string {
+		return fmt.Sprintf(`{"tunnel": {
+ "hub": {"name": "hub", "password": "pw", "quic": {"cert": %q, "key": %q}, "listeners": [{"protocol": "h2", "address": %q}, {"protocol": "kcp", "address": %q}], "console": %s},
+ "node": {"name": "lab", "hubs": [{"name": "hub", "endpoints": [{"address": %q}, {"address": %q}], "password": "pw", "pin": %q, "pool_size": 2, "retry_interval": "100ms", "ping_interval": "500ms"}], "services": [{"name": "echo", "address": %q}], "console": %s},
+ "proxy": {"name": "me", "hubs": [{"name": "hub", "endpoints": [{"address": %q}], "password": "pw", "pool_size": 2, "retry_interval": "100ms", "ping_interval": "500ms"}], "forwards": [{"listen": %q, "node": "lab", "service": "echo"}], "console": %s}
+}}`, pem[0], pem[1], h2Addr, kcpAddr, consoleJSON(hubCon),
+			"h2://"+h2Addr+"/tunnel", "kcp://"+kcpAddr, pin, echo, consoleJSON(nodeCon),
+			"kcp://"+kcpAddr, echoListen, consoleJSON(cliCon))
+	}, nil)
+	hub, proxy := login(t, hubCon), login(t, cliCon)
+	_ = login(t, nodeCon)
+	waitFor(t, "the proxy to hear of lab/echo", func() bool {
+		var st proxyStatus
+		proxy.status(&st)
+		for _, s := range st.Hubs {
+			for _, n := range s.Nodes {
+				for _, sv := range n.Services {
+					if n.Name == "lab" && sv.Name == "echo" {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	})
+	echoOnce(t, echoListen, "over two protocols")
+	var st hubStatus
+	hub.status(&st)
+	if len(st.Listeners) != 2 {
+		t.Fatalf("the hub keeps %d listeners, want 2: %+v", len(st.Listeners), st.Listeners)
+	}
+	seen := map[string]bool{}
+	for _, l := range st.Listeners {
+		if l.Error != "" {
+			t.Errorf("listener %s: %s", l.URL, l.Error)
+		}
+		seen[strings.SplitN(l.URL, ":", 2)[0]] = true
+	}
+	if !seen["h2"] || !seen["kcp"] {
+		t.Fatalf("the hub's listeners: %v", seen)
+	}
+	_ = proc
 }

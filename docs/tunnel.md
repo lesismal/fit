@@ -46,6 +46,8 @@ A role runs while its member is set. A config with roles and no routes needs no 
       "listeners": [
         {"protocol": "tls", "address": ":7000"},
         {"protocol": "wss", "address": ":7001"},
+        {"protocol": "h2", "address": ":7002"},
+        {"protocol": "kcp", "address": ":7003"},
         {"protocol": "quic", "address": ":7443"}
       ],
       "console": {
@@ -66,7 +68,9 @@ A role runs while its member is set. A config with roles and no routes needs no 
         "name": "hub",
         "endpoints": [
           {"address": "quic://hub.example.com:7443"},
+          {"address": "h2://hub.example.com:7002/tunnel"},
           {"address": "wss://hub.example.com:7001/tunnel"},
+          {"address": "kcp://hub.example.com:7003"},
           {"address": "tls://hub.example.com:7000"}
         ],
         "token": "fitt1.fdd44d906b8e6ce2.Hm2vJvGyTEJVh2_zzu0ZJlENz1A3IYXS2JydjHyJShQ",
@@ -117,10 +121,10 @@ there, and shows the token itself once, for the node's or proxy's `token` (see
 | `tokens` | none | the tokens the hub issued, each `{id, name, hash, created_at, expires_at, note, members}`, which nodes and proxies register with (see [Tokens](#tokens)); made by the pages, the Admin API and `fit token`, not by hand |
 | `password` | none: only tokens register | deprecated: a password every node and proxy may register with, proven with an HMAC, never sent. Taken in this release, with a warning on the pages while a member uses it; refused in the next |
 | `body_password` | none | AES-256-GCM on every frame's body, which authenticates every frame; nodes and proxies need the same. A link that registers with a token keys it from the token and this by HKDF |
-| `listeners` | none: the pages add them | `{protocol: tls\|wss\|quic\|tcp\|ws, address, path, cert_file, key_file}`; a ws or wss listener's path is `/tunnel` by default, and only those have one. A `tcp` or `ws` listener on an address that is not a loopback one (`127.0.0.0/8`, `::1`, `localhost`; an empty host is every address) is refused unless `body_password` is set (see [What protects a link](#what-protects-a-link)). A tls, wss or quic listener presents the certificate of its `cert_file` and `key_file`, read each time the member is applied and again when they change on disk (`fit run -watch-certs`, on by default), or the hub's own (below) |
-| `access` | none: the global `access` decides | `{allow, deny, allow_files, deny_files}`: the client addresses the listeners and `console_socket` take, deciding before the global [`access`](reference/config.md#access); a connection refused is closed as it is accepted, and a quic listener drops the datagrams of an address refused. A change applies to new connections without listening anew; those open stay. The console's pages take `console.access`. |
+| `listeners` | none: the pages add them | `{protocol: tls\|wss\|h2\|quic\|kcp\|tcp\|ws\|h2c, address, path, cert_file, key_file}`; a ws, wss, h2 or h2c listener's path is `/tunnel` by default, and only those have one. A `tcp`, `ws`, `h2c` or `kcp` listener on an address that is not a loopback one (`127.0.0.0/8`, `::1`, `localhost`; an empty host is every address) is refused unless `body_password` is set (see [What protects a link](#what-protects-a-link)). A tls, wss, h2 or quic listener presents the certificate of its `cert_file` and `key_file`, read each time the member is applied and again when they change on disk (`fit run -watch-certs`, on by default), or the hub's own (below) |
+| `access` | none: the global `access` decides | `{allow, deny, allow_files, deny_files}`: the client addresses the listeners and `console_socket` take, deciding before the global [`access`](reference/config.md#access); a connection refused is closed as it is accepted, and a quic or kcp listener drops the datagrams of an address refused. A change applies to new connections without listening anew; those open stay. The console's pages take `console.access`. |
 | `console_socket` | none | `{address, password, max_conns}`: the console over an encrypted WebSocket, for proxies' `web_proxies`, answering on any path; it needs `console`, its password is the hub's when left out, and `max_conns` is 32. A WebSocket that has not proven the password within 10s is closed, and one IP address may have a quarter of `max_conns` open that have not |
-| `quic` | | `{cert, key, idle_timeout, keep_alive, handshake_timeout, max_handshakes}`, 30s, 10s, 10s and 64 when left out; past half of `max_handshakes`, a client proves its address with a QUIC Retry before its handshake starts. `cert` and `key` are the hub's own certificate, which its tls, wss and quic listeners without `cert_file` present; they go together. When such a listener needs one and none is set, the hub makes a self-signed one and keeps it: here, with `admin.store`; or else in a file beside the config, mode 0600, named after it (`fit.tunnel.hub.pem` beside `fit.json`, or in a directory of configs) |
+| `quic` | | `{cert, key, idle_timeout, keep_alive, handshake_timeout, max_handshakes}`, 30s, 10s, 10s and 64 when left out; past half of `max_handshakes`, a client proves its address with a QUIC Retry before its handshake starts. `cert` and `key` are the hub's own certificate, which its tls, wss, h2 and quic listeners without `cert_file` present; they go together. When such a listener needs one and none is set, the hub makes a self-signed one and keeps it: here, with `admin.store`; or else in a file beside the config, mode 0600, named after it (`fit.tunnel.hub.pem` beside `fit.json`, or in a directory of configs) |
 | `register_timeout` | 10s | how long a link may take to register |
 | `call_timeout` | 15s | how long a node may take to answer: to open a tunnel, list or set its services |
 | `max_links`, `max_links_per_peer`, `max_peers`, `max_tunnels` | 1024, 128, 1024, 16384 | the bounds of what the hub keeps |
@@ -160,13 +164,13 @@ there, and shows the token itself once, for the node's or proxy's `token` (see
 | Field | Default | What it is |
 |-------|---------|------------|
 | `name` | the first endpoint's address | what forwards and the pages name it by |
-| `endpoints` | required | `{address, disabled}`, tried in order: `tls://host:port`, `wss://host:port/path` (443 without a port), `quic://host:port`; and `host:port` or `tcp://` for TCP and `ws://host:port/path`, in the clear, which are refused to a host that is not a loopback one unless `body_password` is set. An address is only where to dial: one with a query, a fragment or a user (`?`, `#`, `@`) is refused, by the config and by the pages, since `pin`, `ca_file` and `quic_insecure` alone say how the hub's certificate is checked |
+| `endpoints` | required | `{address, disabled}`, tried in order: `tls://host:port`, `wss://host:port/path` (443 without a port), `h2://host:port/path`, `quic://host:port`, `kcp://host:port`; and `host:port` or `tcp://` for TCP, `ws://host:port/path`, `h2c://host:port/path` and `kcp://host:port` in the clear, which are refused to a host that is not a loopback one unless `body_password` is set. An address is only where to dial: one with a query, a fragment or a user (`?`, `#`, `@`) is refused, by the config and by the pages, since `pin`, `ca_file` and `quic_insecure` alone say how the hub's certificate is checked |
 | `token` | | the token the hub issued for this node or proxy, `fitt1.<id>.<secret>`; `token` or `password` is required, not both |
 | `password` | | deprecated: the hub's shared password, until the hub issues a token |
 | `body_password` | none | the hub's, when it has one |
-| `pin` | | the SHA-256 of the hub's certificate, as the hub's page shows it, which tls, wss and quic endpoints check the certificate against in place of the chain and the name: for the hub's self-signed certificate. Its old name, `quic_pin`, is still read, with a warning |
+| `pin` | | the SHA-256 of the hub's certificate, as the hub's page shows it, which tls, wss, h2 and quic endpoints check the certificate against in place of the chain and the name: for the hub's self-signed certificate. Its old name, `quic_pin`, is still read, with a warning |
 | `ca_file` | | a PEM file of the CAs that sign the hub's certificate, checked with its name, in place of the system's roots; read at each dial; not with `pin` |
-| `quic_insecure` | false | a quic endpoint takes any certificate: anyone on the path can then read and change the links. For tests only; tls and wss have no such switch. Refused for a `quic://` endpoint whose host is not a loopback one unless `body_password` is set, as `tcp://` is; `pin` and `ca_file` override it |
+| `quic_insecure` | false | a quic endpoint takes any certificate: anyone on the path can then read and change the links. For tests only; tls, wss and h2 have no such switch. Refused for a `quic://` endpoint whose host is not a loopback one unless `body_password` is set, as `tcp://` is; `pin` and `ca_file` override it |
 | `pool_size` | 10, at most 100 | how many links to the hub carry tunnels |
 | `dial_timeout` | 5s | a link's dial |
 | `call_timeout` | 10s | the hub's answer to a registration or a call |
@@ -196,7 +200,23 @@ a peer that needs more opens a larger pool.
   on fib's handshake pool, never on a worker.
 - **QUIC** links run on a UDP binding of the same engine, with fib's QUIC, TLS 1.3 and the ALPN
   `fit-tunnel`.
-- **The hub's certificate.** A hub makes a self-signed certificate when a tls, wss or quic listener
+- **HTTP/2** links (`h2://` over TLS, `h2c://` in the clear) are one request on the listener's path
+  (`/tunnel` by default) on an HTTP/2 connection of fib's HTTP server, whose request body carries
+  what the node or proxy sends and whose response body carries what the hub sends: the stream is
+  full duplex, the frames are the bytes either way, and the server answers 200 and leaves it open.
+  An h2 link is TLS 1.3 with the ALPN `h2`; an h2c link is HTTP/2 with prior knowledge, for a proxy
+  in front of the hub that terminates TLS and speaks HTTP/2 to it, and takes `body_password` past
+  it, as ws does. The multiplexed connection carries the link's stream alone, so a proxy that
+  balances whole connections keeps a link on one hub.
+- **KCP** links (`kcp://`) are one KCP conversation on a UDP binding of the engine, using fib's KCP
+  (package `fib/kcp`), wire compatible with kcp-go and kcptun, in kcptun's "fast3" mode: stream
+  mode, no delay, a 10ms interval, fast resend and no congestion control. KCP has no handshake and
+  no close: a link is ready at once, the hub hears of it with the first frame, and it ends when
+  either side closes it or its idle timeout passes; a closed link's last frames are waited for, up
+  to 10s, before the conversation goes. Its datagrams are not encrypted by KCP itself: the frames
+  are sealed by `body_password` past it, so a kcp listener off a loopback needs it, as a tcp one
+  does.
+- **The hub's certificate.** A hub makes a self-signed certificate when a tls, wss, h2 or quic listener
   needs one and keeps it, so its fingerprint, which nodes and proxies pin, outlives a restart: with
   `admin.store`, in its member (`quic.cert`, `quic.key`), which the store keeps; without one, in a
   file beside the config, mode 0600, named after it (`/etc/fit/fit.tunnel.hub.pem` beside
@@ -306,11 +326,11 @@ while any does. To move:
 
 | Endpoint | The hub proven by | The frames after registration | What an attacker on the path, or at the hub's address, can do |
 |----------|-------------------|-------------------------------|------------------------------------------------------------------|
-| `tls://`, `wss://`, `quic://` with `pin` or `ca_file` | its certificate (TLS 1.3), and the registration's proof | authenticated and encrypted by TLS | cut the link, see its timing and sizes |
-| `tls://`, `wss://`, `quic://` with neither | its certificate, by the system's roots: a hub with a public CA's certificate | as above | as above, as long as no CA the system trusts signs another certificate for the hub's name |
-| `tcp://`, `ws://` with `body_password` | the registration's proof, and each frame sealed under the password | each authenticated and its body encrypted (AES-256-GCM); forged, replayed, reordered and crossed frames close the link | as above, and see the frames' kinds and headers |
+| `tls://`, `wss://`, `h2://`, `quic://` with `pin` or `ca_file` | its certificate (TLS 1.3), and the registration's proof | authenticated and encrypted by TLS | cut the link, see its timing and sizes |
+| `tls://`, `wss://`, `h2://`, `quic://` with neither | its certificate, by the system's roots: a hub with a public CA's certificate | as above | as above, as long as no CA the system trusts signs another certificate for the hub's name |
+| `tcp://`, `ws://`, `h2c://`, `kcp://` with `body_password` | the registration's proof, and each frame sealed under the password | each authenticated and its body encrypted (AES-256-GCM); forged, replayed, reordered and crossed frames close the link | as above, and see the frames' kinds and headers |
 | `quic://` with `quic_insecure` | the registration's proof, once | not authenticated | read every frame and send its own, through a relay: for tests only, and refused unless the hub's address is a loopback one or `body_password` is set |
-| `tcp://`, `ws://` without `body_password` | the registration's proof, once | not authenticated, in the clear | read every frame, and through a relay send its own: refused unless the hub's address is a loopback one |
+| `tcp://`, `ws://`, `h2c://`, `kcp://` without `body_password` | the registration's proof, once | not authenticated, in the clear | read every frame, and through a relay send its own: refused unless the hub's address is a loopback one |
 
 A relay that does not have the hub's key cannot complete TLS with a node that pins the hub's
 certificate, or checks it by a CA: the node closes the connection in the handshake, saying the
@@ -325,8 +345,8 @@ This release refuses links that only the registration authenticates:
 - A hub whose `tcp` or `ws` listener is on an address that is not a loopback one, and that has no
   `body_password`, no longer loads; nor does a node or proxy whose `tcp://`, `host:port` or `ws://`
   endpoint names a host that is not a loopback one without `body_password`. `fit validate` names
-  each and what to set. Move them to `tls` or `wss` listeners (the hub makes the certificate and
-  shows its fingerprint) and `tls://` or `wss://` endpoints with `pin`, or to `quic://`; or set
+  each and what to set. Move them to `tls`, `wss` or `h2` listeners (the hub makes the certificate and
+  shows its fingerprint) and `tls://`, `wss://` or `h2://` endpoints with `pin`, or to `quic://` or `kcp://`; or set
   `body_password` on the hub and on every node and proxy. A hub can serve both for a while: add a
   tls or wss listener, move the nodes and proxies, then remove the old listener.
 - `quic_pin` is now `pin`, and checks tls and wss endpoints as well as quic ones. The old name

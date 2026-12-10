@@ -213,7 +213,7 @@
 
 ### 24 隧道角色
 
-- `tunnel` 配置：hub、node（暴露其旁边的服务）、proxy（本地端口与 Web 代理经 hub 转发）；TLS、WSS、QUIC 链路；连接令牌（`tokens` 只存哈希，`fit token`）。
+- `tunnel` 配置：hub、node（暴露其旁边的服务）、proxy（本地端口与 Web 代理经 hub 转发）；TLS、WSS、HTTP/2（h2 与 h2c）、QUIC 与 KCP 链路，每个角色可配多种协议；连接令牌（`tokens` 只存哈希，`fit token`）。
 - 角色的页面：tunnel.hub（概览、节点、代理、隧道、监听、令牌、设置）、tunnel.node（概览、hub、服务、隧道）、tunnel.proxy（概览、hub、节点、转发、隧道、信息）。
 - 资料来源：[tunnel](../tunnel.zh-CN.md)、[配置参考：Tunnel](../reference/config.md#tunnel)、`app/workbench/web/tunnel/`。
 

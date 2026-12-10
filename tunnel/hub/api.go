@@ -106,7 +106,7 @@ type Status struct {
 	Listeners []ListenerView `json:"listeners"`
 	Settings  SettingsView   `json:"settings"`
 	Socket    string         `json:"socket,omitempty"`
-	// Fingerprint is the hub's certificate's, which its tls, wss and quic
+	// Fingerprint is the hub's certificate's, which its tls, wss, h2 and quic
 	// listeners without cert_file present; QUICFingerprint is its old name.
 	Fingerprint     string      `json:"fingerprint"`
 	QUICFingerprint string      `json:"quic_fingerprint"`
@@ -199,7 +199,7 @@ type listenerReq struct {
 
 func (l listenerReq) listener() config.TunnelListener {
 	tl := config.TunnelListener{Protocol: strings.TrimSpace(l.Protocol), Address: strings.TrimSpace(l.Address), Path: strings.TrimSpace(l.Path)}
-	if !tl.IsWS() || tl.Path == config.DefaultTunnelWSPath {
+	if !tl.HasPath() || tl.Path == config.DefaultTunnelWSPath {
 		tl.Path = ""
 	}
 	if tl.Path != "" && !strings.HasPrefix(tl.Path, "/") {

@@ -316,6 +316,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | **Agent 与隧道（续）** | | | |
 | I159 | 为隧道与 LLM 功能的 mesh 派发 token：监听方生成、列出、设置过期与吊销 token，任何角色都可用 token 代替共享密码，每个 token 是独立凭据，可设有效期；对端无需知道长期密码，没有对所有部署都通用的猜测表，也不会因为知道某个角色的密码就能冒充另一个成员 | I106, I113 | done |
 | I160 | 隧道与 LLM mesh 的 TLS（2026-11-06 审查所得）：链路的证书选项与地址分开传递，地址中的任何内容都不能覆盖 pin；非 loopback 时拒绝 `quic_insecure`；没有 store 时自签证书在重启后保留；LLM 监听的证书文件变化时重新加载 | I159 | done |
+| I253 | 隧道的 KCP 与 HTTP/2 传输：`kcp://`、`h2://`（TLS 上）与 `h2c://`（明文 HTTP/2），使用 fib 的 KCP 与 HTTP/2 双工；hub 列出监听、节点或 proxy 列出任意协议的端点 | I159, I160 | done |
 | I161 | Admin API 与控制台的未认证连接，以及 Windows 与大小写不敏感文件系统上的文件名（2026-11-06 审查所得）：写与读同样受限，为已认证客户端保留连接位；fastcgi 像 static 一样拒绝反斜杠；换了大小写的扩展名不会以源码形式返回 | — | done |
 | I162 | 一个地址，一个服务器：配置校验拒绝在同一地址和传输上监听的两处配置，跨监听器、Admin API、控制台和所有角色，错误中写明两者；每个绑定在绑定时检查没有其他套接字占着它的地址；fib 的 TURN 中继不再共用端口范围内的同一端口（A70） | — | done |
 | **数据同步** | | | |
@@ -1748,7 +1749,7 @@ skill 嵌入在 bundle 中；用户可在 Skills 页面添加自己的（保存�
 | `migrate` | nginx、Caddy 或 Traefik 配置迁移到 fit：先用转换器，剩余部分交给模型 | 转换、配置、修改 |
 | `media-setup` | 根据服务描述配置流媒体、媒体认证、WebRTC 与媒体页面 | 配置、修改 |
 | `llm-mesh-setup` | 根据所描述的机器配置 LLM hub、node、proxy 角色及其模型 | 配置、角色、修改 |
-| `tunnel-setup` | 为 NAT 后的服务配置隧道 hub、node 与 proxy | 配置、角色、修改 |
+| `tunnel-setup` | 为 NAT 后的服务配置隧道 hub、node 与 proxy 及其协议（tcp、tls、ws、wss、h2、h2c、quic、kcp），并找出链路起不来的原因 | 配置、角色、修改 |
 | `vod-setup`（I152） | 根据站点描述，为站点的影片配置媒体库、`vod` 路由与 `url_signing` | 配置、媒体、修改 |
 | `channel-scheduler`（I152） | 根据用自然语言描述的节目生成频道的列表或排期，以及推流目标 | 媒体、配置、修改 |
 | `library-health`（I152） | 探测错误、缺失的清晰度版本或字幕、播放器无法播放的编码，以及 `scripts/` 中准备文件的 ffmpeg 步骤 | 媒体 |
@@ -7794,3 +7795,40 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 - **基准**：未运行（规则 26）；只涉及控制面。存在令牌时请求路径多一次 SHA-256 与一次映射查找，若今后成为问题可做微基准。
 - **决定**：[040](decisions/040-api-tokens.zh-CN.md)，已接受：命名令牌按哈希保存在 store；与 `token_file` 并列接受；
   只要有令牌就要求令牌；在账户页面与 `/api-tokens` 管理；令牌等同 `Admin API`（集群范围管理员）；令牌不在配置中。
+
+### I253 隧道的 KCP 与 HTTP/2 传输 — done
+
+- **为什么**：隧道的链路此前走 tcp、tls、ws、wss 与 quic。有两类 fit 经 fib 已经能到达的网络没有得到支持：
+  严重丢包、延迟或限制 TCP 的网络，适合 KCP；只放行 HTTP/2 的网络，或 hub 前面有终止 TLS、以 HTTP/2 连接 hub
+  的代理。用户于 2026-12-10 要求把 fib 支持的、能做隧道载体的协议都做成隧道协议，并要求每个角色都能配置多种。
+- **做了什么**：两个传输、三个协议 `kcp`、`h2`、`h2c`，与 tcp、tls、ws、wss、quic 一起注册：
+  - **KCP**（`tunnel/internal/transport/kcp`）：每条链路是引擎 UDP 绑定上的一个会话，kcptun 的 “fast3”、
+    流模式；没有握手，所以拨号立即就绪，监听器收到第一帧时才打开会话；`CloseAfterSend` 等待已排队的段被确认，
+    最多 10 秒；会话数以 hub 的 `max_links` 为上限；读取用 32 KiB 缓冲，发送用链路的有界队列；访问过滤在接受
+    会话时执行。不用 KCP 自带的加密：`body_password` 已经加密每一帧，所以非回环地址上的 kcp 监听需要它，与
+    tcp 监听相同。
+  - **HTTP/2**（`tunnel/internal/transport/h2`）：一条链路是监听路径（默认 `/tunnel`）上的一个 POST，由
+    fib 的 `Context.ServeDuplex` 处理：请求体承载节点或 proxy 发出的内容，响应体承载 hub 发出的内容，流是全
+    双工的。服务器以 200 接受并保持流打开；客户端收到应答后打开自己的一侧，经管道由写 goroutine 流式发送请求
+    体，并用 `OnBody` 接收响应。`h2` 是 ALPN 为 `h2` 的 TLS 1.3；`h2c` 是带先验知识的明文 HTTP/2，用于在
+    hub 前面终止 TLS 的代理。监听器把请求头上限设为 16 KiB、到达时间 10 秒，只提供 HTTP/2，并在连接 5 分钟
+    没有流时退役它。有界队列与写 goroutine 让 `Send` 不占用 fib worker；处理器的 panic 会关闭链路，与引擎
+    关闭处理器 panic 的连接一致。
+  - **配置与角色**：新增 `TunnelKCP`、`TunnelH2`、`TunnelH2C`；`TunnelTakesTLS` 包含 h2；ws、wss、h2 与 h2c
+    使用 `HasPath`/`ListenPath`；`CheckTunnelEndpoint`、`Bare`、UDP 绑定冲突与 enum 都接受它们，所以
+    `fit validate` 与页面会拒绝错误配置。hub 列出监听、节点或 proxy 列出端点，各自可以是任意协议，因此角色能
+    配置多少种协议取决于成员里列出多少种。
+  - **工作台**：协议名称、徽标与地址提示；监听编辑器为 h2 与 h2c 显示路径字段；端点编辑器给出默认项；失败的
+    监听与出错的上联上有**问 AI**，运行 `tunnel-setup`。
+  - **助手**：提示词的概念写出这些协议与“每角色多种”；`tunnel-setup` 说明选哪种、为什么，以及如何找出链路
+    起不来的原因；控制台指南的问 AI 表加入两个新按钮。
+  - **文档**：`tunnel.md` 及其中文、教程的隧道章节、配置参考与 JSON schema 及其中文、[决定 041](decisions/041-tunnel-transports.zh-CN.md)。
+- **测试**：`tunnel/internal/transport/kcp` 与 `.../h2` 双向传字节并收到关闭；`TestTunnel` 覆盖 `kcp`、`h2`、
+  `h2c`、`kcp+body`、`h2c+body`、`h2+tokens`（echo、双向 16 MiB、慢服务、慢 proxy、切断服务、切断 proxy、
+  页面的监听/服务/转发修改），`TestMultiProtocol`（hub 同时开 h2 与 kcp，节点两个端点，proxy 只走 kcp），
+  `tunnel/config_test.go` 的新协议与拒绝，以及隧道、config、schema、workbench、assistant 的 `go test -race`。
+- **基准**：未运行（规则 26，功能任务）。以后值得测：类 WAN 路径上 h2 链路相对 tls、wss 的吞吐与 CPU，以及
+  丢包链路上 kcp 相对 tls 的表现。
+- **决定**：[041](decisions/041-tunnel-transports.zh-CN.md)，已接受：KCP 采用 kcptun fast3、流模式；HTTP/2 用
+  fib 服务器与客户端上的双工 POST，而不是 fib 的 HTTP 客户端不提供的 extended CONNECT；角色以列表配置协议而不是
+  固定一种；tcp、ws、h2c 与 kcp 在非回环地址上需要 `body_password`；暂不加 h3，`quic://` 已经承载 QUIC。

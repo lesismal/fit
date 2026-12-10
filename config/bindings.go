@@ -86,7 +86,7 @@ func (c *Config) binds() []bind {
 			console("tunnel.hub.console", h.Console)
 			for i, l := range h.Listeners {
 				network := "tcp"
-				if l.Protocol == TunnelQUIC {
+				if l.Protocol == TunnelQUIC || l.Protocol == TunnelKCP {
 					network = "udp"
 				}
 				add(fmt.Sprintf("tunnel.hub.listeners[%d]", i), l.At.Field("address"), network, l.Address)

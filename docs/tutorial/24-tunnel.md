@@ -21,8 +21,8 @@ address. A **proxy** links to hubs, learns their nodes and services, and listens
 forward: every connection there is a tunnel. Nodes and proxies both dial out to the hub, so neither needs
 an open port. Every byte of a tunnel goes through the hub.
 
-The links are TLS, WSS or QUIC; plain TCP and WebSocket are only for a loopback address, or need
-`body_password`. Each node and proxy registers with a `token` the hub issued: the hub's `tokens` keep only
+The links are TLS, WSS, HTTP/2 (h2) or QUIC, or KCP; plain TCP, WebSocket, HTTP/2 (h2c) and KCP are only
+for a loopback address, or need `body_password`. Each node and proxy registers with a `token` the hub issued: the hub's `tokens` keep only
 the hashes, and the token itself is shown once, when it is made (`fit token create -role tunnel.hub -name
 lab`, or the hub's **Tokens** page). The shared `password` is still taken in this release but deprecated,
 and the pages warn while a peer still uses it.
@@ -76,12 +76,13 @@ down, its age, and **Details** (the tunnel's whole path) and **Close**.
 
 #### Listeners
 
-Add, edit and remove a listener: the protocol (`wss`, `tls`, `quic`, `ws` or `tcp`), the address, and the
-path of a ws or wss listener (`/tunnel` by default). Changes apply at once, without a restart; removing a
-QUIC listener closes the links it carries, and other listeners' links stay open until they close. Each row
+Add, edit and remove a listener: the protocol (`wss`, `tls`, `h2`, `h2c`, `quic`, `kcp`, `ws` or `tcp`), the
+address, and the path of a ws, wss, h2 or h2c listener (`/tunnel` by default). Changes apply at once, without a restart; removing a
+QUIC or KCP listener closes the links it carries, and other listeners' links stay open until they close. Each row
 shows the listener's fingerprint (SHA-256), with a badge for the hub's own certificate. The page notes that
-TLS, WSS and QUIC listeners authenticate the hub to nodes and proxies that pin its certificate, and that
-TCP and WS carry the links in the clear: off a loopback address they need the body password.
+TLS, WSS, HTTP/2 (h2) and QUIC listeners authenticate the hub to nodes and proxies that pin its
+certificate, and that TCP, WS, H2C and KCP carry the links in the clear: off a loopback address they
+need the body password.
 
 #### Tokens
 
@@ -100,7 +101,7 @@ registration password when left out) and its address (empty for none, as `:7002`
 them. A password already set never comes back: leaving it
 blank keeps it. Registered peers stay linked; a new body password applies to the links opened from now on.
 **Hub certificate**: the fingerprint (SHA-256), with copy — nodes and proxies pin this fingerprint as their
-hub's certificate pin; it is made, and written into the config, when a TLS, WSS or QUIC listener is added.
+hub's certificate pin; it is made, and written into the config, when a TLS, WSS, H2 or QUIC listener is added.
 
 ### tunnel.node
 
@@ -182,8 +183,8 @@ The key parameters; the full tables are in [the config reference](../reference/c
 | `name` | the host's name | The name the hub tells the nodes and proxies |
 | `tokens` | none | The tokens the hub issued, kept as hashes only (`{id, name, hash, created_at, expires_at, note, members}`); made, listed, changed and revoked by the pages, the Admin API or `fit token` — not written by hand |
 | `password` | none | The deprecated shared registration password; still taken in this release, with a warning while a peer uses it, and refused in the next. Without it, only tokens register |
-| `body_password` | none | Encrypts the body of every frame with AES-256-GCM and authenticates the frame; a `tcp` or `ws` listener on an address that is not a loopback one needs it. A link registered with a token derives its keys from the token and this, by HKDF |
-| `listeners` | none | `{protocol, address, path, cert_file, key_file}`: `tls`, `wss`, `quic`, or the plain `tcp` and `ws`; the path of a ws or wss listener is `/tunnel`; without `cert_file` the listener presents the hub's own certificate |
+| `body_password` | none | Encrypts the body of every frame with AES-256-GCM and authenticates the frame; a `tcp`, `ws`, `h2c` or `kcp` listener on an address that is not a loopback one needs it. A link registered with a token derives its keys from the token and this, by HKDF |
+| `listeners` | none | `{protocol, address, path, cert_file, key_file}`: `tls`, `wss`, `h2` (HTTP/2 over TLS), `quic` or `kcp`, or the plain `tcp`, `ws` and `h2c` (HTTP/2 in the clear); the path of a ws, wss, h2 or h2c listener is `/tunnel`; without `cert_file` the listener presents the hub's own certificate |
 | `access` | by the global `access` | The client addresses the hub's listeners and its `console_socket` take |
 | `console_socket` | none | `{address, password, max_conns}`: the console carried over an encrypted WebSocket, for a proxy's `web_proxies`; needs `console` |
 | `quic` | see the reference | The hub's certificate (`cert`, `key`) and the QUIC limits and timeouts; when a listener needs a certificate the hub makes a self-signed one and keeps it, so its fingerprint outlives a restart |
@@ -221,7 +222,7 @@ The key parameters; the full tables are in [the config reference](../reference/c
 | field | default | description |
 | --- | --- | --- |
 | `name` | the first endpoint's address | The name the forwards and the pages use for it |
-| `endpoints` | required | `{address, disabled}`, tried in order: `tls://`, `wss://` (path `/tunnel` by default) and `quic://`; the plain `host:port`, `tcp://` and `ws://` need `body_password` to a host that is not a loopback one |
+| `endpoints` | required | `{address, disabled}`, tried in order: `tls://`, `wss://` (path `/tunnel` by default), `h2://` (path `/tunnel` by default), `quic://` and `kcp://`; the plain `host:port`, `tcp://`, `ws://`, `h2c://` and `kcp://` need `body_password` to a host that is not a loopback one |
 | `token` | one of the two | The token the hub issued for this member, `fitt1.<id>.<secret>`; set `token` or `password`, not both |
 | `body_password` | none | The hub's body password, when it has one |
 | `pin` | none | The SHA-256 fingerprint of the hub's certificate, as its pages show it, checked in place of the chain and name checks; not with `ca_file` |
@@ -280,7 +281,7 @@ serves the LAN too; the proxy's `access` limits who may use it. The full fields 
 
 ## See also
 
-- [The tunnel](../tunnel.md): running a role, the links (TLS, WSS, QUIC and the plain ones),
+- [The tunnel](../tunnel.md): running a role, the links (TLS, WSS, HTTP/2, QUIC, KCP and the plain ones),
   [tokens](../tunnel.md#tokens), [what protects a link](../tunnel.md#what-protects-a-link), the
   [consoles](../tunnel.md#consoles), and the flow, limits and timeouts.
 - [The config reference: Tunnel](../reference/config.md#tunnel) and

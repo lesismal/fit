@@ -217,7 +217,7 @@ The pages, the config members each chapter edits, and the main sources:
 
 ### 24 Tunnel roles
 
-- The `tunnel` config: the hub, the node (exposing the services beside it), the proxy (the local ports and the web proxy through the hub); the TLS, WSS and QUIC links; the connection tokens (`tokens` keep only the hashes, `fit token`).
+- The `tunnel` config: the hub, the node (exposing the services beside it), the proxy (the local ports and the web proxy through the hub); the TLS, WSS, HTTP/2 (h2 and h2c), QUIC and KCP links, and several protocols per role; the connection tokens (`tokens` keep only the hashes, `fit token`).
 - The roles' pages: tunnel.hub (overview, nodes, proxies, tunnels, listeners, tokens, settings), tunnel.node (overview, hubs, services, tunnels), tunnel.proxy (overview, hubs, nodes, forwards, tunnels, info).
 - Sources: [tunnel](../tunnel.md), [the config reference: Tunnel](../reference/config.md#tunnel), `app/workbench/web/tunnel/`.
 

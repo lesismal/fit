@@ -66,6 +66,7 @@
     ['tk.ask.path', 'Diagnose the tunnel {name} along its path: does it fail or run slow, and why?', '沿链路诊断隧道 {name}：它是否失败或变慢？原因是什么？'],
     ['tk.ask.link', 'Diagnose the link {from} → {to} on the tunnel map: does it fail or run slow, and why?', '诊断隧道图上的连接 {from} → {to}：它是否失败或变慢？原因是什么？'],
     ['tk.ask.node', 'Diagnose {label} on the tunnel map: is it healthy, and do its links fail or run slow?', '诊断隧道图上的 {label}：它是否正常？它的连接是否失败或变慢？'],
+    ['tk.ask.uplink', 'The link to {name} fails: {error}. Why, and how do I fix it?', '到 {name} 的链路失败：{error}。原因是什么，如何修复？'],
     ['tk.map', 'Tunnel map', '隧道全景'], ['tk.path', 'Tunnel path', '隧道链路'], ['tk.all_tunnels', 'All tunnels', '全部隧道'],
     ['tk.control', 'Control link', '控制连接'], ['tk.traffic', 'Traffic', '流量热度'], ['tk.low_high', 'low → high', '低 → 高'],
     ['tk.tunnel_id', 'Tunnel ID', '隧道 ID'], ['tk.local_app', 'Local app', '本地应用'], ['tk.this_page', 'this page', '本页'],
@@ -84,7 +85,7 @@
   UI.addI18n({ 'en': en, 'zh-CN': zh });
 
   // ---- Formatting / 格式化 ----
-  var PROTO_NAMES = { tcp: 'TCP', tls: 'TLS', ws: 'WebSocket', wss: 'WSS', quic: 'QUIC' };
+  var PROTO_NAMES = { tcp: 'TCP', tls: 'TLS', ws: 'WebSocket', wss: 'WSS', quic: 'QUIC', kcp: 'KCP', h2: 'HTTP/2', h2c: 'H2C' };
   function bytes(n) {
     n = +n || 0;
     return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KiB' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' MiB' : (n / 1073741824).toFixed(2) + ' GiB';
@@ -124,11 +125,15 @@
   // protoOf is the protocol of an address, host:port being TCP. / 地址的协议，host:port 即 TCP。
   function protoOf(a) { var m = String(a || '').match(/^([a-z0-9]+):\/\//i); return m ? m[1].toLowerCase() : 'tcp'; }
   function protoName(p) { return PROTO_NAMES[p] || p; }
-  function protoBadge(p) { return UI.badge(protoName(p), p === 'quic' || p === 'tls' || p === 'wss' ? 'primary' : p === 'ws' ? 'info' : ''); }
-  // stateBadge is an uplink's state, with its error under it. / 上联的状态，其下为错误信息。
-  function stateBadge(state, error) {
+  function protoBadge(p) { return UI.badge(protoName(p), p === 'quic' || p === 'tls' || p === 'wss' || p === 'h2' ? 'primary' : p === 'ws' || p === 'h2c' || p === 'kcp' ? 'info' : ''); }
+  // stateBadge is an uplink's state, with its error under it and, for a name, the Ask AI button that
+  // asks the tunnel-setup skill why. / 上联的状态，其下为错误信息；有名称时，给出以 tunnel-setup 技能询问原因的“问 AI”按钮。
+  function stateBadge(state, error, name) {
     var kind = state === 'registered' ? 'ok' : state === 'failed' ? 'danger' : state === 'connecting' ? 'warn' : '';
-    return h('div', UI.badge(t('tk.st.' + state), kind, true), error ? h('div.small.muted', error) : null);
+    var ask = error && name && window.FitAI && FitAI.askButton ? FitAI.askButton(function () {
+      return { skill: 'tunnel-setup', message: t('tk.ask.uplink', { name: name, error: error }), selection: { uplink: name, error: error } };
+    }, { label: false }) : null;
+    return h('div', UI.badge(t('tk.st.' + state), kind, true), error ? h('div.small.muted', error, ask) : null);
   }
   // linkProtos is what protocols an uplink's links took. / 上联各链路所用的协议。
   function linkProtos(s) {
@@ -411,7 +416,7 @@
     // endpoints by protocol in the order they are tried, and the pin of the hub's certificate. Passwords never come
     // back: an empty one keeps the one set. / 编辑 hub st（上联状态），st 为 null 时添加：名称、连接池、密码、按尝试顺序
     // 排列的各协议地址与 hub 证书指纹。密码不会返回：留空则保持原值。
-    var EP_HINT = { tcp: '127.0.0.1:7000', tls: 'tls://host:7000', ws: 'ws://127.0.0.1:7001/tunnel', wss: 'wss://host:7001/tunnel', quic: 'quic://host:7443' };
+    var EP_HINT = { tcp: '127.0.0.1:7000', tls: 'tls://host:7000', ws: 'ws://127.0.0.1:7001/tunnel', wss: 'wss://host:7001/tunnel', quic: 'quic://host:7443', kcp: 'kcp://host:7002', h2: 'h2://host:7003/tunnel', h2c: 'h2c://127.0.0.1:7004/tunnel' };
     function hubEditor(st, onSaved) {
       var f = {
         name: h('input.input', { value: st ? st.name : '', placeholder: t('tk.name_opt') }),
@@ -424,7 +429,7 @@
         insecure: h('input', { type: 'checkbox', checked: !!(st && st.quic_insecure) })
       };
       var eps = ((st && st.endpoints) || []).slice();
-      ['wss', 'tls', 'quic', 'ws', 'tcp'].forEach(function (p) { if (!eps.some(function (e) { return e.protocol === p; })) eps.push({ protocol: p, address: '', enabled: false }); });
+      ['wss', 'tls', 'h2', 'quic', 'kcp', 'ws', 'h2c', 'tcp'].forEach(function (p) { if (!eps.some(function (e) { return e.protocol === p; })) eps.push({ protocol: p, address: '', enabled: false }); });
       // The hub as the dialog opened, shaped like the request; passwords and the token are never shown.
       // 打开时的 hub，与请求同形；密码与令牌不显示。
       var before = st ? { name: st.name || '', endpoints: eps.filter(function (e) { return e.address; }).map(function (e) { return { protocol: e.protocol, address: e.address, enabled: !!e.enabled }; }),

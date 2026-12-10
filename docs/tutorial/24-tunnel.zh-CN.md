@@ -17,7 +17,7 @@ fib 引擎上，可以和网关的路由并存，也可以单独运行：
 转发监听一个本地地址，那里的每个连接都是一条隧道。节点和 proxy 都主动向外连接 hub，所以都不需要开放端口。隧道的每个字节都经 hub
 中继。
 
-链路是 TLS、WSS 或 QUIC；明文的 TCP 与 WebSocket 只用于回环地址，或必须配合 `body_password`。每个节点和 proxy 用 hub 签发的
+链路是 TLS、WSS、HTTP/2（h2）、QUIC 或 KCP；明文的 TCP、WebSocket、HTTP/2（h2c）与 KCP 只用于回环地址，或必须配合 `body_password`。每个节点和 proxy 用 hub 签发的
 `token` 注册：hub 的 `tokens` 只保存哈希，令牌本身只在签发时显示一次（`fit token create -role tunnel.hub -name lab`，或 hub 的
 **令牌**页）。共享 `password` 这一版本仍接受，但已弃用，页面在仍有对端使用它时给出警告。
 
@@ -59,7 +59,7 @@ fib 引擎上，可以和网关的路由并存，也可以单独运行：
 
 #### 监听
 
-添加、编辑与移除监听：协议（`wss`、`tls`、`quic`、`ws`、`tcp`）、地址，以及 ws 或 wss 的路径（默认 `/tunnel`）。修改立即生效，
+添加、编辑与移除监听：协议（`wss`、`tls`、`h2`、`h2c`、`quic`、`kcp`、`ws`、`tcp`）、地址，以及 ws、wss、h2 或 h2c 的路径（默认 `/tunnel`）。修改立即生效，
 无需重启；移除 QUIC 监听会关闭其上的链路，其他监听上的链路保持到自行关闭。每行显示该监听的证书指纹（SHA-256），hub 自有证书标出
 “自有证书”。页面说明：TLS、WSS 与 QUIC 监听向固定了本 hub 证书指纹的节点和 proxy 证明 hub 的身份；TCP 与 WS 明文传输链路，用于
 非回环地址时须设置消息体密码。
@@ -143,8 +143,8 @@ Peer ID 与连接池（当前 / 上限）、隧道数；操作是**编辑**与**
 | `name` | 主机名 | 告知节点和 proxy 的名字 |
 | `tokens` | 无 | hub 签发的令牌，只保存哈希（`{id, name, hash, created_at, expires_at, note, members}`）；由页面、Admin API 或 `fit token` 生成，不要手写 |
 | `password` | 无 | 已弃用的共享注册密码：本版本仍接受，有对端使用时页面给出警告，下一版本拒绝；不设置时只接受令牌注册 |
-| `body_password` | 无 | 对每个帧的消息体做 AES-256-GCM 加密并认证该帧；非回环地址上的 `tcp` 或 `ws` 监听需要它；用令牌注册的链路由令牌与它经 HKDF 派生密钥 |
-| `listeners` | 无 | `{protocol, address, path, cert_file, key_file}`：`tls`、`wss`、`quic`，或明文的 `tcp`、`ws`；ws 与 wss 的路径默认 `/tunnel`；没有 `cert_file` 时出示 hub 自己的证书 |
+| `body_password` | 无 | 对每个帧的消息体做 AES-256-GCM 加密并认证该帧；非回环地址上的 `tcp`、`ws`、`h2c` 或 `kcp` 监听需要它；用令牌注册的链路由令牌与它经 HKDF 派生密钥 |
+| `listeners` | 无 | `{protocol, address, path, cert_file, key_file}`：`tls`、`wss`、`h2`（TLS 上的 HTTP/2）、`quic`、`kcp`，或明文的 `tcp`、`ws`、`h2c`（明文 HTTP/2）；ws、wss、h2 与 h2c 的路径默认 `/tunnel`；没有 `cert_file` 时出示 hub 自己的证书 |
 | `access` | 由全局 `access` 决定 | 监听与 `console_socket` 接受哪些客户端地址 |
 | `console_socket` | 无 | `{address, password, max_conns}`：经加密 WebSocket 的控制台，供 proxy 的 `web_proxies` 使用；需要 `console` |
 | `quic` | 见参考 | hub 自己的证书（`cert`、`key`）与 QUIC 的上限和超时；需要证书时 hub 生成自签名证书并保存，重启后指纹不变 |
@@ -182,7 +182,7 @@ Peer ID 与连接池（当前 / 上限）、隧道数；操作是**编辑**与**
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `name` | 第一个端点的地址 | 转发和页面用来指称它的名字 |
-| `endpoints` | 必填 | `{address, disabled}`，按顺序尝试：`tls://`、`wss://`（路径默认 `/tunnel`）、`quic://`；明文的 `host:port`、`tcp://` 与 `ws://` 连接非回环主机时需要 `body_password` |
+| `endpoints` | 必填 | `{address, disabled}`，按顺序尝试：`tls://`、`wss://`（路径默认 `/tunnel`）、`h2://`（路径默认 `/tunnel`）、`quic://`、`kcp://`；明文的 `host:port`、`tcp://`、`ws://`、`h2c://` 与 `kcp://` 连接非回环主机时需要 `body_password` |
 | `token` | 必填其一 | hub 为该成员签发的令牌 `fitt1.<id>.<secret>`；`token` 与 `password` 必须设置其一，不能都设 |
 | `body_password` | 无 | hub 的消息体密码（如果有） |
 | `pin` | 无 | hub 证书的 SHA-256 指纹（与 hub 页面所示一致），按它校验证书；不能与 `ca_file` 同时设置 |

@@ -42,12 +42,12 @@ func (e EndpointReq) address() (string, error) {
 	}
 	if !strings.Contains(a, "://") {
 		switch e.Protocol {
-		case config.TunnelWS, config.TunnelWSS:
+		case config.TunnelWS, config.TunnelWSS, config.TunnelH2, config.TunnelH2C:
 			if !strings.Contains(a, "/") {
 				a += config.DefaultTunnelWSPath
 			}
 			a = e.Protocol + "://" + a
-		case config.TunnelQUIC, config.TunnelTLS:
+		case config.TunnelQUIC, config.TunnelTLS, config.TunnelKCP:
 			a = e.Protocol + "://" + a
 		}
 	}

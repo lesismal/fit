@@ -23,9 +23,9 @@
     ['peers_dial', 'Peers dial', '对端连接地址'], ['listener_saved', 'Listener saved', '监听已保存'], ['listener_removed', 'Listener removed', '监听已移除'],
     ['remove_listener_q', 'Remove the listener on {addr}?', '移除 {addr} 上的监听？'],
     ['listeners_note', 'Changes apply at once, without a restart. Removing a QUIC listener closes the links it carries; other listeners\' links stay open until they close.',
-      '修改立即生效，无需重启。移除 QUIC 监听会关闭其上的链路；其他监听上的链路保持到自行关闭。'],
-    ['listeners_tls', 'TLS, WSS and QUIC listeners authenticate the hub to nodes and proxies that pin its certificate. TCP and WS carry the links in the clear: off a loopback address they need the body password.',
-      'TLS、WSS 与 QUIC 监听向固定了本 hub 证书指纹的节点和 proxy 证明 hub 的身份。TCP 与 WS 明文传输链路：用于非回环地址时须设置消息体密码。'],
+      '修改立即生效，无需重启。移除 QUIC 或 KCP 监听会关闭其上的链路；其他监听上的链路保持到自行关闭。'],
+    ['listeners_tls', 'TLS, WSS, HTTP/2 (h2) and QUIC listeners authenticate the hub to nodes and proxies that pin its certificate. TCP, WS, H2C and KCP carry the links in the clear: off a loopback address they need the body password.',
+      'TLS、WSS、HTTP/2（h2）与 QUIC 监听向固定了本 hub 证书指纹的节点和 proxy 证明 hub 的身份。TCP、WS、H2C 与 KCP 明文传输链路：用于非回环地址时须设置消息体密码。'],
     ['own_cert', 'its own certificate', '自有证书'],
     ['set.title', 'Passwords and console socket', '密码与控制台 WebSocket'], ['set.password', 'Shared registration password (deprecated: use tokens)', '共享注册密码（已弃用：请改用令牌）'],
     ['set.clear_password', 'Remove the shared password: only tokens register', '移除共享密码：只接受令牌注册'],
@@ -38,8 +38,9 @@
       '立即生效。已注册的对端保持连接；新的消息体密码只用于此后新建的链路。'],
     ['set.save', 'Save settings', '保存设置'], ['set.saved', 'Settings saved', '设置已保存'],
     ['quic.title', 'Hub certificate', 'Hub 证书'], ['quic.fp', 'Fingerprint (SHA-256)', '指纹（SHA-256）'],
-    ['quic.note', 'Nodes and proxies pin this fingerprint, as their hub\'s certificate pin, for the hub\'s TLS, WSS and QUIC listeners.', '节点和 proxy 把此指纹填作 hub 的证书指纹，用以固定本 hub 的 TLS、WSS 与 QUIC 监听的证书。'],
-    ['quic.none', 'Made, and written into the config, when a TLS, WSS or QUIC listener is added.', '添加 TLS、WSS 或 QUIC 监听时生成，并写入配置。']
+    ['quic.note', 'Nodes and proxies pin this fingerprint, as their hub\'s certificate pin, for the hub\'s TLS, WSS, HTTP/2 (h2) and QUIC listeners.', '节点和 proxy 把此指纹填作 hub 的证书指纹，用以固定本 hub 的 TLS、WSS、HTTP/2（h2）与 QUIC 监听的证书。'],
+    ['quic.none', 'Made, and written into the config, when a TLS, WSS, H2 or QUIC listener is added.', '添加 TLS、WSS、H2 或 QUIC 监听时生成，并写入配置。'],
+    ['ask.listener', 'The {protocol} listener on {address} fails: {error}. Why, and how do I fix it?', '协议为 {protocol} 的监听 {address} 失败：{error}。原因是什么，如何修复？']
   ];
   var en = {}, zh = {};
   WORDS.forEach(function (w) { en[w[0]] = w[1]; zh[w[0]] = w[2]; });
@@ -280,11 +281,11 @@
       // ---- Listeners / 监听 ----
       function listenerKey(l) { return { protocol: l.protocol, address: l.address, path: l.path || '' }; }
       function editListener(l, reload) {
-        var proto = h('select.select', ['wss', 'tls', 'quic', 'ws', 'tcp'].map(function (p) { return h('option', { value: p, selected: l ? l.protocol === p : p === 'wss' }, K.protoName(p)); }));
+        var proto = h('select.select', ['wss', 'tls', 'h2', 'quic', 'kcp', 'ws', 'h2c', 'tcp'].map(function (p) { return h('option', { value: p, selected: l ? l.protocol === p : p === 'wss' }, K.protoName(p)); }));
         var addr = h('input.input.mono', { value: l ? l.address : '', placeholder: ':7000', 'data-fill': true });
         var path = h('input.input.mono', { value: l ? l.path || '' : '', placeholder: '/tunnel', 'data-fill': true });
         var pathRow = UI.field(t('path'), path);
-        function sync() { pathRow.hidden = proto.value !== 'ws' && proto.value !== 'wss'; }
+        function sync() { pathRow.hidden = proto.value !== 'ws' && proto.value !== 'wss' && proto.value !== 'h2' && proto.value !== 'h2c'; }
         proto.addEventListener('change', sync);
         sync();
         UI.modal({
@@ -317,7 +318,13 @@
             { label: t('tk.protocol'), render: function (l) { return K.protoBadge(l.protocol); } },
             { label: t('tk.address'), render: function (l) { return h('span.mono', l.address); } },
             { label: t('path'), render: function (l) { return l.path ? h('span.mono', l.path) : ''; } },
-            { label: t('peers_dial'), render: function (l) { return l.error ? h('span', UI.badge(t('tk.st.failed'), 'danger', true), h('div.small', l.error)) : h('span.mono', l.url); } },
+            { label: t('peers_dial'), render: function (l) {
+              if (!l.error) return h('span.mono', l.url);
+              var ask = window.FitAI && FitAI.askButton ? FitAI.askButton(function () {
+                return { skill: 'tunnel-setup', message: t('ask.listener', { protocol: K.protoName(l.protocol), address: l.address, error: l.error }), selection: { listener: listenerKey(l), error: l.error } };
+              }, { label: false }) : null;
+              return h('span', UI.badge(t('tk.st.failed'), 'danger', true), h('div.small', l.error, ask));
+            } },
             { label: t('quic.fp'), render: function (l) { return l.fingerprint ? h('span', l.own_cert ? UI.badge(t('own_cert'), 'info') : null, h('div.small.mono', { style: { overflowWrap: 'anywhere' } }, l.fingerprint)) : ''; } },
             { label: '', cls: 'actions', render: function (l) {
               return h('div.btn-row', { style: { justifyContent: 'flex-end' } },

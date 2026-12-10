@@ -940,6 +940,7 @@ user's message, as if typed.
 | A failed batch of a rollout, on its page | `rollout-planner` | `rollout`, `batch`, its `group` or `template` | the rollout's kind, state, reason and strategy, and the batch's members with their gates and errors |
 | A drifting member on **Cluster → Drift and alerts** | `cluster-drift` | `member` | its sync with its templates and its consistency check's counts |
 | The LLM roles' link map, and the tunnel's map and paths | `diagnose` | — | the box or line selected, and the map as drawn: boxes with their facts, lines with latency, calls, errors and rates (the tunnel's diagram is closed, so the panel shows) |
+| A failing listener on **Tunnel roles → hub → Listeners**, or an uplink in error on a node's or proxy's **Hubs** page | `tunnel-setup` | — | the listener (protocol, address, path, error) or the uplink (name, state, error) |
 | A share's counters, on the **WebDAV** page | `webdav-setup` | — | the share: its root, where its locks are kept, the locks held against their bound, its requests by method, bytes, failed uploads and 503s |
 | A lock, on the **WebDAV** page | `webdav-setup` | `path`: the path it locks | the lock: root, path, depth, scope, the user and owner, and its expiry |
 | A torrent's row and page, on **BitTorrent → Torrents** and a torrent's page | `torrent-troubleshoot` | `torrent`: its name or ID | its state, why the role holds it, its error, progress, rates, peers and category |

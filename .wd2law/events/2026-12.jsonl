@@ -170,3 +170,4 @@
 {"ts":"2026-12-10T22:14:30+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M4","from":"active","to":"done","note":"all tasks done"}
 {"ts":"2026-12-10T22:14:30+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-215341","from":"open","to":"closed"}
 {"ts":"2026-12-10T22:14:30+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save"}
+{"ts":"2026-12-10T22:14:36+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"feat(tunnel): kcp and HTTP/2 transports, and each role's protocols"}

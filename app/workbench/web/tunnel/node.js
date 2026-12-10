@@ -117,7 +117,7 @@
             [t('ov.meta'), Object.keys(meta).length ? h('div', Object.keys(meta).map(function (k) { return h('div.small.mono', k + '=' + meta[k]); })) : '']]));
           UI.mount(hubs, UI.table([
             { label: t('tk.name'), render: function (x) { return h('b', x.name); } },
-            { label: t('tk.state'), render: function (x) { return K.stateBadge(x.state, x.error); } },
+            { label: t('tk.state'), render: function (x) { return K.stateBadge(x.state, x.error, x.name); } },
             { label: t('tk.latency'), render: function (x) { return K.rtt(x.rtt); } },
             { label: t('tk.tunnels'), cls: 'num', render: function (x) { return x.tunnels; } }
           ], st.hubs, { empty: t('no.hubs'), onRowClick: function () { location.hash = '#/tunnel.node/hubs'; } }));
@@ -134,7 +134,7 @@
             { label: t('tk.name'), render: function (x) { return h('b', x.name); } },
             { label: t('tk.protocols'), render: K.endpointList },
             { label: t('tk.state'), render: function (x) {
-              return h('div', K.stateBadge(x.state, x.error), K.linkProtos(x), x.body_encrypted ? h('div.small.muted', UI.icon('lock'), ' ', t('tk.bodies_enc')) : null);
+              return h('div', K.stateBadge(x.state, x.error, x.name), K.linkProtos(x), x.body_encrypted ? h('div.small.muted', UI.icon('lock'), ' ', t('tk.bodies_enc')) : null);
             } },
             { label: t('tk.latency'), render: function (x) { return K.rtt(x.rtt); } },
             { label: t('tk.hub'), render: function (x) { return x.hub || '—'; } },

@@ -9,11 +9,15 @@
 // host:port, is TCP; tls://host:port is the same over TLS (tls.go);
 // ws://host:port/path is a WebSocket, and wss:// one over TLS (package
 // transport/ws); quic://host:port is a stream of a QUIC connection on a UDP
-// binding of the engine (package transport/quic). A transport registers its
-// scheme in an init function, and is linked in with a blank import.
+// binding of the engine (package transport/quic); kcp://host:port is a KCP
+// session on a UDP binding of the engine (package transport/kcp); and
+// h2://host:port/path and h2c://host:port/path are an HTTP/2 connection and
+// its stream over TLS and in the clear (package transport/h2). A transport
+// registers its scheme in an init function, and is linked in with a blank
+// import.
 //
-// An address is only where to dial: how a tls, wss or quic dial checks the
-// hub's certificate is the ClientOptions given to Dial beside it, never part
+// An address is only where to dial: how a tls, wss, quic or h2 dial checks
+// the hub's certificate is the ClientOptions given to Dial beside it, never part
 // of the address, which is parsed with net/url and refused with a user, a
 // query or a fragment (see ParseURL).
 //
@@ -101,10 +105,14 @@ type ListenOptions struct {
 	// Log says what goes wrong.
 	Log *logs.Logger
 	// Filter, when not nil, is asked of every connection a TCP listener
-	// accepts, and of every new peer address a quic listener hears from,
-	// before it costs anything: false closes the connection, or drops the
-	// datagram. It is the binding's fib.Binding.Filter.
+	// accepts, and of every new peer address a quic or kcp listener hears
+	// from, before it costs anything: false closes the connection, or drops
+	// the datagram. It is the binding's fib.Binding.Filter.
 	Filter func(netip.AddrPort) bool
+	// MaxConns bounds the connections a listener keeps where the protocol
+	// costs one before its link is made, as KCP's sessions do; 0 leaves it
+	// to the transport.
+	MaxConns int
 }
 
 // QUIC is how QUIC connections behave; zero values take the defaults.
@@ -171,8 +179,8 @@ func lookup(addr string) (Transport, error) {
 	return t, nil
 }
 
-// Dial connects to addr over the transport of its scheme, a tls, wss or
-// quic one checking the hub's certificate as opts says.
+// Dial connects to addr over the transport of its scheme, a tls, wss, quic
+// or h2 one checking the hub's certificate as opts says.
 func Dial(engine *fib.Engine, addr string, timeout time.Duration, opts ClientOptions, open OpenFunc) (Conn, error) {
 	t, err := lookup(addr)
 	if err != nil {
@@ -408,3 +416,11 @@ func (tcpTransport) Listen(engine *fib.Engine, addr string, o ListenOptions, ope
 	addr = strings.TrimPrefix(addr, "tcp://")
 	return ListenFib(engine, addr, FibHandler(open), o.Filter, func(hostport string) string { return hostport })
 }
+
+// PanicError is what a transport's own goroutine reports for a panic in one
+// of a link's handler calls: the engine closes a connection whose handler
+// panicked, and a transport that runs the handlers on goroutines of its own
+// closes it too, rather than letting the panic take the process down.
+type PanicError struct{ Value any }
+
+func (e PanicError) Error() string { return fmt.Sprintf("handler panic: %v", e.Value) }

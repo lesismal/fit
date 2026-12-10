@@ -8428,3 +8428,45 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   ./app/workbench ./schema` green.
 - **Benchmark**: none; the assistant's control paths only (rule 26).
 - **Next**: the iteration is I252 in [the development plan](dev-plan.md#i252-the-assistants-webdav-tools-and-the-skills-of-the-features-added-later).
+
+### I253 The tunnel's KCP and HTTP/2 transports — done
+
+- **Why**: the tunnel carried its links over tcp, tls, ws, wss and quic only. A network that loses,
+  delays or shapes TCP badly (KCP's ground), a network that lets only HTTP/2 through, and a proxy
+  that terminates TLS in front of the hub were not served, though fib has KCP and HTTP/2 already.
+  The person asked (2026-12-10) for every protocol fib can carry the tunnel with, and for each role
+  to list several.
+- **Change**: three protocols and two transports:
+  - `kcp://` is one KCP conversation per link on a UDP binding, kcptun's "fast3" in stream mode; no
+    handshake (the listener opens the session on the first frame), `CloseAfterSend` waits up to 10s
+    for acknowledgements, sessions bounded by `max_links`, a 32 KiB read buffer and the link's
+    bounded send queue, and the access filter on accept. `body_password` seals the frames, so a kcp
+    listener off loopback needs it.
+  - `h2://` (TLS 1.3, ALPN `h2`) and `h2c://` (HTTP/2 with prior knowledge) are one POST per link
+    on the listener's path (`/tunnel`), served with fib's `Context.ServeDuplex`: the request body
+    carries the node's or proxy's bytes and the response body the hub's, over a full-duplex stream.
+    The server answers 200 and leaves it open; the client opens its side then, streams its request
+    body through a pipe from a writer goroutine, and reads the response with `OnBody`. A bounded
+    queue keeps `Send` off the fib workers, a handler panic closes the link, a request header is
+    bounded at 16 KiB and 10s, and the listener serves HTTP/2 only. `h2c` is for a proxy that
+    terminates TLS in front of the hub.
+  - `config.TunnelKCP`, `TunnelH2` and `TunnelH2C`; `h2` takes TLS and a path; `h2c` and `kcp` need
+    `body_password` off loopback; the enum, `CheckTunnelEndpoint`, `Bare`, `HasPath`/`ListenPath`
+    and the UDP binding conflict take them. A hub lists listeners and a node or proxy endpoints of
+    any protocol, so a role carries every protocol its member lists.
+  - The workbench names the protocols, badges them, hints their addresses, shows the path field for
+    h2 and h2c and adds them to the default endpoints; **Ask AI** on a failing listener and on an
+    uplink in error runs `tunnel-setup`. The assistant's prompt and that skill explain the protocols,
+    which to pick, and how to find why a link does not come up; the console guide's Ask AI table
+    has the buttons.
+  - The docs: `tunnel.md` and its Chinese, the tutorial's tunnel chapter, the config reference and
+    the JSON schema with their Chinese and `schema-zh.js`, and [decision 041](decisions/041-tunnel-transports.md).
+- **Tests**: transport tests for kcp and h2/h2c (bytes both ways, close); `TestTunnel` over `kcp`,
+  `h2`, `h2c`, `kcp+body`, `h2c+body` and `h2+tokens` (echo, 16 MiB each way, slow service and
+  proxy, cut service and proxy, the pages' edits), `TestMultiProtocol` (a hub with h2 and kcp, a
+  node with both endpoints, a proxy on kcp), the config tests' new protocols and refusals, and
+  `go test -race` over tunnel, config, schema, workbench and assistant.
+- **Benchmark**: none; a feature task (rule 26). Worth measuring later: an h2 link against tls and
+  wss over a WAN-like path, and kcp against tls on a lossy one.
+- **Next**: the iteration is I253 in [the development plan](dev-plan.md#i253-the-tunnels-kcp-and-http2-transports--done);
+  the design is [041](decisions/041-tunnel-transports.md), accepted.
