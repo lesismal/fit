@@ -774,25 +774,66 @@
           if (!tlsListeners().length) return UI.badge(t('c.status.not.tls'), '', true);
           return UI.badge(C.dirty ? t('c.status.not.dirty') : t('c.status.not'), C.dirty ? 'warn' : '', true);
         }
+        // configuredAsk asks the tls-acme skill about a certificate configured but not served. / 就未提供的已配置证书询问
+        // tls-acme 技能。
+        function configuredAsk(r) {
+          return function () {
+            var info = inspectOf(r.cc);
+            return { skill: 'tls-acme', message: t('c.ask.notserved', { file: r.cc.cert_file, where: r.g.label }),
+              inputs: { hosts: ((info && info.details && info.details.names) || []).join(', ') },
+              selection: { certificate: { cert_file: r.cc.cert_file, key_file: r.cc.key_file, scope: r.g.label,
+                disabled: !!r.cc.disabled, error: info && info.error, fingerprint: info && info.details && info.details.fingerprint } } };
+          };
+        }
+        // configuredDetails shows everything known of a configured certificate, and lets the files be checked again
+        // without opening the editor. / 显示已配置证书的全部已知信息，并可在不打开编辑器的情况下再次检查文件。
+        function configuredDetails(r) {
+          var box = h('div');
+          function content() {
+            var info = inspectOf(r.cc), d = info && info.details;
+            var out = h('div.stack', UI.kv([
+              [t('c.details.listener'), r.g.label],
+              [t('c.certfile'), h('code.small', r.cc.cert_file || '—')],
+              [t('c.keyfile'), h('code.small', r.cc.key_file || '—')],
+              [t('c.state'), UI.badge(t(r.cc.disabled ? 'c.off' : 'c.on'), r.cc.disabled ? 'warn' : 'ok', true)],
+              [t('c.col.status'), statusCell(r)]
+            ]));
+            if (info && info.error) out.appendChild(callout('danger', 'alert', t('c.check.err', { e: info.error })));
+            else if (!d) out.appendChild(callout(null, 'info', t('c.status.unknown')));
+            else out.appendChild(UI.kv([
+              [t('c.details.names'), h('div.row', (d.names || []).map(function (n) { return UI.badge(n); }))],
+              [t('c.details.subject'), d.subject || '—'],
+              [t('c.details.issuer'), d.issuer || '—'],
+              [t('c.details.serial'), h('code.small', d.serial || '—')],
+              [t('c.details.valid'), UI.fmtTime(Date.parse(d.not_before) / 1000)],
+              [t('c.details.until'), h('span', UI.fmtTime(Date.parse(d.not_after) / 1000), ' ', expiry(d.not_after))],
+              [t('c.details.key'), d.key_type || '—'],
+              [t('c.details.chain'), String(d.chain || 0)],
+              [t('c.details.fingerprint'), h('code.small', d.fingerprint || '—')]
+            ]));
+            var ask = !r.cc.disabled && (!d || (info && info.error)) ? askOf(configuredAsk(r), { label: false }) : null;
+            if (ask) out.appendChild(h('div.btn-row', ask));
+            return out;
+          }
+          UI.mount(box, content());
+          var actions = [];
+          if (!UI.readOnly()) {
+            actions.push({ label: t('c.check'), onclick: function () {
+              if (!r.cc.cert_file || !r.cc.key_file) { UI.toast(t('c.need.files'), 'error'); return false; }
+              return checkOne(r.cc).then(function () { UI.mount(box, content()); return false; });
+            } });
+          }
+          actions.push({ label: t('close') });
+          UI.modal({ title: t('c.details.title'), wide: true, body: box, actions: actions });
+        }
         function actionsCell(r) {
-          var out = [];
-          var chk = iconBtn(t('c.check'), 'refresh', function () {
-            if (!r.cc.cert_file || !r.cc.key_file) { UI.toast(t('c.need.files'), 'error'); return; }
-            UI.busy(chk, checkOne(r.cc)).catch(UI.fail);
-          });
-          out.push(chk);
-          var eb = iconBtn(t('edit'), 'edit', function () { editCert(r); });
-          var db = iconBtn(t('delete'), 'trash', function () { del(r); }, 'ghost sm danger');
-          eb.disabled = db.disabled = UI.readOnly();
-          out.push(eb, db);
+          var out = [iconBtn(t('c.details'), 'info', function () { configuredDetails(r); }),
+            iconBtn(t('edit'), 'edit', function () { editCert(r); }),
+            iconBtn(t('delete'), 'trash', function () { del(r); }, 'ghost sm danger')];
+          out[1].disabled = out[2].disabled = UI.readOnly();
           var info = inspectOf(r.cc);
           if (!UI.readOnly() && !r.cc.disabled && (!info || info.error || servedBy(info.details && info.details.fingerprint).length === 0)) {
-            var ask = askOf(function () {
-              return { skill: 'tls-acme', message: t('c.ask.notserved', { file: r.cc.cert_file, where: r.g.label }),
-                inputs: { hosts: ((info && info.details && info.details.names) || []).join(', ') },
-                selection: { certificate: { cert_file: r.cc.cert_file, key_file: r.cc.key_file, scope: r.g.label,
-                  disabled: !!r.cc.disabled, error: info && info.error, fingerprint: info && info.details && info.details.fingerprint } } };
-            }, { label: false });
+            var ask = askOf(configuredAsk(r), { label: false });
             if (ask) out.push(ask);
           }
           return h('span.btn-row', { style: { justifyContent: 'flex-end', flexWrap: 'nowrap' } }, out);

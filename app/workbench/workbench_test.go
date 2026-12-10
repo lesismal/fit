@@ -569,6 +569,8 @@ func TestCertificateManagement(t *testing.T) {
 		{"gateway/modules.js", "function sourceCell(c)"},
 		{"gateway/modules.js", "function statusCell(r)"},
 		{"gateway/modules.js", "function detailsCert(c)"},
+		{"gateway/modules.js", "function configuredDetails(r)"},
+		{"gateway/modules.js", "function configuredAsk(r)"},
 		{"gateway/modules.js", "function servedBy(fp)"},
 		// The files are checked before they are added, and the check is the Admin API's. / 添加前检查文件，检查走 Admin API。
 		{"gateway/modules.js", "function loadInspect()"},
