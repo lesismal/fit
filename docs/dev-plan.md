@@ -327,6 +327,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I159 | Issued tokens for the tunnel and the LLM feature's mesh: a listener issues, lists, expires and revokes tokens that any role may present in place of the shared password, each token its own credential, with an optional lifetime; a peer that knows no long-lived password, no table of guesses that works everywhere, and no role's password that lets one member pose as another | I106, I113 | done |
 | I160 | The tunnel's and the LLM mesh's TLS, from the review of 2026-11-06: a link's certificate options passed apart from its address, so nothing in the address can override the pin; `quic_insecure` refused off loopback; a self-signed certificate kept across restarts without the store; an LLM listener's certificate reloaded when its file changes | I159 | done |
 | I253 | The tunnel's KCP and HTTP/2 transports: `kcp://`, `h2://` (over TLS) and `h2c://` (HTTP/2 in the clear), with fib's KCP and its HTTP/2 duplex; a hub lists listeners and a node or proxy endpoints of any protocol | I159, I160 | done |
+| I255 | Links per endpoint: `links` on a node's or proxy's tunnel endpoints, the count of connections each protocol carries to the hub, in place of one `pool_size`; each link prefers its endpoint and falls back among the carriers | I253 | done |
 | I161 | The Admin API's and consoles' unauthenticated connections, and Windows and case-insensitive file names, from the review of 2026-11-06: writes bounded as reads are, slots kept for authenticated clients; fastcgi refusing a backslash as static does; an extension in another case not served as source | — | done |
 | I162 | One address, one server: config validation refuses two parts of the config on one address and transport, across listeners, the Admin API, consoles and every role, with an error naming both; every binding checks at bind time that no other socket holds its address; fib's TURN relays never share a port of the range (A70) | — | done |
 | **Sync** | | | |
@@ -11308,3 +11309,42 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   the Admin API, the token checked at it, `admin.tunnel` with the store's settings winning and
   applied at once, the API's own certificate by default, self-signed kept in the store, both
   listeners reported, and the assistant reading them but never proposing a change to `admin`.
+
+### I255 Links per endpoint: a count for each protocol — done
+
+- **Why**: a hub chose its protocols one listener at a time, but a node or a proxy had one pool:
+  `pool_size` links, all of them dialing the first endpoint that answered, so the pool took one
+  protocol and the others were only a fallback order. The person asked (2026-12-10) for each role's
+  protocols to be chosen, and for a node and a proxy to set how many connections each protocol
+  carries to the hub, as in 4 over wss and 2 over kcp.
+- **Done**:
+  - **The config**: `TunnelEndpoint.Links`, how many of the uplink's links dial the endpoint. When
+    any endpoint sets it, the uplink's pool is their sum and `pool_size` is not set beside them (the
+    config refuses both); when none does, `pool_size` links try the endpoints in order, as before, so
+    old configs are unchanged. The sum is bounded at 100, an endpoint with no links carries none
+    (fallback included), and a config whose only carriers are disabled is refused.
+  - **The uplink**: `uplink.Assignments` gives one preferred endpoint per link; each dials it first
+    and falls back to the other endpoints that carry links, in order, returning to its own endpoint
+    on its next dial when that answers again. `Status` gains each endpoint's `links` (set) and
+    `conns` (registered now), and its `pool_size` is the sum; `protos` still counts what the links
+    actually took.
+  - **The pages**: the hub editor of a node or proxy has a Links column, one number per endpoint,
+    a total and a note that the pool size is used only when none is set; the save leaves
+    `pool_size` out when links are set. The hub cards and the hubs table show each endpoint's
+    protocol, its links and how many are registered now, beside the protocols the links took.
+  - **The assistant and the docs**: the prompt and the `tunnel-setup` skill say what the links per
+    endpoint are and when to use them instead of `pool_size`; the tunnel guide, the tutorial, the
+    console guide, the config reference and the JSON schema with their Chinese, and
+    [decision 042](decisions/042-links-per-endpoint.md).
+- **Tests**: `tunnel/config_test.go` (links per protocol, both `pool_size` and links refused, the
+  sum over 100, links only on disabled endpoints, a negative count); `uplink`'s `TestAssignments`
+  (the address per link, the empty ones of the pool_size mode, the dial order) and
+  `TestLinksPerEndpoint` (two endpoints with 2 and 1 links, and a preferred endpoint that does not
+  answer falling back); `internal/common`'s `TestEditHubLinks` (the pages' `links` reach the
+  config); the e2e `TestLinksPerProtocol` (a hub on h2 and kcp, a node with 2+1 links and a proxy
+  with 1+1, checked by protocol and per endpoint); `go test -race` over the tunnel, config and
+  assistant packages.
+- **Benchmark**: not run (rule 26, a feature task); the control plane only.
+- **Decisions**: [042](decisions/042-links-per-endpoint.md), accepted: a count on each endpoint, the
+  sum as the pool; `pool_size` only when no endpoint sets links; an endpoint without links carries
+  none; each link prefers its endpoint and falls back among the carriers.

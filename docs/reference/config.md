@@ -2723,7 +2723,7 @@ Also at `tunnel.proxy.hubs[]`.
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | string |  | The hub's name here, which forwards and the pages name it by. The first endpoint's address when left out. |
-| `endpoints` | list of [object](#config-tunnelendpoint) |  | Required. The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails. |
+| `endpoints` | list of [object](#config-tunnelendpoint) |  | Required. The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails. Each endpoint may set links, how many of the uplink's links dial it, so that each protocol carries its own count. |
 | `token` | string |  | The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both. |
 | `password` | string |  | The hub's shared password: deprecated for token, taken by hubs of this release with a warning, and refused by the next. |
 | `body_password` | string |  | The hub's body_password, when it has one. A tcp://, ws://, h2c:// or kcp:// endpoint whose host is not a loopback one needs it. |
@@ -2731,7 +2731,7 @@ Also at `tunnel.proxy.hubs[]`.
 | `quic_pin` |  |  | Deprecated: renamed `pin`; the old name goes in config version 2. |
 | `ca_file` | string |  | A PEM file of the CAs that sign the hub's certificate, which tls://, wss://, h2:// and quic:// endpoints check it against, its name too, in place of the system's roots. Read at each dial. Not with pin. |
 | `quic_insecure` | boolean |  | Take any QUIC certificate, which lets anyone on the path read and change what the quic links carry: for tests only. Refused for a quic:// endpoint whose host is not a loopback one, unless body_password is set; pin and ca_file override it. |
-| `pool_size` | integer, 0 to 100 | `10` | How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left out or 0. |
+| `pool_size` | integer, 0 to 100 | `10` | How many links to the hub carry tunnels, when the endpoints leave their links out: each link dials the first endpoint not disabled and falls back to the next, and each tunnel goes over one link throughout. 10 when left out or 0. Set the endpoints' links instead to give each protocol its own count, not both. |
 | `dial_timeout` | duration | `"5s"` | How long a link's dial may take. 5s when left out. |
 | `call_timeout` | duration | `"10s"` | How long the hub may take to answer a registration or a call. 10s when left out. |
 | `retry_interval` | duration | `"3s"` | How long a link waits after a failed dial, or a lost hub, before it dials again. 3s when left out. |
@@ -2745,6 +2745,7 @@ Also at `tunnel.proxy.hubs[]`.
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `address` | string |  | Required. The hub's address: tls://host:port for TCP over TLS, wss://host:port/path for a WebSocket over TLS, h2://host:port/path for HTTP/2 over TLS, quic://host:port for QUIC, kcp://host:port for KCP; or, only to a loopback host or with body_password, host:port or tcp://host:port for TCP, ws://host:port/path for a WebSocket, h2c://host:port/path for HTTP/2 and kcp://host:port in the clear. An address has no query, fragment or user ('?', '#', '@'): pin and ca_file say how the hub's certificate is checked. |
+| `links` | integer, 0 to 100 |  | How many of the uplink's links dial this endpoint, and so carry its tunnels: the protocol's own count, as in 4 over wss and 2 over kcp. Each of them dials this endpoint first, and falls back to the other endpoints that carry links when it does not answer. When any endpoint sets it, the uplink makes their sum as its pool and does not set pool_size; an endpoint that leaves it out carries none, fallback included. At most 100 together. |
 | `disabled` | boolean |  | Leave the endpoint out of the dials, keeping it for later. |
 
 <a id="config-tunnelservice"></a>

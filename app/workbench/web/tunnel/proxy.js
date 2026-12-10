@@ -258,7 +258,7 @@
               UI.busy(q, K.call('/api/nodes/refresh', { hub: x.name }, t('nodes_queried'))).then(function () { load(); });
             }, 'sm');
             return hubCard(x.name, x.addr, h('div', K.stateBadge(x.state, x.error, x.name), K.linkProtos(x)), [
-              [t('tk.protocols'), h('div', (x.endpoints || []).filter(function (e) { return e.enabled; }).map(function (e, i) { return [i ? ' → ' : '', K.protoBadge(e.protocol)]; }))],
+              [t('tk.protocols'), K.endpointList(x)],
               [t('tk.hub'), x.hub], [t('tk.latency'), K.rtt(x.rtt)], [t('tk.peer_id'), x.peer_id || ''], [t('tk.links'), x.pool + '/' + x.pool_size],
               [t('tk.nodes'), x.nodes.length], [t('tk.tunnels'), x.tunnels], [t('tk.body_enc'), x.body_encrypted ? 'AES-256-GCM' : t('tk.none')]
             ], proxyOf(x), [q,

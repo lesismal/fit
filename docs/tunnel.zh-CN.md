@@ -157,14 +157,14 @@ fit 配置里的三个角色，运行在监听器的 fib 引擎上，可以和�
 | 字段 | 默认 | 含义 |
 |------|------|------|
 | `name` | 第一个端点的地址 | 转发和页面用来指称它的名字 |
-| `endpoints` | 必填 | `{address, disabled}`，按顺序尝试：`tls://host:port`、`wss://host:port/path`（不写端口时为 443）、`h2://host:port/path`、`quic://host:port`、`kcp://host:port`；以及明文的 `host:port` 或 `tcp://`（TCP）、`ws://host:port/path`、`h2c://host:port/path` 与 `kcp://host:port`，它们连接非回环主机时，除非设置了 `body_password`，否则会被拒绝。地址只表示拨向哪里：带查询、片段或用户信息（`?`、`#`、`@`）的地址会被配置和页面拒绝，因为如何校验 hub 的证书只由 `pin`、`ca_file` 和 `quic_insecure` 决定 |
+| `endpoints` | 必填 | `{address, links, disabled}`，按顺序尝试：`tls://host:port`、`wss://host:port/path`（不写端口时为 443）、`h2://host:port/path`、`quic://host:port`、`kcp://host:port`；以及明文的 `host:port` 或 `tcp://`（TCP）、`ws://host:port/path`、`h2c://host:port/path` 与 `kcp://host:port`，它们连接非回环主机时，除非设置了 `body_password`，否则会被拒绝。地址只表示拨向哪里：带查询、片段或用户信息（`?`、`#`、`@`）的地址会被配置和页面拒绝，因为如何校验 hub 的证书只由 `pin`、`ca_file` 和 `quic_insecure` 决定。`links` 是上联有多少条链路拨向该端点、经其协议承载隧道，例如 wss 4 条、kcp 2 条 |
 | `token` | | hub 为本节点或 proxy 签发的令牌，`fitt1.<id>.<secret>`；`token` 与 `password` 必须设置其一，不能都设 |
 | `password` | | 已弃用：hub 的共享密码，在 hub 签发令牌之前使用 |
 | `body_password` | 无 | hub 的消息体密码（如果有） |
 | `pin` | | hub 证书的 SHA-256 指纹（与 hub 页面所示一致），tls、wss、h2 和 quic 端点按它校验证书，取代证书链和名称校验：用于 hub 的自签名证书。旧名 `quic_pin` 仍可读取，但会给出警告 |
 | `ca_file` | | 一个 PEM 文件，包含为 hub 证书签名的 CA，取代系统根证书，并校验名称；每次拨号时读取；不能与 `pin` 同时设置 |
 | `quic_insecure` | false | quic 端点接受任意证书：路径上的任何人都能读取和篡改链路。仅用于测试；tls、wss 和 h2 没有这样的开关。主机不是回环地址的 `quic://` 端点不接受此项，除非设置了 `body_password`，与 `tcp://` 相同；`pin` 和 `ca_file` 优先于它 |
-| `pool_size` | 10，最多 100 | 承载隧道的链路数 |
+| `pool_size` | 10，最多 100 | 端点未设置 `links` 时承载隧道的链路数；不能与各端点的 `links` 同时设置 |
 | `dial_timeout` | 5s | 链路拨号的时限 |
 | `call_timeout` | 10s | hub 应答注册或调用的时限 |
 | `retry_interval` | 3s | 拨号失败或失去 hub 后，链路再次拨号前等待的时间 |
@@ -176,6 +176,13 @@ fit 配置里的三个角色，运行在监听器的 fib 引擎上，可以和�
 随后注册；拨号失败或失去 hub 后隔 `retry_interval` 再拨号。同名同类型的链路，无论来自多少个进程，在 hub 看来
 都是同一个对端。每条隧道始终走一条链路，使它的帧保持顺序；新隧道走承载隧道最少的链路，每条链路最多
 承载 64 条，需要更多隧道的对端用更大的连接池。
+
+上联也可以改为在各端点上设置连接数，一种协议一个数，然后按它建立那么多链路：`{"address":
+"wss://hub.example:7001/tunnel", "links": 4}` 与 `{"address": "kcp://hub.example:7003", "links": 2}` 会建立
+4 条 WebSocket 链路与 2 条 KCP 链路。它们的和就是连接池，因此不能同时设置 `pool_size`（配置会拒绝两者同时
+出现）；未设置 `links` 的端点不承载链路，回退也不例外。每条链路先拨自己的端点，失败时回退到其它设置了
+`links` 的端点，所以某个协议不通时它的链路会转到其余端点；该协议恢复后，每条链路在下次拨号时回到自己的端点。hub 承载其监听声明的多少种协议，节点
+或 proxy 就承载其端点上设置了 `links` 的那些协议。
 
 - **TLS** 链路（`tls://`）是引擎上的 TCP 连接，链路的帧之下是 fib 的 TLS 1.3（`fib/tls` 包），ALPN 为
   `fit-tunnel`。**WebSocket** 链路（`wss://`，以及明文的 `ws://`）用于只放行 HTTP(S) 的网络：wss 链路是

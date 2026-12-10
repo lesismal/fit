@@ -196,14 +196,14 @@ type TunnelWebProxy struct {
 // TunnelUplink is a hub a node or proxy links to.
 type TunnelUplink struct {
 	Name          string           `json:"name,omitempty" fit:"common" doc:"The hub's name here, which forwards and the pages name it by. The first endpoint's address when left out."`
-	Endpoints     []TunnelEndpoint `json:"endpoints" fit:"required" doc:"The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails."`
+	Endpoints     []TunnelEndpoint `json:"endpoints" fit:"required" doc:"The hub's addresses, in the order each link tries them: it dials the first one not disabled, and the next when that fails. Each endpoint may set links, how many of the uplink's links dial it, so that each protocol carries its own count."`
 	Token         string           `json:"token,omitempty" fit:"common" doc:"The token the hub issued for this node or proxy, as fitt1.<id>.<secret>, which its pages, its Admin API module or fit token show once when they make it. Set token or password, not both."`
 	Password      string           `json:"password,omitempty" doc:"The hub's shared password: deprecated for token, taken by hubs of this release with a warning, and refused by the next."`
 	BodyPassword  string           `json:"body_password,omitempty" doc:"The hub's body_password, when it has one. A tcp://, ws://, h2c:// or kcp:// endpoint whose host is not a loopback one needs it."`
 	Pin           string           `json:"pin,omitempty" fit:"common" renamed:"quic_pin" doc:"The SHA-256 fingerprint of the hub's certificate, as its pages show it, which tls://, wss://, h2:// and quic:// endpoints check the certificate against, in place of the chain and name checks: for a hub with a self-signed certificate. Without it or ca_file, the certificate is checked against the system's roots."`
 	CAFile        string           `json:"ca_file,omitempty" doc:"A PEM file of the CAs that sign the hub's certificate, which tls://, wss://, h2:// and quic:// endpoints check it against, its name too, in place of the system's roots. Read at each dial. Not with pin."`
 	QUICInsecure  bool             `json:"quic_insecure,omitempty" doc:"Take any QUIC certificate, which lets anyone on the path read and change what the quic links carry: for tests only. Refused for a quic:// endpoint whose host is not a loopback one, unless body_password is set; pin and ca_file override it."`
-	PoolSize      int              `json:"pool_size,omitempty" min:"0" max:"100" default:"10" doc:"How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left out or 0."`
+	PoolSize      int              `json:"pool_size,omitempty" min:"0" max:"100" default:"10" doc:"How many links to the hub carry tunnels, when the endpoints leave their links out: each link dials the first endpoint not disabled and falls back to the next, and each tunnel goes over one link throughout. 10 when left out or 0. Set the endpoints' links instead to give each protocol its own count, not both."`
 	DialTimeout   Duration         `json:"dial_timeout,omitempty" default:"\"5s\"" doc:"How long a link's dial may take. 5s when left out."`
 	CallTimeout   Duration         `json:"call_timeout,omitempty" default:"\"10s\"" doc:"How long the hub may take to answer a registration or a call. 10s when left out."`
 	RetryInterval Duration         `json:"retry_interval,omitempty" default:"\"3s\"" doc:"How long a link waits after a failed dial, or a lost hub, before it dials again. 3s when left out."`
@@ -216,6 +216,7 @@ type TunnelUplink struct {
 // TunnelEndpoint is one address of a hub.
 type TunnelEndpoint struct {
 	Address  string `json:"address" fit:"required" doc:"The hub's address: tls://host:port for TCP over TLS, wss://host:port/path for a WebSocket over TLS, h2://host:port/path for HTTP/2 over TLS, quic://host:port for QUIC, kcp://host:port for KCP; or, only to a loopback host or with body_password, host:port or tcp://host:port for TCP, ws://host:port/path for a WebSocket, h2c://host:port/path for HTTP/2 and kcp://host:port in the clear. An address has no query, fragment or user ('?', '#', '@'): pin and ca_file say how the hub's certificate is checked."`
+	Links    int    `json:"links,omitempty" min:"0" max:"100" doc:"How many of the uplink's links dial this endpoint, and so carry its tunnels: the protocol's own count, as in 4 over wss and 2 over kcp. Each of them dials this endpoint first, and falls back to the other endpoints that carry links when it does not answer. When any endpoint sets it, the uplink makes their sum as its pool and does not set pool_size; an endpoint that leaves it out carries none, fallback included. At most 100 together."`
 	Disabled bool   `json:"disabled,omitempty" doc:"Leave the endpoint out of the dials, keeping it for later."`
 
 	At Value `json:"-" fit:"self"`
@@ -403,6 +404,34 @@ func (u *TunnelUplink) HubName() string {
 	return ""
 }
 func (u *TunnelUplink) Pool() int { return int(orDefault(int64(u.PoolSize), DefaultTunnelPoolSize)) }
+
+// PerEndpoint reports whether the uplink sets its links on the endpoints
+// rather than by pool_size: when any endpoint's links is above zero.
+func (u *TunnelUplink) PerEndpoint() bool {
+	for _, e := range u.Endpoints {
+		if e.Links > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// PoolTotal returns how many links the uplink makes: the links of its
+// endpoints that are not disabled when it sets them there, and pool_size
+// otherwise.
+func (u *TunnelUplink) PoolTotal() int {
+	if !u.PerEndpoint() {
+		return u.Pool()
+	}
+	n := 0
+	for _, e := range u.Endpoints {
+		if e.Disabled || e.Address == "" {
+			continue
+		}
+		n += e.Links
+	}
+	return n
+}
 
 // Bare reports whether an endpoint at address would carry the uplink's
 // links unauthenticated past registration: tcp or ws to a host that is not
@@ -611,7 +640,7 @@ func checkTunnelUplinks(ups []TunnelUplink, at Value, add func(Value, string, ..
 		if len(u.Endpoints) == 0 {
 			add(uat.Field("endpoints"), "list at least one endpoint")
 		}
-		on := 0
+		on, links, carriers := 0, 0, 0
 		for j, e := range u.Endpoints {
 			if msg := CheckTunnelEndpoint(e.Address); msg != "" {
 				add(uat.Field("endpoints").Index(j).Field("address"), "%s", msg)
@@ -622,9 +651,21 @@ func checkTunnelUplinks(ups []TunnelUplink, at Value, add func(Value, string, ..
 			if !e.Disabled {
 				on++
 			}
+			links += e.Links
+			if e.Links > 0 && !e.Disabled && e.Address != "" {
+				carriers += e.Links
+			}
 		}
 		if len(u.Endpoints) > 0 && on == 0 {
 			add(uat.Field("endpoints"), "every endpoint is disabled")
+		}
+		switch {
+		case links > 0 && u.PoolSize != 0:
+			add(uat.Field("pool_size"), "set pool_size or the endpoints' links, not both: the links say how many go over each protocol")
+		case links > 100:
+			add(uat.Field("endpoints"), "the endpoints' links add up to %d: at most 100", links)
+		case links > 0 && carriers == 0:
+			add(uat.Field("endpoints"), "every endpoint that sets links is disabled, or has no address: name an address, or set its links")
 		}
 		switch {
 		case u.Token != "" && u.Password != "":

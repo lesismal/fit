@@ -594,3 +594,81 @@ func TestSetupGuard(t *testing.T) {
 		t.Fatalf("served %d, guarded %d", served.Load(), guarded.Load())
 	}
 }
+
+// TestAssignments checks the address each link dials first: one per link,
+// by the endpoints' links when they set them, and none when pool_size
+// spreads them.
+func TestAssignments(t *testing.T) {
+	cfg := &config.TunnelUplink{PoolSize: 3, Endpoints: []config.TunnelEndpoint{
+		{Address: "tls://h:1", Links: 2},
+		{Address: "kcp://h:2", Links: 1},
+		{Address: "wss://h:3/x", Disabled: true, Links: 4},
+	}}
+	got := Assignments(cfg)
+	if len(got) != 3 || got[0] != "tls://h:1" || got[1] != "tls://h:1" || got[2] != "kcp://h:2" {
+		t.Errorf("assignments %q", got)
+	}
+	if cfg.PoolTotal() != 3 || !cfg.PerEndpoint() {
+		t.Errorf("pool %d, per endpoint %v", cfg.PoolTotal(), cfg.PerEndpoint())
+	}
+	flat := &config.TunnelUplink{PoolSize: 2, Endpoints: []config.TunnelEndpoint{{Address: "tls://h:1"}, {Address: "kcp://h:2"}}}
+	if got := Assignments(flat); len(got) != 2 || got[0] != "" || got[1] != "" {
+		t.Errorf("assignments %q", got)
+	}
+	if flat.PoolTotal() != 2 || flat.PerEndpoint() {
+		t.Errorf("pool %d, per endpoint %v", flat.PoolTotal(), flat.PerEndpoint())
+	}
+	// An endpoint that does not answer falls back to the others: a link
+	// that prefers one dials it first, then the rest.
+	if got := dialOrder(cfg, "kcp://h:2"); len(got) != 2 || got[0] != "kcp://h:2" || got[1] != "tls://h:1" {
+		t.Errorf("dial order %q", got)
+	}
+}
+
+// TestLinksPerEndpoint checks that an uplink with the endpoints' links
+// makes that many links to each, and that one whose preferred endpoint
+// does not answer falls back to the other.
+func TestLinksPerEndpoint(t *testing.T) {
+	a, b := newFakeHub(t), newFakeHub(t)
+	cfg := &config.TunnelUplink{
+		Password:      fakePassword,
+		RetryInterval: config.Duration(20 * time.Millisecond),
+		PingInterval:  config.Duration(20 * time.Millisecond),
+		Endpoints: []config.TunnelEndpoint{
+			{Address: "tcp://" + a.addr, Links: 2},
+			{Address: "tcp://" + b.addr, Links: 1},
+		},
+	}
+	u := newUplink(t, cfg)
+	u.Start()
+	waitFor(t, "the three links", func() bool { return u.Status().Pool == 3 })
+	st := u.Status()
+	if st.PoolSize != 3 {
+		t.Errorf("pool size %d", st.PoolSize)
+	}
+	conns := map[string]int{}
+	for _, e := range st.Endpoints {
+		conns[e.Address] = e.Conns
+	}
+	if conns["tcp://"+a.addr] != 2 || conns["tcp://"+b.addr] != 1 {
+		t.Errorf("links by endpoint %v", conns)
+	}
+	// A preferred endpoint that does not answer: its links fall back to
+	// the one that does.
+	gone := closedAddr(t)
+	cfg2 := &config.TunnelUplink{
+		Password:      fakePassword,
+		RetryInterval: config.Duration(20 * time.Millisecond),
+		PingInterval:  config.Duration(20 * time.Millisecond),
+		Endpoints: []config.TunnelEndpoint{
+			{Address: "tcp://" + gone, Links: 2},
+			{Address: "tcp://" + b.addr, Links: 1},
+		},
+	}
+	u2 := newUplink(t, cfg2)
+	u2.Start()
+	waitFor(t, "the three links on the answerer", func() bool {
+		st := u2.Status()
+		return st.Pool == 3 && st.Endpoints[1].Conns == 3
+	})
+}

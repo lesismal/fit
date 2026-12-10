@@ -164,14 +164,14 @@ there, and shows the token itself once, for the node's or proxy's `token` (see
 | Field | Default | What it is |
 |-------|---------|------------|
 | `name` | the first endpoint's address | what forwards and the pages name it by |
-| `endpoints` | required | `{address, disabled}`, tried in order: `tls://host:port`, `wss://host:port/path` (443 without a port), `h2://host:port/path`, `quic://host:port`, `kcp://host:port`; and `host:port` or `tcp://` for TCP, `ws://host:port/path`, `h2c://host:port/path` and `kcp://host:port` in the clear, which are refused to a host that is not a loopback one unless `body_password` is set. An address is only where to dial: one with a query, a fragment or a user (`?`, `#`, `@`) is refused, by the config and by the pages, since `pin`, `ca_file` and `quic_insecure` alone say how the hub's certificate is checked |
+| `endpoints` | required | `{address, links, disabled}`, tried in order: `tls://host:port`, `wss://host:port/path` (443 without a port), `h2://host:port/path`, `quic://host:port`, `kcp://host:port`; and `host:port` or `tcp://` for TCP, `ws://host:port/path`, `h2c://host:port/path` and `kcp://host:port` in the clear, which are refused to a host that is not a loopback one unless `body_password` is set. An address is only where to dial: one with a query, a fragment or a user (`?`, `#`, `@`) is refused, by the config and by the pages, since `pin`, `ca_file` and `quic_insecure` alone say how the hub's certificate is checked. `links` is how many of the uplink's links dial this endpoint and carry tunnels over its protocol, as in 4 over wss and 2 over kcp |
 | `token` | | the token the hub issued for this node or proxy, `fitt1.<id>.<secret>`; `token` or `password` is required, not both |
 | `password` | | deprecated: the hub's shared password, until the hub issues a token |
 | `body_password` | none | the hub's, when it has one |
 | `pin` | | the SHA-256 of the hub's certificate, as the hub's page shows it, which tls, wss, h2 and quic endpoints check the certificate against in place of the chain and the name: for the hub's self-signed certificate. Its old name, `quic_pin`, is still read, with a warning |
 | `ca_file` | | a PEM file of the CAs that sign the hub's certificate, checked with its name, in place of the system's roots; read at each dial; not with `pin` |
 | `quic_insecure` | false | a quic endpoint takes any certificate: anyone on the path can then read and change the links. For tests only; tls, wss and h2 have no such switch. Refused for a `quic://` endpoint whose host is not a loopback one unless `body_password` is set, as `tcp://` is; `pin` and `ca_file` override it |
-| `pool_size` | 10, at most 100 | how many links to the hub carry tunnels |
+| `pool_size` | 10, at most 100 | how many links to the hub carry tunnels, when the endpoints leave `links` out; not set beside the endpoints' links |
 | `dial_timeout` | 5s | a link's dial |
 | `call_timeout` | 10s | the hub's answer to a registration or a call |
 | `retry_interval` | 3s | the wait after a failed dial, or a lost hub, before a link dials again |
@@ -185,6 +185,16 @@ after a failed dial or after it loses the hub. The links of one name and type, f
 peer to the hub. Each tunnel goes over one link throughout, so that its frames keep their
 order; a new tunnel takes the link that carries the fewest, and a link carries at most 64, so that
 a peer that needs more opens a larger pool.
+
+An uplink may set the links on its endpoints instead, one count per protocol, and then makes that
+many links to each: `{"address": "wss://hub.example:7001/tunnel", "links": 4}` and
+`{"address": "kcp://hub.example:7003", "links": 2}` make four WebSocket links and two KCP ones.
+Their sum is the pool, so `pool_size` is not set beside them (the config refuses both), and an
+endpoint that leaves `links` out carries none, fallback included. A link dials its own endpoint
+first and falls back to the other endpoints that carry links, so a protocol that stops answering
+moves its links to the rest; each link returns to its own endpoint on its next dial once that answers
+again. A hub carries as many protocols as its listeners
+name; a node or proxy carries the ones its endpoints set links on.
 
 - **TLS** links (`tls://`) are TCP connections of the engine with fib's TLS 1.3 (package `fib/tls`)
   under the link's frames, and the ALPN `fit-tunnel`. **WebSocket** links (`wss://`, and `ws://` in the

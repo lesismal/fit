@@ -89,8 +89,8 @@ meta；hub 表给出每个 hub 的名称、状态、延迟与隧道数，点击�
 
 每个 hub 一行：名称、各端点（按尝试顺序，停用的划掉）、状态（其下为错误）、各链路所用的协议、消息体是否已加密、延迟、hub 的名字、
 Peer ID 与连接池（当前 / 上限）、隧道数；操作是**编辑**与**移除**。编辑器填写名称、连接池大小、hub 签发的令牌（令牌会替换密码，
-密码也会替换令牌）、消息体密码、hub 证书指纹（SHA-256），按尝试顺序排列各协议的地址与启用的开关，以及仅用于测试的“接受任意 QUIC
-证书”。
+密码也会替换令牌）、消息体密码、hub 证书指纹（SHA-256），按尝试顺序排列各协议的地址、启用的开关与连接数，以及仅用于测试的
+“接受任意 QUIC 证书”。各端点的连接数让每种协议有自己的连接数量，如 wss 4 条、kcp 2 条；它们的和就是连接池，此时连接池大小留空。
 
 #### 服务
 
@@ -182,13 +182,13 @@ Peer ID 与连接池（当前 / 上限）、隧道数；操作是**编辑**与**
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `name` | 第一个端点的地址 | 转发和页面用来指称它的名字 |
-| `endpoints` | 必填 | `{address, disabled}`，按顺序尝试：`tls://`、`wss://`（路径默认 `/tunnel`）、`h2://`（路径默认 `/tunnel`）、`quic://`、`kcp://`；明文的 `host:port`、`tcp://`、`ws://`、`h2c://` 与 `kcp://` 连接非回环主机时需要 `body_password` |
+| `endpoints` | 必填 | `{address, links, disabled}`，按顺序尝试：`tls://`、`wss://`（路径默认 `/tunnel`）、`h2://`（路径默认 `/tunnel`）、`quic://`、`kcp://`；明文的 `host:port`、`tcp://`、`ws://`、`h2c://` 与 `kcp://` 连接非回环主机时需要 `body_password`。`links` 是上联有多少条链路拨向该端点、经其协议承载隧道 |
 | `token` | 必填其一 | hub 为该成员签发的令牌 `fitt1.<id>.<secret>`；`token` 与 `password` 必须设置其一，不能都设 |
 | `body_password` | 无 | hub 的消息体密码（如果有） |
 | `pin` | 无 | hub 证书的 SHA-256 指纹（与 hub 页面所示一致），按它校验证书；不能与 `ca_file` 同时设置 |
 | `ca_file` | 无 | 为 hub 证书签名的 CA 的 PEM 文件，按它校验并校验名称 |
 | `quic_insecure` | false | 接受任意 QUIC 证书：仅用于测试；非回环主机需要 `body_password` |
-| `pool_size` | 10（最多 100） | 承载隧道的链路数；每条隧道始终走一条链路 |
+| `pool_size` | 10，最多 100 | 端点未设置 `links` 时承载隧道的链路数；不能与各端点的 `links` 同时设置 |
 | `dial_timeout`、`call_timeout`、`retry_interval`、`ping_interval`、`ping_timeout` | 5s、10s、3s、5s、5s | 拨号、应答、重连前的等待，以及测延迟的间隔与超时 |
 
 ## .conf 配置

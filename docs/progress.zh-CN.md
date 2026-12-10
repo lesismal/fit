@@ -5977,3 +5977,24 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   状态接口，以及助手的工具与技能。
 - **基准**：不需要；只涉及控制面与一个有界 TLS 转发器（规则 26）。若今后需要，可测量每秒请求数与相对本机直连的额外延迟。
 - **下一步**：设计见[决定 041](decisions/041-admin-api-tunnel.zh-CN.md)，已接受。
+
+### I255 每端点连接数：每种协议一个数目 — done
+
+- **为什么**：hub 是一次一个监听地选择协议的，但节点或 proxy 只有一个连接池：`pool_size` 条链路全部拨第一个
+  应答的端点，于是池子只走一种协议，其余端点只是回退顺序。用户于 2026-12-10 要求每个角色都能选择其支持的协议，
+  并要求节点与 proxy 能设置每种协议向 hub 建立多少条连接。
+- **改动**：`TunnelEndpoint.Links`，上联有多少条链路拨向该端点。任一端点设置后，连接池就是它们的和（不能同时
+  设置 `pool_size`，配置拒绝两者）；未设置 links 的端点不承载链路（回退也不例外）；合计最多 100。都没有设置时，
+  按 `pool_size` 建立链路并依次尝试各端点，与以前相同，旧配置不变。`uplink.Assignments` 为每条链路给出首选
+  端点；链路先拨它，失败时回退到其它设置了 links 的端点，自己的端点恢复后回到那里。`Status` 增加每个端点的
+  `links` 与 `conns`，`pool_size` 为合计。工作台的 hub 编辑器增加每个端点的“连接数”列、合计与“仅在未设置
+  连接数时使用连接池大小”的说明；hub 卡片与 hub 表格显示每个端点的协议、连接数与当前已注册数目。助手的提示词与
+  `tunnel-setup` 技能，以及隧道、教程、控制台、参考文档的中英文都说明了这一点，并新增
+  [决定 042](decisions/042-links-per-endpoint.zh-CN.md)。
+- **测试**：config 的每协议 links、两者同设被拒、合计超过 100、只在停用端点设置与负数；uplink 的
+  `TestAssignments` 与 `TestLinksPerEndpoint`（每个地址的连接数、`pool_size` 模式下的空首选地址、首选端点
+  不应答时回退）；`TestEditHubLinks`（页面的 links 写入配置）；e2e 的 `TestLinksPerProtocol`（hub 开 h2 与
+  kcp，节点 2+1 条、proxy 1+1 条，按协议与端点校验）；以及隧道、config、assistant 的 `go test -race`。
+- **基准**：无；功能任务的控制面（规则 26）。
+- **下一步**：该迭代见[开发计划](dev-plan.zh-CN.md#i255-每端点连接数每种协议一个数目--done)中的 I255；设计见
+  [042](decisions/042-links-per-endpoint.zh-CN.md)，已接受。

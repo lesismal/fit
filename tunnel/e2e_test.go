@@ -293,8 +293,15 @@ type hubStatus struct {
 
 type uplinkStatus struct {
 	Name, State, Error string
-	Pool               int `json:"pool"`
-	Tunnels            int `json:"tunnels"`
+	Pool               int            `json:"pool"`
+	PoolSize           int            `json:"pool_size"`
+	Tunnels            int            `json:"tunnels"`
+	Protos             map[string]int `json:"protos"`
+	Endpoints          []struct {
+		Protocol, Address string
+		Enabled           bool
+		Links, Conns      int
+	} `json:"endpoints"`
 }
 
 type nodeStatus struct {
@@ -1070,4 +1077,57 @@ func TestMultiProtocol(t *testing.T) {
 		t.Fatalf("the hub's listeners: %v", seen)
 	}
 	_ = proc
+}
+
+// TestLinksPerProtocol checks that a node and a proxy make the number of
+// links each endpoint sets, over the two protocols the hub listens on, and
+// that each protocol carries its own count.
+func TestLinksPerProtocol(t *testing.T) {
+	echo := tunneltest.Echo(t, "")
+	h2Addr, kcpAddr := freeAddr(t), freeUDPAddr(t)
+	pem, pin := hubCert()
+	hubCon, nodeCon, cliCon := freeAddr(t), freeAddr(t), freeAddr(t)
+	echoListen := freeAddr(t)
+	up := func(n2, nk int) string {
+		return fmt.Sprintf(`{"name": "hub", "endpoints": [{"address": %q, "links": %d}, {"address": %q, "links": %d}], "password": "pw", "pin": %q, "retry_interval": "100ms", "ping_interval": "500ms"}`,
+			"h2://"+h2Addr+"/tunnel", n2, "kcp://"+kcpAddr, nk, pin)
+	}
+	startFit(t, func() string {
+		return fmt.Sprintf(`{"tunnel": {
+ "hub": {"name": "hub", "password": "pw", "quic": {"cert": %q, "key": %q}, "listeners": [{"protocol": "h2", "address": %q}, {"protocol": "kcp", "address": %q}], "console": %s},
+ "node": {"name": "lab", "hubs": [%s], "services": [{"name": "echo", "address": %q}], "console": %s},
+ "proxy": {"name": "me", "hubs": [%s], "forwards": [{"listen": %q, "node": "lab", "service": "echo"}], "console": %s}
+}}`, pem[0], pem[1], h2Addr, kcpAddr, consoleJSON(hubCon),
+			up(2, 1), echo, consoleJSON(nodeCon), up(1, 1), echoListen, consoleJSON(cliCon))
+	}, nil)
+	node, proxy := login(t, nodeCon), login(t, cliCon)
+	// The node's three links, two over h2 and one over kcp.
+	waitFor(t, "the node's links", func() bool {
+		var st nodeStatus
+		node.status(&st)
+		if len(st.Hubs) != 1 {
+			return false
+		}
+		h := st.Hubs[0]
+		return h.Pool == 3 && h.PoolSize == 3 && h.Protos["h2"] == 2 && h.Protos["kcp"] == 1
+	})
+	var ns nodeStatus
+	node.status(&ns)
+	for _, e := range ns.Hubs[0].Endpoints {
+		want := map[string]int{"h2": 2, "kcp": 1}[e.Protocol]
+		if e.Links != want || e.Conns != want {
+			t.Errorf("node's %s endpoint: %d links set, %d now, want %d", e.Protocol, e.Links, e.Conns, want)
+		}
+	}
+	// The proxy's two links, one over each.
+	waitFor(t, "the proxy's links", func() bool {
+		var st proxyStatus
+		proxy.status(&st)
+		if len(st.Hubs) != 1 {
+			return false
+		}
+		h := st.Hubs[0]
+		return h.Pool == 2 && h.PoolSize == 2 && h.Protos["h2"] == 1 && h.Protos["kcp"] == 1
+	})
+	echoOnce(t, echoListen, "two protocols")
 }

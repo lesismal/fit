@@ -1463,7 +1463,8 @@
         # name: ""
 
         # # The hub's addresses, in the order each link tries them: it dials the first one not disabled,
-        # # and the next when that fails.
+        # # and the next when that fails. Each endpoint may set links, how many of the uplink's links
+        # # dial it, so that each protocol carries its own count.
         # # list of object; required.
         # endpoints:
           # -
@@ -1475,6 +1476,14 @@
             # # '#', '@'): pin and ca_file say how the hub's certificate is checked.
             # # string; required.
             # address: "127.0.0.1:9000"
+
+            # # How many of the uplink's links dial this endpoint, and so carry its tunnels: the protocol's
+            # # own count, as in 4 over wss and 2 over kcp. Each of them dials this endpoint first, and
+            # # falls back to the other endpoints that carry links when it does not answer. When any
+            # # endpoint sets it, the uplink makes their sum as its pool and does not set pool_size; an
+            # # endpoint that leaves it out carries none, fallback included. At most 100 together.
+            # # integer, 0 to 100.
+            # links: 0
 
             # # Leave the endpoint out of the dials, keeping it for later.
             # # boolean.
@@ -1518,8 +1527,10 @@
         # # boolean.
         # quic_insecure: true
 
-        # # How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left
-        # # out or 0.
+        # # How many links to the hub carry tunnels, when the endpoints leave their links out: each link
+        # # dials the first endpoint not disabled and falls back to the next, and each tunnel goes over
+        # # one link throughout. 10 when left out or 0. Set the endpoints' links instead to give each
+        # # protocol its own count, not both.
         # # integer, 0 to 100; default 10.
         # pool_size: 10
 
@@ -1687,7 +1698,8 @@
         # name: ""
 
         # # The hub's addresses, in the order each link tries them: it dials the first one not disabled,
-        # # and the next when that fails.
+        # # and the next when that fails. Each endpoint may set links, how many of the uplink's links
+        # # dial it, so that each protocol carries its own count.
         # # list of object; required.
         # endpoints:
           # -
@@ -1699,6 +1711,14 @@
             # # '#', '@'): pin and ca_file say how the hub's certificate is checked.
             # # string; required.
             # address: "127.0.0.1:9000"
+
+            # # How many of the uplink's links dial this endpoint, and so carry its tunnels: the protocol's
+            # # own count, as in 4 over wss and 2 over kcp. Each of them dials this endpoint first, and
+            # # falls back to the other endpoints that carry links when it does not answer. When any
+            # # endpoint sets it, the uplink makes their sum as its pool and does not set pool_size; an
+            # # endpoint that leaves it out carries none, fallback included. At most 100 together.
+            # # integer, 0 to 100.
+            # links: 0
 
             # # Leave the endpoint out of the dials, keeping it for later.
             # # boolean.
@@ -1742,8 +1762,10 @@
         # # boolean.
         # quic_insecure: true
 
-        # # How many links to the hub carry tunnels; each tunnel goes over one throughout. 10 when left
-        # # out or 0.
+        # # How many links to the hub carry tunnels, when the endpoints leave their links out: each link
+        # # dials the first endpoint not disabled and falls back to the next, and each tunnel goes over
+        # # one link throughout. 10 when left out or 0. Set the endpoints' links instead to give each
+        # # protocol its own count, not both.
         # # integer, 0 to 100; default 10.
         # pool_size: 10
 

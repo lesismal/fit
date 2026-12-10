@@ -30,7 +30,11 @@
     ['tk.sent', 'Sent', '发送'], ['tk.received', 'Received', '接收'], ['tk.local', 'Local', '本地'], ['tk.in', 'In', '入'], ['tk.out', 'Out', '出'],
     ['tk.id', 'ID', 'ID'], ['tk.latency', 'Latency', '延迟'], ['tk.services', 'Services', '服务'], ['tk.service', 'Service', '服务'],
     ['tk.tunnels', 'Tunnels', '隧道'], ['tk.tunnel', 'Tunnel', '隧道'], ['tk.version', 'Version', '版本'], ['tk.protocol', 'Protocol', '协议'],
-    ['tk.protocols', 'Protocols', '协议'], ['tk.peer_id', 'Peer ID', 'Peer ID'], ['tk.links', 'Links', '链路'], ['tk.links_n', '{n} links', '{n} 条链路'],
+    ['tk.protocols', 'Protocols', '协议'], ['tk.links', 'Links', '连接数'], ['tk.links_total', 'Links: {n}', '连接数合计：{n}'],
+    ['tk.links_note', 'Each protocol\'s links: how many connections dial that endpoint, and carry tunnels over it. Leave the pool size empty when any is set; the uplink then makes their sum. A protocol that does not answer falls back to the others.',
+      '每种协议的连接数：拨向该端点、在其上承载隧道的连接数。任何一项设置后，pool size 留空；上联按它们之和建立连接。某个协议不通时会回退到其它端点。'],
+    ['tk.pool_note', 'Used when no protocol sets links: that many links try the endpoints in order, each falling back to the next.', '没有任何协议设置连接数时使用：该数量的连接按顺序尝试各端点，失败时回退到下一个。'],
+    ['tk.ep_links_now', '{links} set, {now} now', '配置 {links} 条，当前 {now} 条'], ['tk.ep_now', '{now} now', '当前 {now} 条'], ['tk.peer_id', 'Peer ID', 'Peer ID'], ['tk.links', 'Links', '链路'], ['tk.links_n', '{n} links', '{n} 条链路'],
     ['tk.connect', 'Connect', '建连'], ['tk.share', 'Share', '分担'], ['tk.os', 'OS', '系统'], ['tk.uptime', 'Uptime', '运行时长'],
     ['tk.body_enc', 'Body encryption', '消息体加密'], ['tk.bodies_enc', 'bodies encrypted', '消息体已加密'], ['tk.none', 'none', '无'],
     ['tk.any', 'any', '任意'], ['tk.listening', 'listening', '监听中'], ['tk.via', 'Via', '经由'], ['tk.connections', 'Connections', '连接数'],
@@ -141,13 +145,16 @@
     if (!ks.length) return null;
     return h('div.small.muted', ks.map(function (k, i) { return [i ? ' · ' : '', protoName(k) + ' ×' + p[k]]; }));
   }
-  // endpointList is a hub's endpoints, in the order they are tried, those off struck out. / hub 的各地址，按尝试顺序，停用的划掉。
+  // endpointList is a hub's endpoints, in the order they are tried, those off struck out, each with the links set on it
+  // and those registered now. / hub 的各地址，按尝试顺序，停用的划掉；每个显示配置的连接数与当前已注册的数目。
   function endpointList(s) {
     var eps = s.endpoints || [];
     if (!eps.length) return h('span.mono', s.addr || '');
     return h('div.stack', { style: { gap: '4px' } }, eps.map(function (e, i) {
+      var n = e.links || 0, now = e.conns || 0;
       return h('div.row', { style: { gap: '6px', opacity: e.enabled ? '1' : '.5', textDecoration: e.enabled ? 'none' : 'line-through' } },
-        h('span.muted.small', (i + 1) + '.'), protoBadge(e.protocol), h('span.mono', String(e.address).replace(/^[a-z0-9]+:\/\//i, '')));
+        h('span.muted.small', (i + 1) + '.'), protoBadge(e.protocol), h('span.mono', String(e.address).replace(/^[a-z0-9]+:\/\//i, '')),
+        n ? h('span.small.muted', t('tk.ep_links_now', { links: n, now: now })) : now ? h('span.small.muted', t('tk.ep_now', { now: now })) : null);
     }));
   }
   // pageURL is the http URL of a listen address; one on every address is reached at this page's host.
@@ -413,9 +420,9 @@
     }
 
     // hubEditor edits hub st (an uplink's status) or adds one when st is null: its name, pool, passwords, its
-    // endpoints by protocol in the order they are tried, and the pin of the hub's certificate. Passwords never come
-    // back: an empty one keeps the one set. / 编辑 hub st（上联状态），st 为 null 时添加：名称、连接池、密码、按尝试顺序
-    // 排列的各协议地址与 hub 证书指纹。密码不会返回：留空则保持原值。
+    // endpoints by protocol in the order they are tried, each with the links set on it, and the pin of the hub's
+    // certificate. Passwords never come back: an empty one keeps the one set. / 编辑 hub st（上联状态），st 为 null 时
+    // 添加：名称、连接池、密码、按尝试顺序排列的各协议地址及其连接数、hub 证书指纹。密码不会返回：留空则保持原值。
     var EP_HINT = { tcp: '127.0.0.1:7000', tls: 'tls://host:7000', ws: 'ws://127.0.0.1:7001/tunnel', wss: 'wss://host:7001/tunnel', quic: 'quic://host:7443', kcp: 'kcp://host:7002', h2: 'h2://host:7003/tunnel', h2c: 'h2c://127.0.0.1:7004/tunnel' };
     function hubEditor(st, onSaved) {
       var f = {
@@ -429,17 +436,30 @@
         insecure: h('input', { type: 'checkbox', checked: !!(st && st.quic_insecure) })
       };
       var eps = ((st && st.endpoints) || []).slice();
-      ['wss', 'tls', 'h2', 'quic', 'kcp', 'ws', 'h2c', 'tcp'].forEach(function (p) { if (!eps.some(function (e) { return e.protocol === p; })) eps.push({ protocol: p, address: '', enabled: false }); });
+      ['wss', 'tls', 'h2', 'quic', 'kcp', 'ws', 'h2c', 'tcp'].forEach(function (p) { if (!eps.some(function (e) { return e.protocol === p; })) eps.push({ protocol: p, address: '', enabled: false, links: 0 }); });
       // The hub as the dialog opened, shaped like the request; passwords and the token are never shown.
       // 打开时的 hub，与请求同形；密码与令牌不显示。
-      var before = st ? { name: st.name || '', endpoints: eps.filter(function (e) { return e.address; }).map(function (e) { return { protocol: e.protocol, address: e.address, enabled: !!e.enabled }; }),
+      var before = st ? { name: st.name || '', endpoints: eps.filter(function (e) { return e.address; }).map(function (e) { return { protocol: e.protocol, address: e.address, enabled: !!e.enabled, links: e.links || 0 }; }),
         token: '', password: '', body_password: '', pool_size: st.pool_size || 0, pin: st.pin || st.quic_pin || '', quic_insecure: !!st.quic_insecure, clear_body_password: false } : {};
-      var tbody = h('tbody');
+      var tbody = h('tbody'), total = h('div.small.muted');
+      // linksTotal is how many links the endpoints carry, as the inputs say. / 各端点输入框所示的连接数之和。
+      function linksTotal() {
+        var n = 0;
+        Array.prototype.forEach.call(tbody.querySelectorAll('tr'), function (tr) {
+          var input = tr.querySelectorAll('td')[3].querySelector('input');
+          n += Math.max(0, +input.value || 0);
+        });
+        total.textContent = t('tk.links_total', { n: n });
+        return n;
+      }
       eps.forEach(function (e) {
+        var links = h('input.input.input--sm', { type: 'number', min: 0, max: 100, value: e.links || '', placeholder: '0' });
+        links.addEventListener('input', linksTotal);
         var tr = h('tr', { 'data-proto': e.protocol },
           h('td', h('label.check', h('input', { type: 'checkbox', checked: !!e.enabled }))),
           h('td', protoBadge(e.protocol)),
           h('td', h('input.input.input--sm.mono', { value: e.address || '', placeholder: EP_HINT[e.protocol] || '' })),
+          h('td', links),
           h('td.actions',
             UI.btn('', 'chev', function () { var o = tr.previousElementSibling; if (o) o.before(tr); }, 'ghost sm icon'),
             UI.btn('', 'chev', function () { var o = tr.nextElementSibling; if (o) o.after(tr); }, 'ghost sm icon')));
@@ -450,15 +470,18 @@
         tr.querySelectorAll('td.actions button')[1].title = t('tk.move_down');
         tbody.appendChild(tr);
       });
+      linksTotal();
       UI.modal({
         title: st ? t('tk.hub_n', { name: st.name }) : t('tk.add_a_hub'), wide: true,
         body: h('div.form',
-          h('div.form-row', UI.field(t('tk.name'), f.name), UI.field(t('tk.pool'), f.pool)),
+          h('div.form-row', UI.field(t('tk.name'), f.name), UI.field(t('tk.pool'), f.pool, t('tk.pool_note'))),
           h('div.form-row', UI.field(t('tk.token'), f.token, t('tk.token_note')), UI.field(t('tk.password'), f.password)),
           UI.field(t('tk.body_pw'), f.body),
           st && st.has_body_password ? h('label.check', f.clearBody, ' ', t('tk.clear_body')) : null,
           h('h4', t('tk.eps')),
-          h('div.table-wrap', h('table.table', h('thead', h('tr', h('th', t('tk.on')), h('th', t('tk.protocol')), h('th', t('tk.address')), h('th', ''))), tbody)),
+          h('div.table-wrap', h('table.table', h('thead', h('tr', h('th', t('tk.on')), h('th', t('tk.protocol')), h('th', t('tk.address')), h('th', t('tk.links')), h('th', ''))), tbody)),
+          total,
+          h('div.small.muted', t('tk.links_note')),
           h('div.small.muted', t('tk.eps_note')),
           h('div.small.muted', t('tk.eps_secure')),
           UI.field(t('tk.pin'), f.pin),
@@ -469,10 +492,13 @@
             if (!st && !f.password.value && !f.token.value.trim()) { f.token.focus(); UI.toast(t('tk.cred_need'), 'error'); return false; }
             var endpoints = Array.prototype.map.call(tbody.querySelectorAll('tr'), function (tr) {
               var i = tr.querySelectorAll('input');
-              return { protocol: tr.getAttribute('data-proto'), address: i[1].value.trim(), enabled: i[0].checked };
+              return { protocol: tr.getAttribute('data-proto'), address: i[1].value.trim(), enabled: i[0].checked, links: Math.max(0, +i[2].value || 0) };
             }).filter(function (e) { return e.address; });
+            // The endpoints' links say how many go over each protocol; pool_size is the one count for all of them, used
+            // only when none is set. / 各端点的连接数按协议给出；pool_size 是统一的数目，仅在没有设置任何连接数时使用。
+            var poolSize = endpoints.some(function (e) { return e.links > 0; }) ? 0 : (+f.pool.value || 0);
             var hub = { name: f.name.value.trim(), endpoints: endpoints, token: f.token.value.trim(), password: f.password.value, body_password: f.body.value,
-              pool_size: +f.pool.value || 0, pin: f.pin.value.trim(), quic_insecure: f.insecure.checked };
+              pool_size: poolSize, pin: f.pin.value.trim(), quic_insecure: f.insecure.checked };
             var after = Object.assign({}, hub);
             if (st) after.clear_body_password = f.clearBody.checked;
             return reviewOpen({ what: st ? t('tk.hub_n', { name: st.name }) : t('tk.add_a_hub'), before: before, after: after }, function () {

@@ -458,9 +458,11 @@ features, and are removed in a later release.
   (`v<number>-<hash>`), ETag and source, the roles running, the schema's digest and the capabilities a
   manager checks.
 - **Tunnel** and **LLM**: a module for each role running, as `tunnel.hub` or `llm.node`, with the
-  role's pages; a hub's Tokens page, and the LLM roles' links page, issue and revoke the link tokens
-  their peers link with ([the tunnel](tunnel.md#tokens), [the LLM feature](llm.md#tokens)), which
-  the Admin API's `/tokens` endpoints and `fit token` manage too.
+  role's pages; a hub's Listeners page adds one listener per protocol, and a node's or proxy's Hubs
+  editor gives each endpoint its links, the connections that carry tunnels over that protocol
+  ([the tunnel](tunnel.md#links)); a hub's Tokens page, and the LLM roles' links page, issue and
+  revoke the link tokens their peers link with ([the tunnel](tunnel.md#tokens), [the LLM
+  feature](llm.md#tokens)), which the Admin API's `/tokens` endpoints and `fit token` manage too.
 
 The **Listeners** entry is that same view in the menu, one submenu per listener port, in the order the
 config and HTTPS by default make them: a port opens to its handlers (static, respond, FastCGI, media

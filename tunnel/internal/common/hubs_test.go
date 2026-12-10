@@ -178,3 +178,27 @@ func TestDeleteHub(t *testing.T) {
 		t.Fatal("hubs not a list")
 	}
 }
+
+// TestEditHubLinks checks that an endpoint's links, as the pages send
+// them, reach the config.
+func TestEditHubLinks(t *testing.T) {
+	m := Member{}
+	err := EditHub(m, "", HubReq{Password: "pw", Endpoints: []EndpointReq{
+		{Protocol: config.TunnelWSS, Address: "hub.example:7001/tunnel", Enabled: true, Links: 3},
+		{Protocol: config.TunnelKCP, Address: "hub.example:7002", Enabled: true},
+	}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := hubs(t, m)
+	eps := got[0]["endpoints"].([]any)
+	if len(eps) != 2 {
+		t.Fatalf("endpoints %v", eps)
+	}
+	if n := eps[0].(map[string]any)["links"]; n != float64(3) {
+		t.Errorf("links %v", n)
+	}
+	if _, ok := eps[1].(map[string]any)["links"]; ok {
+		t.Errorf("an endpoint with no links wrote one: %v", eps[1])
+	}
+}

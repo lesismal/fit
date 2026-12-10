@@ -118,8 +118,9 @@ state with the error under it, the protocols its links took, whether its bodies 
 the hub's name, its Peer ID and pool (now of the size), and its tunnels; the actions are **Edit** and
 **Remove**. The editor fills in the name, the pool size, the token the hub issued (a token replaces the
 password, and a password the token), the body password, the hub certificate pin (SHA-256), the addresses by
-protocol in the order they are tried with each one turned on, and the testing-only "accept any QUIC
-certificate".
+protocol in the order they are tried with each one turned on and the links set on it, and the testing-only
+"accept any QUIC certificate". The endpoints' links give each protocol its own number of connections, as in 4
+over wss and 2 over kcp; their sum is the pool, and the pool size is left empty then.
 
 #### Services
 
@@ -222,13 +223,13 @@ The key parameters; the full tables are in [the config reference](../reference/c
 | field | default | description |
 | --- | --- | --- |
 | `name` | the first endpoint's address | The name the forwards and the pages use for it |
-| `endpoints` | required | `{address, disabled}`, tried in order: `tls://`, `wss://` (path `/tunnel` by default), `h2://` (path `/tunnel` by default), `quic://` and `kcp://`; the plain `host:port`, `tcp://`, `ws://`, `h2c://` and `kcp://` need `body_password` to a host that is not a loopback one |
+| `endpoints` | required | `{address, links, disabled}`, tried in order: `tls://`, `wss://` (path `/tunnel` by default), `h2://` (path `/tunnel` by default), `quic://` and `kcp://`; the plain `host:port`, `tcp://`, `ws://`, `h2c://` and `kcp://` need `body_password` to a host that is not a loopback one. `links` is how many of the uplink's links dial this endpoint and carry tunnels over its protocol |
 | `token` | one of the two | The token the hub issued for this member, `fitt1.<id>.<secret>`; set `token` or `password`, not both |
 | `body_password` | none | The hub's body password, when it has one |
 | `pin` | none | The SHA-256 fingerprint of the hub's certificate, as its pages show it, checked in place of the chain and name checks; not with `ca_file` |
 | `ca_file` | none | A PEM file of the CAs that sign the hub's certificate, checked against, its name too |
 | `quic_insecure` | false | Takes any QUIC certificate: for tests only; a non-loopback host needs `body_password` |
-| `pool_size` | 10, at most 100 | The links to the hub that carry tunnels; each tunnel goes over one throughout |
+| `pool_size` | 10, at most 100 | The links to the hub that carry tunnels, when the endpoints leave their `links` out; not set beside them |
 | `dial_timeout`, `call_timeout`, `retry_interval`, `ping_interval`, `ping_timeout` | 5s, 10s, 3s, 5s, 5s | The dial, the answer, the wait before dialing again, and how often the round trip is measured and when a ping counts as lost |
 
 ## In .conf

@@ -55,6 +55,47 @@ func Dials(cfg *config.TunnelUplink) []string {
 	return out
 }
 
+// Assignments is the address each link of the pool dials first, one per
+// link: by the endpoints' links when the uplink sets them, and empty for a
+// link that tries the endpoints in order, as pool_size links do.
+func Assignments(cfg *config.TunnelUplink) []string {
+	if !cfg.PerEndpoint() {
+		return make([]string, cfg.Pool())
+	}
+	out := make([]string, 0, cfg.PoolTotal())
+	for _, e := range cfg.Endpoints {
+		if e.Disabled || e.Address == "" {
+			continue
+		}
+		for range e.Links {
+			out = append(out, e.Address)
+		}
+	}
+	return out
+}
+
+// dialOrder is the addresses a link that prefers one dials, in order: the
+// preferred one when it is set, then the uplink's, so that a protocol that
+// does not answer falls back to the others. When the uplink sets the
+// endpoints' links, only those that carry links are dialed: an endpoint
+// left at none carries none, fallback included.
+func dialOrder(cfg *config.TunnelUplink, preferred string) []string {
+	if !cfg.PerEndpoint() {
+		return Dials(cfg)
+	}
+	out := make([]string, 0, cfg.PoolTotal())
+	if preferred != "" {
+		out = append(out, preferred)
+	}
+	for _, e := range cfg.Endpoints {
+		if e.Disabled || e.Address == "" || e.Links <= 0 || e.Address == preferred {
+			continue
+		}
+		out = append(out, e.Address)
+	}
+	return out
+}
+
 // CheckBy is how a link to addr checks the hub's certificate: pinned to
 // cfg's pin, or by its ca_file's CAs, or, for quic with quic_insecure, not
 // at all; tcp and ws ignore it.
@@ -125,6 +166,11 @@ type EndpointView struct {
 	Protocol string `json:"protocol"`
 	Address  string `json:"address"`
 	Enabled  bool   `json:"enabled"`
+	// Links is how many links the uplink sets on the endpoint, 0 when it
+	// leaves that to pool_size, and Conns how many of them are registered
+	// now.
+	Links int `json:"links"`
+	Conns int `json:"conns"`
 }
 
 // LinkStatus is a registered connection of an uplink.
@@ -229,7 +275,8 @@ var errUnproven = errors.New("tunnel: the hub has not proven itself on this link
 
 // Start dials the pool's links to the hub, each of which goes on dialing
 // until it connects, and again whenever it loses the hub, until the
-// uplink stops.
+// uplink stops. Each link dials the endpoint it is assigned to first, when
+// the uplink sets the endpoints' links, and falls back to the others.
 func (u *Uplink) Start() {
 	u.mu.Lock()
 	failed := u.state == StateFailed
@@ -239,17 +286,17 @@ func (u *Uplink) Start() {
 		return
 	}
 	go u.pingLoop()
-	for range u.Config.Pool() {
-		go u.keep()
+	for _, preferred := range Assignments(u.Config) {
+		go u.keep(preferred)
 	}
 }
 
 // keep keeps a link of the pool to the hub: it dials, registers, and
 // once the link closes dials again, an interval after each failure or
 // loss, until the uplink stops.
-func (u *Uplink) keep() {
+func (u *Uplink) keep(preferred string) {
 	for {
-		if l, err := u.dial(); err != nil {
+		if l, err := u.dialPreferred(preferred); err != nil {
 			u.fail(err.Error(), false)
 		} else {
 			u.register(l)
@@ -266,10 +313,14 @@ func (u *Uplink) keep() {
 	}
 }
 
-// dial opens a link to the hub, unless the uplink stopped: on the first
-// of its addresses that it connects to, in the order of their priority.
-func (u *Uplink) dial() (*link.Link, error) {
-	dials := Dials(u.Config)
+// dial opens a link to the hub that tries the endpoints in order.
+func (u *Uplink) dial() (*link.Link, error) { return u.dialPreferred("") }
+
+// dialPreferred opens a link to the hub, unless the uplink stopped: on the
+// first of its addresses that it connects to, the preferred one first when
+// set, then the others in the order of their priority.
+func (u *Uplink) dialPreferred(preferred string) (*link.Link, error) {
+	dials := dialOrder(u.Config, preferred)
 	if len(dials) == 0 {
 		return nil, errors.New("no address to dial")
 	}
@@ -569,13 +620,17 @@ func (u *Uplink) Status() Status {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	cfg := u.Config
-	st := Status{Name: u.Name, State: u.state, Error: u.lastErr, Hub: u.hub, Since: u.since, Tunnels: u.Tunnels.Len(), RTT: u.rtt.Stats(), BodyEncrypted: cfg.BodyPassword != "", PoolSize: cfg.Pool(), Places: []int{},
+	st := Status{Name: u.Name, State: u.state, Error: u.lastErr, Hub: u.hub, Since: u.since, Tunnels: u.Tunnels.Len(), RTT: u.rtt.Stats(), BodyEncrypted: cfg.BodyPassword != "", PoolSize: cfg.PoolTotal(), Places: []int{},
 		Links: []LinkStatus{}, Protos: map[string]int{}, Endpoints: []EndpointView{}, Pin: cfg.Pin, CAFile: cfg.CAFile, QUICInsecure: cfg.QUICInsecure, HasPassword: cfg.Password != "", HasBodyPassword: cfg.BodyPassword != ""}
 	if u.token != nil {
 		st.TokenID = u.token.ID
 	}
+	now := map[string]int{}
+	for l := range u.conns {
+		now[u.pool[l]]++
+	}
 	for _, e := range cfg.Endpoints {
-		st.Endpoints = append(st.Endpoints, EndpointView{Protocol: e.Protocol(), Address: e.Address, Enabled: !e.Disabled})
+		st.Endpoints = append(st.Endpoints, EndpointView{Protocol: e.Protocol(), Address: e.Address, Enabled: !e.Disabled, Links: e.Links, Conns: now[e.Address]})
 	}
 	if d := Dials(cfg); len(d) > 0 {
 		st.Addr = d[0]

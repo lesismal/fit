@@ -8504,3 +8504,33 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   measurement of requests a second and added latency against a direct loopback call if it ever
   matters.
 - **Next**: the design is [041](decisions/041-admin-api-tunnel.md), accepted.
+
+### I255 Links per endpoint: a count for each protocol — done
+
+- **Why**: a hub chose its protocols listener by listener, but a node or a proxy had one pool:
+  `pool_size` links, all dialing the first endpoint that answered, so the pool took one protocol
+  and the rest were only a fallback order. The person asked (2026-12-10) for each role's protocols
+  to be chosen, and for a node and a proxy to set how many connections each protocol carries to the
+  hub.
+- **Change**: `TunnelEndpoint.Links`, how many of the uplink's links dial the endpoint. When any
+  endpoint sets it, the pool is their sum (`pool_size` is not set beside them; the config refuses
+  both), an endpoint left at zero carries none, fallback included, and the total is at most 100.
+  When none sets it, `pool_size` links try the endpoints in order as before, so old configs are
+  unchanged. `uplink.Assignments` gives each link a preferred endpoint; it dials that first and
+  falls back to the other endpoints that carry links, returning to its own when it answers again.
+  `Status` gains each endpoint's `links` and `conns`, and its `pool_size` is the sum. The workbench's
+  hub editor has a Links column per endpoint, a total and a note that the pool size applies only
+  when none is set; the hub cards and the hubs table show each endpoint's protocol, its links and
+  the number registered now. The assistant's prompt and `tunnel-setup` skill, and the tunnel,
+  tutorial, console and reference docs in both languages, say the same, with
+  [decision 042](decisions/042-links-per-endpoint.md).
+- **Tests**: the config's links per protocol, the refusal of both settings, the sum over 100, links
+  only on disabled endpoints and a negative count; `TestAssignments` and `TestLinksPerEndpoint` in
+  the uplink (the counts per address, the empty preferred addresses of the `pool_size` mode, the
+  fallback of a preferred endpoint that does not answer); `TestEditHubLinks` (the pages' links reach
+  the config); `TestLinksPerProtocol` end to end (a hub on h2 and kcp, a node with 2+1 links and a
+  proxy with 1+1, by protocol and per endpoint); and `go test -race` over tunnel, config and
+  assistant.
+- **Benchmark**: none; a feature task's control plane (rule 26).
+- **Next**: the iteration is I255 in [the development plan](dev-plan.md#i255-links-per-endpoint-a-count-for-each-protocol--done);
+  the design is [042](decisions/042-links-per-endpoint.md), accepted.

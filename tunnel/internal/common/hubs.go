@@ -29,6 +29,9 @@ type EndpointReq struct {
 	Protocol string `json:"protocol"`
 	Address  string `json:"address"`
 	Enabled  bool   `json:"enabled"`
+	// Links is how many of the uplink's links dial this endpoint, 0 to
+	// leave the count to pool_size.
+	Links int `json:"links"`
 }
 
 // address is the endpoint's address with its scheme: host:port for tcp;
@@ -104,6 +107,9 @@ func EditHub(m Member, name string, req HubReq, clearBody bool) error {
 		}
 		if a != "" {
 			ep := map[string]any{"address": a}
+			if e.Links > 0 {
+				ep["links"] = e.Links
+			}
 			if !e.Enabled {
 				ep["disabled"] = true
 			}

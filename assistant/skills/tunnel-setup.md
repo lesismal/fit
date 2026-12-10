@@ -36,7 +36,12 @@ existing one's links do not come up. You read and propose; you change nothing yo
      fingerprint on the hub's pages) or ca_file;
    - a hub may listen on several protocols at once, and a node or proxy lists its endpoints in the
      order each link tries them: give the protocols the network offers, with the pin that matches
-     the hub's certificate. ws, wss, h2 and h2c take a path, /tunnel by default.
+     the hub's certificate. ws, wss, h2 and h2c take a path, /tunnel by default;
+   - to carry more than one protocol at once, give each endpoint its links, how many connections
+     dial it and carry tunnels over it (as in 4 over wss and 2 over kcp); their sum is the uplink's
+     pool, and an endpoint left at none carries none, fallback included. Set pool_size only when no
+     endpoint sets links: it spreads that many links over the endpoints in order, each falling back
+     to the next, which a config refuses together with the endpoints' links.
 5. Expose no more than asked: one service per request, never a whole network.
 6. Check with `config_validate`, then `config_propose`; then say what to set on the other machines.
 7. When a link does not come up, read before proposing: the tunnel's pages show each uplink's state
