@@ -1,10 +1,10 @@
 ---
-created_at: "2026-12-11T05:18:44+08:00"
+created_at: "2026-12-11T05:18:50+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: dbb2d424
-note: 证书检查 API 与状态来源完成：tlsmgr.Inspect、GET/POST /tls/inspect、/status 的 subject/key_type/chain/fingerprint/source；测试与竞态通过
+commit: 3695ead5
+note: 证书页重设计完成：概览、所服务证书表（来源/签发/有效期/详情/筛选/问 AI）、按作用域分组的已配置证书（顺序、检查、增删改、启停、服务状态）、保存后即时刷新；交互经无头浏览器验证
 ---
 
-Next todo: M11-T02 工作台：证书页分层展示与完整管理交互
+Next todo: M11-T03 测试、助手内容与中英文文档

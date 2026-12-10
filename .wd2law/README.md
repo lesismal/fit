@@ -3,7 +3,7 @@
 
 > 生成于 / Generated 2026-12-11T05:18 · 生成人 / by lesismal
 
-**完成率 / complete 95.3%** (41/43) · 进行中 / doing 0 · 未开始 / todo 2 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 41
+**完成率 / complete 97.7%** (42/43) · 进行中 / doing 0 · 未开始 / todo 1 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 42
 
 ## 里程碑流程 / Milestone flow
 
@@ -30,7 +30,7 @@ flowchart LR
   M8 --> M9
   M10["M10 管理页面与助手完善：证书常规管理、助手默认可编辑、成员页显示管理端助手<br/>100%"]:::done
   M9 --> M10
-  M11["M11 证书菜单重设计：完整清晰的展示与明确完善的管理交互<br/>33%"]:::active
+  M11["M11 证书菜单重设计：完整清晰的展示与明确完善的管理交互<br/>67%"]:::active
   M10 --> M11
   classDef done fill:#16a34a,color:#fff,stroke:#15803d
   classDef active fill:#2563eb,color:#fff,stroke:#1d4ed8
@@ -52,7 +52,7 @@ flowchart LR
 | M8 | 管理页面优化：监听子项、菜单分组、功能配置概览、缓存通用参数 | 已完成 / done | ██████████ 100% (4/4) | lesismal |  |  |
 | M9 | 管理页面二次优化：概览分组与通用配置、证书管理 | 已完成 / done | ██████████ 100% (2/2) | lesismal |  |  |
 | M10 | 管理页面与助手完善：证书常规管理、助手默认可编辑、成员页显示管理端助手 | 已完成 / done | ██████████ 100% (3/3) | lesismal |  |  |
-| M11 | 证书菜单重设计：完整清晰的展示与明确完善的管理交互 | 进行中 / active | ███░░░░░░░ 33% (1/3) | lesismal |  |  |
+| M11 | 证书菜单重设计：完整清晰的展示与明确完善的管理交互 | 进行中 / active | ███████░░░ 67% (2/3) | lesismal |  |  |
 
 ## 排期：计划 vs 实际 / Schedule: plan vs actual
 
@@ -113,6 +113,7 @@ gantt
   M10-T03 助手：管理端查看成员页时显示并使用本节点助手 :done, m10t03, 2026-12-11, 2026-12-11
   section M11
   M11-T01 后端：证书文件检查 API、状态中的指纹/密钥/证书链/来源 :done, m11t01, 2026-12-11, 2026-12-11
+  M11-T02 工作台：证书页分层展示与完整管理交互 :done, m11t02, 2026-12-11, 2026-12-11
 ```
 
 ## 任务 / Tasks
@@ -160,19 +161,19 @@ gantt
 | M10-T02 | 助手：默认级别改为 edit（可起草页面编辑，保存由人工） | 已完成 / done |  | 2026-12-11 |  | 2026-12-11 |  |
 | M10-T03 | 助手：管理端查看成员页时显示并使用本节点助手 | 已完成 / done |  | 2026-12-11 |  | 2026-12-11 |  |
 | M11-T01 | 后端：证书文件检查 API、状态中的指纹/密钥/证书链/来源 | 已完成 / done | lesismal | 2026-12-11 |  | 2026-12-11 |  |
-| M11-T02 | 工作台：证书页分层展示与完整管理交互 | 未开始 / todo |  |  |  |  |  |
+| M11-T02 | 工作台：证书页分层展示与完整管理交互 | 已完成 / done |  | 2026-12-11 |  | 2026-12-11 |  |
 | M11-T03 | 测试、助手内容与中英文文档 | 未开始 / todo |  |  |  |  |  |
 
 ## 成员贡献 / Contributors
 
 | 负责人 / Owner | | 完成任务 / tasks done | 小时 / hours |
 |---|---|---|---|
-| lesismal | 人员 / People | 41 | 4.7 |
-| dsh | Agent / Agents | 40 | 4.7 |
+| lesismal | 人员 / People | 42 | 4.7 |
+| dsh | Agent / Agents | 41 | 4.7 |
 
 ## Token 用量 / Token usage
 
-**1.3B** · 输入 / input 4.7M · 输出 / output 2.8M · 缓存 / cache 1.3B/0 · 4049 次模型调用 / model calls
+**1.3B** · 输入 / input 4.7M · 输出 / output 2.8M · 缓存 / cache 1.3B/0 · 4050 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
@@ -194,14 +195,14 @@ gantt
 | assistant | 117M | 9% | 251K | 213K | 117M |
 | .team-worktrees | 100M | 8% | 385K | 293K | 99.3M |
 | config | 75M | 6% | 141K | 154K | 74.7M |
-| admin | 71.8M | 5% | 221K | 184K | 71.4M |
-| app/workbench | 71.6M | 5% | 175K | 179K | 71.2M |
+| admin | 71.9M | 6% | 222K | 184K | 71.5M |
+| app/workbench | 71.7M | 5% | 176K | 179K | 71.3M |
 | tunnel | 24M | 2% | 56.8K | 49.1K | 23.9M |
-| tlsmgr | 20M | 2% | 79.3K | 60.5K | 19.8M |
+| tlsmgr | 20.1M | 2% | 79.4K | 60.5K | 20M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| (未归属 / unattributed) | 778M | 60% | 3.8M | 1.8M | 773M |
+| (未归属 / unattributed) | 779M | 60% | 3.8M | 1.8M | 773M |
 | M6 | 146M | 11% | 146K | 232K | 146M |
 | M4 | 84.3M | 6% | 200K | 164K | 84M |
 | M3 | 57.9M | 4% | 166K | 117K | 57.6M |
