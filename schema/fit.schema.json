@@ -2956,6 +2956,10 @@
           "description": "The host and port to listen on, as in \":8080\" or \"127.0.0.1:8080\".",
           "type": "string"
         },
+        "disabled": {
+          "description": "Keep the listener, its routes and its services, but do not listen on its address: the port is closed until disabled is removed. The workbench's Listeners page turns it off and on.",
+          "type": "boolean"
+        },
         "mptcp": {
           "description": "Listen the listener's TCP connections with Multipath TCP where the kernel offers it (Linux 5.6+, net.mptcp.enabled), falling back to plain TCP where it does not; a client without Multipath TCP falls back too. Off by default: a listener is plain TCP. udp listeners and HTTP/3 take none.",
           "type": "boolean"
@@ -14747,6 +14751,13 @@
     "bittorrent": {
       "$ref": "#/$defs/config.BitTorrent",
       "description": "fit's BitTorrent roles, beside the gateway on its engine: a client that downloads and seeds torrents on one port for TCP and UDP, and a tracker. None when left out: no BitTorrent port and no state on disk."
+    },
+    "disabled": {
+      "description": "The roles to keep in this config but not run, by the path of their member: tunnel.hub, tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media, webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts the role again. The workbench's role pages turn them off and on. A listener is turned off by its own disabled field.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
     },
     "engine": {
       "$ref": "#/$defs/config.Engine",

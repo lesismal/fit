@@ -346,7 +346,12 @@ func TestListenerSelection(t *testing.T) {
 		{"gateway/listeners.js", "function link(page, part, address)"},
 		{"gateway/listeners.js", "?part=' + encodeURIComponent(part) + '&addr='"},
 		{"gateway/features.js", "C.subsection(def.member + '.' + part)"},
+		{"gateway/features.js", "C.stateBar(def.roles, { part: part })"},
 		{"bittorrent/bittorrent.js", "C.subsection('bittorrent.' + part)"},
+		{"bittorrent/bittorrent.js", "C.stateBar(['bittorrent.client', 'bittorrent.tracker']"},
+		{"gateway/engine.js", "function togglePort(name, on)"},
+		{"gateway/engine.js", "t2('e.table.state')"},
+		{"gateway/config.js", "function stateBar(roles, opts)"},
 	}
 	for _, c := range checks {
 		b, err := fs.ReadFile(Pages(), c.file)

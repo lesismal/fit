@@ -27,6 +27,11 @@ listeners:
     # string; required.
     address: ":8080"
 
+    # Keep the listener, its routes and its services, but do not listen on its address: the port
+    # is closed until disabled is removed. The workbench's Listeners page turns it off and on.
+    # boolean.
+    # disabled: true
+
     # The protocols served: http/1.1, h2c (HTTP/2 in the clear) and, with tls, h2 (HTTP/2 over
     # TLS, chosen through ALPN) and h3 (HTTP/3 over QUIC, on the same port in UDP, announced to
     # HTTP/1 and HTTP/2 clients with Alt-Svc); tcp, raw TCP, whose connections the services that
@@ -18688,3 +18693,12 @@ upstreams:
       # # when fit stops, when left out.
       # # string.
       # certificates_dir: "/var/lib/fit/k8s-certs"
+
+# The roles to keep in this config but not run, by the path of their member: tunnel.hub,
+# tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media,
+# webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and
+# bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts
+# the role again. The workbench's role pages turn them off and on. A listener is turned off by
+# its own disabled field.
+# list of string.
+# disabled: []

@@ -96,7 +96,7 @@ type Info struct {
 func CertFiles(c *config.Config) []string {
 	var out []string
 	for _, info := range Roles() {
-		if info.CertFiles != nil && set(info.Member(c)) {
+		if info.CertFiles != nil && !c.RoleDisabled(info.ID) && set(info.Member(c)) {
 			out = append(out, info.CertFiles(c)...)
 		}
 	}
@@ -504,6 +504,12 @@ func (m *Manager) Apply(c *config.Config) error {
 	m.global.Store(global)
 	for _, info := range Roles() {
 		member := info.Member(c)
+		// A disabled role keeps its member in the config and is not run: it stops if it
+		// runs, and starts again when its id leaves c.Disabled. / 已停用的角色保留配置成员但不运行：正在运行的会停止，
+		// 其 id 从 c.Disabled 移除后再次启动。
+		if c.RoleDisabled(info.ID) {
+			member = nil
+		}
 		r := m.running[info.ID]
 		if !set(member) {
 			if r != nil {

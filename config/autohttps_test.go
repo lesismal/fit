@@ -81,3 +81,22 @@ func TestEffective(t *testing.T) {
 		t.Errorf("no redirects: %+v, %v", ls, redirect)
 	}
 }
+
+func TestEffectiveDisabledListener(t *testing.T) {
+	c, err := Load([]byte(`{"listeners": [
+    {"name": "web", "address": ":8080"},
+    {"name": "off", "address": ":9090", "disabled": true},
+    {"name": "files", "address": ":8081"}
+  ]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ls, _ := c.Effective()
+	if len(ls) != 2 || ls[0].Name != "web" || ls[1].Name != "files" {
+		t.Fatalf("Effective = %+v", ls)
+	}
+	// Its address is not bound, so it cannot clash with another. / 其地址不绑定，因此不会与另一个冲突。
+	if got := c.binds(); len(got) != 2 {
+		t.Fatalf("binds = %+v", got)
+	}
+}

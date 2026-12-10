@@ -49,6 +49,7 @@
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
     ['cf.version', 'Config version {v}', '配置版本 {v}'], ['cf.unsaved', 'Unsaved changes', '有未保存的修改'],
+    ['st.on', 'On', '已开启'], ['st.off', 'Off', '已关闭'], ['st.unset', 'Not configured', '未配置'],
     ['cf.save', 'Save and apply', '保存并应用'], ['cf.review.import', 'the config imported from {file}', '从 {file} 导入的配置'],
     ['cf.review.store', 'An encrypted store file: its contents cannot be listed before it is imported. Import it only if you know what it holds.', '加密的 store 文件：导入前无法列出其内容。只有清楚其中内容时才导入。'],
     ['cf.review.unparsed', 'The file could not be read to list its changes ({e}); the import will report its problems.', '无法读取该文件以列出变更（{e}）；导入时会报告其问题。'], ['cf.review.what', 'the config, over version {v}', '配置（基于版本 {v}）'], ['cf.discard', 'Discard', '放弃修改'],
@@ -1781,6 +1782,35 @@
     return h('div.stack', opts.noDoc || !s.description ? null : h('div.callout', UI.icon('info'), ' ', doc(s.description)), body);
   }
 
+  // stateBar is a role's or a module's on/off bar: the roles it names, each with its state and a switch. A role the
+  // config sets and c.disabled does not list is on; one it lists is off, its settings kept; one the config does not set
+  // is not configured and cannot be switched on here. A switch edits the draft's disabled list and saves, so that the
+  // config is applied and the role starts or stops. / stateBar 是角色或模块的启停栏：所列各角色及其状态与开关。配置设置了
+  // 且未列入 c.disabled 的角色为已开启；列入的为已关闭（保留设置）；配置未设置的为未配置，不能在此开启。开关修改草稿的
+  // disabled 列表并保存，从而应用配置、启动或停止角色。
+  function stateBar(roles, opts) {
+    opts = opts || {};
+    var bar = h('div.state-bar');
+    (roles || []).forEach(function (id) {
+      var member = valueAt(id), off = (S.draft.disabled || []).indexOf(id) >= 0;
+      var state = member == null ? 'unset' : off ? 'off' : 'on';
+      var cb = h('input.state-bar__sw', { type: 'checkbox', checked: state === 'on', disabled: state === 'unset' || UI.readOnly(),
+        title: t(state === 'unset' ? 'st.unset' : state === 'on' ? 'st.on' : 'st.off'),
+        onchange: function () {
+          var arr = (S.draft.disabled || []).slice(), i = arr.indexOf(id);
+          if (cb.checked && i >= 0) arr.splice(i, 1);
+          if (!cb.checked && i < 0) arr.push(id);
+          S.draft.disabled = arr;
+          changed();
+          save();
+        } });
+      var selected = opts.part && id.split('.').pop() === opts.part;
+      bar.appendChild(h('div.state-bar__item' + (selected ? '.is-selected' : ''),
+        h('code', id), UI.badge(t('st.' + state), state === 'on' ? 'ok' : state === 'off' ? 'warn' : '', true), cb));
+    });
+    return bar;
+  }
+
   // uniqueName is base-1, base-2, … : the first that no item of list is named. / 列表中尚未使用的第一个 base-N 名称。
   function uniqueName(list, base) {
     var names = {};
@@ -1929,7 +1959,7 @@
   };
   var api = {
     ensure: function () { return ensure(); },
-    page: page, section: section, subsection: subsection, routes: routes, reveal: reveal, uniqueName: uniqueName,
+    page: page, section: section, subsection: subsection, routes: routes, reveal: reveal, uniqueName: uniqueName, stateBar: stateBar,
     routeHome: routeHome, homeOf: homeOf, redraw: redraw, changed: changed, save: save, check: check, discard: discard, reload: reload, rollback: rollback,
     place: function (fn) { S.places.push(fn); },
     // exportDialog(members, fmt) and importDialog(members): the whole config without members. / 无 members 时为整个配置。

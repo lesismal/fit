@@ -347,7 +347,10 @@ features start collapsed and open only when the person clicks their head; what i
 browser, so a reload shows it again. The **Listeners** page itself lists the same ports once, with their
 features, type, bound address and notes, above the form that edits the listeners. A port's **Port
 config** opens that port alone: its row and its own listener form (or, for a port made by HTTPS by
-default, where that is set), while **All listeners** brings the whole list back.
+default, where that is set), while **All listeners** brings the whole list back. Each port's row has
+its type, configured or auto-generated, and its state, on or off: a listener's switch keeps its
+settings and closes its port (§ its `disabled` field), and an auto-generated port is managed on the
+Automatic HTTPS page. The bar above the table counts the ports on and off.
 The **Listeners** entry is the running listeners seen from their ports — the listeners, the ports they bind and the
 features they serve are one view: each port opens to the features it serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
@@ -398,6 +401,9 @@ features, and are removed in a later release.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
+  Each such page starts with its roles' state bar: a role is **On**, **Off** or **Not configured**, and
+  its switch keeps the role's settings in the config while stopping or starting it; a stopped role's own
+  pages leave the menu until it is on again.
 - **Common settings first** (I246): a form of an object with many fields shows its common ones
   (tagged `fit:"common"`, schema keyword `x-fit-common`), its required ones and those the config
   sets, and folds the rest under **More settings**, closed until opened. A field with a problem or

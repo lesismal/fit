@@ -120,7 +120,14 @@ func emptyTLS(t *TLS) bool {
 func (c *Config) Effective() (listeners []Listener, redirect map[string]int) {
 	auto := c.AutoHTTPS
 	if len(c.Listeners) > 0 {
-		listeners = slices.Clone(c.Listeners)
+		// A disabled listener keeps its place in the config, and what it serves, but is not served. / 已停用的监听保留在配置
+		// 及其服务中，但不监听。
+		for _, l := range c.Listeners {
+			if l.Disabled {
+				continue
+			}
+			listeners = append(listeners, l)
+		}
 		if auto.on() {
 			for i, l := range listeners {
 				if emptyTLS(l.TLS) {

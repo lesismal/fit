@@ -49,10 +49,16 @@ type Config struct {
 	Sync          *Sync          `json:"sync,omitempty" doc:"fit's sync role: pipelines that read records from a source (a database's changes, files, a queue) and write them to sinks, each with a checkpoint saved only once every sink has acknowledged the records it covers, kept in state_dir. None when left out: no connections out and no state on disk."`
 	BitTorrent    *BitTorrent    `json:"bittorrent,omitempty" doc:"fit's BitTorrent roles, beside the gateway on its engine: a client that downloads and seeds torrents on one port for TCP and UDP, and a tracker. None when left out: no BitTorrent port and no state on disk."`
 	Providers     []Provider     `json:"providers,omitempty" doc:"Sources of routes, upstreams, services and listeners other than this file and the Admin API, merged into the config: what this config writes wins over every provider, and a provider over those listed after it; a provider's element named as one before it is left out. The Admin API's /config/effective shows the result and where each part came from. Read when fit starts: a change takes effect when fit restarts."`
+	Disabled      []string       `json:"disabled,omitempty" doc:"The roles to keep in this config but not run, by the path of their member: tunnel.hub, tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media, webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts the role again. The workbench's role pages turn them off and on. A listener is turned off by its own disabled field."`
 
 	// src is the document the config was loaded from, which keeps what
 	// decoding it, and its modules' params, found deprecated.
 	src *source
+}
+
+// RoleDisabled reports whether c keeps role id but does not run it.
+func (c *Config) RoleDisabled(id string) bool {
+	return c != nil && slices.Contains(c.Disabled, id)
 }
 
 // Metrics turns on the counting of requests. It has no settings yet.
@@ -572,6 +578,7 @@ var (
 type Listener struct {
 	Name          string         `json:"name" fit:"required" doc:"A name unique among the listeners, by which routes refer to this one."`
 	Address       string         `json:"address" fit:"required" doc:"The host and port to listen on, as in \":8080\" or \"127.0.0.1:8080\"."`
+	Disabled      bool           `json:"disabled,omitempty" doc:"Keep the listener, its routes and its services, but do not listen on its address: the port is closed until disabled is removed. The workbench's Listeners page turns it off and on."`
 	Protocols     []string       `json:"protocols,omitempty" enum:"http/1.1,h2c,h2,h3,tcp,udp,socks" doc:"The protocols served: http/1.1, h2c (HTTP/2 in the clear) and, with tls, h2 (HTTP/2 over TLS, chosen through ALPN) and h3 (HTTP/3 over QUIC, on the same port in UDP, announced to HTTP/1 and HTTP/2 clients with Alt-Svc); tcp, raw TCP, whose connections the services that list the listener proxy to their upstreams; socks, a SOCKS5 and SOCKS4 forward proxy, as socks says; or udp alone, whose datagrams a service proxies. A listener that serves more than one of HTTP, tcp and socks tells them apart on its port by what a client sends first: a TLS ClientHello goes to the service whose server_names hold its name, or else, with tls, is served HTTPS, or else goes to the service without server_names; a SOCKS greeting to socks; an HTTP request, in the clear, to HTTP; and whatever else to the service without server_names, or it is closed. A client that waits for the server to speak first is closed after 10s: such a protocol needs a listener of its own. http/1.1 alone when left out, or http/1.1 and h2 with tls."`
 	MPTCP         bool           `json:"mptcp,omitempty" doc:"Listen the listener's TCP connections with Multipath TCP where the kernel offers it (Linux 5.6+, net.mptcp.enabled), falling back to plain TCP where it does not; a client without Multipath TCP falls back too. Off by default: a listener is plain TCP. udp listeners and HTTP/3 take none."`
 	TLS           *TLS           `json:"tls,omitempty" doc:"Serve TLS, with these certificates: the listener's HTTP is HTTPS."`

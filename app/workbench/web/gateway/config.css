@@ -51,3 +51,12 @@
 .cf-raw.cf-ai { box-shadow: inset 3px 0 0 var(--primary); background: var(--surface); }
 .cf-ai-note { background: var(--primary-soft); }
 .cf-ai-note .row--between { gap: 8px; flex-wrap: wrap; }
+
+/* The state bar of a role page (gateway/config.js): each role's state and its on/off switch. / 角色页的启停栏：各角色的
+   状态及其开关。 */
+.state-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.state-bar__item { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
+.state-bar__item.is-selected { border-color: var(--primary); background: var(--primary-soft); }
+.state-bar__item code { font-size: 12px; }
+.state-bar__sw { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+.state-bar__sw:disabled { cursor: default; opacity: .5; }

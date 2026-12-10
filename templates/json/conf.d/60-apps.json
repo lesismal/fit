@@ -15376,4 +15376,13 @@
       // },
     // },
   // },
+
+  // The roles to keep in this config but not run, by the path of their member: tunnel.hub,
+  // tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media,
+  // webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and
+  // bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts
+  // the role again. The workbench's role pages turn them off and on. A listener is turned off by
+  // its own disabled field.
+  // list of string.
+  // "disabled": [],
 }

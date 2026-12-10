@@ -644,7 +644,7 @@
       }
       function configPage() {
         var el = sh.page('config', t('n.config'));
-        return C.page(el, sh, function (body) { body.appendChild(C.section('sync')); }, { members: ['sync'] });
+        return C.page(el, sh, function (body) { body.appendChild(C.stateBar(['sync'])); body.appendChild(C.section('sync')); }, { members: ['sync'] });
       }
       function routesPage() {
         var el = sh.page('routes', t('n.routes'));

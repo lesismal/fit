@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -36,6 +37,9 @@ func (c *Config) binds() []bind {
 		listeners, _ = c.Effective()
 	}
 	for _, l := range listeners {
+		if l.Disabled {
+			continue
+		}
 		at := l.At.Field("address")
 		if l.At.Path() == "" && c.AutoHTTPS != nil {
 			// One HTTPS by default made: its ports are auto_https's.
@@ -156,6 +160,17 @@ func (c *Config) binds() []bind {
 		if p := w.Proxy; p != nil {
 			add("webrtc.proxy", p.At.Field("listen"), "udp", p.Listen)
 		}
+	}
+	// A disabled role binds nothing, so its addresses cannot clash. / 已停用的角色不绑定任何地址，因此其地址不会冲突。
+	if len(c.Disabled) > 0 {
+		out = slices.DeleteFunc(out, func(b bind) bool {
+			for _, id := range c.Disabled {
+				if strings.HasPrefix(b.name, id) {
+					return true
+				}
+			}
+			return false
+		})
 	}
 	return out
 }

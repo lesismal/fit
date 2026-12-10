@@ -1535,6 +1535,7 @@
       }
       function libraryConfig() {
         configPage('config', t('n.config'), ['media_library'], function (body) {
+          body.appendChild(C.stateBar(['media_library']));
           body.appendChild(C.section('media_library', {
             addLabel: t('cf.lib.add'),
             make: function (arr) { return { name: uniqueName(arr, 'films'), roots: ['/srv/media'] }; },

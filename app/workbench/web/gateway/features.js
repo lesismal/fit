@@ -97,6 +97,9 @@
         body.appendChild(h('div.callout', UI.icon('info'), ' ', t('note.streaming'), ' ',
           h('a', { href: '#/gw.streaming/routes' }, t('note.routes'))));
       }
+      if (def.roles && def.roles.length) {
+        body.appendChild(C.stateBar(def.roles, { part: part }));
+      }
       if (part) {
         body.appendChild(h('div.row.row--between', h('span.small.muted', addr ? t('part.addr', { addr: addr }) : ''),
           h('a.small', { href: '#/' + def.id + '/' + def.page }, t('part.all'))));

@@ -263,6 +263,20 @@ func TestManagerApply(t *testing.T) {
 		t.Fatalf("hub stopped %v, Running %v", hub.isStopped(), m.Running())
 	}
 
+	// A disabled role keeps its member but does not run: it stops, and the other role runs on. / 已停用的角色保留成员但不运行：
+	// 它停止，另一个角色继续运行。
+	hub.stopped, hub.applyErr = false, nil
+	if err := m.Apply(&config.Config{LLM: both.LLM, Tunnel: both.Tunnel}); err != nil {
+		t.Fatalf("Apply = %v", err)
+	}
+	disabled := &config.Config{LLM: both.LLM, Tunnel: both.Tunnel, Disabled: []string{"llm.hub"}}
+	if err := m.Apply(disabled); err != nil {
+		t.Fatalf("Apply disabled = %v", err)
+	}
+	if !hub.isStopped() || !slices.Equal(m.Running(), []string{"tunnel.hub"}) {
+		t.Fatalf("disabled hub stopped %v, Running %v", hub.isStopped(), m.Running())
+	}
+
 	m.Stop(context.Background())
 	if !tunnelHub.isStopped() || len(m.Running()) != 0 {
 		t.Fatal("Stop left a role running")

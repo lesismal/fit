@@ -1069,6 +1069,7 @@
         var addr = am ? decodeURIComponent(am[1]) : '';
         var el = sh.page('config', part ? t('n.config') + ' · ' + (addr || part) : t('n.config'));
         return C.page(el, sh, function (body) {
+          body.appendChild(C.stateBar(['bittorrent.client', 'bittorrent.tracker'], { part: part }));
           if (part) {
             body.appendChild(h('div.row.row--between', h('span.small.muted', addr ? t('n.config.part', { addr: addr }) : ''),
               h('a.small', { href: '#/bittorrent/config' }, t('n.config.all'))));
