@@ -141,3 +141,4 @@
 {"ts":"2026-12-10T20:42:51+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-202833","from":"open","to":"closed","note":"M3 全部完成：系统提示词补全、WebDAV 工具与解锁提案、六个技能、WebDAV/BitTorrent 问 AI 按钮与函数页分组、中英文文档；提交 b64bd414；go test -race ./... 通过"}
 {"ts":"2026-12-10T20:42:53+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M3 完成：AI 助手覆盖全部功能（提示词、WebDAV 工具、六个技能、问 AI 按钮、中英文文档）"}
 {"ts":"2026-12-10T20:47:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M3 追加：service-discovery 技能与 config_sources 工具（提供方）；技能 30 个，文档与测试同步"}
+{"ts":"2026-12-10T21:38:28+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"新增规则 29：适合助手的功能须在同一任务补齐提示词/工具/技能/问AI/中英文文档"}

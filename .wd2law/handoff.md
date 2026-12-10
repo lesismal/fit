@@ -1,8 +1,8 @@
 ---
-created_at: "2026-12-10T20:47:16+08:00"
+created_at: "2026-12-10T21:38:28+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: dce0e512
-note: M3 追加：service-discovery 技能与 config_sources 工具（提供方）；技能 30 个，文档与测试同步
+commit: a2529480
+note: 新增规则 29：适合助手的功能须在同一任务补齐提示词/工具/技能/问AI/中英文文档
 ---
