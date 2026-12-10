@@ -1,8 +1,8 @@
 ---
-created_at: "2026-12-10T20:42:53+08:00"
+created_at: "2026-12-10T20:47:16+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: b64bd414
-note: M3 完成：AI 助手覆盖全部功能（提示词、WebDAV 工具、六个技能、问 AI 按钮、中英文文档）
+commit: dce0e512
+note: M3 追加：service-discovery 技能与 config_sources 工具（提供方）；技能 30 个，文档与测试同步
 ---
