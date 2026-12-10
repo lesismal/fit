@@ -183,9 +183,10 @@ func TestSchemaZh(t *testing.T) {
 }
 
 // TestMenuOrder keeps the workbench menu's order and its collapsed-by-default
-// nodes what M0-T01 made them: the gateway's pages first (overview, engine,
-// listeners, hosts), the Features section ending with WebDav, BitTorrent and
-// sync, no Roles or Data section, and a module opened only by a click.
+// nodes: the overview in its own Workbench section, then the Engine section
+// with the ports, the listeners, the hosts and every feature module (ending
+// with WebDav, BitTorrent and sync), no Roles or Data section, and a module
+// opened only by a click.
 func TestMenuOrder(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "core/workbench.js")
 	if err != nil {
@@ -220,18 +221,31 @@ func TestMenuOrder(t *testing.T) {
 			t.Errorf("RANK[%d] is %q, want %q", got, id, gw[i])
 		}
 	}
-	// The Features section ends with WebDav, BitTorrent and sync: the last two
+	// The Engine section ends with WebDav, BitTorrent and sync: the last two
 	// are not named in RANK but sort by their order after the one WebDav gets.
 	for _, id := range []string{"gw.webdav", "bittorrent", "sync"} {
 		if at(id) >= 0 {
 			t.Errorf("RANK names %s: it must sort at the end of Features", id)
 		}
 	}
-	// No Roles and no Data section: the tunnel's and the LLM's roles are features.
-	for _, sec := range []string{"sec.roles", "sec.data"} {
+	// Two sections hold it all: Workbench (the overview) and Engine (the
+	// engine's own entries and every feature and role); no Roles, Data or
+	// separate Features section is left, and the engine item is named Ports.
+	for _, sec := range []string{"sec.roles", "sec.data", "sec.features", "sec.gateway"} {
 		if strings.Contains(s, "'"+sec+"'") {
 			t.Errorf("core/workbench.js still has the %s section", sec)
 		}
+	}
+	for _, sec := range []string{"sec.workbench", "sec.engine"} {
+		if !strings.Contains(s, "'"+sec+"'") {
+			t.Errorf("core/workbench.js lacks the %s section", sec)
+		}
+	}
+	if !strings.Contains(s, "'engine': 'wb.ports'") {
+		t.Error("core/workbench.js does not name the engine item Ports under the Engine section")
+	}
+	if !strings.Contains(s, "return 1; // the Engine's") {
+		t.Error("core/workbench.js does not sort an unlisted module into the Engine section")
 	}
 	// A module's node and a port's node are collapsed unless localStorage says
 	// an open one, and visiting a page never opens its module.

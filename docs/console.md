@@ -289,15 +289,16 @@ change a user made with the config version it applied.
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Gateway** (overview, the engine, the listeners, the hosts), **Configuration** (the global settings,
-the whole config as JSON, the config history, the consistency check, the logs), **Cluster**,
-**Features** (the protocol and feature pages, a module for each role running, and last of all WebDav,
-BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
+headings: **Workbench** (the overview), **Engine** (everything the engine serves: its **Ports** entry,
+the listeners, the hosts, and every protocol and feature module — a module for each role running, and
+last of all WebDav, BitTorrent and sync), **Configuration** (the global settings, the whole config as
+JSON, the config history, the consistency check, the logs), **Cluster** and **Administration** (the
+assistant's pages and the account pages). A module's
 pages open under it, hanging from a guide rail under its icon, and a port's features from one under the
 port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
 features start collapsed and open only when the person clicks their head; what is open is kept in the
 browser, so a reload shows it again.
-The **Engine** entry is the running listeners seen from their ports: each port opens to the features it
+The **Engine** section's **Ports** entry is the running listeners seen from their ports: each port opens to the features it
 serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
 that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The menu can
@@ -313,16 +314,16 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 `/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
 features, and are removed in a later release.
 
-- **Global**: an overview of the running config, as blocks in the menu's order, with an
-  **Assistant** block after the hosts: whether it is on, where its settings come from, its providers
-  and default model, the switch, and the way to its Settings page (hidden in a build without the
-  assistant); the engine's ports
-  and the features each serves, the listeners (each with its type — configured, or made by HTTPS by
-  default — and its ACME names), the hosts (the engine's and the config's `hosts` member), the config's
-  sources and versions, then one block for every configured feature module of the Features section
-  (reverse and forward proxy, layer 4, TLS and certificates, cache, streaming, media auth, the media
-  library, WebRTC, the tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the
-  config having no block; and the rest of the config, part by part (log,
+- **Global**: an overview of the running config, as blocks in the menu's order: one block for the
+  engine's ports and listeners together — each port once, with its type (configured, or made by HTTPS
+  by default), its address and the one the kernel bound, protocols and tags, the features it serves,
+  and its notes (ACME, plain HTTP, redirects) — then the hosts (the engine's and the config's `hosts`
+  member), one block for every configured feature module of the Engine section (reverse and forward
+  proxy, layer 4, TLS and certificates, cache, streaming, media auth, the media library, WebRTC, the
+  tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the config having no
+  block, the config's sources and versions, and an **Assistant** block at the end: whether it is on,
+  where its settings come from, its providers and default model, the switch, and the way to its
+  Settings page (hidden in a build without the assistant); and the rest of the config, part by part (log,
   access log, telemetry, metrics, profiling, limits, engine, providers, and whatever else the schema
   holds; Profiling turns `pprof` on and off at once, and the Admin API, not the console, then serves
   the profiles at `/debug/pprof/`); the

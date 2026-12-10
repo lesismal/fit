@@ -20,7 +20,7 @@
 
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
-    ['m.engine', 'Engine', '引擎'], ['tag.ports', 'Ports', '端口'],
+    ['m.engine', 'Engine', '引擎'],
     ['e.loading', 'Loading…', '加载中…'], ['e.none', 'No listener', '未配置监听'],
     ['e.status.failed', 'The running addresses could not be read: the addresses the config writes are shown.',
       '无法读取运行中的地址：显示的是配置中写入的地址。'],
@@ -370,7 +370,7 @@
   }
 
   WB.module({
-    id: 'engine', server: 'admin', label: 'm.engine', icon: 'zap', tag: 'tag.ports', words: WORDS,
+    id: 'engine', server: 'admin', label: 'm.engine', icon: 'zap', words: WORDS,
     nav: ports, boot: load
   });
 })();
