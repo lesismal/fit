@@ -190,3 +190,30 @@ Every check costs waiting; each change gets the checks its kind needs, no more.
    placeholders (`1.2.3.4`) or a published test vector, never a host of ours. A public cloud host's
    globally routable address is written as a name (`gpu51`, `bench`) or abbreviated, never in full;
    writing one in full needs the maintainer's approval for that exact address and use first.
+
+## 16. The assistant and its skills keep up with every feature
+
+29. **A feature the assistant can explain or act on ships with its assistant content in the same
+    task.** When a task adds or changes a feature people configure or operate, the change also
+    carries what the workbench's assistant needs for it, before the push:
+    - **The prompt** (`assistant/prompt.go`): the concepts name the feature, and the tool groups say
+      what reads it.
+    - **Tools** (`assistant/*.go`): read tools for what the feature runs, and a propose tool for
+      what a person would otherwise do by hand when it can be a step of a proposal: each with its
+      group, level, bounds, redaction and tests, and a read tool that reads the Admin API takes
+      `member` on a manager like the others.
+    - **A skill** (`assistant/skills/<name>.md`): a whole task for it — setting it up, tuning it,
+      finding why it does not work — with its title and description in English and Chinese,
+      examples, and only tools the registry has; its name goes in `builtinOrder` and its run in
+      `skillRuns`, which the tests refuse without.
+    - **The workbench**: the Functions page's group and tool words in English and Chinese
+      (`app/workbench/web/ai/functions.js`), the proposal panel for a new kind of step, and **Ask
+      AI** buttons where the feature's pages show an error or a state a person asks about, with the
+      skill's inputs.
+    - **The docs**: the console guide, the feature's own guide and, when it has one, the tutorial
+      chapter, in English and Chinese, and the dev plan's and progress files when the iteration
+      ends.
+    A feature none of this fits — a benchmark, an internal refactor, an fib request — says so in
+    its report instead. The assistant's content is part of the feature, not a follow-up: a feature
+    that skips it leaves the assistant answering from nothing, which is what I252 had to fix for
+    the features added before it.
