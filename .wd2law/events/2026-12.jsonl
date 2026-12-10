@@ -255,3 +255,15 @@
 {"ts":"2026-12-11T03:20:54+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M10","from":"active","to":"done","note":"all tasks done"}
 {"ts":"2026-12-11T03:20:54+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261211-030849","from":"open","to":"closed","note":"证书全局池（自动 HTTPS 也可管理）、助手默认 edit、成员页显示管理端助手；全量 go test -race ./... 通过，提交 afc28f77"}
 {"ts":"2026-12-11T03:20:54+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"证书全局池（自动 HTTPS 也可管理）、助手默认 edit、成员页显示管理端助手；全量 go test -race ./... 通过，提交 afc28f77"}
+{"ts":"2026-12-11T05:01:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M11","to":"planned","note":"证书菜单重设计：完整清晰的展示与明确完善的管理交互"}
+{"ts":"2026-12-11T05:01:08+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M11-T01","to":"todo","note":"后端：证书文件检查 API、状态中的指纹/密钥/证书链/来源"}
+{"ts":"2026-12-11T05:01:08+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M11-T02","to":"todo","note":"工作台：证书页分层展示与完整管理交互"}
+{"ts":"2026-12-11T05:01:08+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M11-T03","to":"todo","note":"测试、助手内容与中英文文档"}
+{"ts":"2026-12-11T05:01:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M11-T01","from":"todo","to":"doing","note":"session S20261211-050109"}
+{"ts":"2026-12-11T05:01:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M11","from":"planned","to":"active"}
+{"ts":"2026-12-11T05:01:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261211-050109","to":"open","note":"M11-T01"}
+{"ts":"2026-12-11T05:16:20+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M11-T02"}
+{"ts":"2026-12-11T05:18:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261211-050109","note":"证书页重设计完成：tlsmgr.Inspect 与 GET/POST /tls/inspect、/status 证书来源/密钥/链/指纹；工作台证书页概览、所服务表、按作用域分组与顺序、检查/增删改/启停、保存后即时刷新；测试与中英文文档；临时文件与 Chrome 已清理；全量相关包 go test -race 通过"}
+{"ts":"2026-12-11T05:18:44+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M11-T01","from":"doing","to":"done","note":"证书检查 API 与状态来源完成：tlsmgr.Inspect、GET/POST /tls/inspect、/status 的 subject/key_type/chain/fingerprint/source；测试与竞态通过","meta":{"checked":"1,2,3","verify":"build ok,test ok","verify_ms":"4857"}}
+{"ts":"2026-12-11T05:18:44+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261211-050109","from":"open","to":"closed","note":"证书检查 API 与状态来源完成：tlsmgr.Inspect、GET/POST /tls/inspect、/status 的 subject/key_type/chain/fingerprint/source；测试与竞态通过"}
+{"ts":"2026-12-11T05:18:44+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"证书检查 API 与状态来源完成：tlsmgr.Inspect、GET/POST /tls/inspect、/status 的 subject/key_type/chain/fingerprint/source；测试与竞态通过"}

@@ -1,8 +1,10 @@
 ---
-created_at: "2026-12-11T03:20:54+08:00"
+created_at: "2026-12-11T05:18:44+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: afc28f77
-note: 证书全局池（自动 HTTPS 也可管理）、助手默认 edit、成员页显示管理端助手；全量 go test -race ./... 通过，提交 afc28f77
+commit: dbb2d424
+note: 证书检查 API 与状态来源完成：tlsmgr.Inspect、GET/POST /tls/inspect、/status 的 subject/key_type/chain/fingerprint/source；测试与竞态通过
 ---
+
+Next todo: M11-T02 工作台：证书页分层展示与完整管理交互
