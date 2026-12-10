@@ -94,3 +94,9 @@
 {"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"config","in":166,"out":121,"cr":211808,"n":0}
 {"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"docs","in":166,"out":121,"cr":211808,"n":0}
 {"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"tunnel","in":166,"out":121,"cr":211808,"n":0}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"assistant","in":324,"out":537,"cr":318720,"n":3}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"config","in":323,"out":537,"cr":318720,"n":0}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"docs","in":323,"out":536,"cr":318720,"n":0}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-28d8f623-0e5c-4046-8ef9-4185997a4f1b","model":"deepseek-flash","by":"lesismal","module":"tunnel","in":321,"out":535,"cr":318720,"n":0}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-990985ba-d08e-404f-85e0-05743c6bf49c","model":"deepseek-flash","by":"lesismal","module":"-","in":917,"out":849,"cr":735232,"n":2}
+{"ts":"2026-12-10T22:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"app/workbench","in":8652,"out":24234,"cr":9190784,"n":16}

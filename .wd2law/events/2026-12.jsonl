@@ -171,3 +171,10 @@
 {"ts":"2026-12-10T22:14:30+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-215341","from":"open","to":"closed"}
 {"ts":"2026-12-10T22:14:30+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save"}
 {"ts":"2026-12-10T22:14:36+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"feat(tunnel): kcp and HTTP/2 transports, and each role's protocols"}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M5","to":"planned","note":"工作台：概览的监听块列出全部监听"}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T01","to":"done","note":"概览的监听块列出监听页的全部监听：抽出共享的 gateway/listeners.js，补上隧道、LLM、流媒体、WebRTC 与 BitTorrent 的角色监听"}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T01","to":"done","note":"1 commit(s)","meta":{"commits":"c2813806"}}
+{"ts":"2026-12-10T22:16:04+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T01","from":"todo","to":"done","meta":{"commits":"c2813806","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M5","from":"planned","to":"done","note":"all tasks done"}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M5"}
+{"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"工作台修复：概览的监听块现在列出全部监听（含各角色），与监听页一致"}
