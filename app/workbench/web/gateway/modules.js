@@ -14,7 +14,7 @@
   var WORDS = [
     ['m.reverse', 'Reverse proxy', '反向代理'], ['m.forward', 'Forward proxy', '正向代理'],
     ['m.l4', 'L4 proxy', '四层代理'], ['m.tls', 'TLS', 'TLS 证书'], ['m.cache', 'Cache', '缓存'],
-    ['m.config', 'Global', '全局配置'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Config history', '配置历史'],
+    ['m.config', 'General', '通用'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Config history', '配置历史'],
     ['s.routes', 'Routes', '路由'], ['s.upstreams', 'Upstreams', '上游'],
     ['s.services', 'Layer 4 services', '四层服务'], ['s.auto_https', 'Automatic HTTPS', '自动 HTTPS'], ['s.acme', 'ACME', 'ACME'],
     ['s.certs', 'Certificates', '证书'], ['s.zones', 'Cache zones', '缓存区'],

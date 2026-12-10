@@ -55,7 +55,7 @@
 // cleared when the page changes too; WB.pageTool(name, args) hands it the assistant's page tools' calls (page_get,
 // page_edit, page_revert), which draft into the page and never submit or save it.
 //
-// workbench：先登录，左侧菜单的第一级即各模块（网关的全局页、账户页面、各协议与功能模块、隧道与 LLM 各角色），第二级为模块的
+// workbench：先登录，左侧菜单的第一级即各模块（网关的通用页、账户页面、各协议与功能模块、隧道与 LLM 各角色），第二级为模块的
 // 页面，右侧为所选页面。控制台提供某服务端模块时（GET /api/workbench 列出）才显示该模块：admin.console 提供配置本身的
 // 模块与同进程运行的每个角色的模块，角色自己的控制台只提供该角色的。模块用 WB.module(def) 注册，字段见上。
 // nav 也可为函数（菜单重建时再次调用，其标签为模块自己取好的文字）；条目可为指向其他模块页面的外链，或带 kids 的可折叠节点，
@@ -81,7 +81,7 @@
     'en': {
       'wb.sub': 'Workbench', 'wb.version': 'fit version', 'wb.home': 'Home', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
-      'wb.global': 'Global', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
+      'wb.global': 'General', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
       'sec.gateway': 'Gateway', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Features',
       'sec.admin': 'Administration',
@@ -103,7 +103,7 @@
     'zh-CN': {
       'wb.sub': '工作台', 'wb.version': 'fit 版本', 'wb.home': '主页', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
-      'wb.global': '全局配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
+      'wb.global': '通用', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
       'sec.gateway': '网关', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能',
       'sec.admin': '管理',

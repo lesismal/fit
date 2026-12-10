@@ -289,9 +289,9 @@ change a user made with the config version it applied.
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Gateway** (the overview, the listeners, the hosts), **Configuration** (the global settings,
-the whole config as JSON, the config history, the consistency check, the logs), **Cluster**,
-**Features** (every protocol and feature module, a module for each role running, and last of all
+headings: **Gateway** (the overview, the listeners, the hosts), **Configuration** (the general settings,
+the whole config as JSON, the config history, the consistency check, the logs), **Cluster** (when the config sets
+`admin.cluster`, which makes this fit a manager of other fits), **Features** (every protocol and feature module, a module for each role running, and last of all
 WebDav, BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
 pages open under it, hanging from a guide rail under its icon, and a port's features from one under the
 port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
@@ -314,7 +314,7 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 `/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
 features, and are removed in a later release.
 
-- **Global**: an overview of the running config, as blocks in the menu's order: one block for the
+- **General**: an overview of the running config, as blocks in the menu's order: one block for the
   listeners — each port once, with its type (configured, or made by HTTPS by default), its address and
   the one the kernel bound, protocols and tags, the features it serves, and its notes (ACME, plain HTTP,
   redirects) — then the hosts (the engine's and the config's `hosts` member), the config's sources and

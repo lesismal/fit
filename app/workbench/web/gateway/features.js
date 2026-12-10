@@ -5,7 +5,7 @@
 // the streaming and WebRTC modules have a routes page of their own, where the routes of their handlers are edited
 // (I245). Needs ui.js, workbench.js and config.js.
 //
-// 网关的功能页面：配置的流媒体、媒体认证、WebRTC、隧道角色与 LLM 角色成员，各自在菜单中独立成页，而不再收在“全局配置”
+// 网关的功能页面：配置的流媒体、媒体认证、WebRTC、隧道角色与 LLM 角色成员，各自在菜单中独立成页，而不再收在“通用”
 // 之下。每页经 config.js 的共享草稿编辑一个顶层成员，因而有 UI/.conf/.yaml/.json 标签页；保存的问题会链接到编辑该成员的
 // 页面，无论保存的是哪个页面。隧道与 LLM 页面说明其角色在配置应用后启动；流媒体与 WebRTC 模块各有自己的路由页面，
 // 在其中编辑其处理器的路由（I245）。
