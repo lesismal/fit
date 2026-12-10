@@ -451,8 +451,8 @@ Webhook 的**测试**需要集群范围的管理员。
 ### 命令行：fit cluster
 
 `fit cluster` 通过管理端的 **Admin API** 访问管理端，与 `fit check` 访问 fit 的方式相同：`-c` 指定引导配置，其 `admin` 说明
-Admin API 的监听地址及其 `token_file`，或以同样方式携带管理端 **账户 → API 令牌** 页面签发的 API 令牌；`-ca`、`-server-name`、
-`-cert` 与 `-key` 用于基于 TLS 的 Admin API。管理端在其下的
+Admin API 的监听地址及其 `token_file`；该文件保存管理端的令牌，可以是 `admin.token_file` 的令牌，也可以是管理端
+**账户 → API 令牌** 页面签发的令牌。`-ca`、`-server-name`、`-cert` 与 `-key` 用于基于 TLS 的 Admin API。管理端在其下的
 `/cluster/` 提供端点。持有 Admin API 令牌的人可以修改管理端自己的配置，因此 Admin API 不论角色如何都作为集群范围的管理员
 行事，审计日志将其记录为用户 `Admin API`（同名的控制台用户没有角色）。
 

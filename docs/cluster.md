@@ -631,9 +631,10 @@ inventory are any role's to read, as the members' states are; a member's logs ne
 ### The command line: fit cluster
 
 `fit cluster` reaches a manager through **its Admin API**, as `fit check` reaches a fit: `-c` names
-the bootstrap config whose `admin` says where the Admin API listens and its `token_file`, or the API
-token the manager's **Account → API tokens** page issued, carried the same way; `-ca`,
-`-server-name`, `-cert` and `-key` are for an Admin API over TLS. The manager serves its endpoints
+the bootstrap config whose `admin` says where the Admin API listens and the file its `token_file`
+names; the file holds the manager's token, either the `admin.token_file` one or one the manager's
+**Account → API tokens** page issued. `-ca`, `-server-name`, `-cert` and `-key` are for an Admin API
+over TLS. The manager serves its endpoints
 there under `/cluster/`. Whoever holds the Admin API's token can change the manager's own config,
 so the Admin API acts as a cluster-wide admin whatever the roles say, and the audit log records it
 as the user `Admin API` (a console user of that name has no role).
