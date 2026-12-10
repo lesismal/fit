@@ -19,6 +19,10 @@
     ['mb.upstreams', 'Upstreams and backends', '上游与后端'], ['mb.certs', 'Certificates', '证书'],
     ['mb.versions', 'Versions', '配置版本'], ['mb.check', 'Consistency', '一致性检查'], ['mb.tls', 'The certificate it presents', '其出示的证书'],
     ['mb.missing', 'No member is named {name}.', '没有名为 {name} 的成员。'], ['mb.back', 'All nodes', '全部节点'],
+    ['mb.manage', 'Manage', '管理页面'], ['mb.manage.title', 'Open this member\'s own pages through this manager, where every operation is audited',
+      '通过本管理端打开该成员自己的页面，每项操作都会记入审计'],
+    ['mb.own', 'Node console', '节点控制台'], ['mb.own.title', 'Open the member\'s own console in a new tab: every page and operation, with its own sign-in',
+      '在新标签页打开成员自己的控制台：全部页面与操作，用它自己的登录'],
     ['mb.id', 'Node ID', '节点 ID'], ['mb.host', 'Host', '主机'], ['mb.versions.sw', 'fit · fib · Go', 'fit · fib · Go'],
     ['mb.platform', 'Platform', '平台'], ['mb.started', 'Started', '启动时间'], ['mb.uptime', 'Uptime', '运行时长'],
     ['mb.roles', 'Roles', '角色'], ['mb.schema', 'Schema', 'Schema'], ['mb.caps', 'Capabilities', '能力'],
@@ -64,6 +68,10 @@
       var admin = FC.canOn('admin', name);
       var testBtn = FC.canOn('operator', name) ? UI.btn(t('fm.test'), 'zap', function () { FC.testSaved(UI, mem, list.etag, function () { read(true); }); }, 'ghost sm') : null;
       var tools = h('span.btn-row',
+        h('a.btn.btn--ghost.btn--sm', { href: UI.targetURL(name, '#/gw.overview/overview'), title: t('mb.manage.title') },
+          UI.icon('swap'), t('mb.manage')),
+        mem.access === 'console' && mem.url ? h('a.btn.btn--ghost.btn--sm', { href: mem.url, target: '_blank', rel: 'noopener', title: t('mb.own.title') },
+          UI.icon('link'), t('mb.own')) : null,
         h('a.btn.btn--ghost.btn--sm', { href: '#/cluster/audit?node=' + encodeURIComponent(name) }, UI.icon('history'), t('au.of')),
         testBtn,
         untrusted && admin ? UI.btn(t('ct.trust'), 'shield', function () {

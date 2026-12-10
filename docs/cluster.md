@@ -111,8 +111,11 @@ manager: who it is (node ID, host, the versions of fit, fib and Go, platform, st
 schema and capabilities), its running config with its reloads and connections, its listeners, its
 upstreams and each backend's state and counts, the certificates it serves with their expiry, the
 configs it keeps (versions) and its consistency check. Each part says its own problem when the
-member cannot be read, and none is asked of a member that is not up. **Open** opens the member's
-own pages through the manager ([the node switcher](#a-members-own-pages-the-node-switcher)).
+member cannot be read, and none is asked of a member that is not up. **Manage** opens the member's
+own pages through the manager ([the node switcher](#a-members-own-pages-the-node-switcher)), every
+write audited there. **Node console** opens the member's own console in a new tab, with its own
+sign-in, for every page and operation of that fit — including its LLM roles' pages, whose RPCs and
+streams the switcher does not pass.
 
 ## Groups and operations
 
@@ -166,7 +169,11 @@ its state. Choosing a member opens the workbench's own pages against that member
 manager: the overview, listeners, the Engine menu, every config page with its `.conf`, `.yaml` and
 `.json` tabs, Check and Save, the versions with their rollback, the consistency check, logs,
 cache zones, the media pages, and the tunnel roles' pages of a member reached by its console.
-**Open** on every member's card, row and page does the same. The page's URL then carries
+**Open** on every member's card, row and page does the same. The member's console users and
+passwords, its assistant, its own Cluster menu and its LLM roles' pages are not passed: those pages
+read through RPCs and streams, which the manager would audit as writes and cannot relay. **Node
+console** on the member's page opens the member's own console instead, with its own sign-in, where
+every page and operation is available. The page's URL then carries
 `?node=<member>`, so that a member's page can be bookmarked or opened in a tab of its own, and
 choosing **This manager**, or **Back to the manager**, loads the manager's own pages again, with
 nothing of the member's left on them.
