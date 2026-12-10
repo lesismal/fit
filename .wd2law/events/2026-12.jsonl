@@ -102,3 +102,5 @@
 {"ts":"2026-12-10T03:47:45+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M1","from":"active","to":"done","note":"all tasks done"}
 {"ts":"2026-12-10T03:47:45+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M1"}
 {"ts":"2026-12-10T03:47:47+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M1 完成：工作台 AI 助手的网页配置与开关；决定 039 与 I250；make test-changed 通过"}
+{"ts":"2026-12-10T12:08:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.add","id":"D001","to":"proposed","note":"「引擎」与「监听」的职责与概览去重"}
+{"ts":"2026-12-10T12:08:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"决定 D001（proposed）：引擎/监听职责与概览去重"}

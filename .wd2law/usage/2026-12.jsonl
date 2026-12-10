@@ -35,3 +35,11 @@
 {"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"config","in":92,"out":98,"cr":132198,"n":0}
 {"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"docs","in":92,"out":97,"cr":132198,"n":0}
 {"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"module","in":91,"out":97,"cr":132198,"n":0}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"app/workbench","in":158,"out":426,"cr":265372,"n":4}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"assistant","in":156,"out":425,"cr":265371,"n":0}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"config","in":156,"out":424,"cr":265369,"n":0}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"docs","in":155,"out":423,"cr":265368,"n":0}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"module","in":155,"out":423,"cr":265368,"n":0}
+{"ts":"2026-12-10T03:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"-","in":15673,"out":13213,"cr":8680832,"n":25}
+{"ts":"2026-12-10T09:00:00+08:00","agent":"dsh","src":"session-e45d4367-23c9-4281-a260-3b3a83204ccd","model":"deepseek-flash","by":"lesismal","module":"-","in":5066,"out":6852,"cr":4015360,"n":11}
+{"ts":"2026-12-10T12:00:00+08:00","agent":"dsh","src":"session-ffa20539-2bcb-41e3-8c8f-847a0c90c7aa","model":"deepseek-flash","by":"lesismal","module":"-","in":3045,"out":6103,"cr":2159616,"n":5}
