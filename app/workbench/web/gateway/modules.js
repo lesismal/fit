@@ -118,6 +118,11 @@
     ['c.group.empty', 'No certificate from files here yet.', '这里还没有从文件加载的证书。'],
     ['c.group.none', 'No listener in the config has TLS yet; a certificate added for all TLS listeners waits for one.',
       '配置中还没有启用 TLS 的监听；添加到“全部 TLS 监听”的证书会等有监听后再提供。'],
+    ['c.group.auto', 'The config writes no listeners. Automatic HTTPS makes the HTTPS listener {addr}, and it serves the certificates added for all TLS listeners, after its own.',
+      '配置没有写监听。自动 HTTPS 生成了 HTTPS 监听 {addr}，它会在自身证书之后提供添加到“全部 TLS 监听”的证书。'],
+    ['c.group.certs', '{n} configured certificates', '{n} 张已配置证书'],
+    ['c.tls.auto', 'Automatic HTTPS makes the HTTPS listener {addr}; its ports, redirects and ACME are on the Automatic HTTPS page.',
+      '自动 HTTPS 生成了 HTTPS 监听 {addr}；其端口、重定向与 ACME 在“自动 HTTPS”页面设置。'],
     ['c.listener.disabled', 'This listener is disabled: its certificates are kept but not served until it is enabled on the Listeners page.',
       '该监听已停用：其证书保留，但在“监听”页面启用之前不会提供。'],
     ['c.status.serving', 'Serving on {list}', '在 {list} 上提供'],
@@ -497,7 +502,7 @@
         var read = { all: [], listeners: {}, at: 0, err: null, busy: false };
         var insp = { byKey: {}, at: 0, err: null, busy: false };
         var filter = 'all';
-        var boxes = { summary: null, served: null, configured: null };
+        var boxes = { summary: null, served: null, configured: null, tls: null };
         var started = false;
 
         function days(iso) {
@@ -571,6 +576,28 @@
         }
         function inspectOf(cc) { return cc ? insp.byKey[keyOf(cc)] : null; }
         function tlsListeners() { return (C.draft.listeners || []).filter(function (l) { return l && l.tls; }); }
+        // autoHTTPS reports whether HTTPS by default is on in the draft. / 草稿中的默认 HTTPS 是否开启。
+        function autoHTTPS() { return !(C.draft.auto_https && C.draft.auto_https.disable); }
+        // autoListener is the HTTPS listener HTTPS by default makes for a config that writes no listeners: the bound
+        // one /api/status reports, which a written listener named https is not. Adding a certificate to all TLS
+        // listeners is served by it too. / autoListener 即默认 HTTPS 为未写监听的配置生成的 HTTPS 监听：
+        // /api/status 报告的已绑定监听；显式名为 https 的监听不算。添加到“全部 TLS 监听”的证书也由它提供。
+        function autoListener() {
+          var bound = read.listeners.https;
+          if (!bound || !autoHTTPS()) return null;
+          var ls = C.draft.listeners || [];
+          // A config that writes listeners makes none by itself: its empty tls may get ACME names, but no listener.
+          // 写了监听的配置不会由默认 HTTPS 生成监听：tls 为空的监听可能得到 ACME 名称，但不会多出监听。
+          if (ls.length) return null;
+          var a = C.draft.auto_https || {};
+          return { name: 'https', address: bound.address || (':' + (a.https_port || 443)) };
+        }
+        function tlsCapable() { return tlsListeners().length > 0 || !!autoListener(); }
+        function countBadge(n) {
+          var b = UI.badge(String(n), '');
+          b.title = t('c.group.certs', { n: n });
+          return b;
+        }
         function listenerOf(name) {
           var ls = C.draft.listeners || [];
           for (var i = 0; i < ls.length; i++) if (ls[i] && ls[i].name === name) return ls[i];
@@ -691,7 +718,11 @@
             UI.tabs([['all', t('c.filter.all') + ' · ' + rows.length], ['soon', t('c.filter.soon') + ' · ' + soon],
               ['expired', t('c.filter.expired') + ' · ' + expired]], filter, function (k) { filter = k; paint(); }),
             UI.table([
-              { label: t('cf.c.listener'), render: function (c) { return h('div', h('b', c.listener), h('div.small.muted', addrOf(c.listener))); } },
+              { label: t('cf.c.listener'), render: function (c) {
+                var auto = autoListener();
+                return h('div', h('span', h('b', c.listener), auto && auto.name === c.listener ? [' ', UI.badge(t('cf.c.type.auto'), 'info')] : null),
+                  h('div.small.muted', addrOf(c.listener)));
+              } },
               { label: t('cf.c.names'), render: function (c) { return namesNode(c.names, 3); } },
               { label: t('c.source'), render: sourceCell },
               { label: t('cf.c.issuer'), render: function (c) { return h('span.small', c.issuer || '—'); } },
@@ -771,7 +802,7 @@
             b.title = by.join(', ');
             return b;
           }
-          if (!tlsListeners().length) return UI.badge(t('c.status.not.tls'), '', true);
+          if (read.at && !tlsCapable()) return UI.badge(t('c.status.not.tls'), '', true);
           return UI.badge(C.dirty ? t('c.status.not.dirty') : t('c.status.not'), C.dirty ? 'warn' : '', true);
         }
         // configuredAsk asks the tls-acme skill about a certificate configured but not served. / 就未提供的已配置证书询问
@@ -839,9 +870,10 @@
           return h('span.btn-row', { style: { justifyContent: 'flex-end', flexWrap: 'nowrap' } }, out);
         }
         function groupCard(g) {
+          var auto = g.global ? autoListener() : null;
           var title = g.global
-            ? h('span', t('c.source.file.all'), ' ', UI.badge(String(g.rows.length), ''))
-            : h('span', h('b', g.l.name || ('#' + (g.li + 1))), ' ', h('code.small', g.l.address || ''), ' ', UI.badge(String(g.rows.length), ''));
+            ? h('span', t('c.source.file.all'), ' ', countBadge(g.rows.length), auto ? [' ', UI.badge(t('cf.c.type.auto'), 'info')] : null)
+            : h('span', h('b', g.l.name || ('#' + (g.li + 1))), ' ', h('code.small', g.l.address || ''), ' ', countBadge(g.rows.length));
           var body = h('div.stack', h('div.small.muted', g.note));
           if (g.l && g.l.disabled) body.appendChild(callout('warn', 'alert', t('c.listener.disabled')));
           body.appendChild(UI.table([
@@ -858,7 +890,10 @@
         }
         function configuredContent() {
           var out = h('div.stack');
-          if (!tlsListeners().length) out.appendChild(callout(null, 'info', t('c.group.none')));
+          if (!tlsListeners().length && read.at) {
+            var auto = autoListener();
+            out.appendChild(callout(null, 'info', auto ? t('c.group.auto', { addr: auto.address }) : t('c.group.none')));
+          }
           if (port && !listenerOf(port) && !read.listeners[port]) out.appendChild(callout('warn', 'alert', t('c.noport', { port: port })));
           groups().forEach(function (g) { out.appendChild(groupCard(g)); });
           return out;
@@ -1157,8 +1192,12 @@
             rows.push({ l: l, i: i });
           });
           if (!rows.length) {
-            return UI.card(t('c.tls'), h('div.stack', h('div.small.muted', t('c.tls.note')),
-              UI.empty(port ? t('c.tls.port.none', { port: port }) : t('c.nolisteners'))));
+            var auto = autoListener(), body = h('div.stack', h('div.small.muted', t('c.tls.note')));
+            if (!read.at && read.err) body.appendChild(callout('danger', 'alert', t('c.sum.read.err', { e: read.err })));
+            else if (!read.at) body.appendChild(h('div.muted.small', t('c.sum.reading')));
+            else if (auto) body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.tls.auto', { addr: auto.address })));
+            else body.appendChild(UI.empty(port ? t('c.tls.port.none', { port: port }) : t('c.nolisteners')));
+            return UI.card(t('c.tls'), body);
           }
           return UI.card(t('c.tls'), h('div.stack', h('div.small.muted', t('c.tls.note')), rows.map(function (x) {
             return h('details.stack', h('summary', h('b', x.l.name || ('#' + (x.i + 1))), ' ', h('code.small', x.l.address || '')),
@@ -1171,6 +1210,11 @@
           UI.mount(boxes.summary, summaryContent());
           UI.mount(boxes.served, servedContent());
           UI.mount(boxes.configured, configuredContent());
+          // The TLS settings card has forms while a listener writes tls: it is drawn once, so that a status refresh
+          // does not lose what is typed in them. With none, it is only the note about which listener serves the
+          // certificates, and follows the status. / 有监听写 tls 时 TLS 设置卡片只绘制一次，状态刷新不会丢失输入；
+          // 没有时它只是说明哪个监听提供证书的提示，随状态重绘。
+          if (boxes.tls && (!tlsListeners().length || !boxes.tls.firstChild)) UI.mount(boxes.tls, tlsCard());
         }
         function render(body) {
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
@@ -1179,10 +1223,11 @@
           boxes.summary = h('div');
           boxes.served = h('div');
           boxes.configured = h('div');
+          boxes.tls = h('div');
           body.appendChild(boxes.summary);
           body.appendChild(boxes.served);
           body.appendChild(boxes.configured);
-          body.appendChild(tlsCard());
+          body.appendChild(boxes.tls);
           paint();
         }
         function start() {

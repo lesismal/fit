@@ -572,6 +572,10 @@ func TestCertificateManagement(t *testing.T) {
 		{"gateway/modules.js", "function configuredDetails(r)"},
 		{"gateway/modules.js", "function configuredAsk(r)"},
 		{"gateway/modules.js", "function servedBy(fp)"},
+		{"gateway/modules.js", "function autoListener()"},
+		{"gateway/modules.js", "function tlsCapable()"},
+		{"gateway/modules.js", "['c.group.auto', 'The config writes no listeners. Automatic HTTPS makes the HTTPS listener {addr}, and it serves the certificates added for all TLS listeners, after its own.'"},
+		{"gateway/modules.js", "['c.tls.auto', 'Automatic HTTPS makes the HTTPS listener {addr}"},
 		// The files are checked before they are added, and the check is the Admin API's. / 添加前检查文件，检查走 Admin API。
 		{"gateway/modules.js", "function loadInspect()"},
 		{"gateway/modules.js", "function checkOne(cc)"},
