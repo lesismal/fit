@@ -3,7 +3,7 @@
 
 > 生成于 / Generated 2026-12-10T22:14 · 生成人 / by lesismal
 
-**完成率 / complete 95.5%** (21/22) · 进行中 / doing 1 · 未开始 / todo 0 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 21
+**完成率 / complete 100.0%** (22/22) · 进行中 / doing 0 · 未开始 / todo 0 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 22
 
 ## 里程碑流程 / Milestone flow
 
@@ -16,7 +16,7 @@ flowchart LR
   M1 --> M2
   M3["M3 AI 助手与技能补全：按当前全部功能补齐系统提示词、WebDAV 工具、六类技能与文档<br/>100%"]:::done
   M2 --> M3
-  M4["M4 隧道多协议传输：KCP 与 HTTP/2（h2/h2c），每个角色可配多种协议<br/>75%"]:::active
+  M4["M4 隧道多协议传输：KCP 与 HTTP/2（h2/h2c），每个角色可配多种协议<br/>100%"]:::done
   M3 --> M4
   classDef done fill:#16a34a,color:#fff,stroke:#15803d
   classDef active fill:#2563eb,color:#fff,stroke:#1d4ed8
@@ -31,7 +31,7 @@ flowchart LR
 | M1 | 工作台 AI 助手：网页开启/关闭与配置 | 已完成 / done | ██████████ 100% (4/4) | lesismal |  |  |
 | M2 | 管理 API 令牌：Admin API 与集群管理 API 的令牌，在管理页面签发与吊销 | 已完成 / done | ██████████ 100% (3/3) | lesismal |  |  |
 | M3 | AI 助手与技能补全：按当前全部功能补齐系统提示词、WebDAV 工具、六类技能与文档 | 已完成 / done | ██████████ 100% (5/5) | lesismal |  |  |
-| M4 | 隧道多协议传输：KCP 与 HTTP/2（h2/h2c），每个角色可配多种协议 | 进行中 / active | ████████░░ 75% (3/4) | lesismal |  |  |
+| M4 | 隧道多协议传输：KCP 与 HTTP/2（h2/h2c），每个角色可配多种协议 | 已完成 / done | ██████████ 100% (4/4) | lesismal |  |  |
 
 ## 排期：计划 vs 实际 / Schedule: plan vs actual
 
@@ -62,6 +62,7 @@ gantt
   M3-T04 WebDAV 与 BitTorrent 页面的问 AI 按… :done, m3t04, 2026-12-10, 2026-12-10
   M3-T05 文档与收尾：console/tutorial/webdav… :done, m3t05, 2026-12-10, 2026-12-10
   section M4
+  M4-T01 后端：配置新增 kcp/h2/h2c，实现两种传输层，hu… :done, m4t01, 2026-12-10, 2026-12-10
   M4-T02 控制台：hub 监听编辑器与 node/proxy 端点编… :done, m4t02, 2026-12-10, 2026-12-10
   M4-T03 助手：提示词、工具、技能、Ask AI 与函数页补新协议（… :done, m4t03, 2026-12-10, 2026-12-10
   M4-T04 测试与文档：kcp/h2/h2c e2e 与慢速/大报文/… :done, m4t04, 2026-12-10, 2026-12-10
@@ -89,7 +90,7 @@ gantt
 | M3-T03 | 六个内置技能：bittorrent-setup、torrent-troubleshoot、webdav-setup、l4-proxy、forward-proxy、access-lists | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 | M3-T04 | WebDAV 与 BitTorrent 页面的问 AI 按钮，及工作台函数页的新工具组与中文标签 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 | M3-T05 | 文档与收尾：console/tutorial/webdav/bittorrent/dev-plan/progress 中英文同步，完整验证 | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
-| M4-T01 | 后端：配置新增 kcp/h2/h2c，实现两种传输层，hub/node/proxy 多协议可用 | 待审核 / review | lesismal | 2026-12-10 |  |  |  |
+| M4-T01 | 后端：配置新增 kcp/h2/h2c，实现两种传输层，hub/node/proxy 多协议可用 | 已完成 / done | lesismal | 2026-12-10 |  | 2026-12-10 |  |
 | M4-T02 | 控制台：hub 监听编辑器与 node/proxy 端点编辑器支持 kcp/h2/h2c | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 | M4-T03 | 助手：提示词、工具、技能、Ask AI 与函数页补新协议（规则 29） | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
 | M4-T04 | 测试与文档：kcp/h2/h2c e2e 与慢速/大报文/断连测试，中英文文档、dev-plan/progress | 已完成 / done |  | 2026-12-10 |  | 2026-12-10 |  |
@@ -98,42 +99,42 @@ gantt
 
 | 负责人 / Owner | | 完成任务 / tasks done | 小时 / hours |
 |---|---|---|---|
-| lesismal | 人员 / People | 21 | 2.9 |
-| dsh | Agent / Agents | 21 | 2.9 |
+| lesismal | 人员 / People | 22 | 2.9 |
+| dsh | Agent / Agents | 22 | 2.9 |
 
 ## Token 用量 / Token usage
 
-**763M** · 输入 / input 3.6M · 输出 / output 1.8M · 缓存 / cache 758M/0 · 2666 次模型调用 / model calls
+**764M** · 输入 / input 3.6M · 输出 / output 1.8M · 缓存 / cache 758M/0 · 2667 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| lesismal | 763M | 100% | 3.6M | 1.8M | 758M |
+| lesismal | 764M | 100% | 3.6M | 1.8M | 758M |
 
 | 按 agent / By agent | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| dsh | 763M | 100% | 3.6M | 1.8M | 758M |
+| dsh | 764M | 100% | 3.6M | 1.8M | 758M |
 
 | 按模型 / By model | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| deepseek-flash | 763M | 100% | 3.6M | 1.8M | 758M |
+| deepseek-flash | 764M | 100% | 3.6M | 1.8M | 758M |
 
 | 按功能模块 / By module | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
 | (未归属 / unattributed) | 253M | 33% | 1.6M | 635K | 251M |
 | .claude | 130M | 17% | 857K | 238K | 129M |
 | .team-worktrees | 100M | 13% | 385K | 293K | 99.3M |
-| assistant | 94.7M | 12% | 226K | 171K | 94.3M |
-| docs | 54.7M | 7% | 171K | 123K | 54.4M |
-| config | 32.9M | 4% | 78.8K | 69.7K | 32.8M |
+| assistant | 94.8M | 12% | 226K | 171K | 94.4M |
+| docs | 54.8M | 7% | 171K | 123K | 54.5M |
+| config | 33M | 4% | 78.8K | 69.7K | 32.9M |
 | admin | 30M | 4% | 118K | 81.7K | 29.8M |
-| tunnel | 23.3M | 3% | 56.3K | 48.4K | 23.2M |
+| tunnel | 23.4M | 3% | 56.4K | 48.4K | 23.3M |
 | app/workbench | 21.6M | 3% | 49.1K | 48.5K | 21.5M |
 | internal/apitoken | 12M | 2% | 26.6K | 27.1K | 11.9M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
 | (未归属 / unattributed) | 576M | 75% | 3.1M | 1.4M | 571M |
-| M4 | 83.9M | 11% | 200K | 164K | 83.5M |
+| M4 | 84.3M | 11% | 200K | 164K | 84M |
 | M3 | 57.9M | 8% | 166K | 117K | 57.6M |
 | M1 | 46M | 6% | 110K | 103K | 45.8M |
 
