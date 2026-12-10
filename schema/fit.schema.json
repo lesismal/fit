@@ -1459,6 +1459,30 @@
       },
       "type": "object"
     },
+    "config.Cache": {
+      "additionalProperties": false,
+      "properties": {
+        "default_ttl": {
+          "description": "How long a response is fresh for when it gives no lifetime of its own (no s-maxage, max-age or Expires) and the cache middleware that keeps it names no default_ttl: in place of a tenth of the time since its Last-Modified, at most a day, when left out.",
+          "pattern": "^\\+?(0|(([0-9]+(\\.[0-9]*)?|\\.[0-9]+)(ns|us|µs|μs|ms|s|m|h))+)$",
+          "type": "string",
+          "x-fit-common": true
+        },
+        "lru": {
+          "default": true,
+          "description": "When a zone is full, drop its least recently used responses to keep the newest. On when left out. Off, a full zone keeps what it holds, and responses that would not fit go to their clients without being kept, until what is kept expires or is purged.",
+          "type": "boolean"
+        },
+        "max_size": {
+          "default": 134217728,
+          "description": "The most bytes a zone keeps in memory, bodies, fields and keys counted, when the cache middleware that takes it names no max_size: past it the least recently used responses go, unless lru is off. 128 MiB when left out or 0.",
+          "minimum": 0,
+          "type": "integer",
+          "x-fit-common": true
+        }
+      },
+      "type": "object"
+    },
     "config.Certificate": {
       "additionalProperties": false,
       "properties": {
@@ -14751,6 +14775,10 @@
     "bittorrent": {
       "$ref": "#/$defs/config.BitTorrent",
       "description": "fit's BitTorrent roles, beside the gateway on its engine: a client that downloads and seeds torrents on one port for TCP and UDP, and a tracker. None when left out: no BitTorrent port and no state on disk."
+    },
+    "cache": {
+      "$ref": "#/$defs/config.Cache",
+      "description": "The cache middleware's defaults for every zone: the most memory a zone keeps, how long a response that names no lifetime stays fresh, and whether the least recently used responses go when a zone is full. A route's own cache params win over these. None when left out: the middleware's defaults, 128 MiB, a tenth of the Last-Modified age at most a day, and LRU eviction."
     },
     "disabled": {
       "description": "The roles to keep in this config but not run, by the path of their member: tunnel.hub, tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media, webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts the role again. The workbench's role pages turn them off and on. A listener is turned off by its own disabled field.",

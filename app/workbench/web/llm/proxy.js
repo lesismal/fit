@@ -74,7 +74,7 @@
   };
 
   WB.module({
-    id: 'llm.proxy', group: 'llm', order: 3, icon: 'proxy', label: 'mod.label', i18n: I18N,
+    id: 'llm.proxy', group: 'llm', order: 3, under: 'gw.llm', icon: 'proxy', label: 'mod.label', i18n: I18N,
     nav: [
       { id: 'overview', icon: 'dashboard', label: 'c.overview' }, { id: 'models', icon: 'cube', label: 'c.models' },
       { id: 'nodes', icon: 'server', label: 'c.nodes' }, { id: 'traffic', icon: 'activity', label: 'c.traffic' },

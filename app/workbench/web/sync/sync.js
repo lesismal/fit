@@ -194,7 +194,7 @@
 
   WB.module({
     id: ID, server: 'admin', roles: ['sync'], group: 'gateway', order: 15, icon: 'swap', label: 'm.sync', tag: 'tag.sync', words: WORDS,
-    nav: [{ id: 'pipelines', icon: 'swap', label: 'n.pipelines' }, { id: 'config', icon: 'settings', label: 'n.config' },
+    nav: [FitFeatureOverview.nav(), { id: 'pipelines', icon: 'swap', label: 'n.pipelines' }, { id: 'config', icon: 'settings', label: 'n.config' },
       { id: 'routes', icon: 'route', label: 'n.routes' }],
     setup: function (ui, sh) {
       var h = ui.h, t = ui.t;
@@ -663,6 +663,7 @@
 
       return {
         routes: {
+          'overview': function () { FitFeatureOverview.render(ui, sh, ID); },
           'pipelines': listPage, 'pipeline/:name': pipelinePage, 'pipeline/:name/checkpoint': checkpointPage,
           'pipeline/:name/dead_letters': lettersPage, 'edit/:name': editPage, 'config': configPage,
           'routes': routesPage

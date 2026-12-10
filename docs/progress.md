@@ -8534,3 +8534,30 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: none; a feature task's control plane (rule 26).
 - **Next**: the iteration is I255 in [the development plan](dev-plan.md#i255-links-per-endpoint-a-count-for-each-protocol--done);
   the design is [042](decisions/042-links-per-endpoint.md), accepted.
+
+### I256 The workbench's runtime, feature config and overview — done
+
+- **Why**: the person asked (2026-12-11) for the management pages to read by what runs and what is
+  configured, with each configured thing, its state and the page that edits it in one place.
+- **Change**: the Listeners menu opens with **Overview**, then HTTP :80 and HTTPS :443 (the
+  Automatic-HTTPS ports in that order) and **Other listeners**; a port's config and a port's
+  features name the port, so one row is marked and the page shows that port's part (the routes that
+  serve it, its TLS, its part of Automatic HTTPS). The menu's headings are **Runtime** and **Feature
+  config**, the latter with Listeners and Host first; a role with `under` hangs under the feature
+  config that runs it instead of being an entry of its own, and `WB.menu` lists first-level modules
+  only. `gateway/featureoverview.js` gives every feature config an **Overview** of what it has
+  configured now — listeners, hosts, routes, upstreams, services, certificates, zones, channels,
+  policies, libraries, roles, shares, pipelines — each with its state and the page that edits it;
+  the Runtime Overview shows the same rows in one table above the detailed blocks. A new top-level
+  `cache` member (`max_size`, `default_ttl`, `lru`) is the defaults of every zone, a route's own
+  params winning; with `lru` off a full zone keeps what it holds and stores nothing new. The Cache
+  page's **General** form edits it; the prompt and the `cache-tuning` skill read it, and the console
+  guide in both languages describes all of it.
+- **Tests**: `go test -race ./app/workbench ./middleware/cache ./schema` (the menu, the exact-hash
+  marking, the port links and pages, the shared overview rows and the cache General page; the
+  config's cache defaults filling in the middleware's and LRU off keeping a full zone's entries;
+  the generated schema, templates and reference).
+- **Benchmark**: none; a feature task's UI and control plane (rule 26). The cache eviction path
+  changed: measure hits a second and hit latency at a full zone, `lru` on and off, in a benchmark
+  task.
+- **Next**: the milestone is M8 in wd2law; the pages are the ones the console guide describes.

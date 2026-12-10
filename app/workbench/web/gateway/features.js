@@ -27,8 +27,8 @@
       '处理器为 hls、httpflv、stream_whip 或 stream_whep 的路由：HLS 与 HTTP-FLV 播放、WHIP 推流与 WHEP 播放。'],
     ['r.webrtc.note', 'Routes whose handler is whip, whep or webrtc_proxy: the WebRTC media server\'s publish and play endpoints, and the WebRTC proxy.',
       '处理器为 whip、whep 或 webrtc_proxy 的路由：WebRTC 媒体服务器的推流与播放端点，以及 WebRTC 代理。'],
-    ['role.note', 'A role set here starts when the config is applied, and stops when it is left out. Its own pages show in this menu once it runs.',
-      '在这里设置的角色在配置应用后启动，移除后停止。角色运行后，其页面会出现在菜单中。'],
+    ['role.note', 'A role set here starts when the config is applied, and stops when it is left out. Its own pages show under this module in the menu once it runs.',
+      '在这里设置的角色在配置应用后启动，移除后停止。角色运行后，其页面会出现在菜单中本模块的条目下。'],
     ['part.addr', 'Listener {addr}', '监听 {addr}'], ['part.all', 'All', '全部']
   ];
 
@@ -126,13 +126,16 @@
 
   MODS.forEach(function (def) {
     var r = ROUTES[def.id];
-    var nav = [{ id: def.page, icon: def.icon, label: def.label }];
+    var nav = [FitFeatureOverview.nav(), { id: def.page, icon: def.icon, label: def.label }];
     if (r) nav.push({ id: 'routes', icon: 'route', label: r.label });
     WB.module({
       id: def.id, server: 'admin', roles: def.roles, group: 'gateway', order: def.order, icon: def.icon, label: def.label, words: WORDS,
       nav: nav,
       setup: function (UI, sh) {
         var routes = {};
+        // The Overview lists what this feature has configured now, the roles it runs included, each with its state and
+        // the page that edits it. / 概览列出该功能当前已配置的内容（含运行中的角色），各含状态与编辑它的页面。
+        routes.overview = function () { FitFeatureOverview.render(UI, sh, def.id); };
         routes[def.page] = function () { drawPage(UI, sh, def); };
         if (r) routes.routes = function () { drawRoutes(UI, sh, def.id); };
         return { routes: routes };

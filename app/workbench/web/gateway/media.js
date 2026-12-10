@@ -399,6 +399,7 @@
   WB.module({
     id: ID, server: 'admin', roles: ['media_library'], group: 'gateway', order: 9.5, icon: 'play', label: 'm.media', tag: 'tag.media', words: WORDS,
     nav: [
+      FitFeatureOverview.nav(),
       { id: 'library', icon: 'disk', label: 'n.library' }, { id: 'channels', icon: 'radio', label: 'n.channels' },
       { id: 'playback', icon: 'key', label: 'n.playback' }, { id: 'metrics', icon: 'activity', label: 'n.metrics' },
       { id: 'config', icon: 'settings', label: 'n.config' }, { id: 'vod', icon: 'route', label: 'n.vod' },
@@ -1600,6 +1601,7 @@
 
       return {
         routes: {
+          'overview': function () { FitFeatureOverview.render(ui, sh, ID); },
           'library': libraryPage, 'item/:lib/:id': itemPage, 'channels': channelsPage, 'playback': playbackPage,
           'metrics': metricsPage, 'config': libraryConfig, 'vod': vodConfig, 'channels_config': channelsConfig,
           'url_signing': urlSigningConfig

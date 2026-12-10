@@ -18,6 +18,8 @@
     ['s.routes', 'Routes', '路由'], ['s.upstreams', 'Upstreams', '上游'],
     ['s.services', 'Layer 4 services', '四层服务'], ['s.auto_https', 'Automatic HTTPS', '自动 HTTPS'], ['s.acme', 'ACME', 'ACME'],
     ['s.certs', 'Certificates', '证书'], ['s.zones', 'Cache zones', '缓存区'],
+    ['s.cache.general', 'General', '通用'],
+    ['s.cache.general.note', 'The defaults of every cache zone: how much memory a zone keeps, how long a response that names no lifetime stays fresh, and whether the least recently used responses go when a zone is full. A route\'s cache middleware may set its own max_size or default_ttl; these fill in what it leaves out.', '每个缓存区的默认值：区保留多少内存、没有自带有效期的响应保持多久，以及区满时是否淘汰最久未用的响应。路由的 cache 中间件可设置自己的 max_size 或 default_ttl；未设置时取这里的值。'],
     ['s.log', 'Log', '日志'], ['s.access_log', 'Access log', '访问日志'], ['s.telemetry', 'Telemetry', '遥测'],
     ['s.metrics', 'Metrics', '指标'], ['s.pprof', 'Profiling', '性能剖析'], ['s.limits', 'Limits', '限制'], ['s.engine', 'Engine', '引擎'],
     ['s.providers', 'Providers', '配置来源'], ['s.tunnel', 'Tunnel roles', '隧道角色'], ['s.llm', 'LLM roles', 'LLM 角色'],
@@ -37,6 +39,9 @@
     ['u.up', '{up} / {all} up', '{up} / {all} 可用'], ['u.addrs', '{n} addresses', '{n} 个地址'],
     // Ask AI (I128): what is asked of the assistant / “问 AI”：向助手提的问题
     ['r.ask', 'Diagnose the route {name}: does it answer, and does it fail or run slow?', '诊断路由 {name}：它是否正常应答？是否失败或变慢？'],
+    ['r.port', 'Listener {port}', '监听 {port}'],
+    ['r.port.note', 'Only what serves this listener is listed below; a route that names no listeners serves every one.', '下面只列出服务该监听的内容；未写监听的路由服务于全部监听。'],
+    ['r.all', 'Show every listener', '显示全部监听'],
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
@@ -45,6 +50,14 @@
     ['c.tls', 'Explicit listener TLS', '显式监听的 TLS'],
     ['c.nolisteners', 'No explicit listener TLS is configured; the certificates above are provided by automatic HTTPS.', '没有显式配置 TLS 的监听；上方证书由自动 HTTPS 提供。'],
     ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
+    ['c.port', 'Listener {port}', '监听 {port}'],
+    ['c.port.note', 'Only this listener\'s TLS and certificates are shown below; every listener is on the full page.', '下面只显示该监听的 TLS 与证书；全部监听在完整页面中。'],
+    ['c.certs.port', 'Certificates of {port}', '{port} 的证书'],
+    ['c.tls.port', '{port} TLS', '{port} 的 TLS'],
+    ['c.noport', 'No listener is named {port}.', '没有名为 {port} 的监听。'],
+    ['c.auto.note', 'HTTPS by default makes the listeners for a config that writes none: HTTPS on https_port, with certificates for the routes\' and hosts\' names, and HTTP on http_port only to redirect. A listener whose tls is empty gets its certificates too.', '默认 HTTPS 为未写监听的配置生成监听：在 https_port 上提供 HTTPS，为路由与 hosts 中的名称获取证书，并在 http_port 上仅作重定向。tls 为空的监听也因此获得证书。'],
+    ['c.auto.port', 'The listener {port}, made by automatic HTTPS', '自动 HTTPS 生成的监听 {port}'],
+    ['c.acme.port', 'ACME settings for the listener {port}', '监听 {port} 的 ACME 设置'],
     // cache / 缓存
     ['z.routes', 'Cached routes', '缓存的路由'],
     ['z.routes.note', 'Routes with the cache middleware: its zone, sizes and rules are set in each route\'s middleware.', '带 cache 中间件的路由：缓存区、大小与规则在各路由的中间件中设置。'],
@@ -83,7 +96,7 @@
   // features.js, and the protocol pages above. A member in ELSEWHERE is not listed by the "other" page either.
   // Global 菜单编辑的成员，以及在各自独立页面编辑的成员（features.js 中的功能页面与上面的协议页面）。“其他”页面也不再列出它们。
   var SYS = ['log', 'access_log', 'telemetry', 'metrics', 'pprof', 'limits', 'engine', 'providers'];
-  var ELSEWHERE = { listeners: 1, routes: 1, upstreams: 1, services: 1, hosts: 1, auto_https: 1, acme: 1, admin: 1,
+  var ELSEWHERE = { listeners: 1, routes: 1, upstreams: 1, services: 1, hosts: 1, auto_https: 1, acme: 1, admin: 1, cache: 1,
     tunnel: 1, llm: 1, webrtc: 1, streaming: 1, media_auth: 1, sync: 1, bittorrent: 1 };
   var SYS_ICONS = { log: 'log', access_log: 'book', telemetry: 'activity', metrics: 'activity', pprof: 'zap', limits: 'shield', engine: 'cpu',
     providers: 'plug', other: 'cube' };
@@ -185,7 +198,7 @@
   // ---- Reverse proxy / 反向代理 ----
   WB.module({
     id: 'gw.reverse', server: 'admin', group: 'gateway', order: 3, icon: 'route', label: 'm.reverse', words: WORDS,
-    nav: [{ id: 'routes', icon: 'route', label: 's.routes' }, { id: 'upstreams', icon: 'server', label: 's.upstreams' }],
+    nav: [FitFeatureOverview.nav(), { id: 'routes', icon: 'route', label: 's.routes' }, { id: 'upstreams', icon: 'server', label: 's.upstreams' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       var sel = 'all';
@@ -197,8 +210,12 @@
       function routesPage() {
         deep = null;
         edit(UI, sh, 'routes', t('s.routes'), function (body) {
-          var C = FitConfig.with(UI);
-          var rs = (C.draft.routes || []).filter(function (r) { return !isForward(r); });
+          var C = FitConfig.with(UI), port = C.pagePort();
+          // ?mw=1 narrows the list to the routes that take middleware (the Listeners menu's Other middleware).
+          // ?mw=1 把列表限定为带中间件的路由（监听菜单的“其他中间件”）。
+          var mw = /[?&]mw=1\b/.test(location.hash);
+          function hasMW(r) { return ((r && r.middleware) || []).some(function (m) { return m && m.module !== 'cache'; }); }
+          var rs = (C.draft.routes || []).filter(function (r) { return !isForward(r) && C.servesPort(r, port) && (!mw || hasMW(r)); });
           var mods = {};
           rs.forEach(function (r) { if (r && r.handler && r.handler.module) mods[r.handler.module] = (mods[r.handler.module] || 0) + 1; });
           // A problem's link wins over the deep link, so that its route is shown even when filtered. / 问题链接优先于深链，使其路由显示。
@@ -212,15 +229,18 @@
           if (sel !== 'all' && !mods[sel]) sel = 'all';
           var items = [['all', t('r.all') + ' · ' + rs.length]].concat(Object.keys(mods).sort().map(function (k) { return [k, k + ' · ' + mods[k]]; }));
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('r.reverse.note')));
+          if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('r.port', { port: port }), ' ', t('r.port.note'), ' ',
+            h('a', { href: '#/gw.reverse/routes' }, t('r.all'))));
           body.appendChild(UI.tabs(items, sel, function (k) { sel = k; C.redraw(); }));
           body.appendChild(C.section('routes', {
             noDoc: true, addLabel: t('r.add'), empty: t('r.none'),
-            filter: function (r) { return !isForward(r) && (sel === 'all' || (r && r.handler && r.handler.module) === sel); },
+            filter: function (r) { return !isForward(r) && C.servesPort(r, port) && (!mw || hasMW(r)) && (sel === 'all' || (r && r.handler && r.handler.module) === sel); },
             make: function (arr) {
               var mod = sel === 'all' ? 'proxy' : sel;
               var r = { name: uniqueName(arr, 'route'), handler: { module: mod } };
               var ups = C.draft.upstreams || [];
               if (mod === 'proxy' && ups.length && ups[0].name) r.handler.params = { upstream: ups[0].name };
+              if (port) r.listeners = [port];
               return r;
             },
             chips: function (r) { return routeChips(UI, r); }
@@ -255,22 +275,26 @@
           }, { members: ['upstreams'] });
         });
       }
-      return { routes: { 'routes': routesPage, 'upstreams': upstreamsPage } };
+      return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.reverse'); },
+        'routes': routesPage, 'upstreams': upstreamsPage } };
     }
   });
 
   // ---- Forward proxy / 正向代理 ----
   WB.module({
     id: 'gw.forward', server: 'admin', group: 'gateway', order: 4, icon: 'forward', label: 'm.forward', words: WORDS,
-    nav: [{ id: 'routes', icon: 'forward', label: 'm.forward' }],
+    nav: [FitFeatureOverview.nav(), { id: 'routes', icon: 'forward', label: 'm.forward' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       return {
         routes: {
+          'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.forward'); },
           'routes': function () {
             edit(UI, sh, 'routes', t('m.forward'), function (body) {
-              var C = FitConfig.with(UI);
+              var C = FitConfig.with(UI), port = C.pagePort();
               body.appendChild(h('div.callout', UI.icon('info'), ' ', t('fw.note')));
+              if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('r.port', { port: port }), ' ', t('r.port.note'), ' ',
+                h('a', { href: '#/gw.forward/routes' }, t('r.all'))));
               var socks = (C.draft.listeners || []).filter(function (l) { return l && (l.socks || (l.protocols || []).indexOf('socks') >= 0); });
               if (socks.length) {
                 body.appendChild(h('div.row', UI.icon('listen'), h('span', t('fw.socks', { list: '' })),
@@ -278,10 +302,12 @@
               }
               body.appendChild(C.section('routes', {
                 noDoc: true, addLabel: t('fw.add'), empty: t('fw.none'),
-                filter: isForward,
+                filter: function (r) { return isForward(r) && C.servesPort(r, port); },
                 make: function (arr) {
-                  return { name: uniqueName(arr, 'forward'), match: { method: ['CONNECT'] },
+                  var r = { name: uniqueName(arr, 'forward'), match: { method: ['CONNECT'] },
                     handler: { module: 'forward_proxy', params: { clients: ['127.0.0.1/32'], ports: [443] } } };
+                  if (port) r.listeners = [port];
+                  return r;
                 },
                 chips: function (r) {
                   var p = (r && r.handler && r.handler.params) || {};
@@ -300,19 +326,26 @@
   // ---- L4 / 四层代理 ----
   WB.module({
     id: 'gw.l4', server: 'admin', group: 'gateway', order: 5, icon: 'layers', label: 'm.l4', words: WORDS,
-    nav: [{ id: 'services', icon: 'layers', label: 's.services' }],
+    nav: [FitFeatureOverview.nav(), { id: 'services', icon: 'layers', label: 's.services' }],
     setup: function (UI, sh) {
       var t = UI.t;
       return {
         routes: {
+          'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.l4'); },
           'services': function () {
             edit(UI, sh, 'services', t('s.services'), function (body) {
-              var C = FitConfig.with(UI);
+              var C = FitConfig.with(UI), port = C.pagePort();
+              if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('r.port', { port: port }), ' ', t('r.port.note'), ' ',
+                h('a', { href: '#/gw.l4/services' }, t('r.all'))));
               body.appendChild(C.section('services', {
                 addLabel: t('sv.add'),
+                filter: function (x) { return C.servesPort(x, port); },
                 make: function (arr) {
                   var ups = C.draft.upstreams || [], ls = (C.draft.listeners || []).filter(function (l) { return (l.protocols || []).indexOf('tcp') >= 0 || (l.protocols || []).indexOf('udp') >= 0; });
-                  return { name: uniqueName(arr, 'service'), listeners: ls.length && ls[0].name ? [ls[0].name] : [], upstream: ups.length && ups[0].name ? ups[0].name : '' };
+                  // A service runs on a tcp or udp listener: the port named, when it serves those, else the first one that does.
+                  // 服务运行在 tcp 或 udp 监听上：所指的端口提供这些协议时用它，否则用第一个提供的。
+                  var on = port && ls.some(function (l) { return l.name === port; }) ? port : ls.length && ls[0].name ? ls[0].name : '';
+                  return { name: uniqueName(arr, 'service'), listeners: on ? [on] : [], upstream: ups.length && ups[0].name ? ups[0].name : '' };
                 },
                 chips: function (s) {
                   return chips(UI, [s && s.listeners && s.listeners.length ? '@' + s.listeners.join(',') : null,
@@ -330,40 +363,70 @@
   // ---- TLS / 证书 ----
   WB.module({
     id: 'gw.tls', server: 'admin', group: 'gateway', order: 6, icon: 'lock', label: 'm.tls', words: WORDS,
-    nav: [{ id: 'certs', icon: 'shield', label: 's.certs' }, { id: 'auto_https', icon: 'lock', label: 's.auto_https' }, { id: 'acme', icon: 'key', label: 's.acme' }],
+    nav: [FitFeatureOverview.nav(), { id: 'certs', icon: 'shield', label: 's.certs' }, { id: 'auto_https', icon: 'lock', label: 's.auto_https' }, { id: 'acme', icon: 'key', label: 's.acme' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       // certs shows the certificates served, then each listener's tls, edited in place (I245). / 显示所提供的证书，
       // 然后是各监听的 tls，就地编辑（I245）。
       function certs() {
-        var box = h('div');
-        var status = UI.card(t('s.certs'), box, null, true);
+        var box = h('div'), port = FitConfig.with(UI).pagePort(), status;
+        status = UI.card(port ? t('c.certs.port', { port: port }) : t('s.certs'), box, null, true);
         function load() {
           var ls = FitConfig.with(UI).draft.listeners || [];
           UI.api('GET', '/api/status').then(function (st) {
-            UI.mount(box, FitConfig.certTable(UI, st.certificates || [], ls));
+            var certs = st.certificates || [];
+            if (port) certs = certs.filter(function (c) { return c && c.listener === port; });
+            UI.mount(box, FitConfig.certTable(UI, certs, ls));
           }).catch(UI.fail);
         }
-        edit(UI, sh, 'certs', t('s.certs'), function (body) {
+        edit(UI, sh, 'certs', port ? t('s.certs') + ' · ' + port : t('s.certs'), function (body) {
           var C = FitConfig.with(UI);
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
+          if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.port', { port: port }), ' ',
+            h('a', { href: '#/gw.tls/certs' }, t('r.all'))));
           body.appendChild(status);
           var ls = C.draft.listeners || [];
-          var forms = ls.map(function (l, i) {
-            return h('div.stack', h('b', (l && l.name) || '#' + (i + 1), ' ', h('code.small', (l && l.address) || '')),
-              C.subsection('listeners[' + i + '].tls', { noDoc: i > 0 }));
+          // A ?port= link from the Listeners menu shows that listener's tls alone. / 监听菜单的 ?port= 链接只显示该监听的 tls。
+          var rows = ls.map(function (l, i) { return { l: l, i: i }; });
+          if (port) rows = rows.filter(function (x) { return x.l && x.l.name === port; });
+          var forms = rows.map(function (x) {
+            return h('div.stack', h('b', (x.l && x.l.name) || '#' + (x.i + 1), ' ', h('code.small', (x.l && x.l.address) || '')),
+              C.subsection('listeners[' + x.i + '].tls', { noDoc: x.i > 0 }));
           });
-          body.appendChild(UI.card(t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
+          if (port && !forms.length) forms.push(UI.empty(t('c.noport', { port: port })));
+          body.appendChild(UI.card(port ? t('c.tls.port', { port: port }) : t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
           load();
           UI.every(30000, load);
         }, { members: ['listeners'], rawNote: t('c.raw.note') });
       }
-      function sec(name) {
-        return function () {
-          edit(UI, sh, name, t('s.' + name), function (body) { body.appendChild(FitConfig.with(UI).section(name)); }, members([name]));
-        };
+      // autoHTTPS is the Automatic HTTPS page: the whole member, or with ?port=http|https the part of it that makes that
+      // listener — HTTP :80, the redirect, or HTTPS :443. / autoHTTPS 即自动 HTTPS 页：整个成员；带 ?port=http|https 时只
+      // 显示生成该监听的那部分——HTTP :80 的重定向，或 HTTPS :443。
+      function autoHTTPS() {
+        var port = FitConfig.with(UI).pagePort();
+        var part = port === 'http' ? ['http_port', 'disable_redirects'] : port === 'https' ? ['https_port', 'disable'] : null;
+        edit(UI, sh, 'auto_https', t('s.auto_https') + (part ? ' · ' + port : ''), function (body) {
+          var C = FitConfig.with(UI);
+          body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.auto.note')));
+          if (part) {
+            body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.auto.port', { port: port }), ' ',
+              h('a', { href: '#/gw.tls/auto_https' }, t('r.all'))));
+            body.appendChild(C.section('auto_https', { only: part }));
+          } else {
+            body.appendChild(C.section('auto_https'));
+          }
+        }, members(['auto_https']));
       }
-      return { routes: { 'certs': certs, 'auto_https': sec('auto_https'), 'acme': sec('acme') } };
+      function acme() {
+        var port = FitConfig.with(UI).pagePort();
+        edit(UI, sh, 'acme', t('s.acme') + (port ? ' · ' + port : ''), function (body) {
+          if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.acme.port', { port: port }), ' ',
+            h('a', { href: '#/gw.tls/acme' }, t('r.all'))));
+          body.appendChild(FitConfig.with(UI).section('acme'));
+        }, members(['acme']));
+      }
+      return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.tls'); },
+        'certs': certs, 'auto_https': autoHTTPS, 'acme': acme } };
     }
   });
 
@@ -371,7 +434,7 @@
   // ---- Cache / 缓存 ----
   WB.module({
     id: 'gw.cache', server: 'admin', group: 'gateway', order: 7, icon: 'disk', label: 'm.cache', words: WORDS,
-    nav: [{ id: 'zones', icon: 'disk', label: 's.zones' }],
+    nav: [FitFeatureOverview.nav(), { id: 'general', icon: 'settings', label: 's.cache.general' }, { id: 'zones', icon: 'disk', label: 's.zones' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       function bytes(n) { return n == null ? '—' : n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KiB' : UI.fmtMB(n / 1048576); }
@@ -437,7 +500,17 @@
         load();
         UI.every(5000, load);
       }
-      return { routes: { 'zones': zones } };
+      // general edits the cache member: the defaults of every zone (max_size, default_ttl and lru), which the cache
+      // middleware's own params fill in. / general 编辑配置的 cache 成员：各缓存区的默认值（max_size、default_ttl 与 lru），
+      // 缓存中间件未写的参数取它。
+      function general() {
+        edit(UI, sh, 'general', t('s.cache.general'), function (body) {
+          body.appendChild(h('div.callout', UI.icon('info'), ' ', t('s.cache.general.note')));
+          body.appendChild(FitConfig.with(UI).section('cache', { noDoc: true }));
+        }, members(['cache']));
+      }
+      return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.cache'); },
+        'general': general, 'zones': zones } };
     }
   });
 

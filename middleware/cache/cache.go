@@ -93,8 +93,23 @@ func (m *Cache) Provision(ctx *module.Context) error {
 	if m.Zone == "" {
 		m.Zone = DefaultZone
 	}
+	// The config's cache member holds the defaults of every zone: a param the middleware leaves out
+	// takes it, so that a zone's size and default lifetime are set once for the whole config, and LRU
+	// eviction is turned off for every zone. / 配置的 cache 成员保存各缓存区的默认值：中间件未写的参数取它，
+	// 因此整份配置只需设置一次缓存区大小与默认保鲜时长，LRU 淘汰也一次对所有缓存区生效。
+	var defaults *config.Cache
+	if ctx != nil {
+		defaults = ctx.CacheConfig()
+	}
 	if m.MaxBytes == 0 {
-		m.MaxBytes = DefaultMaxBytes
+		if n := defaults.MaxBytes(); n > 0 {
+			m.MaxBytes = n
+		} else {
+			m.MaxBytes = DefaultMaxBytes
+		}
+	}
+	if m.DefaultTTL == 0 {
+		m.DefaultTTL = defaults.TTL()
 	}
 	if m.MaxEntryBytes == 0 {
 		m.MaxEntryBytes = min(DefaultMaxEntryBytes, m.MaxBytes/shards)
@@ -105,7 +120,7 @@ func (m *Cache) Provision(ctx *module.Context) error {
 	if m.MaxEntryBytes > m.MaxBytes/shards {
 		return ctx.Errorf("max_entry_bytes", "is more than a sixteenth of max_bytes (%d)", m.MaxBytes/shards)
 	}
-	store, err := acquire(m.Zone, m.MaxBytes, m.Disk)
+	store, err := acquire(m.Zone, m.MaxBytes, m.Disk, defaults.LRUOn())
 	if err != nil {
 		return ctx.Errorf("disk", "%v", err)
 	}

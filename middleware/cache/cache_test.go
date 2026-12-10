@@ -673,7 +673,7 @@ func TestCompressed(t *testing.T) {
 }
 
 func TestEviction(t *testing.T) {
-	s := newStore("evict", 16*4096)
+	s := newStore("evict", 16*4096, true)
 	body := make([]byte, 1024)
 	for i := range 1000 {
 		s.put(fmt.Sprintf("/k%d", i), &entry{status: 200, header: stdhttp.Header{}, body: body})
@@ -699,7 +699,7 @@ func TestEviction(t *testing.T) {
 }
 
 func TestVariantsBounded(t *testing.T) {
-	s := newStore("variants", 1<<20)
+	s := newStore("variants", 1<<20, true)
 	for i := range 20 {
 		s.put("/v", &entry{status: 200, varyNames: []string{"X"}, varyValues: []string{fmt.Sprint(i)}})
 	}

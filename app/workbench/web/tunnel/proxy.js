@@ -37,7 +37,7 @@
   var I18N = { 'en': en, 'zh-CN': zh };
 
   WB.module({
-    id: 'tunnel.proxy', group: 'tunnel', order: 3, icon: 'proxy', label: 'mod.label', i18n: I18N,
+    id: 'tunnel.proxy', group: 'tunnel', order: 3, under: 'gw.tunnel', icon: 'proxy', label: 'mod.label', i18n: I18N,
     nav: [
       { id: 'overview', icon: 'dashboard', label: 'nav.overview' }, { id: 'hubs', icon: 'hub', label: 'nav.hubs' },
       { id: 'nodes', icon: 'pod', label: 'nav.nodes' }, { id: 'forwards', icon: 'forward', label: 'nav.forwards' },

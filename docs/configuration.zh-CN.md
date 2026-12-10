@@ -96,6 +96,7 @@ fit 的原生格式，严格读取：未知字段、类型错误的值、重复�
 | `log`、`access_log`、`telemetry`、`metrics`、`pprof` | 日志、链路追踪、指标和运行时性能剖析 | [Log](reference/config.md#log)、[Access log](reference/config.md#access-log)、[Telemetry](reference/config.md#telemetry)、[Metrics](reference/config.md#metrics)、[Profiling](reference/config.md#pprof) |
 | `limits` | 连接、头部、请求体和内存的上限 | [Limits](reference/config.md#limits) |
 | `auto_https`、`acme` | 默认 HTTPS 和证书 | [HTTPS by default](reference/config.md#https-by-default)、[ACME](reference/config.md#acme) |
+| `cache` | 响应缓存对每个缓存区的默认值：区在内存中保留的最大字节数（`max_size`）、没有自带有效期的响应的保鲜时长（`default_ttl`），以及区满时是否按 LRU 淘汰（`lru`，默认开启） | [Cache](reference/config.md#cache)、[缓存中间件](reference/config.md#http-middleware-cache) |
 | `engine` | fib 的事件循环、worker 和缓冲区 | [Engine](reference/config.md#engine) |
 | `admin` | Admin API；加密保存配置的 store（`store`）；控制台（`console`）及其助手（`assistant`） | [Admin API](reference/config.md#admin-api)、[控制台](console.zh-CN.md) |
 | `llm` | llm 的 hub、node 和 proxy，在多台机器间共享 AI 模型并提供给 agent 调用 | [LLM](reference/config.md#llm)、[llm](llm.zh-CN.md) |

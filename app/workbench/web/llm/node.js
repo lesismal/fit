@@ -88,7 +88,7 @@
   };
 
   WB.module({
-    id: 'llm.node', group: 'llm', order: 2, icon: 'gpu', label: 'mod.label', i18n: I18N,
+    id: 'llm.node', group: 'llm', order: 2, under: 'gw.llm', icon: 'gpu', label: 'mod.label', i18n: I18N,
     nav: [['overview', 'dashboard'], ['models', 'cube'], ['gpus', 'gpu'], ['actions', 'terminal'], ['jobs', 'log'], ['traffic', 'activity'],
       ['peers', 'link'], ['settings', 'settings']].map(function (n) { return { id: n[0], icon: n[1], label: 'nav.' + n[0] }; }),
     setup: function (UI, sh) {

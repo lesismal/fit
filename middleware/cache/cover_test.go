@@ -137,7 +137,7 @@ func TestFetchStream(t *testing.T) {
 // declared length, and past a quarter of the store held by captures.
 func TestCapture(t *testing.T) {
 	c := newContext(httptest.NewRequest("GET", "/", nil))
-	s := newStore("capture", 1<<20)
+	s := newStore("capture", 1<<20, true)
 	f := &capture{store: s, c: c, key: "k", e: &entry{status: 200}, want: -1, limit: 10}
 	if p, err := f.Filter(nil); p != nil || err != nil {
 		t.Error("an empty write")
@@ -154,7 +154,7 @@ func TestCapture(t *testing.T) {
 	if e, _ := s.get("k", nil); e != nil {
 		t.Error("kept after giving up")
 	}
-	s = newStore("capture", 64)
+	s = newStore("capture", 64, true)
 	f = &capture{store: s, c: c, key: "k", e: &entry{status: 200}, want: -1, limit: 100}
 	if _, _ = f.Filter(make([]byte, 20)); !f.failed || s.capturing.Load() != 0 {
 		t.Errorf("past a quarter of the store: failed %v, %d held", f.failed, s.capturing.Load())

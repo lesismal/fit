@@ -36,6 +36,7 @@ a config against it and more.
 - [Engine](#engine): [`engine`](#config-engine)
 - [Admin API](#admin-api): [`admin`](#config-admin), [`admin.store`](#config-store), [`admin.console`](#config-console), [`admin.console.users[]`](#config-consoleuser), [`admin.assistant`](#config-assistant), [`admin.assistant.providers[]`](#config-assistantprovider), [`admin.assistant.providers[].models[]`](#config-assistantmodel), [`admin.assistant.default_model`](#config-assistantmodelref), [`admin.assistant.params`](#config-assistantparams), [`admin.assistant.limits`](#config-assistantlimits), [`admin.assistant.data`](#config-assistantdata), [`admin.assistant.users[]`](#config-assistantuser), [`admin.assistant.mcp`](#config-assistantmcp), [`admin.cluster`](#config-cluster), [`admin.cluster_member`](#config-clustermember), [`admin.tunnel`](#config-admintunnel)
 - [HTTPS by default](#https-by-default): [`auto_https`](#config-autohttps)
+- [Cache](#cache): [`cache`](#config-cache)
 - [Metrics](#metrics): [`metrics`](#config-metrics)
 - [Profiling](#pprof): [`pprof`](#config-pprof)
 - [ACME](#acme): [`acme`](#config-acme), [`acme.shared_storage`](#config-sharedstorage), [`acme.shared_storage.redis`](#config-redisstorage), [`acme.shared_storage.etcd`](#config-etcdstorage), [`acme.shared_storage.consul`](#config-consulstorage), [`acme.on_demand`](#config-ondemand)
@@ -125,6 +126,7 @@ In JSON:
 | `engine` | [object](#config-engine) |  | How fib, the network engine fit serves and dials on, is set up: its event loops, workers and buffers. fib's own defaults for what is left out, and for all of it when engine is. Read when fit starts: a change takes effect when fit restarts. |
 | `admin` | [object](#config-admin) |  | The Admin API, through which the running config is read and replaced, and which serves metrics in Prometheus's text format at /metrics; off when left out. Its settings are read when fit starts: a change to them takes effect when fit restarts. |
 | `auto_https` | [object](#config-autohttps) |  | HTTPS by default: a config that writes no listeners is served over HTTPS on port 443, with certificates obtained with acme for the host names its routes match, and over HTTP on port 80 only to be redirected; a listener whose tls is empty gets certificates for the host names of the routes it serves. On when left out. |
+| `cache` | [object](#config-cache) |  | The cache middleware's defaults for every zone: the most memory a zone keeps, how long a response that names no lifetime stays fresh, and whether the least recently used responses go when a zone is full. A route's own cache params win over these. None when left out: the middleware's defaults, 128 MiB, a tenth of the Last-Modified age at most a day, and LRU eviction. |
 | `metrics` | [object](#config-metrics) |  | Count and time requests by listener and route, for the Admin API's /metrics, which serves the rest of fit's metrics without it; off when left out, since it costs every request a little. Needs admin. |
 | `pprof` | [object](#config-pprof) |  | Serve Go's runtime profiles, as net/http/pprof does, at the Admin API's /debug/pprof/: CPU, heap, allocations, goroutines, blocking, mutexes and execution traces, for go tool pprof and go tool trace. Off when left out: the endpoints answer 404, and blocking and mutexes are not sampled. Follows every config applied, with no restart. Needs admin; served on the Admin API's own address, behind its token, and not through the console. |
 | `acme` | [object](#config-acme) |  | How certificates for the names listeners list in tls.acme are obtained and renewed; the defaults when left out. Its settings are read when fit starts: a change to them takes effect when fit restarts. The names follow every reload. |
@@ -1890,6 +1892,83 @@ In JSON:
 | `disable_redirects` | boolean |  | Make no listener in the clear to redirect to HTTPS. ACME's HTTP-01 challenge is then answered by none, and certificates come through TLS-ALPN-01. |
 | `http_port` | integer, 0 to 65535 | `80` | The port of the listener in the clear that redirects to HTTPS. 80 when left out or 0. |
 | `https_port` | integer, 0 to 65535 | `443` | The port of the HTTPS listener, and the one redirects name when it is not 443. 443 when left out or 0. |
+
+<a id="cache"></a>
+
+## Cache
+
+The response cache's defaults for every zone: the most memory a zone keeps, how long a response
+that names no lifetime of its own stays fresh, and whether the least recently used responses go
+when a zone is full. A route's [cache](#http-middleware-cache) middleware may set its own
+`max_size` or `default_ttl`; these are what it leaves out, so a config sets them once instead of on
+every route. The defaults are 128 MiB, a tenth of the time since a response's `Last-Modified` (at
+most a day), and LRU eviction.
+
+With `lru` off, a full zone keeps what it holds: responses that would not fit go to their clients
+without being kept, until what is kept expires or is purged. It bounds the memory as the default
+does, without dropping what a client may still be answered from.
+
+In a .conf file:
+
+```fit
+cache { max_size 256MiB; default_ttl 1h; lru false }
+
+listener web :8080
+
+route {
+	match { path /assets/* }
+	handler static { root /srv/assets }
+	middleware cache { zone assets }
+}
+```
+
+In YAML:
+
+```yaml
+cache:
+  max_size: 268435456
+  default_ttl: 1h
+  lru: false
+listeners:
+  - name: web
+    address: :8080
+routes:
+  - match:
+      path:
+        - /assets/*
+    handler:
+      module: static
+      params:
+        root: /srv/assets
+    middleware:
+      - module: cache
+        params:
+          zone: assets
+```
+
+In JSON:
+
+```json
+{
+  "cache": {"max_size": 268435456, "default_ttl": "1h", "lru": false},
+  "listeners": [{"name": "web", "address": ":8080"}],
+  "routes": [
+    {"match": {"path": ["/assets/*"]},
+     "handler": {"module": "static", "params": {"root": "/srv/assets"}},
+     "middleware": [{"module": "cache", "params": {"zone": "assets"}}]}
+  ]
+}
+```
+
+<a id="config-cache"></a>
+
+### `cache`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `max_size` | integer, 0 or more | `134217728` | The most bytes a zone keeps in memory, bodies, fields and keys counted, when the cache middleware that takes it names no max_size: past it the least recently used responses go, unless lru is off. 128 MiB when left out or 0. |
+| `default_ttl` | duration |  | How long a response is fresh for when it gives no lifetime of its own (no s-maxage, max-age or Expires) and the cache middleware that keeps it names no default_ttl: in place of a tenth of the time since its Last-Modified, at most a day, when left out. |
+| `lru` | boolean | `true` | When a zone is full, drop its least recently used responses to keep the newest. On when left out. Off, a full zone keeps what it holds, and responses that would not fit go to their clients without being kept, until what is kept expires or is purged. |
 
 <a id="metrics"></a>
 

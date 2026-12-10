@@ -142,7 +142,7 @@
 
   WB.module({
     id: 'gw.webdav', server: 'admin', roles: ['webdav'], group: 'gateway', order: 7, icon: 'disk', label: 'm.webdav', words: WORDS,
-    nav: [{ id: 'webdav', icon: 'disk', label: 'm.webdav' }],
+    nav: [FitFeatureOverview.nav(), { id: 'webdav', icon: 'disk', label: 'm.webdav' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
 
@@ -385,7 +385,7 @@
         }, { members: ['routes'], rawNote: t('cf.routes.raw') });
       }
 
-      return { routes: { 'webdav': page } };
+      return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.webdav'); }, 'webdav': page } };
     }
   });
 })();

@@ -183,9 +183,10 @@ func TestSchemaZh(t *testing.T) {
 }
 
 // TestMenuOrder keeps the workbench menu's order and its collapsed-by-default
-// nodes: the gateway's pages first (overview, listeners, hosts), the Features
-// section ending with WebDav, BitTorrent and sync, no Engine, Roles or Data
-// section, and a module opened only by a click.
+// nodes: the Runtime section's overview, then the Feature config section with
+// Listeners and Hosts first, ending with WebDav, BitTorrent and sync; a role is
+// no entry of its own but hangs under the feature config that runs it; no
+// Engine, Roles or Data section; and a module opened only by a click.
 func TestMenuOrder(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "core/workbench.js")
 	if err != nil {
@@ -213,8 +214,8 @@ func TestMenuOrder(t *testing.T) {
 		}
 		return -1
 	}
-	// The gateway's pages come first, in the order 概览, 监听, then hosts; the
-	// ports are the Listeners page's now, not a menu entry of their own.
+	// The Runtime section's overview, then the Feature config section's first two
+	// pages: the listeners and the hosts. / 先“运行时”的概览，再“功能配置”的前两页：监听与 Host。
 	gw := []string{"gw.overview", "gw.listeners", "hosts"}
 	for i, id := range gw {
 		if got := at(id); got != i {
@@ -240,6 +241,38 @@ func TestMenuOrder(t *testing.T) {
 	for _, sec := range []string{"sec.gateway", "sec.features"} {
 		if !strings.Contains(s, "'"+sec+"'") {
 			t.Errorf("core/workbench.js lacks the %s section", sec)
+		}
+	}
+	// Runtime and Feature config, as the headings say. / 小标题为“运行时”与“功能配置”。
+	for _, want := range []string{"'sec.gateway': 'Runtime'", "'sec.gateway': '运行时'", "'sec.features': 'Feature config'", "'sec.features': '功能配置'"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("core/workbench.js does not word a section as %q", want)
+		}
+	}
+	// The listeners and the hosts are Feature config's, not the Runtime section's.
+	// 监听与 Host 属于“功能配置”，不属于“运行时”。
+	if !strings.Contains(s, "['sec.gateway', ['gw.overview']]") {
+		t.Error("core/workbench.js keeps more than the overview in the Runtime section")
+	}
+	// A module with under is no menu entry of its own: it hangs under the feature config that runs it.
+	// 带 under 的模块不单独成为菜单项，挂在运行它的功能配置下。
+	for _, want := range []string{"if (m.def.under) return;", "function underOf(id)", "function underNode(c)"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("core/workbench.js does not nest a feature config's roles: lacks %q", want)
+		}
+	}
+	for id, under := range map[string]string{"tunnel.hub": "gw.tunnel", "tunnel.node": "gw.tunnel",
+		"tunnel.proxy": "gw.tunnel", "llm.hub": "gw.llm", "llm.node": "gw.llm", "llm.proxy": "gw.llm"} {
+		file := "tunnel/" + strings.Split(id, ".")[1] + ".js"
+		if strings.HasPrefix(id, "llm.") {
+			file = "llm/" + strings.Split(id, ".")[1] + ".js"
+		}
+		b, err := fs.ReadFile(Pages(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "under: '"+under+"'") {
+			t.Errorf("%s (%s) is not under %s", file, id, under)
 		}
 	}
 	if !strings.Contains(s, "return 3; // the Features'") {
@@ -337,9 +370,72 @@ func TestShellStatusScoped(t *testing.T) {
 	}
 }
 
-// TestListenerSelection keeps each port config and role listener on a link of its own: while they shared a page's
-// href, every sibling row was marked and the page showed every port or every role. The page then shows the part the
-// link names.
+// TestFeatureOverview keeps the configured things in one list, the same rows on every feature config's Overview page
+// and on the Runtime Overview: each with its state, and the page that edits it. It also keeps the cache's general
+// parameters, which the member `cache` sets for every zone.
+func TestFeatureOverview(t *testing.T) {
+	index, err := fs.ReadFile(Pages(), "index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(ref string) int { return strings.Index(string(index), ref) }
+	if at(`src="gateway/featureoverview.js"`) < 0 {
+		t.Fatal("index.html does not load gateway/featureoverview.js")
+	}
+	if at(`src="gateway/featureoverview.js"`) < at(`src="gateway/config.js"`) || at(`src="gateway/featureoverview.js"`) > at(`src="gateway/overview.js"`) {
+		t.Error("gateway/featureoverview.js is not loaded after config.js and before the pages that use it")
+	}
+	b, err := fs.ReadFile(Pages(), "gateway/featureoverview.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	// Every feature config module, in the menu's order. / 功能配置的每个模块，按菜单顺序。
+	for _, id := range []string{"'gw.listeners'", "'hosts'", "'gw.reverse'", "'gw.forward'", "'gw.l4'", "'gw.tls'", "'gw.cache'",
+		"'gw.streaming'", "'gw.mediaauth'", "'gw.medialib'", "'gw.webrtc'", "'gw.tunnel'", "'gw.llm'", "'gw.webdav'", "'bittorrent'", "'sync'"} {
+		if !strings.Contains(src, id) {
+			t.Errorf("gateway/featureoverview.js has no rows for %s", id)
+		}
+	}
+	for _, want := range []string{"function rows(cfg, t, st, ids)", "function table(UI, t, list, opts)", "'fo.on'", "'fo.off'", "'fo.unset'"} {
+		if !strings.Contains(src, want) {
+			t.Errorf("gateway/featureoverview.js lacks %q", want)
+		}
+	}
+	// Every feature config's page is an Overview first. / 每个功能配置都以概览页开头。
+	for _, file := range []string{"gateway/modules.js", "gateway/features.js", "gateway/hosts.js", "gateway/media.js",
+		"gateway/webdav.js", "bittorrent/bittorrent.js", "sync/sync.js"} {
+		b, err := fs.ReadFile(Pages(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "FitFeatureOverview.nav()") || !strings.Contains(string(b), "FitFeatureOverview.render(") {
+			t.Errorf("%s does not draw its Overview from gateway/featureoverview.js", file)
+		}
+	}
+	// The Runtime Overview lists the same rows, and the cache page edits the general parameters.
+	// 运行时概览列出同样的行；缓存页编辑通用参数。
+	b, err = fs.ReadFile(Pages(), "gateway/overview.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "FitFeatureOverview.table(UI, t, FitFeatureOverview.rows(cfg, t, st)") {
+		t.Error("gateway/overview.js does not list the configured things")
+	}
+	b, err = fs.ReadFile(Pages(), "gateway/modules.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"id: 'general'", "function general()", "FitConfig.with(UI).section('cache'", "cache: 1,"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("gateway/modules.js's cache page lacks %q", want)
+		}
+	}
+}
+
+// TestListenerSelection keeps each port config, port feature and role listener on a link of its own: while they shared
+// a page's href, every sibling row was marked and the page showed every port or every role. The page then shows the
+// part the link names, and a page's own menu item is marked only when the hash is its href exactly.
 func TestListenerSelection(t *testing.T) {
 	checks := []struct{ file, want string }{
 		{"gateway/engine.js", "'#/gw.listeners/listeners?port=' + encodeURIComponent(port.name)"},
@@ -352,6 +448,21 @@ func TestListenerSelection(t *testing.T) {
 		{"gateway/engine.js", "function togglePort(name, on)"},
 		{"gateway/engine.js", "t2('e.table.state')"},
 		{"gateway/config.js", "function stateBar(roles, opts)"},
+		// The Overview first, then the ports, then the roles' listeners. / 先概览，再各端口，最后各角色的监听。
+		{"gateway/engine.js", "nav: function () { return [{ id: 'listeners', icon: 'dashboard', label: t('e.config') }].concat(ports(), roleNav()); }"},
+		{"gateway/engine.js", "['e.config', 'Overview', '概览']"},
+		// Every port's feature link names the port, and a page that lists routes narrows them to it.
+		// 端口下每项功能的链接都带该端口，列出路由的页面据此限定。
+		{"gateway/engine.js", "function portHref(href, port)"},
+		{"gateway/engine.js", "href: portHref(href, port)"},
+		{"gateway/config.js", "function pagePort()"},
+		{"gateway/config.js", "function servesPort(x, port)"},
+		{"gateway/config.js", "pagePort: pagePort, servesPort: servesPort"},
+		// The menu item of a page is marked only when the hash is its href, not when a query narrows the same page.
+		// 页面的菜单项仅在哈希与它的 href 一致时标记，同一页上的查询不算。
+		{"core/workbench.js", "function atHash(a)"},
+		// Automatic HTTPS shows only the port's part of the member. / 自动 HTTPS 只显示该端口的那部分。
+		{"gateway/modules.js", "port === 'http' ? ['http_port', 'disable_redirects'] : port === 'https' ? ['https_port', 'disable'] : null"},
 	}
 	for _, c := range checks {
 		b, err := fs.ReadFile(Pages(), c.file)

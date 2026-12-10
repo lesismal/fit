@@ -131,11 +131,12 @@
 
   WB.module({
     id: 'hosts', server: 'admin', group: 'gateway', order: 2.5, icon: 'server', label: 'm.hosts', words: WORDS,
-    nav: [{ id: 'hosts', icon: 'server', label: 'm.hosts' }],
+    nav: [FitFeatureOverview.nav(), { id: 'hosts', icon: 'server', label: 'm.hosts' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       return {
         routes: {
+          'overview': function () { FitFeatureOverview.render(UI, sh, 'hosts'); },
           'hosts': function () {
             var C = FitConfig.with(UI);
             var el = sh.page('hosts', t('m.hosts'));

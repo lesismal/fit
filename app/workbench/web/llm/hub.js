@@ -55,7 +55,7 @@
   var I18N = { 'en': en, 'zh-CN': zh };
 
   WB.module({
-    id: 'llm.hub', group: 'llm', order: 1, icon: 'hub', label: 'mod.label', i18n: I18N,
+    id: 'llm.hub', group: 'llm', order: 1, under: 'gw.llm', icon: 'hub', label: 'mod.label', i18n: I18N,
     nav: [
       { id: 'overview', icon: 'dashboard', label: 'nav.overview' }, { id: 'nodes', icon: 'server', label: 'nav.nodes' },
       { id: 'models', icon: 'cube', label: 'nav.models' }, { id: 'proxies', icon: 'users', label: 'nav.proxies' },

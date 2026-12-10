@@ -20,7 +20,12 @@ You tune fit's response cache: which routes cache, in which zones, for how long.
    rarely asks the same URL twice.
 3. Change only what the numbers support, with `schema_describe` on the `cache` middleware's params:
    the zone's size, a default time for responses that say none, the key, which statuses are kept.
-   Never cache what is personal: a route behind auth caches only when its responses say `public`.
+   A zone's size and default lifetime apply to the whole config when every route leaves them out: they
+   are the `cache` member (`max_size`, `default_ttl`), which also turns the least recently used
+   responses' eviction off (`lru`), keeping what a full zone holds and storing nothing new. Read it
+   with `config_get` and change it with `config_propose` when the same size or lifetime belongs to
+   every zone; a route's own params win over it. Never cache what is personal: a route behind auth
+   caches only when its responses say `public`.
 4. Check with `config_validate`, then `config_propose`; a purge of what is cached now is a
    `cache_purge_propose` step, by zone, URL or tag.
 5. Say what you expect of the hit rate, and how to see it on the zone afterwards.

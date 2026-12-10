@@ -105,6 +105,7 @@ More: the [JSON reference](reference/json.md).
 | `log`, `access_log`, `telemetry`, `metrics`, `pprof` | Logs, traces, metrics and runtime profiles | [Log](reference/config.md#log), [Access log](reference/config.md#access-log), [Telemetry](reference/config.md#telemetry), [Metrics](reference/config.md#metrics), [Profiling](reference/config.md#pprof) |
 | `limits` | Bounds on connections, headers, bodies and memory | [Limits](reference/config.md#limits) |
 | `auto_https`, `acme` | HTTPS by default and certificates | [HTTPS by default](reference/config.md#https-by-default), [ACME](reference/config.md#acme) |
+| `cache` | The response cache's defaults for every zone: the most memory a zone keeps (`max_size`), the lifetime of a response that names none (`default_ttl`), and whether a full zone evicts the least recently used responses (`lru`, on by default) | [Cache](reference/config.md#cache), [the cache middleware](reference/config.md#http-middleware-cache) |
 | `engine` | fib's event loops, workers and buffers | [Engine](reference/config.md#engine) |
 | `admin` | The Admin API; the config kept encrypted in a store (`store`); the console (`console`) and its assistant (`assistant`) | [Admin API](reference/config.md#admin-api), [the console](console.md) |
 | `llm` | The LLM feature's hub, node and proxy, which share AI models among machines and serve them to agents | [LLM](reference/config.md#llm), [the LLM feature](llm.md) |

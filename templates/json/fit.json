@@ -3496,6 +3496,32 @@
     // "https_port": 443,
   // },
 
+  // The cache middleware's defaults for every zone: the most memory a zone keeps, how long a
+  // response that names no lifetime stays fresh, and whether the least recently used responses
+  // go when a zone is full. A route's own cache params win over these. None when left out: the
+  // middleware's defaults, 128 MiB, a tenth of the Last-Modified age at most a day, and LRU
+  // eviction.
+  // object.
+  // "cache": {
+    // // The most bytes a zone keeps in memory, bodies, fields and keys counted, when the cache
+    // // middleware that takes it names no max_size: past it the least recently used responses go,
+    // // unless lru is off. 128 MiB when left out or 0.
+    // // integer, 0 or more; default 134217728.
+    // "max_size": 134217728,
+
+    // // How long a response is fresh for when it gives no lifetime of its own (no s-maxage, max-age
+    // // or Expires) and the cache middleware that keeps it names no default_ttl: in place of a tenth
+    // // of the time since its Last-Modified, at most a day, when left out.
+    // // duration, as "1.5s" or "2m".
+    // "default_ttl": "10m",
+
+    // // When a zone is full, drop its least recently used responses to keep the newest. On when left
+    // // out. Off, a full zone keeps what it holds, and responses that would not fit go to their
+    // // clients without being kept, until what is kept expires or is purged.
+    // // boolean; default true.
+    // "lru": true,
+  // },
+
   // Count and time requests by listener and route, for the Admin API's /metrics, which serves
   // the rest of fit's metrics without it; off when left out, since it costs every request a
   // little. Needs admin.

@@ -27,6 +27,9 @@
 //   topbar(UI, shell) optional: called each time the shell is built; what it returns goes in the top bar beside the
 //           preferences, on every page, and shell is the shell's root, for a panel beside the pages (the assistant's).
 //   managerOnly  optional: a module of the manager's own (the account pages), never drawn against a member.
+//   under    optional: the id of the feature config module this module belongs to (a tunnel or LLM role, e.g. tunnel.hub
+//            under gw.tunnel). It is then no menu entry of its own: its pages hang under that module's entry, below its
+//            own pages, and the feature config's Overview page lists it while it runs. Its routes are reached as before.
 //   roles    optional: the roles (fit's app roles, as llm.hub or sync) the module's pages need; the module is shown
 //           only when the binary was built with one of them, as GET /api/workbench's built lists (a server that
 //           sends no list shows it), so a fit built -without app/standard shows no LLM, tunnel or sync page.
@@ -40,10 +43,10 @@
 // top bar, side in the sidebar's tools above the menu's filter (the assistant's entry), band between the top bar and the
 // page, cls a class of the shell and color its --member colour.
 //
-// The menu groups the modules under small section headings (SECTIONS): Gateway (the overview, the listeners — the
-// engine's ports and their features, on one page — and the hosts), Configuration, Cluster, Features (every protocol and
-// feature module, the tunnel's and the LLM's roles, and last of all WebDav, BitTorrent and sync) and Administration. A
-// module's pages and a port's features start collapsed; only a click on
+// The menu groups the modules under small section headings (SECTIONS): Runtime (the overview), Configuration, Cluster,
+// Feature config (the listeners — the engine's ports and their features, on one page — and the hosts first, then every
+// protocol and feature module, the tunnel's and the LLM's roles under them, and last of all WebDav, BitTorrent and
+// sync) and Administration. A module's pages and a port's features start collapsed; only a click on
 // their head opens them, and which ones are open is kept in localStorage (OPEN_KEY), so a refresh keeps it. The menu's
 // filter (Ctrl+K, ⌘K or /) keeps the entries that match, and Enter in it opens the first. The sidebar's foot links the
 // deprecated design kept at legacy/.
@@ -69,9 +72,10 @@
 // 菜单行上，每次重建时再次调用（如集群菜单上正在触发的告警数，I147）。节点切换器（I143）：URL 带 ?node=<成员> 的页面针对管理端的该
 // 成员绘制，模块的请求由管理端转发（UI.target()）；菜单为管理端可打开的成员模块（GET /api/n/<成员>/workbench），不含管理端
 // 自己的模块；WB.frame(fn) 不论提供哪些模块都向外框添加内容：fn({wb, target}) → {title, top, side, band, cls, color} 或 null，side 放在
-// 侧栏菜单筛选框之上（助手入口）。菜单以小标题分组（SECTIONS）：网关（概览、监听——引擎的端口及其功能同在一页——与 Host）、配置、集群、
-// 功能（各协议与功能模块、隧道与 LLM 各角色，末尾依次为 WebDav、BitTorrent、数据同步）与管理。模块页面与端口功能默认收起，只有用户点击其头部才展开，展开状态
-// 存入 localStorage（OPEN_KEY），刷新后保持。筛选框（Ctrl+K、⌘K 或 /）保留匹配项，按 Enter 打开第一项。
+// 侧栏菜单筛选框之上（助手入口）。菜单以小标题分组（SECTIONS）：运行时（概览）、配置、集群、功能配置（监听——引擎的端口及其功能同在
+// 一页——与 Host 在最前，其后是各协议与功能模块，隧道与 LLM 各角色挂在它们下面，末尾依次为 WebDav、BitTorrent、数据同步）与管理。模块页面与
+// 端口功能默认收起，只有用户点击其头部才展开，展开状态存入 localStorage（OPEN_KEY），刷新后保持。筛选框（Ctrl+K、⌘K 或 /）保留匹配项，
+// 按 Enter 打开第一项。under：模块属于的功能配置模块（如 tunnel.hub 属于 gw.tunnel），不再单独成为菜单项，其页面挂在该模块条目下。
 // 侧栏底部链接到保留在 legacy/ 的旧版设计。
 (function () {
   'use strict';
@@ -83,7 +87,7 @@
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
       'wb.global': 'General', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
-      'sec.gateway': 'Gateway', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Features',
+      'sec.gateway': 'Runtime', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Feature config',
       'sec.admin': 'Administration',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': 'media tokens', 'tag.webrtc': 'WebRTC',
@@ -105,7 +109,7 @@
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
       'wb.global': '通用', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
-      'sec.gateway': '网关', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能',
+      'sec.gateway': '运行时', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能配置',
       'sec.admin': '管理',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': '媒体令牌', 'tag.webrtc': 'WebRTC',
@@ -124,12 +128,14 @@
     }
   });
 
-  // RANK is the menu's order inside its sections: the gateway's own pages first (overview, listeners, hosts), then the
-  // Configuration pages, the Cluster menu (a manager's) and the account pages, then the protocol and feature modules,
-  // whose Features section ends with WebDav, BitTorrent and sync. The modules it does not name sort after those by group
-  // and order, so a role keeps its place without renumbering. / RANK 即菜单在各分组内的顺序：先网关自身的页面（概览、监听、
-  // Host），再配置页面、集群菜单（管理端的）与账户页面，再各协议与功能模块（其“功能”分组末尾依次为 WebDav、BitTorrent、
-  // 数据同步）。未列出的模块按组与 order 排在后面，角色因此无需改 order。
+  // RANK is the menu's order inside its sections: the runtime's overview first, then the feature config's pages —
+  // listeners and hosts first, the protocol and feature modules after them, ending with WebDav, BitTorrent and sync —
+  // then the Configuration pages, the Cluster menu (a manager's) and the account pages. The modules it does not name
+  // sort after those by group and order, so a role keeps its place without renumbering. A role's own pages are not
+  // menu entries of their own: they hang under the feature config that runs them (under). / RANK 即菜单在各分组内的顺序：
+  // 先“运行时”的概览，再“功能配置”的各页面——监听与 Host 在最前，其后是各协议与功能模块，末尾依次为 WebDav、BitTorrent、
+  // 数据同步——然后是配置页面、集群菜单（管理端的）与账户页面。未列出的模块按组与 order 排在后面，角色因此无需改 order。
+  // 角色自己的页面不单独成为菜单项：它们挂在运行它们的“功能配置”模块下（under）。
   var RANK = ['gw.overview', 'gw.listeners', 'hosts', 'sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs', 'cluster', 'account', 'ai',
     'gw.reverse', 'gw.forward', 'gw.l4', 'gw.tls', 'gw.cache', 'gw.streaming', 'gw.mediaauth', 'gw.medialib', 'gw.webrtc', 'gw.tunnel', 'gw.llm'];
   // TAGS are the small muted protocol or feature tags under a module's label. / 模块标签下方的小号协议或功能标记。
@@ -142,13 +148,14 @@
   // MANAGER_ONLY are the modules of the manager's own, beside those with managerOnly, never drawn against a member.
   // MANAGER_ONLY 为管理端自己的模块（另有带 managerOnly 的模块），从不针对成员绘制。
   var MANAGER_ONLY = ['account'];
-  // SECTIONS group the menu under small headings, in this order: Gateway (the overview, the listeners and the hosts),
-  // Configuration, Cluster, Features (every protocol and feature module, the tunnel's and the LLM's roles, ending with
-  // WebDav, BitTorrent and sync) and Administration. A module none names is a feature. / SECTIONS 以小标题对菜单分组
-  // （按此顺序）：网关（概览、监听与 Host）、配置、集群、功能（各协议与功能模块、隧道与 LLM 各角色，末尾依次为 WebDav、
-  // BitTorrent、数据同步）与管理。未列出的模块归入“功能”。
+  // SECTIONS group the menu under small headings, in this order: Runtime (the overview), Configuration, Cluster, Feature
+  // config (the listeners and the hosts first, then every protocol and feature module, the tunnel's and the LLM's roles
+  // under them, ending with WebDav, BitTorrent and sync) and Administration. A module none names is a feature config
+  // module. / SECTIONS 以小标题对菜单分组（按此顺序）：运行时（概览）、配置、集群、功能配置（监听与 Host 在最前，其后是各
+  // 协议与功能模块，隧道与 LLM 各角色挂在它们下面，末尾依次为 WebDav、BitTorrent、数据同步）与管理。未列出的模块归入
+  // “功能配置”。
   var SECTIONS = [
-    ['sec.gateway', ['gw.overview', 'gw.listeners', 'hosts']],
+    ['sec.gateway', ['gw.overview']],
     ['sec.config', ['sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs']],
     ['sec.cluster', ['cluster']],
     ['sec.features', null],
@@ -318,7 +325,7 @@
     // under (a SECTIONS key), for pages that follow the menu, as the Overview's blocks do. / menu 按菜单顺序列出模块、
     // 菜单名称与其分组（SECTIONS 的键），供跟随菜单顺序的页面（如概览分块）使用。
     menu: function () {
-      return mods.map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
+      return mods.filter(function (m) { return !m.def.under; }).map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
     },
     // refresh reads the modules served again and rebuilds the menu when they changed, as after a config that starts
     // or stops a role. / 重新读取所提供的模块，变化时重建菜单（如启动或停止角色的配置之后）。
@@ -412,21 +419,28 @@
 
   // tree builds the menu: modules, and the pages of each module with several of them under it. A module with one
   // page or one external link is a direct link; a nav item with kids is a collapsible node whose children are the
-  // third level. / 构建菜单：一级为模块，多页模块的页面在其下（缩进）；只有一页或一个外链的模块直接链接；
-  // 带 kids 的条目为可折叠节点，其子项为第三级。
+  // third level. A module with under is no entry of its own: it is drawn under its feature config module, below that
+  // module's own pages. / 构建菜单：一级为模块，多页模块的页面在其下（缩进）；只有一页或一个外链的模块直接链接；
+  // 带 kids 的条目为可折叠节点，其子项为第三级。带 under 的模块不单独成为条目：它绘制在所属“功能配置”模块的条目下，
+  // 在其自身页面之后。
   function tree() {
     var out = [], sec = -1;
     mods.forEach(function (m) {
+      if (m.def.under) return;
       var s2 = sectionOf(m);
       if (s2 !== sec) { sec = s2; out.push(h('div.nav__label', { 'data-sec': String(s2) }, t(SECTIONS[s2][0]))); }
       out.push(entry(m));
     });
     return out;
   }
+  // underOf are the modules drawn under a feature config module, in the menu's order. / 挂在某功能配置模块下的模块，按菜单顺序。
+  function underOf(id) {
+    return mods.filter(function (m) { return m.def.under === id; }).sort(function (a, b) { return rank(a) - rank(b); });
+  }
   // entry is a module's menu entry. / 模块的菜单条目。
   function entry(m) {
-      var label = labelOf(m), tag = tagOf(m);
-      var one = m.nav.length === 1 ? m.nav[0] : null;
+      var label = labelOf(m), tag = tagOf(m), under = underOf(m.id);
+      var one = m.nav.length === 1 && !under.length ? m.nav[0] : null;
       // A module of one external link is itself that link. It is not marked active: the page it opens belongs to
       // another module, whose own entry is what marks it. / 只有一个外链的模块本身即该外链；它不算作活动项：它打开的页面
       // 属于其他模块，由那个模块的条目标记。
@@ -436,7 +450,8 @@
       }
       // A module of one page is a page of its own. / 只有一页的模块直接链接到该页。
       if (one && one.id && !one.kids && !one.href) {
-        var a = h('a.nav__item.tree__leaf.tree__mod', { href: '#/' + m.id + '/' + one.id, title: label },
+        var href = '#/' + m.id + '/' + one.id;
+        var a = h('a.nav__item.tree__leaf.tree__mod', { href: href, 'data-href': href, title: label },
           UI.icon(m.icon || one.icon), text(m, label, tag), badgeOf(m));
         items[m.id + '/' + one.id] = a;
         return a;
@@ -444,6 +459,7 @@
       var mkey = 'm:' + m.id, isOpen = open[mkey] === true;
       var kids = h('div.tree__kids');
       m.nav.forEach(function (p) { kids.appendChild(item(m, p)); });
+      under.forEach(function (c) { kids.appendChild(underNode(c)); });
       var node = h('div.tree__node' + (isOpen ? '.is-open' : ''), { 'data-key': mkey },
         h('a.nav__item.tree__head', {
           href: '#/' + m.id, title: label, 'aria-expanded': isOpen ? 'true' : 'false',
@@ -451,6 +467,26 @@
         }, UI.icon(m.icon), text(m, label, tag), badgeOf(m), h('span.tree__chev', UI.icon('chev'))), kids);
       nodes[m.id] = node;
       return node;
+  }
+  // underNode is a module under a feature config module (a tunnel or LLM role): a collapsible node whose children are
+  // that module's pages, opened by a click like a module's or a port's. / underNode 是挂在功能配置模块下的模块（隧道或 LLM
+  // 角色）：可折叠节点，其子项为该模块的页面，与模块或端口一样由点击展开。
+  function underNode(c) {
+    var key = 'm:' + c.id, isOpen = open[key] === true;
+    var kids = h('div.tree__kids');
+    c.nav.forEach(function (p) {
+      var label = navLabel(c, p.label);
+      if (p.kids) { kids.appendChild(portNode(c, p)); return; }
+      var href = p.href || '#/' + c.id + '/' + p.id;
+      kids.appendChild(h('a.nav__item.tree__leaf.tree__d3.tree__link', { href: href, 'data-href': href, title: label }, UI.icon(p.icon), h('span.ellipsis', label)));
+    });
+    var node = h('div.tree__node.tree__role' + (isOpen ? '.is-open' : ''), { 'data-key': key },
+      h('a.nav__item.tree__head.tree__d2', {
+        href: '#', title: labelOf(c), 'aria-expanded': isOpen ? 'true' : 'false',
+        onclick: function (e) { e.preventDefault(); toggle(node, key); }
+      }, UI.icon(c.icon), text(c, labelOf(c), tagOf(c)), h('span.tree__chev', UI.icon('chev'))), kids);
+    nodes[c.id] = node;
+    return node;
   }
   // item is a module's child in the menu: a page, an external link, a collapsible node (a port), or a muted row.
   // item 是模块在菜单中的子项：页面、外链、可折叠节点（端口）或无链接的灰色行。
@@ -463,8 +499,8 @@
   }
   function toggle(node, key) { setOpen(key, !node.classList.contains('is-open'), node); }
   function leaf(m, n) {
-    var label = navLabel(m, n.label);
-    var a = h('a.nav__item.tree__leaf.tree__d2', { href: '#/' + m.id + '/' + n.id, title: label }, UI.icon(n.icon), h('span.ellipsis', label));
+    var label = navLabel(m, n.label), href = '#/' + m.id + '/' + n.id;
+    var a = h('a.nav__item.tree__leaf.tree__d2', { href: href, 'data-href': href, title: label }, UI.icon(n.icon), h('span.ellipsis', label));
     items[m.id + '/' + n.id] = a;
     return a;
   }
@@ -574,26 +610,43 @@
     return null;
   }
 
-  // markActive marks the menu item of the page shown, its module, and every link whose target is the page shown.
-  // markActive 标记当前页面所属的菜单项与模块，以及目标为当前页面的每个链接。
+  // markActive marks the menu item of the page shown, its module, and every link whose target is the page shown. A
+  // page's own item is marked only when the hash is that item's href exactly: a port's config link, or a role's part,
+  // is not the feature config page it lands on, so that one click marks one row. / markActive 标记当前页面所属的菜单项与
+  // 模块，以及目标为当前页面的每个链接。页面自身的条目仅当哈希与它的 href 完全一致时才标记：端口配置链接、角色的某一部分链接
+  // 并不是它落到的那张功能配置页，因此一次点击只标记一行。
   function markActive() {
     var key = shownPage.module ? shownPage.module + '/' + shownPage.navId : '';
-    Object.keys(items).forEach(function (k) { items[k].classList.toggle('is-active', k === key); });
+    function atHash(a) {
+      var href = a.getAttribute('data-href');
+      if (!href) return false;
+      try { return decodeURI(href) === decodeURI(location.hash); } catch (e) { return href === location.hash; }
+    }
+    Object.keys(items).forEach(function (k) {
+      var a = items[k];
+      a.classList.toggle('is-active', a.getAttribute('data-href') ? atHash(a) : k === key);
+    });
     Object.keys(nodes).forEach(function (k) { nodes[k].classList.toggle('has-active', k === shownPage.module); });
     markLinks();
   }
   // markLinks highlights the kid (or external) link whose href is the hash shown. / 高亮 href 即当前哈希的子项（或外链）。
   function markLinks() {
     if (!navEl) return;
-    var hash = location.hash, hit = {};
+    var hash = location.hash, hit = {}, roles = {};
     navEl.querySelectorAll('a[data-href]').forEach(function (a) {
       var on = a.getAttribute('data-href') === hash;
       a.classList.toggle('is-active', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       var port = a.closest('.tree__port');
       if (on && port) hit[port.getAttribute('data-key')] = true;
+      var role = a.closest('.tree__role');
+      if (on && role) roles[role.getAttribute('data-key')] = true;
     });
     Object.keys(ports).forEach(function (k) { ports[k].classList.toggle('has-active', !!hit[k]); });
+    navEl.querySelectorAll('.tree__role').forEach(function (n) {
+      var id = String(n.getAttribute('data-key')).replace(/^m:/, '');
+      n.classList.toggle('has-active', !!roles[n.getAttribute('data-key')] || id === shownPage.module);
+    });
   }
 
   // The shell a module's routes draw into. / 模块路由绘制所用的外框。

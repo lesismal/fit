@@ -460,7 +460,7 @@ iteration's numbers in its section here and in [progress](progress.md).
 | Load balancing | I19, I33, I45 | yes (`BenchmarkPick`; `bench/ab.sh` proxy of I33 and I45) | yes (R07a, weighted round robin precomputed) | |
 | Access logs | I21, R07d, I83, I155, I156 | yes (R07d's harness A/B; `BenchmarkLog` 2026-11) | partial (R07d shards) | I155's JSON formatter +5.5% a line, to re-run with `bench/microbench.sh` on an idle host |
 | Compression | I46, I223 | partial (`BenchmarkCompressBody`, 2026-11-20) | yes (I223) | No harness scenario with `compress` on: measure W1 with JSON bodies compressed |
-| Cache | I67-I69 | yes (M5, `cache-hot` and `cache-zipf` in W2) | partial | Disk tier and stale or locked requests not measured |
+| Cache | I67-I69, I256 | yes (M5, `cache-hot` and `cache-zipf` in W2) | partial | Disk tier and stale or locked requests not measured; I256's `lru` off (a full zone keeping what it holds) not measured: hits a second and hit latency at a full zone, `lru` on and off |
 | Access lists | I195 | partial (`BenchmarkAllows`, no result recorded) | no | A list's cost a request on the benchmark host, with a large list |
 | Middleware on the hot path: limits, auth, JWT, retries, breakers, mirroring, tracing | I39-I45, I65 | partial (each one's micro-benchmark; `bench/ab.sh` with them off) | no | No harness run with them on: measure W1 behind `rate_limit`, `jwt` and tracing |
 | WASM plugins | I71, I72, I81, I165b | partial (`BenchmarkWASM` 5.1 µs, `BenchmarkProxyWasm` 8.4 µs) | partial (I165b binary record form) | The cost against built-in middleware was accepted, not worked on |
@@ -11348,3 +11348,53 @@ decisions pending review. The design's own text, in Chinese, is in git history (
 - **Decisions**: [042](decisions/042-links-per-endpoint.md), accepted: a count on each endpoint, the
   sum as the pool; `pool_size` only when no endpoint sets links; an endpoint without links carries
   none; each link prefers its endpoint and falls back among the carriers.
+
+### I256 The workbench's runtime, feature config and overview — done
+
+- **Why**: the person asked (2026-12-11) for the management pages to read by what runs and what is
+  configured: the listeners' submenu ordered Overview, HTTP :80, HTTPS :443 and Other listeners;
+  choosing a port's config or a port's feature marking that row alone and showing that port's part;
+  the **Gateway** heading renamed **Runtime** and **Features** **Feature config**, with Listeners and
+  Host first in it; the tunnel's and the LLM's running roles no longer separate entries of that list
+  but under their feature config, each feature config opening with an **Overview** of what it has
+  configured now; the Runtime Overview listing every configured thing with its state and the page
+  that edits it; and the cache given general parameters — a zone's size, a default lifetime and LRU
+  eviction — set once for the whole config.
+- **Done**:
+  - **The listeners**: the menu opens with **Overview** (the page that lists and edits every
+    listener, renamed from Listener config), then the engine's ports — the two HTTPS by default
+    makes in the order HTTP :80, HTTPS :443 — then **Other listeners**. Every feature link under a
+    port carries `?port=<name>`: the page it opens narrows to the routes that serve that port, that
+    listener's TLS, or that port's part of Automatic HTTPS. The menu marks a page's own item only
+    when the hash is its href exactly, so a port's config or a port's feature marks one row and not
+    the Overview it shares a page with.
+  - **The menu**: the **Runtime** section holds the Overview; **Feature config** holds Listeners and
+    Host first, then the protocol and feature modules, ending with WebDav, BitTorrent and sync. A
+    module with `under` (the tunnel's and the LLM's hub, node and proxy) is no entry of its own: it
+    is drawn as a node under its feature config, its pages below, and its module state marked with
+    its parent. `WB.menu` and the Runtime Overview list only the first-level modules.
+  - **The overviews**: `gateway/featureoverview.js` builds one row for each configured listener,
+    host, route, upstream, service, certificate, zone, channel, token policy, library, WebRTC,
+    tunnel or LLM role, WebDAV share, BitTorrent role and sync pipeline, with its state (on, off or
+    not configured), a detail and the page that edits it. Every feature config's first page is its
+    **Overview** of those rows; the Runtime Overview shows them all in one table above the detailed
+    blocks. A stopped role links to its settings on the feature config's page, where its switch is.
+  - **The cache**: a new top-level `cache` member (`max_size`, `default_ttl`, `lru`) is the defaults
+    of every zone: the cache middleware's own params win, and what they leave out takes it. The
+    zone store bounds a full shard without dropping anything when `lru` is off, writing nothing new
+    until what is held expires or is purged. The Cache page's **General** form edits it; the schema,
+    templates, config reference and the Chinese summary carry it.
+  - **The assistant and the docs**: the prompt says what the cache member is, and the `cache-tuning`
+    skill reads and proposes it; the console guide's menu, pages and drafts sections in both
+    languages describe the sections, the overviews, the port-narrowed pages and the cache general
+    parameters.
+- **Tests**: `app/workbench`'s `TestMenuOrder` (the sections and their names, the first three
+  entries, the `under` roles), `TestListenerSelection` (the Overview first, `portHref`, `pagePort`
+  and `servesPort`, the exact-hash marking, Automatic HTTPS's parts) and `TestFeatureOverview` (the
+  shared rows, every feature config's Overview, the Runtime Overview's table, the cache General
+  page); `middleware/cache`'s `TestDefaultsFromConfig` (the config's cache defaults, and the
+  middleware's params winning) and `TestNoLRU` (a full zone keeping what it holds); and the schema's
+  generated files.
+- **Benchmark**: not run (rule 26, a feature task). The cache store's eviction path changed; measure
+  the hits a second and the hit latency at a full zone, with `lru` on and off, in a benchmark task.
+- **Next**: the milestone is M8 in wd2law; the pages are the ones the console guide describes.

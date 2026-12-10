@@ -370,7 +370,7 @@ func Compile(c *config.Config, env Env) (*Graph, error) {
 		return nil, errs
 	}
 	menv := &module.Env{Upstreams: g.upstreams, WriteStall: c.Limits.WriteStall(), Graph: g, Engine: env.Engine, MediaAuth: c.MediaAuth,
-		MediaLibrary: c.MediaLibrary}
+		MediaLibrary: c.MediaLibrary, Cache: c.Cache}
 
 	routes := make([]*Route, len(c.Routes))
 	for i, rc := range c.Routes {

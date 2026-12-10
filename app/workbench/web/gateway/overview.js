@@ -640,9 +640,13 @@
           UI.btn(t('refresh'), 'refresh', function () { load(); }, 'ghost sm'));
         var tiles = h('div.grid.grid--3'), spBox = h('div.ov-spikes.stack');
         var engBox = h('div'), hostBox = h('div'), asBox = h('div'), asErr = h('div');
-        var srcBox = h('div'), shBox = h('div'), verBox = h('div'), featBox = h('div.stack');
+        var srcBox = h('div'), shBox = h('div'), verBox = h('div'), featBox = h('div.stack'), cfgBox = h('div');
+        // The configured things: every feature config's items in one table, each with its state and the page that edits
+        // it, above the blocks that detail them. / 已配置的内容：各功能配置的条目汇成一张表，各含状态与编辑它的页面，
+        // 位于详述它们的分块之上。
+        var cfgCard = UI.card(t('fo.all'), cfgBox, null, true);
         var asCard = UI.card(t('sec.assistant'), h('div.stack', asBox, asErr), pageLink('#/ai/settings', 'settings', t('as.open')), true);
-        UI.mount(el, spBox, tiles,
+        UI.mount(el, spBox, tiles, cfgCard,
           UI.card(t('sec.listeners'), engBox, pageLink('#/gw.listeners/listeners', 'listen', t('edit')), true),
           UI.card(t('sec.hosts'), hostBox, pageLink('#/hosts/hosts', 'server', t('edit')), true),
           UI.card(t('sources'), srcBox, null, true),
@@ -708,6 +712,7 @@
               UI.stat('server', t('t.backends'), up + ' / ' + all, t('t.backends.sub', { n: ups.length }), up < all ? 'warn' : 'ok'),
               UI.stat('shield', t('t.certs'), certs.length, soon ? t('t.certs.soon', { n: soon }) : t('t.certs.ok'), soon ? 'warn' : 'ok'));
 
+            if (window.FitFeatureOverview) UI.mount(cfgBox, FitFeatureOverview.table(UI, t, FitFeatureOverview.rows(cfg, t, st), { empty: t('fo.none') }));
             UI.mount(engBox, engineTable(cfg, st));
             UI.mount(hostBox, hostTable(cfg));
             assistantBlock(r[3]);

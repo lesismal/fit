@@ -178,6 +178,9 @@ type Env struct {
 	// when it runs none: sync's embed transform calls it when given no
 	// URL of its own.
 	LLMProxy *config.LLMProxyAPI
+	// Cache is the config's cache member, the cache middleware's defaults
+	// for every zone, or nil when it is left out.
+	Cache *config.Cache
 	// RoutePaths are the paths the route whose handler is being loaded
 	// matches, as its match.path writes them, or nil for a module of no
 	// route's handler.
@@ -231,6 +234,16 @@ func (c *Context) Upstream(name string) (*upstream.Pool, bool) {
 // MediaAuth returns the media_auth policy of the module's config named
 // name, as written, or nil when there is none. Package mediaauth's
 // Provision takes the policy a module refers to with it.
+// CacheConfig returns the config's cache member, the cache middleware's defaults for every zone,
+// or nil when it is left out.
+// CacheConfig 返回配置的 cache 成员（缓存中间件对各缓存区的默认值），未设置时为 nil。
+func (c *Context) CacheConfig() *config.Cache {
+	if c.env == nil {
+		return nil
+	}
+	return c.env.Cache
+}
+
 func (c *Context) MediaAuth(name string) *config.MediaAuth {
 	if c.env == nil {
 		return nil

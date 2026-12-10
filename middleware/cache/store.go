@@ -110,6 +110,10 @@ type store struct {
 	name    string
 	seed    maphash.Seed
 	maxSize atomic.Int64
+	// lru drops the least recently used responses when a shard is full; off, a full shard keeps what
+	// it holds, and what would not fit is not kept. / lru 为真时在分片满时淘汰最久未用的响应；关闭时满的
+	// 分片保留已有内容，放不下的不再保留。
+	lru atomic.Bool
 	// capturing is what responses being stored hold so far, bounded by a
 	// quarter of maxSize: past it, a response goes without being kept.
 	capturing atomic.Int64
@@ -145,8 +149,9 @@ type item struct {
 	prev, next *item
 }
 
-func newStore(name string, maxSize int64) *store {
+func newStore(name string, maxSize int64, lru bool) *store {
 	s := &store{name: name, seed: maphash.MakeSeed(), tags: tagIndex{m: map[string]map[string]int{}}}
+	s.lru.Store(lru)
 	s.maxSize.Store(maxSize)
 	for i := range s.shards {
 		sh := &s.shards[i]
@@ -185,17 +190,39 @@ func (s *store) get(key string, h stdhttp.Header) (*entry, bool) {
 }
 
 // put stores e under key, in place of the variant it answers for, and
-// evicts the least recently used keys past the shard's size.
-func (s *store) put(key string, e *entry) {
+// evicts the least recently used keys past the shard's size. It reports
+// whether e was kept: with lru off, a full shard keeps what it holds and
+// drops what does not fit. / put 把 e 存到 key 下，替换它所应答的那一变体，并淘汰超出分片大小的最久未用
+// 键。它报告 e 是否被保留：关闭 lru 时，满的分片保留已有内容，放不下的不保留。
+func (s *store) put(key string, e *entry) bool {
 	e.size = sizeOf(key, e)
 	limit := s.shardMax()
 	if e.size > limit {
-		return
+		return false
 	}
 	sh := s.shard(key)
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 	it := sh.items[key]
+	// With lru off, what would not fit is not kept, and nothing is dropped for it. / 关闭 lru 时，放不下的
+	// 不保留，也不为它淘汰别的。
+	if !s.lru.Load() {
+		delta := e.size
+		if it != nil {
+			for _, v := range it.variants {
+				if v.sameVariant(e) {
+					delta = e.size - v.size
+					break
+				}
+			}
+			if delta == e.size && len(it.variants) == maxVariants {
+				delta = e.size - it.variants[0].size
+			}
+		}
+		if sh.size+delta > limit {
+			return false
+		}
+	}
 	if it == nil {
 		it = &item{key: key}
 		sh.items[key] = it
@@ -224,11 +251,18 @@ func (s *store) put(key string, e *entry) {
 	for sh.size > limit && sh.lru.prev != &sh.lru {
 		sh.drop(sh.lru.prev)
 	}
+	return true
 }
 
-// keep stores e under key in memory, and on disk when the zone has one.
+// keep stores e under key in memory, and on disk when the zone has one. With lru off, a response the
+// full zone does not keep in memory is not written to disk either: the zone stores nothing new until
+// what it holds expires or is purged.
+// keep 把 e 存到 key 下（内存中，区有磁盘层时也写到磁盘）。关闭 lru 时，满的区在内存中放不下的响应也不写入
+// 磁盘：在已保存的内容过期或被清除前，区不再保存新的内容。
 func (s *store) keep(key string, e *entry) {
-	s.put(key, e)
+	if kept := s.put(key, e); !kept && !s.lru.Load() {
+		return
+	}
 	if d := s.disk.Load(); d != nil {
 		d.write(key, e)
 	}
@@ -243,6 +277,10 @@ func (s *store) replace(key string, old, e *entry) {
 	sh.mu.Lock()
 	it := sh.items[key]
 	replaced := false
+	if it != nil && !s.lru.Load() && sh.size-old.size+e.size > s.shardMax() {
+		sh.mu.Unlock()
+		return
+	}
 	if it != nil {
 		for i, v := range it.variants {
 			if v == old {
@@ -404,14 +442,15 @@ var zones = struct {
 // cfg describes or none, made if it is not in use. A zone whose disk changed
 // directory takes the new one, read back from what it holds; one that names
 // the directory of another zone's disk is refused.
-func acquire(name string, maxSize int64, cfg *Disk) (*store, error) {
+func acquire(name string, maxSize int64, cfg *Disk, lru bool) (*store, error) {
 	zones.Lock()
 	defer zones.Unlock()
 	s := zones.m[name]
 	fresh := s == nil
 	if fresh {
-		s = newStore(name, maxSize)
+		s = newStore(name, maxSize, lru)
 	}
+	s.lru.Store(lru)
 	switch d := s.disk.Load(); {
 	case cfg == nil:
 		s.disk.Store(nil)

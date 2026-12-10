@@ -1742,6 +1742,11 @@
   function section(name, opts) {
     opts = opts || {};
     var s = resolve(rootProps()[name] || {});
+    if (opts.only && s.properties) {
+      var keep = {};
+      opts.only.forEach(function (k) { if (s.properties[k]) keep[k] = s.properties[k]; });
+      s = Object.assign({}, s, { properties: keep, required: (s.required || []).filter(function (k) { return keep[k]; }) });
+    }
     var slot = child(rootSlot(), name, name);
     var body;
     if (kind(s) === 'array') {
@@ -1753,6 +1758,17 @@
       body = h('section.card', { 'data-path': name }, h('div.card__body', control(s, slot, true)));
     }
     return h('div.stack', opts.noDoc || !s.description ? null : h('div.callout', UI.icon('info'), ' ', doc(s.description)), body);
+  }
+
+  // pagePort is the listener a menu link names (?port=<name>), or '' when it names none. servesPort tells whether a
+  // route or a service serves that listener: one that names no listeners serves every one. / pagePort 为菜单链接所指的监听
+  // （?port=<名称>），未指定时为 ''。servesPort 判断路由或服务是否服务该监听：未写监听的服务于全部监听。
+  function pagePort() {
+    var m = /[?&]port=([^&]+)/.exec(location.hash);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+  function servesPort(x, port) {
+    return !port || !x || !x.listeners || !x.listeners.length || x.listeners.indexOf(port) >= 0;
   }
 
   // subsection returns the form of a member below the top level, at an error path as streaming.channels or
@@ -1770,6 +1786,14 @@
       at = join(at, k);
       slot = child(slot, k, at);
     });
+    // opts.only keeps just those fields of an object, for a page that shows one part of a member (the port a menu
+    // entry names): the other fields are still edited, on the member's whole page. / opts.only 只保留对象的这些字段，供只
+    // 显示某成员一部分的页面（菜单条目所指的端口）使用：其余字段仍在该成员的整页中编辑。
+    if (opts.only && s.properties) {
+      var keep = {};
+      opts.only.forEach(function (k) { if (s.properties[k]) keep[k] = s.properties[k]; });
+      s = Object.assign({}, s, { properties: keep, required: (s.required || []).filter(function (k) { return keep[k]; }) });
+    }
     var body;
     if (kind(s) === 'array') {
       var o = {};
@@ -1852,7 +1876,10 @@
     var st = routesTabs[key] || (routesTabs[key] = { sel: 'all', hash: null });
     var modOf = function (r) { return r && r.handler && r.handler.module; };
     var own = opts.filter || function (r) { return mods.indexOf(modOf(r)) >= 0; };
-    var rs = (S.draft && S.draft.routes || []).filter(function (r) { return own(r); });
+    // A ?port= link from the Listeners menu narrows the list to the routes that serve that listener, and a route
+    // added here serves it. / 监听菜单的 ?port= 链接把列表限定为服务该监听的路由，在此添加的路由也服务该监听。
+    var port = opts.port || pagePort();
+    var rs = (S.draft && S.draft.routes || []).filter(function (r) { return own(r) && servesPort(r, port); });
     var q = /[?&]handler=([^&]+)/.exec(location.hash);
     if (location.hash !== st.hash) {
       st.hash = location.hash;
@@ -1874,11 +1901,12 @@
     }
     var form = section('routes', {
       noDoc: true, addLabel: opts.addLabel || t('cf.routes.add'), empty: opts.empty || t('cf.routes.none'),
-      filter: function (r) { return own(r) && (st.sel === 'all' || modOf(r) === st.sel); },
+      filter: function (r) { return own(r) && servesPort(r, port) && (st.sel === 'all' || modOf(r) === st.sel); },
       make: function (arr) {
         var m = st.sel === 'all' ? mods[0] : st.sel;
         var r = opts.make ? opts.make(m, arr) : { handler: { module: m } };
         if (!r.name) r.name = uniqueName(arr, (m || 'route').replace(/_/g, '-'));
+        if (port && !r.listeners) r.listeners = [port];
         return r;
       },
       chips: opts.chips || function (r) {
@@ -1961,6 +1989,7 @@
     ensure: function () { return ensure(); },
     page: page, section: section, subsection: subsection, routes: routes, reveal: reveal, uniqueName: uniqueName, stateBar: stateBar,
     routeHome: routeHome, homeOf: homeOf, redraw: redraw, changed: changed, save: save, check: check, discard: discard, reload: reload, rollback: rollback,
+    pagePort: pagePort, servesPort: servesPort,
     place: function (fn) { S.places.push(fn); },
     // exportDialog(members, fmt) and importDialog(members): the whole config without members. / 无 members 时为整个配置。
     exportDialog: function (members, fmt) { exportDialog(members, fmt); }, importDialog: function (members) { importDialog(members); },

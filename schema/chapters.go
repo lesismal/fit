@@ -34,6 +34,7 @@ var chapters = []struct{ field, title, anchor, file string }{
 	{"engine", "Engine", "engine", "engine.md"},
 	{"admin", "Admin API", "admin-api", "admin.md"},
 	{"auto_https", "HTTPS by default", "https-by-default", "auto_https.md"},
+	{"cache", "Cache", "cache", "cache.md"},
 	{"metrics", "Metrics", "metrics", "metrics.md"},
 	{"pprof", "Profiling", "pprof", "pprof.md"},
 	{"acme", "ACME", "acme", "acme.md"},

@@ -337,17 +337,27 @@ behaves as before. The design is [decision 040](decisions/040-api-tokens.md).
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Gateway** (the overview, the listeners, the hosts), **Configuration** (the general settings,
+headings: **Runtime** (the overview), **Configuration** (the general settings,
 the whole config as JSON, the config history, the consistency check, the logs), **Cluster** (when the config sets
-`admin.cluster`, which makes this fit a manager of other fits), **Features** (every protocol and feature module, a module for each role running, and last of all
-WebDav, BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
+`admin.cluster`, which makes this fit a manager of other fits), **Feature config** (the listeners and the hosts first,
+then every protocol and feature module, and last of all WebDav, BitTorrent and sync) and **Administration** (the
+assistant's pages and the account pages). A role's own pages are no entries of their own: a role running under a feature
+config — the tunnel's hub, node and proxy under **Tunnel roles**, the LLM's under **LLM roles** — hangs under that
+module, below its own pages, and the module's **Overview** lists it with whether it is on and the page that edits it.
+Each feature config opens with an **Overview** of what it has configured now: one row for each listener, host, route,
+upstream, service, certificate, zone, channel, policy, library, role, share or pipeline, with its state (on, off or not
+configured) and the page that edits it; the Runtime **Overview** lists every one of them in one table at the top, above
+the blocks that detail them. A module's
 pages open under it, hanging from a guide rail under its icon, and a port's features from one under the
 port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
 features start collapsed and open only when the person clicks their head; what is open is kept in the
-browser, so a reload shows it again. The **Listeners** page itself lists the same ports once, with their
-features, type, bound address and notes, above the form that edits the listeners. A port's **Port
-config** opens that port alone: its row and its own listener form (or, for a port made by HTTPS by
-default, where that is set), while **All listeners** brings the whole list back. Each port's row has
+browser, so a reload shows it again. The **Listeners** entry opens with its **Overview** — the page that lists the
+same ports once, with their features, type, bound address and notes, above the form that edits the listeners — then
+the engine's ports (HTTP :80 before HTTPS :443, as the ports are written) and, last, **Other listeners**. A port's
+**Port config** opens that port alone: its row and its own listener form (or, for a port made by HTTPS by
+default, where that is set), while **All listeners** brings the whole list back. A port's features link to the
+port's own part of their page, so one click marks one row and the page shows that port's content: the routes that
+serve it, its own TLS, its part of Automatic HTTPS. Each port's row has
 its type, configured or auto-generated, and its state, on or off: a listener's switch keeps its
 settings and closes its port (§ its `disabled` field), and an auto-generated port is managed on the
 Automatic HTTPS page. The bar above the table counts the ports on and off.
@@ -375,7 +385,8 @@ features, and are removed in a later release.
   listeners — each port once, with its type (configured, or made by HTTPS by default), its address and
   the one the kernel bound, protocols and tags, the features it serves, and its notes (ACME, plain HTTP,
   redirects) — then the hosts (the engine's and the config's `hosts` member), the config's sources and
-  versions, one block for every configured feature module of the Features section (reverse and forward
+  versions, the configured things in one table (every feature config's items, each with its state and the page that
+  edits it), one block for every configured feature module of the Feature config section (reverse and forward
   proxy, layer 4, TLS and certificates, cache, streaming, media auth, the media library, WebRTC, the
   tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the config having no
   block, and an **Assistant** block at the end: whether it is on,
@@ -396,14 +407,17 @@ features, and are removed in a later release.
   apply is the same bar as any page's.
 - **HTTP**, **TCP/UDP**, **TLS**: the protocol pages, each with a small tag in the menu: the reverse
   proxy's routes and upstreams and the cache (HTTP), the forward proxy's routes (HTTP CONNECT), the
-  layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME. The cache page
-  edits the routes with the `cache` middleware too, and the certificates page each listener's `tls`.
+  layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME. The cache page's
+  **General** edits the `cache` member — the default `max_size` of every zone, the `default_ttl` of a response that
+  names none, and whether a full zone evicts the least recently used responses (`lru`, on by default) — and its zones
+  page edits the routes with the `cache` middleware; the certificates page each listener's `tls`.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
   Each such page starts with its roles' state bar: a role is **On**, **Off** or **Not configured**, and
   its switch keeps the role's settings in the config while stopping or starting it; a stopped role's own
-  pages leave the menu until it is on again.
+  pages leave the menu until it is on again, its pages still hanging under the module while it runs, and
+  the module's Overview keeps listing the stopped role, off, with the way to its settings.
 - **Common settings first** (I246): a form of an object with many fields shows its common ones
   (tagged `fit:"common"`, schema keyword `x-fit-common`), its required ones and those the config
   sets, and folds the rest under **More settings**, closed until opened. A field with a problem or
@@ -776,8 +790,8 @@ offered again; `422` when it does not check or the Admin API refused it), `POST
 ### Drafts on the page
 
 A user whose level is `edit` or above has the change they ask for drafted where they are: on a page
-that edits the config (the gateway's and the system's pages with a form and `.conf`, `.yaml` and
-`.json` tabs, and the feature pages), the assistant writes it into the page's form or text tab as an
+that edits the config (the Feature config and Configuration pages with a form and `.conf`, `.yaml` and
+`.json` tabs, and the roles' pages), the assistant writes it into the page's form or text tab as an
 unsaved draft, and the person reviews it there and clicks **Save and apply**, which goes through the
 page's ordinary apply path and is recorded as that person's change. The assistant never presses it.
 

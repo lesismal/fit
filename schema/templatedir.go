@@ -20,12 +20,13 @@ type dirFile struct {
 // Every field of the config is in one of them; the lists, routes and
 // upstreams, are in each site's.
 var dirFiles = []dirFile{
-	{name: "00-runtime", fields: []string{"schema_version", "limits", "engine"}, about: []string{
+	{name: "00-runtime", fields: []string{"schema_version", "limits", "engine", "cache"}, about: []string{
 		"How fit runs on this host: the limits that bound what clients can make it hold (the",
 		"bytes waiting for slow clients, the backpressure across every connection, header and",
-		"body sizes, connections, the write stall timeout), and fib's engine (event loops,",
-		"workers, buffers, the backpressure of one connection). An upstream's own timeouts are",
-		"in its site's file.",
+		"body sizes, connections, the write stall timeout), fib's engine (event loops,",
+		"workers, buffers, the backpressure of one connection), and the response cache's",
+		"defaults for every zone (its size, default lifetime and LRU eviction). An upstream's",
+		"own timeouts are in its site's file.",
 	}},
 	{name: "10-listeners", fields: []string{"access", "listeners", "hosts"}, about: []string{
 		"The listeners every site shares: addresses, protocols (HTTP/1.1, h2c, h2, h3, tcp,",
