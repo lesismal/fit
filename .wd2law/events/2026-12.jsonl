@@ -211,3 +211,22 @@
 {"ts":"2026-12-10T23:02:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-221714","from":"open","to":"closed","note":"M6 已由并行会话完成并提交 7d587200；全量 go test -race 通过，工作树干净；本会话收尾"}
 {"ts":"2026-12-10T23:02:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M6 已由并行会话完成并提交 7d587200；全量 go test -race 通过，工作树干净；本会话收尾"}
 {"ts":"2026-12-10T23:08:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"I254 管理 API 加密隧道 + I255 隧道端点 links 完成；全量 go test -race ./... 通过"}
+{"ts":"2026-12-11T00:52:43+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261211-005243","to":"open"}
+{"ts":"2026-12-11T00:54:36+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.add","id":"R1","to":"new","note":"优化 fit 管理页面：监听子项顺序与选中、菜单分组（运行时/功能配置）、功能配置概览、全局概览状态与编辑入口、缓存通用参数","meta":{"prio":"normal"}}
+{"ts":"2026-12-11T00:54:45+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M8","to":"planned","note":"管理页面优化：监听子项、菜单分组、功能配置概览、缓存通用参数"}
+{"ts":"2026-12-11T00:54:46+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M8-T01","to":"todo","note":"监听菜单：概览在前，端口与角色监听按端口选中并只显示该端口"}
+{"ts":"2026-12-11T00:54:46+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M8-T02","to":"todo","note":"菜单分组：运行时/功能配置，监听与 Host 前移，角色归入功能配置模块"}
+{"ts":"2026-12-11T00:54:46+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M8-T03","to":"todo","note":"概览：功能配置二级概览与全局概览列出全部已配置项、状态与编辑入口"}
+{"ts":"2026-12-11T00:54:46+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M8-T04","to":"todo","note":"缓存通用参数：最大容量、默认缓存时间与满时 LRU"}
+{"ts":"2026-12-11T00:54:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.link","id":"R1","from":"new","to":"planned","note":"M8-T01 M8-T02 M8-T03 M8-T04","meta":{"prio":"normal","tasks":"M8-T01,M8-T02,M8-T03,M8-T04"}}
+{"ts":"2026-12-11T00:54:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261211-005243","from":"open","to":"closed"}
+{"ts":"2026-12-11T00:54:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M8-T01","from":"todo","to":"doing","note":"session S20261211-005450"}
+{"ts":"2026-12-11T00:54:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M8","from":"planned","to":"active"}
+{"ts":"2026-12-11T00:54:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261211-005450","to":"open","note":"M8-T01"}
+{"ts":"2026-12-11T01:15:13+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M8-T02","from":"todo","to":"done"}
+{"ts":"2026-12-11T01:15:13+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M8-T03","from":"todo","to":"done"}
+{"ts":"2026-12-11T01:15:13+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M8-T04","from":"todo","to":"done"}
+{"ts":"2026-12-11T01:17:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M8-T01","from":"doing","to":"done","note":"监听菜单、菜单分组、概览与缓存通用参数全部完成；全量 go test -race ./... 通过，提交 149855c5","meta":{"verify":"build ok,test ok","verify_ms":"142707"}}
+{"ts":"2026-12-11T01:17:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M8","from":"active","to":"done","note":"all tasks done"}
+{"ts":"2026-12-11T01:17:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261211-005450","from":"open","to":"closed","note":"监听菜单、菜单分组、概览与缓存通用参数全部完成；全量 go test -race ./... 通过，提交 149855c5"}
+{"ts":"2026-12-11T01:17:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"监听菜单、菜单分组、概览与缓存通用参数全部完成；全量 go test -race ./... 通过，提交 149855c5"}
