@@ -6,7 +6,7 @@ owner: lesismal
 started_at: "2026-12-11T05:34:16+08:00"
 created_at: "2026-12-11T05:34:16+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T07:06:44+08:00"
+updated_at: "2026-12-11T07:09:27+08:00"
 updated_by: lesismal
 lead: S20261211-053416
 mode: team
@@ -25,7 +25,7 @@ members:
       worktree: .worktrees/TM2-dev1
       sessions:
         - S20261211-053609
-      status: idle
+      status: stopped
     - id: rev1
       role: review
       agent: dsh
@@ -35,6 +35,15 @@ members:
       sessions:
         - S20261211-055912
       status: idle
+    - id: dev2
+      role: impl
+      agent: dsh
+      launch: host
+      branch: team/TM2/dev2
+      worktree: ~/Documents/GitHub/lesismal/fit-team/TM2-dev2
+      sessions:
+        - S20261211-070920
+      status: active
 ---
 
 ## Log
