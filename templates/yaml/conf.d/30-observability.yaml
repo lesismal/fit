@@ -618,10 +618,10 @@
         # level: "off"
 
     # # The level of a console user that users does not list: off, read (the read tools only), edit
-    # # (also drafts on the open page, never submitted), propose (also proposals) or apply (also
-    # # applies them). read when left out.
-    # # one of: off, read, edit, propose, apply; default "read".
-    # default_level: "read"
+    # # (also drafts changes on the open page, which the person saves: nothing is submitted by the
+    # # assistant), propose (also proposals) or apply (also applies them). edit when left out.
+    # # one of: off, read, edit, propose, apply; default "edit".
+    # default_level: "edit"
 
     # # An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an
     # # SDK's client) to call the assistant's tools, read the config, the schema and the docs, and

@@ -109,6 +109,8 @@ func (c *Config) Validate() Errors {
 		}
 		if t := l.TLS; t != nil {
 			switch {
+			case c.HasCertificates():
+				// The config's certificates serve every TLS listener. / 配置的证书由每个 TLS 监听提供。
 			case !emptyTLS(t):
 			case !auto.on():
 				add(t.At, "a certificate, a name for acme or on_demand is needed")

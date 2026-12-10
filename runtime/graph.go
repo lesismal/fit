@@ -495,9 +495,17 @@ func Compile(c *config.Config, env Env) (*Graph, error) {
 			if t.MaxVersion == "1.2" {
 				l.MaxTLSVersion = tls.VersionTLS12
 			}
+			// The config's certificates are served by every TLS listener, after the listener's own.
+			// 配置的证书由每个 TLS 监听提供，排在该监听自己的证书之后。
+			staticTLS := t
+			if len(c.Certificates) > 0 {
+				merged := *t
+				merged.Certificates = append(append([]config.Certificate{}, t.Certificates...), c.Certificates...)
+				staticTLS = &merged
+			}
 			var static *tlsmgr.Static
-			if t.HasCertificates() {
-				certs, err := tlsmgr.LoadStatic(t)
+			if staticTLS.HasCertificates() {
+				certs, err := tlsmgr.LoadStatic(staticTLS)
 				if err != nil {
 					errs = append(errs, config.AsErrors(err)...)
 					continue

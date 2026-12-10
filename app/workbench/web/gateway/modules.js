@@ -46,13 +46,13 @@
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
-    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. The configured certificates are managed in the table below; each listener\'s other TLS settings are edited here too, and ACME and automatic HTTPS have their own pages.',
-      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。已配置的证书在下面的表格中管理；各监听其余的 TLS 设置也在此编辑；ACME 与自动 HTTPS 各有单独页面。'],
+    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. The configured certificates are managed in the table below; each listener\'s other TLS settings are edited here too, and the certificates Automatic HTTPS obtains with ACME are managed on the Automatic HTTPS and ACME pages.',
+      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。已配置的证书在下面的表格中管理；各监听其余的 TLS 设置也在此编辑；自动 HTTPS 用 ACME 获得的证书在“自动 HTTPS”与 ACME 页面管理。'],
     ['c.tls', 'Explicit listener TLS', '显式监听的 TLS'],
     ['c.nolisteners', 'No explicit listener TLS is configured; the certificates above are provided by automatic HTTPS.', '没有显式配置 TLS 的监听；上方证书由自动 HTTPS 提供。'],
     ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
     ['c.port', 'Listener {port}', '监听 {port}'],
-    ['c.port.note', 'Only this listener\'s TLS and certificates are shown below; every listener is on the full page.', '下面只显示该监听的 TLS 与证书；全部监听在完整页面中。'],
+    ['c.port.note', 'Only this listener\'s TLS is shown below; its certificates, and those all TLS listeners serve, are in the table above and every listener is on the full page.', '下面只显示该监听的 TLS；它的证书与所有 TLS 监听共用的证书在上面的表格中；全部监听在完整页面中。'],
     ['c.certs.port', 'Certificates of {port}', '{port} 的证书'],
     ['c.tls.port', '{port} TLS', '{port} 的 TLS'],
     ['c.noport', 'No listener is named {port}.', '没有名为 {port} 的监听。'],
@@ -60,15 +60,17 @@
     ['c.auto.port', 'The listener {port}, made by automatic HTTPS', '自动 HTTPS 生成的监听 {port}'],
     ['c.acme.port', 'ACME settings for the listener {port}', '监听 {port} 的 ACME 设置'],
     ['c.configured', 'Configured certificates', '已配置的证书'],
-    ['c.configured.note', 'The certificates from files, by listener. Add, edit, delete or turn one off; Save and apply makes the change. A disabled certificate keeps its files and settings, and is not served.',
-      '按监听列出从文件加载的证书。可添加、编辑、删除或停用；修改由“保存并应用”生效。停用的证书保留其文件与设置，但不再提供。'],
+    ['c.configured.note', 'The certificates from files: those of all TLS listeners, then each listener\'s own. Add, edit, delete or turn one off; Save and apply makes the change. A disabled certificate keeps its files and settings, and is not served. A certificate of all TLS listeners is served by the listeners HTTPS by default makes too.',
+      '从文件加载的证书：先列出所有 TLS 监听共用的，再列出各监听自己的。可添加、编辑、删除或停用；修改由“保存并应用”生效。停用的证书保留其文件与设置，但不再提供。所有 TLS 监听共用的证书也由默认 HTTPS 生成的监听提供。'],
+    ['c.all.listeners', 'All TLS listeners', '全部 TLS 监听'],
     ['c.add', 'Add certificate', '添加证书'], ['c.add.title', 'Add certificate', '添加证书'],
-    ['c.add.note', 'The files are read on the fit host, by path, when the config is applied.', '文件按路径在 fit 所在主机上读取，在配置应用时生效。'],
+    ['c.add.note', 'The files are read on the fit host, by path, when the config is applied. All TLS listeners serve it, the listeners HTTPS by default makes included; a listener may have its own instead.',
+      '文件按路径在 fit 所在主机上读取，在配置应用时生效。所有 TLS 监听都提供它（含默认 HTTPS 生成的监听）；也可以只加到某个监听。'],
     ['c.edit.title', 'Edit certificate', '编辑证书'],
     ['c.edit.note', 'The listener stays as it is; the files are read on the fit host, by path, when the config is applied.', '监听不变；文件按路径在 fit 所在主机上读取，在配置应用时生效。'],
     ['c.listener', 'Listener', '监听'], ['c.certfile', 'Certificate file', '证书文件'], ['c.keyfile', 'Key file', '私钥文件'],
     ['c.state', 'State', '状态'], ['c.on', 'Enabled', '已启用'], ['c.off', 'Disabled', '已停用'],
-    ['c.none', 'No certificate is configured. Add one, or use ACME on the Automatic HTTPS page.', '还没有配置证书。添加一个，或在“自动 HTTPS”页使用 ACME。'],
+    ['c.none', 'No certificate from files is configured. Add one (all TLS listeners serve it), or use ACME on the Automatic HTTPS page.', '还没有从文件加载的证书。添加一个（所有 TLS 监听都会提供），或在“自动 HTTPS”页使用 ACME。'],
     ['c.need.listener', 'Add a listener first: a certificate belongs to one.', '请先添加监听：证书属于某个监听。'],
     ['c.need.files', 'Enter the certificate file and the key file.', '请填写证书文件与私钥文件。'],
     ['c.del.q', 'Delete the certificate {file}?', '删除证书 {file}？'],
@@ -402,10 +404,12 @@
           timer = UI.every(30000, function () { if (document.body.contains(box)) load(); });
           load();
         }
-        // rowsOf lists the configured certificates: each listener's tls.certificates, disabled ones included.
-        // rowsOf 列出已配置的证书：各监听 tls.certificates 的每一项，含已停用的。
+        // rowsOf lists the configured certificates: those all TLS listeners serve, then each listener's own, disabled
+        // ones included. / rowsOf 列出已配置的证书：先列出所有 TLS 监听共用的，再列出各监听自己的，含已停用的。
         function rowsOf() {
-          var out = [], ls = C.draft.listeners || [];
+          var out = [], certs = C.draft.certificates || [];
+          certs.forEach(function (cc, ci) { out.push({ global: true, cc: cc, ci: ci }); });
+          var ls = C.draft.listeners || [];
           ls.forEach(function (l, li) {
             if (!l || !l.tls) return;
             if (port && l.name !== port) return;
@@ -416,13 +420,15 @@
         // changed marks the draft and redraws the page, so that the tls forms below show the same certificates.
         // changed 标记草稿并重绘页面，使下方的 tls 表单与证书表一致。
         function changed() { C.changed(); C.redraw(); }
-        // form is the certificate's editor: its listener (fixed for an edit), the certificate file and the key file.
-        // form 是证书编辑器：所在的监听（编辑时固定）、证书文件与私钥文件。
-        function form(li, cc, isNew) {
+        // form is the certificate's editor: the listener it belongs to (all TLS listeners, -1, or one of them), the
+        // certificate file and the key file. / form 是证书编辑器：它所属的监听（全部 TLS 监听为 -1，或某个监听）、
+        // 证书文件与私钥文件。
+        function form(owner, cc, isNew) {
           var ls = C.draft.listeners || [];
-          var sel = h('select.select', ls.map(function (l, i) {
-            return h('option', { value: String(i), selected: String(i) === String(li) }, (l && l.name ? l.name : '#' + (i + 1)) + ' ' + ((l && l.address) || ''));
+          var opts = [h('option', { value: 'all', selected: owner < 0 }, t('c.all.listeners'))].concat(ls.map(function (l, i) {
+            return h('option', { value: String(i), selected: String(i) === String(owner) }, (l && l.name ? l.name : '#' + (i + 1)) + ' ' + ((l && l.address) || ''));
           }));
+          var sel = h('select.select', opts);
           sel.disabled = !isNew;
           var cert = h('input.input', { value: (cc && cc.cert_file) || '', placeholder: '/etc/fit/example.com.pem', spellcheck: 'false' });
           var key = h('input.input', { value: (cc && cc.key_file) || '', placeholder: '/etc/fit/example.com.key', spellcheck: 'false' });
@@ -430,38 +436,38 @@
             body: h('div.form', UI.field(t('c.listener'), sel), UI.field(t('c.certfile'), cert), UI.field(t('c.keyfile'), key)),
             read: function () {
               if (!cert.value.trim() || !key.value.trim()) return null;
-              return { li: +sel.value, cert_file: cert.value.trim(), key_file: key.value.trim() };
+              return { owner: sel.value === 'all' ? -1 : +sel.value, cert_file: cert.value.trim(), key_file: key.value.trim() };
             }
           };
         }
-        // add opens the editor for a new certificate, on the port the page names when it has one.
-        // add 打开新证书的编辑器；页面带端口时默认选它。
+        // add opens the editor for a new certificate, on the port the page names when it has one, else for all TLS
+        // listeners. / add 打开新证书的编辑器；页面带端口时默认加到该监听，否则加到所有 TLS 监听。
         function add() {
-          var ls = C.draft.listeners || [];
-          if (!ls.length) { UI.toast(t('c.need.listener'), 'error'); return; }
-          var li = 0;
-          ls.forEach(function (l, i) { if (l && l.name === port) li = i; });
-          if (!port) {
-            for (var i = 0; i < ls.length; i++) if (ls[i] && ls[i].tls) { li = i; break; }
-          }
-          var f = form(li, null, true);
+          var ls = C.draft.listeners || [], owner = -1;
+          ls.forEach(function (l, i) { if (port && l.name === port) owner = i; });
+          var f = form(owner, null, true);
           UI.modal({
             title: t('c.add.title'),
             body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.add.note')), f.body),
             actions: [{ label: t('cancel') }, { label: t('c.add'), kind: 'primary', onclick: function () {
               var v = f.read();
               if (!v) { UI.toast(t('c.need.files'), 'error'); return false; }
-              var l = ls[v.li];
-              l.tls = l.tls || {};
-              l.tls.certificates = l.tls.certificates || [];
-              l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
+              if (v.owner < 0) {
+                C.draft.certificates = C.draft.certificates || [];
+                C.draft.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
+              } else {
+                var l = ls[v.owner];
+                l.tls = l.tls || {};
+                l.tls.certificates = l.tls.certificates || [];
+                l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
+              }
               changed();
             } }]
           });
         }
         // editCert opens the editor for a configured certificate. / editCert 打开已配置证书的编辑器。
         function editCert(row) {
-          var f = form(row.li, row.cc, false);
+          var f = form(row.global ? -1 : row.li, row.cc, false);
           UI.modal({
             title: t('c.edit.title'),
             body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.edit.note')), f.body),
@@ -478,9 +484,11 @@
         function del(row) {
           UI.confirm(t('c.del.q', { file: row.cc.cert_file || '—' }), t('delete'), true).then(function (ok) {
             if (!ok) return;
-            var arr = row.l.tls.certificates || [];
-            arr.splice(row.ci, 1);
-            row.l.tls.certificates = arr;
+            if (row.global) {
+              C.draft.certificates.splice(row.ci, 1);
+            } else {
+              row.l.tls.certificates.splice(row.ci, 1);
+            }
             changed();
           });
         }
@@ -490,6 +498,7 @@
           var rows = rowsOf();
           return UI.table([
             { label: t('c.listener'), render: function (r) {
+              if (r.global) return UI.badge(t('c.all.listeners'), 'primary', true);
               return h('span', h('b', (r.l && r.l.name) || '#' + (r.li + 1)), ' ', h('code.small', (r.l && r.l.address) || ''));
             } },
             { label: t('c.certfile'), render: function (r) { return h('code.small', r.cc.cert_file || '—'); } },

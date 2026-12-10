@@ -11,7 +11,8 @@
 //
 // This file:
 // The listeners every site shares: addresses, protocols (HTTP/1.1, h2c, h2, h3, tcp,
-// udp, socks), TLS, client certificates and the PROXY protocol; the host names fit serves
+// udp, socks), TLS, client certificates and the PROXY protocol; the certificates from files
+// every TLS listener serves, the HTTPS by default ones included; the host names fit serves
 // beyond those its routes match, which HTTPS by default certifies; and the global access,
 // the client addresses fit serves, which each listener, route and service may override.
 {
@@ -211,6 +212,31 @@
       // },
     },
   ],
+
+  // Certificates from files that every TLS listener serves, in addition to its own: a client is
+  // given the first whose names match, the listener's certificates first, then these. They serve
+  // the listeners HTTPS by default makes too. Each may be turned off (disabled), kept in the
+  // config and not served; a listener whose own certificates are all off needs these, acme or
+  // on_demand. The workbench's certificates page manages them.
+  // list of object.
+  // "certificates": [
+    // {
+      // // A PEM file with the certificate, followed by any intermediates.
+      // // string; required.
+      // "cert_file": "/etc/fit/example.com.pem",
+
+      // // A PEM file with the certificate's private key.
+      // // string; required.
+      // "key_file": "/etc/fit/example.com.key",
+
+      // // Keep the certificate and its files in the config but do not serve it: a client is never
+      // // given it, and the names it had are served by another certificate, ACME or on-demand TLS. The
+      // // workbench's certificates page turns it off and on. A listener whose certificates are all
+      // // disabled needs acme or on_demand.
+      // // boolean.
+      // "disabled": true,
+    // },
+  // ],
 
   // Host names fit serves beyond those its routes match: HTTPS by default obtains certificates
   // for them, and each names the listeners it belongs to and may note what it is for. The

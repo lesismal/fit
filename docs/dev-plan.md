@@ -11436,3 +11436,38 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   falling to the others, and all off needing ACME).
 - **Benchmark**: not run (rule 26); the control plane only.
 - **Next**: the milestone is M9 in wd2law.
+
+### I258 Certificates shared by every TLS listener, the assistant's edit default, and its panel on a member's pages — done
+
+- **Why**: the person asked (2026-12-11) why the certificates page could not add, edit, delete, enable
+  or disable certificates when the config writes no listeners (HTTPS by default) — "add a listener
+  first", and no action on the configured rows; why the assistant only read and answered; and why the
+  manager's own assistant disappeared while another node's pages were shown.
+- **Done**:
+  - **The certificates**: a new top-level `certificates` member holds certificates from files that
+    every TLS listener serves, after its own, the listeners HTTPS by default makes included. A
+    certificate may be disabled (kept and not served, its files unread and unwatched);
+    `Config.HasCertificates` counts the ones left, and a listener whose tls names none of them relies
+    on them, acme or on_demand. The certificates page lists them by owner — all TLS listeners, or one
+    — with Add, Edit, Delete and the on/off switch, so a config with no listeners written still
+    manages them; the certificates served are listed above, and the note says that the ones
+    Automatic HTTPS obtains with ACME are managed on the Automatic HTTPS and ACME pages.
+  - **The assistant's default level**: `admin.assistant.default_level` and its fallback are `edit`
+    rather than `read`: the assistant drafts changes on the open page and never saves them; the
+    person clicks Save and apply, which reviews and records the change. Docs, the config reference,
+    the schema and its Chinese say so; the console guide still describes every level.
+  - **The assistant on a member's pages**: the manager's `/api/n/<member>/workbench` serves the
+    member's modules, which are not the manager's ai module, so the shell would draw no assistant.
+    It now also reads the manager's own `GET /api/workbench` and, when the member serves no ai module
+    and the manager's assistant is on, mounts the ai module's panel, the top bar's Ask AI button and
+    the entry above the menu against the manager's `/api/m/ai` (`UI.own`), setting the assistant
+    state and its level. Its page tools draft on the member's page, which the person saves through
+    the manager; the cluster guide says so.
+- **Tests**: `runtime`'s `TestConfigCertificates` (the generated and a written listener serving the
+  config's certificates, all disabled needing another source, a bad file reporting
+  `certificates[0]`); `app/workbench`'s `TestCertificateManagement` (the owners, Add, Edit, Delete,
+  the switch) and `TestManagerAssistant` (the manager's workbench fetch, the mount, `UI.own`);
+  `config`'s and `assistant`'s level expectations moved to `edit`; the generated schema, templates
+  and reference.
+- **Benchmark**: not run (rule 26); control plane and workbench only.
+- **Next**: the milestone is M10 in wd2law.

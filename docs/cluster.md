@@ -182,7 +182,9 @@ A member's pages are marked so that no one edits the wrong fit: the member's nam
 the page's title and in the tab's title (`[edge-7] Routes · fit`), a band above the page saying
 who it is, its host, its fit version and how the manager reaches it, and the top bar's line, all
 in a colour of the member's own. The menu is the member's: its listeners and roles, without the
-manager's Cluster menu, account pages and assistant.
+manager's Cluster menu and account pages. The manager's assistant stays, though: the panel, the top
+bar's Ask AI button and the entry above the menu are the manager's, since the member may serve none,
+and it runs on the manager as the user who asks.
 
 The pages are the manager's own: no markup or script is ever loaded from a member. What they ask
 for goes to `/api/n/<member>/m/<module>/<path>` on the manager in place of
@@ -469,7 +471,10 @@ alerts fire, not silenced, the Cluster menu shows their count, red when one is c
 ## The assistant on a manager
 
 On a manager whose console runs the [assistant](console.md#the-assistant) (`admin.assistant`), the
-assistant reads the cluster and proposes changes across it (I153), as the user who asks:
+assistant reads the cluster and proposes changes across it (I153), as the user who asks. It stays
+in the panel while a member's pages are shown — the member's pages are the manager's own pages drawn
+against the member, and the member may serve no assistant — and its page tools draft changes on the
+member's page, which the person saves through the manager, as on any page:
 
 | Tool | Level | What it does |
 | --- | --- | --- |

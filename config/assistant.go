@@ -74,7 +74,7 @@ type Assistant struct {
 	Limits       *AssistantLimits    `json:"limits,omitempty" doc:"Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out."`
 	Data         *AssistantData      `json:"data,omitempty" doc:"What of fit's logs may be sent to a model, and more of what is redacted before anything is."`
 	Users        []AssistantUser     `json:"users,omitempty" doc:"What each console user may have the assistant do, by user name; a user not listed has default_level."`
-	DefaultLevel string              `json:"default_level,omitempty" enum:"off,read,edit,propose,apply" default:"\"read\"" doc:"The level of a console user that users does not list: off, read (the read tools only), edit (also drafts on the open page, never submitted), propose (also proposals) or apply (also applies them). read when left out."`
+	DefaultLevel string              `json:"default_level,omitempty" enum:"off,read,edit,propose,apply" default:"\"edit\"" doc:"The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals) or apply (also applies them). edit when left out."`
 	MCP          *AssistantMCP       `json:"mcp,omitempty" doc:"An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an SDK's client) to call the assistant's tools, read the config, the schema and the docs, and use the skills as prompts, with the MCP tokens users make on the workbench's MCP page. A token has its user's level, at most propose: what it proposes is applied only in the workbench. Off when left out."`
 
 	At Value `json:"-" fit:"self"`
@@ -348,7 +348,7 @@ func (a *Assistant) Level(user string) string {
 		}
 	}
 	if a.DefaultLevel == "" {
-		return AssistantRead
+		return AssistantEdit
 	}
 	return a.DefaultLevel
 }

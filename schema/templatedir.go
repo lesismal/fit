@@ -28,9 +28,10 @@ var dirFiles = []dirFile{
 		"defaults for every zone (its size, default lifetime and LRU eviction). An upstream's",
 		"own timeouts are in its site's file.",
 	}},
-	{name: "10-listeners", fields: []string{"access", "listeners", "hosts"}, about: []string{
+	{name: "10-listeners", fields: []string{"access", "listeners", "hosts", "certificates"}, about: []string{
 		"The listeners every site shares: addresses, protocols (HTTP/1.1, h2c, h2, h3, tcp,",
-		"udp, socks), TLS, client certificates and the PROXY protocol; the host names fit serves",
+		"udp, socks), TLS, client certificates and the PROXY protocol; the certificates from files",
+		"every TLS listener serves, the HTTPS by default ones included; the host names fit serves",
 		"beyond those its routes match, which HTTPS by default certifies; and the global access,",
 		"the client addresses fit serves, which each listener, route and service may override.",
 	}},

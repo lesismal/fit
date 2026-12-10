@@ -453,6 +453,35 @@ func TestFeatureOverview(t *testing.T) {
 	}
 }
 
+// TestManagerAssistant keeps the manager's assistant while a member's pages are shown: the member serves none, so the
+// shell asks the manager's own workbench and mounts the ai module's panel, its Ask AI button and its menu entry against
+// the manager's ai module (/api/m/ai), not the member's.
+func TestManagerAssistant(t *testing.T) {
+	checks := []struct{ file, want string }{
+		{"core/workbench.js", "function managerWork()"},
+		{"core/workbench.js", "return UI.api('GET', '/api/workbench').catch(function () { return null; });"},
+		{"core/workbench.js", "function withManager(wb, mgr)"},
+		{"core/workbench.js", "if (member && !served['ai'] && wb.manager && (wb.manager.modules || []).indexOf('ai') >= 0)"},
+		{"core/workbench.js", "function mountManagerAssistant(root, side, extra, assistant)"},
+		{"core/workbench.js", "var aiUI = UI.own('ai', 'ai');"},
+		{"core/workbench.js", "var ask = d.topbar(aiUI, root);"},
+		{"core/workbench.js", "tools.insertBefore(entry, tools.querySelector('.tree__search') || tools.firstChild);"},
+		{"core/ui.js", "function own(server, ns) {"},
+		{"core/ui.js", "o.base = '/api/m/' + encodeURIComponent(server);"},
+		{"core/ui.js", "scope: scope, own: own,"},
+		{"core/ui.js", "o.member = false;"},
+	}
+	for _, c := range checks {
+		b, err := fs.ReadFile(Pages(), c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("%s does not keep %q", c.file, c.want)
+		}
+	}
+}
+
 // TestGeneralConfigMenu keeps the Overview section's two entries — the Runtime page and General config — and General
 // config's pages in the order asked: the listeners' JSON, Consistency and Config history below the config's sources,
 // then Import / Export and the other members, then Logs. Those pages belong to hidden modules, linked from here.
@@ -523,7 +552,10 @@ func TestCertificateManagement(t *testing.T) {
 		{"gateway/modules.js", "function editCert(row)"},
 		{"gateway/modules.js", "function del(row)"},
 		{"gateway/modules.js", "r.cc.disabled = !cb.checked"},
+		{"gateway/modules.js", "C.draft.certificates.push({ cert_file: v.cert_file, key_file: v.key_file })"},
 		{"gateway/modules.js", "l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file })"},
+		{"gateway/modules.js", "['c.all.listeners', 'All TLS listeners', '全部 TLS 监听']"},
+		{"gateway/modules.js", "if (r.global) return UI.badge(t('c.all.listeners')"},
 		{"gateway/modules.js", "omit: ['certificates']"},
 		{"gateway/config.js", "if (opts.omit && s.properties)"},
 	}
@@ -538,11 +570,15 @@ func TestCertificateManagement(t *testing.T) {
 	}
 	for _, c := range []struct{ file, want string }{
 		{"config/config.go", "Disabled bool"},
+		{"config/config.go", "Certificates  []Certificate"},
 		{"config/config.go", "func (t *TLS) HasCertificates() bool"},
 		{"config/autohttps.go", "!t.HasCertificates()"},
+		{"config/autohttps.go", "func (c *Config) HasCertificates() bool"},
 		{"config/webrtc.go", "!t.TLS.HasCertificates()"},
-		{"runtime/graph.go", "if t.HasCertificates() {"},
+		{"runtime/graph.go", "if staticTLS.HasCertificates() {"},
+		{"runtime/graph.go", "merged.Certificates = append(append([]config.Certificate{}, t.Certificates...), c.Certificates...)"},
 		{"tlsmgr/static.go", "if cc.Disabled {"},
+		{"tlsmgr/static.go", "return nil, cc.At.Errorf(\"%v\", err)"},
 	} {
 		b, err := os.ReadFile("../../" + c.file)
 		if err != nil {

@@ -76,7 +76,7 @@ func TestAssistantDefaults(t *testing.T) {
 	if p, m := (&Assistant{}).Default(); p != "" || m != "" {
 		t.Error("no default without models")
 	}
-	if a.Level("x") != AssistantRead || a.Provider("o").URL() != "http://127.0.0.1:11434" {
+	if a.Level("x") != AssistantEdit || a.Provider("o").URL() != "http://127.0.0.1:11434" {
 		t.Error("level or URL")
 	}
 	var p *AssistantParams

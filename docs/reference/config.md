@@ -24,6 +24,7 @@ a config against it and more.
 
 - [The config](#the-config)
 - [Listeners](#listeners): [`listeners[]`](#config-listener), [`listeners[].tls`](#config-tls), [`listeners[].tls.certificates[]`](#config-certificate), [`listeners[].tls.client_auth`](#config-clientauth), [`listeners[].socks`](#config-forwardproxy), [`listeners[].access`](#config-access), [`listeners[].proxy_protocol`](#config-proxyprotocol)
+- [Certificates](#certificates)
 - [Routes](#routes): [`routes[]`](#config-route), [`routes[].match`](#config-match)
 - [Hosts](#hosts): [`hosts[]`](#config-host)
 - [Upstreams](#upstreams): [`upstreams[]`](#config-upstream), [`upstreams[].sticky_cookie`](#config-stickycookie), [`upstreams[].health_check`](#config-healthcheck)
@@ -114,6 +115,7 @@ In JSON:
 | --- | --- | --- | --- |
 | `schema_version` | integer, 1 | `1` | The version of fit's config this one is written for, 1; fit refuses a config written for a version it does not read, rather than read it wrongly. Optional: a config that leaves it out is read as version 1. |
 | `listeners` | list of [object](#config-listener) |  | The addresses fit listens on, and the protocols each one serves. When left out, HTTPS by default makes them from the routes' host names; see auto_https. |
+| `certificates` | list of [object](#config-certificate) |  | Certificates from files that every TLS listener serves, in addition to its own: a client is given the first whose names match, the listener's certificates first, then these. They serve the listeners HTTPS by default makes too. Each may be turned off (disabled), kept in the config and not served; a listener whose own certificates are all off needs these, acme or on_demand. The workbench's certificates page manages them. |
 | `routes` | list of [object](#config-route) |  | How requests are matched, and what handles them. |
 | `hosts` | list of [object](#config-host) |  | Host names fit serves beyond those its routes match: HTTPS by default obtains certificates for them, and each names the listeners it belongs to and may note what it is for. The console's Host page lists them with the names the routes, listeners and services already serve. |
 | `upstreams` | list of [object](#config-upstream) |  | The servers requests can be proxied to, by name. |
@@ -277,7 +279,7 @@ In JSON:
 
 ### `listeners[].tls.certificates[]`
 
-Also at `webrtc.turn.tls.certificates[]`.
+Also at `certificates[]`, `webrtc.turn.tls.certificates[]`.
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -327,6 +329,58 @@ Also at `routes[].access`, `services[].access`, `access`, `admin.console.access`
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `trusted` | list of string |  | Required. The addresses and CIDR ranges of the proxies that send the header, as "10.0.0.0/8": a connection from one of them must begin with a header, within 10s, or it is closed, and one from elsewhere is served as it is, with no header. |
+
+<a id="certificates"></a>
+
+## Certificates
+
+Certificates from files that every TLS listener serves, in addition to its own: a client is given
+the first whose names match, the listener's own certificates first, then these. They serve the
+listeners [HTTPS by default](#https-by-default) makes too, so a config that writes no listeners can
+still serve a certificate from a file. A certificate may be turned off (`disabled`), kept in the
+config and not served; a listener whose own certificates are all off needs these, `tls.acme` or
+`tls.on_demand`. The workbench's certificates page manages them, with Add, Edit, Delete and an on/off
+switch for each.
+
+In a .conf file:
+
+```fit
+certificates { cert_file /etc/fit/shared.pem; key_file /etc/fit/shared.key }
+
+listener web :443 { tls {} }
+
+route { match { host example.com }; handler respond { body hello } }
+```
+
+In YAML:
+
+```yaml
+certificates:
+  - cert_file: /etc/fit/shared.pem
+    key_file: /etc/fit/shared.key
+listeners:
+  - name: web
+    address: :443
+    tls: {}
+routes:
+  - match:
+      host:
+        - example.com
+    handler:
+      module: respond
+      params:
+        body: hello
+```
+
+In JSON:
+
+```json
+{
+  "certificates": [{"cert_file": "/etc/fit/shared.pem", "key_file": "/etc/fit/shared.key"}],
+  "listeners": [{"name": "web", "address": ":443", "tls": {}}],
+  "routes": [{"match": {"host": ["example.com"]}, "handler": {"module": "respond", "params": {"body": "hello"}}}]
+}
+```
 
 <a id="routes"></a>
 
@@ -1697,7 +1751,7 @@ Also at `llm.hub.console.users[]`.
 | `limits` | [object](#config-assistantlimits) |  | Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out. |
 | `data` | [object](#config-assistantdata) |  | What of fit's logs may be sent to a model, and more of what is redacted before anything is. |
 | `users` | list of [object](#config-assistantuser) |  | What each console user may have the assistant do, by user name; a user not listed has default_level. |
-| `default_level` | string: `off`, `read`, `edit`, `propose`, `apply` | `"read"` | The level of a console user that users does not list: off, read (the read tools only), edit (also drafts on the open page, never submitted), propose (also proposals) or apply (also applies them). read when left out. |
+| `default_level` | string: `off`, `read`, `edit`, `propose`, `apply` | `"edit"` | The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals) or apply (also applies them). edit when left out. |
 | `mcp` | [object](#config-assistantmcp) |  | An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an SDK's client) to call the assistant's tools, read the config, the schema and the docs, and use the skills as prompts, with the MCP tokens users make on the workbench's MCP page. A token has its user's level, at most propose: what it proposes is applied only in the workbench. Off when left out. |
 
 <a id="config-assistantprovider"></a>

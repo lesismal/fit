@@ -98,6 +98,7 @@ More: the [JSON reference](reference/json.md).
 | `listeners` | Addresses and protocols; made by HTTPS by default when left out; each may opt into Multipath TCP where the kernel offers it, off by default | [Listeners](reference/config.md#listeners) |
 | `routes` | A match, middleware and a handler for each kind of request | [Routes](reference/config.md#routes) |
 | `hosts` | Host names fit serves beyond those its routes match, with the listeners they belong to and a note; HTTPS by default obtains their certificates | [Hosts](reference/config.md#hosts) |
+| `certificates` | Certificates from files that every TLS listener serves, in addition to its own, the HTTPS by default ones included; each may be turned off | [Certificates](reference/config.md#certificates) |
 | `upstreams` | Servers to proxy to, balanced and health checked | [Upstreams](reference/config.md#upstreams) |
 | `services` | TCP and UDP proxying | [Services](reference/config.md#services) |
 | handlers | `proxy`, `static`, `respond`, `fastcgi`, `forward_proxy`; `websockify` for a WebSocket bridged to a TCP service, as for noVNC; `whip`, `whep` and `webrtc_proxy` for WebRTC; `httpflv`, `hls`, `stream_whip` and `stream_whep` for streaming; `vod` for a media library; `bt_stream` for a torrent's files while they download, `bt_publish` for the client's published torrents and `bt_tracker` for the tracker's HTTP announces | [Handlers](reference/config.md#handlers) |

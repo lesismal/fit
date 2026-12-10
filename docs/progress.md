@@ -8584,3 +8584,23 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   unread and unwatched and all off needing ACME).
 - **Benchmark**: none; the control plane only (rule 26).
 - **Next**: the milestone is M9 in wd2law.
+
+### I258 Certificates shared by every TLS listener, the assistant's edit default, and its panel on a member's pages — done
+
+- **Why**: the person asked (2026-12-11) for certificate management to work when the config writes
+  no listeners (HTTPS by default), for the assistant to draft edits rather than only read, and for
+  the manager's own assistant to stay while a member's pages are shown.
+- **Change**: top-level `certificates` are served by every TLS listener after its own, the ones
+  HTTPS by default makes included; each may be disabled, and a listener whose certificates are all
+  off relies on them, ACME or on-demand. The certificates page manages them by owner (all TLS
+  listeners or one) with Add, Edit, Delete and an on/off switch, and notes that Automatic HTTPS's
+  ACME certificates are managed on its pages. `admin.assistant.default_level` and its fallback are
+  `edit`: drafts on the open page, never saved by the assistant. While a member's pages are shown,
+  the shell also reads the manager's own workbench and mounts the manager's assistant panel, Ask AI
+  button and entry against `/api/m/ai` (`UI.own`), since the member may serve none; its page tools
+  draft on the member's page and the person saves through the manager.
+- **Tests**: `go test -race ./runtime ./tlsmgr ./config ./assistant ./app/workbench ./schema`
+  (`TestConfigCertificates`, `TestCertificateManagement`, `TestManagerAssistant`, the edit-level
+  expectations, the generated schema, templates and reference).
+- **Benchmark**: none; control plane and workbench (rule 26).
+- **Next**: the milestone is M10 in wd2law.

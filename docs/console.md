@@ -417,9 +417,11 @@ features, and are removed in a later release.
   **General** edits the `cache` member — the default `max_size` of every zone, the `default_ttl` of a response that
   names none, and whether a full zone evicts the least recently used responses (`lru`, on by default) — and its zones
   page edits the routes with the `cache` middleware. The certificates page lists the certificates served, then the
-  configured certificates — one row per certificate from files, by listener, with **Add**, **Edit**, **Delete** and an
-  on/off switch; a certificate turned off keeps its files and settings and is not served — above each listener's other
-  TLS settings, all applied by Save and apply like the rest of the config.
+  configured certificates — one row per certificate from files, for all TLS listeners (served by the listeners HTTPS by
+  default makes too) or for one, with **Add**, **Edit**, **Delete** and an on/off switch; a certificate turned off keeps
+  its files and settings and is not served — above each listener's other TLS settings, all applied by Save and apply
+  like the rest of the config. The certificates Automatic HTTPS obtains with ACME are managed on the Automatic HTTPS
+  and ACME pages.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
@@ -744,7 +746,8 @@ tool with its level, group, schema and whether this user may call it).
 
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
-(also the propose tools) and `apply` (also applies proposals), each including the ones before it.
+(also the propose tools) and `apply` (also applies proposals), each including the ones before it;
+`edit` when left out, so the assistant drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.

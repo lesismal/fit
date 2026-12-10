@@ -22,6 +22,7 @@ var doc embed.FS
 // order the config has them.
 var chapters = []struct{ field, title, anchor, file string }{
 	{"listeners", "Listeners", "listeners", "listeners.md"},
+	{"certificates", "Certificates", "certificates", "certificates.md"},
 	{"routes", "Routes", "routes", "routes.md"},
 	{"hosts", "Hosts", "hosts", "hosts.md"},
 	{"upstreams", "Upstreams", "upstreams", "upstreams.md"},

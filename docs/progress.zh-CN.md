@@ -6034,3 +6034,17 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   停用证书不被读取与监视、全部停用时需要 ACME）。
 - **基准**：无；只涉及控制面（规则 26）。
 - **下一步**：里程碑为 wd2law 的 M9。
+
+### I258 所有 TLS 监听共享的证书、助手默认可编辑、成员页上的助手 — done
+
+- **为什么**：用户于 2026-12-11 要求：配置未写监听（默认 HTTPS）时也能管理证书；助手能起草修改而不只是读取；管理端查看成员
+  页面时保留本节点的助手。
+- **改动**：新增顶层 `certificates`，由每个 TLS 监听在自身证书之后一并提供（默认 HTTPS 生成的监听也提供）；每张可停用，
+  监听自己的证书全部停用时依赖它们、ACME 或按需证书。证书页按归属（所有 TLS 监听或某个监听）列出，带添加、编辑、删除与启停
+  开关，并说明自动 HTTPS 的 ACME 证书在其页面管理。`admin.assistant.default_level` 及其回退改为 `edit`：在打开的页面上起草、
+  助手从不保存。显示成员页面时，界面同时读取管理端自己的 workbench，并以 `/api/m/ai` 挂载管理端助手的面板、问 AI 按钮与入口
+  （`UI.own`）；其页面工具在成员的页面上起草，由用户经管理端保存。
+- **测试**：`go test -race ./runtime ./tlsmgr ./config ./assistant ./app/workbench ./schema`
+  （`TestConfigCertificates`、`TestCertificateManagement`、`TestManagerAssistant`、edit 级别的预期、生成的 schema、模板与参考）。
+- **基准**：无；控制面与工作台（规则 26）。
+- **下一步**：里程碑为 wd2law 的 M10。

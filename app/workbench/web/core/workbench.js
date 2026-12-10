@@ -841,6 +841,7 @@
         h('div.brand__logo', UI.icon('logo')), h('div.brand__text', h('div.brand__name', 'fit'), h('div.brand__sub', t('wb.sub')))), fold),
       h('div.sidebar__tools', fr.map(function (x) { return x.side || null; }), search), navEl, foot);
     var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
+    // extra holds the top bar's tools, the assistant's Ask AI button among them. / extra 是顶栏工具，含助手的“问 AI”按钮。
     var extra = h('div.row.topbar__extra');
     // The running fit's version, read from the admin module's /status, in the top bar of every page. The console's
     // own root serves no /api/status: the module's is /api/m/admin/status (or, for a member, the manager's
@@ -866,8 +867,41 @@
       if (typeof m.def.topbar !== 'function') return;
       try { var x = m.def.topbar(m.ui, root); if (x) extra.appendChild(x); } catch (e) { UI.fail(e); }
     });
+    // The manager's assistant while a member's pages are shown: the member may serve none, and the entry, the panel and
+    // the pages' Ask AI buttons are the manager's, working on the manager (its cluster tools take the member). A member
+    // serving its own assistant keeps it. / 显示成员页面时用管理端自己的助手：成员可能没有助手，入口、面板与各页的“问 AI”
+    // 按钮都来自管理端、作用于管理端（其集群工具按成员运行）。成员自己提供助手时用它自己的。
+    if (member && !served['ai'] && wb.manager && (wb.manager.modules || []).indexOf('ai') >= 0) {
+      var masst = (wb.manager && wb.manager.assistant) || null;
+      if (masst && masst.enabled && masst.level !== 'off') mountManagerAssistant(root, side, extra, masst);
+    }
     if (!mods.length) UI.mount(content, UI.empty(wb.member && wb.member.error ? wb.member.error : t('wb.empty')));
     return root;
+  }
+
+  // mountManagerAssistant mounts the manager's assistant in a member's shell: its panel beside the pages, its Ask AI
+  // button in the top bar and its entry above the menu, all from the manager's root (/api/...), since the member serves
+  // none. It is the ai module's own topbar that makes them, given a UI scoped to the console root rather than the member.
+  // mountManagerAssistant 在成员的界面中挂载管理端的助手：页面旁的面板、顶栏的“问 AI”按钮与菜单上方的入口，都走管理端的根
+  // 路径（/api/...），因为成员没有提供助手。它们由 ai 模块自己的 topbar 创建，使用指向控制台根而非成员的 UI。
+  function mountManagerAssistant(root, side, extra, assistant) {
+    var d = null;
+    defs.forEach(function (x) { if (x.id === 'ai' && typeof x.topbar === 'function') d = x; });
+    if (!d) return;
+    try {
+      if (window.FitAI) FitAI.state = assistant;
+      var aiUI = UI.own('ai', 'ai');
+      var ask = d.topbar(aiUI, root);
+      if (ask) extra.appendChild(ask);
+      var tools = side.querySelector('.sidebar__tools');
+      if (tools) {
+        var mac = /Mac|iPhone|iPad/.test(navigator.platform || ''), key = mac ? '⌘J' : 'Ctrl J';
+        var entry = h('button.ai-side', { type: 'button', title: aiUI.t('p.shortcut', { key: key }), onclick: function () {
+          if (window.FitAI && FitAI.toggle) FitAI.toggle();
+        } }, h('span.ai-side__icon', UI.icon('sparkle')), h('span.ai-side__label', aiUI.t('p.launch')), h('kbd', key));
+        tools.insertBefore(entry, tools.querySelector('.tree__search') || tools.firstChild);
+      }
+    } catch (e) { UI.fail(e); }
   }
 
   // boot calls each module's boot once after the shell is built; its async work may end with WB.refreshMenu.
@@ -989,17 +1023,31 @@
     });
     var served = '', assistantState = '';
     // stateOf is what the workbench draws by the assistant's state: its sidebar entry and the pages' Ask AI buttons; the
-    // assistant's module is served while off too, for its Settings page. / stateOf 为助手状态的可比表示：侧栏入口与各页面的“问 AI”
-    // 按钮据此绘制；助手关闭时其模块仍提供，供设置页使用。
+    // assistant's module is served while off too, for its Settings page. A member's pages also draw the manager's
+    // assistant, so the manager's modules and assistant state count too. / stateOf 为助手状态的可比表示：侧栏入口与各页面的
+    // “问 AI”按钮据此绘制；助手关闭时其模块仍提供，供设置页使用。成员的页面还绘制管理端的助手，因此管理端的模块与助手状态也计入。
     function stateOf(wb) { return JSON.stringify((wb && wb.assistant) || null); }
+    // managerWork is the manager's own workbench while a member's pages are shown, for the manager's assistant; null on
+    // the manager's own pages, and when it cannot be read (the member's pages are drawn without it). / managerWork 为显示
+    // 成员页面时管理端自己的 workbench，供管理端的助手使用；管理端自己的页面、或无法读取时为 null（成员的页面不带它绘制）。
+    function managerWork() {
+      if (!UI.target()) return Promise.resolve(null);
+      return UI.api('GET', '/api/workbench').catch(function () { return null; });
+    }
+    function withManager(wb, mgr) { if (mgr) wb.manager = mgr; return wb; }
+    function managerState(wb) {
+      var m = wb && wb.manager;
+      return m ? (m.modules || []).join(',') + '|' + JSON.stringify(m.assistant || null) : '';
+    }
     function run() {
       // A member that cannot be read is drawn with its error and the way back. / 无法读取的成员：显示其错误与返回方式。
-      return UI.workbench().catch(function (e) {
+      return Promise.all([UI.workbench().catch(function (e) {
         if (!UI.target() || (e && e.status === 401)) throw e;
         return { user: '', modules: [], member: { name: UI.target(), error: (e && e.message) || String(e) } };
-      }).then(function (wb) {
+      }), managerWork()]).then(function (r) {
+        var wb = withManager(r[0], r[1]);
         served = (wb.modules || []).join(',');
-        assistantState = stateOf(wb);
+        assistantState = stateOf(wb) + '|' + managerState(wb);
         UI.mount(app, build(wb, logout));
         if (!started) { window.addEventListener('hashchange', route); started = true; }
         boot();
@@ -1008,12 +1056,12 @@
     }
     refresh = function () {
       if (locked) return Promise.resolve();
-      return UI.workbench().then(function (wb) {
-        if (locked || ((wb.modules || []).join(',') === served && stateOf(wb) === assistantState)) return;
+      return Promise.all([UI.workbench(), managerWork()]).then(function (r) {
+        var wb = withManager(r[0], r[1]), now = stateOf(wb) + '|' + managerState(wb);
+        if (locked || ((wb.modules || []).join(',') === served && now === assistantState)) return;
         var keep = mods.filter(function (m) { return m.ready; });
         served = (wb.modules || []).join(',');
-        assistantState = stateOf(wb);
-        assistantState = stateOf(wb);
+        assistantState = now;
         UI.mount(app, build(wb, logout));
         // A module set up before keeps its setup; the page shown is drawn again. / 已初始化的模块保留其初始化结果；当前页面重新绘制。
         keep.forEach(function (k) { if (byId[k.id]) byId[k.id] = k; });

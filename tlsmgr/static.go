@@ -40,7 +40,7 @@ const MaxCertFileBytes = 1 << 20
 // of the certificate that failed.
 func LoadStatic(c *config.TLS) (*Static, error) {
 	s := &Static{exact: map[string][]int{}, wildcard: map[string][]int{}, files: map[string][sha256.Size]byte{}}
-	for i, cc := range c.Certificates {
+	for _, cc := range c.Certificates {
 		// A disabled certificate is kept in the config but not loaded: its files are not read, and a name it had falls
 		// to another certificate. / 停用的证书保留在配置中但不加载：不读取其文件，它原有的名称由其他证书提供。
 		if cc.Disabled {
@@ -56,7 +56,9 @@ func LoadStatic(c *config.TLS) (*Static, error) {
 			cert, err = tls.X509KeyPair(certPEM, keyPEM)
 		}
 		if err != nil {
-			return nil, c.At.Field("certificates").Index(i).Errorf("%v", err)
+			// The certificate's own place: a listener's, or the config's top-level certificates, which every TLS
+			// listener serves. / 证书自身的位置：监听的，或配置顶层、由每个 TLS 监听提供的证书。
+			return nil, cc.At.Errorf("%v", err)
 		}
 		s.add(&cert)
 	}

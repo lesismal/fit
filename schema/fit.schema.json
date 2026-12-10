@@ -338,8 +338,8 @@
           "description": "What of fit's logs may be sent to a model, and more of what is redacted before anything is."
         },
         "default_level": {
-          "default": "read",
-          "description": "The level of a console user that users does not list: off, read (the read tools only), edit (also drafts on the open page, never submitted), propose (also proposals) or apply (also applies them). read when left out.",
+          "default": "edit",
+          "description": "The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals) or apply (also applies them). edit when left out.",
           "enum": [
             "off",
             "read",
@@ -14783,6 +14783,13 @@
     "cache": {
       "$ref": "#/$defs/config.Cache",
       "description": "The cache middleware's defaults for every zone: the most memory a zone keeps, how long a response that names no lifetime stays fresh, and whether the least recently used responses go when a zone is full. A route's own cache params win over these. None when left out: the middleware's defaults, 128 MiB, a tenth of the Last-Modified age at most a day, and LRU eviction."
+    },
+    "certificates": {
+      "description": "Certificates from files that every TLS listener serves, in addition to its own: a client is given the first whose names match, the listener's certificates first, then these. They serve the listeners HTTPS by default makes too. Each may be turned off (disabled), kept in the config and not served; a listener whose own certificates are all off needs these, acme or on_demand. The workbench's certificates page manages them.",
+      "items": {
+        "$ref": "#/$defs/config.Certificate"
+      },
+      "type": "array"
     },
     "disabled": {
       "description": "The roles to keep in this config but not run, by the path of their member: tunnel.hub, tunnel.node, tunnel.proxy, llm.hub, llm.node, llm.proxy, webrtc.turn, webrtc.media, webrtc.proxy, streaming, media_auth, media_library, sync, or bittorrent.client and bittorrent.tracker. A role listed here keeps all its settings and stops; removing it starts the role again. The workbench's role pages turn them off and on. A listener is turned off by its own disabled field.",

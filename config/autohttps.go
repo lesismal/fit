@@ -74,6 +74,21 @@ func AutoHTTPSName(host string) bool {
 	return true
 }
 
+// HasCertificates reports whether c has a certificate of its own to serve: one that is not
+// disabled. They are served by every TLS listener, in addition to the listener's own.
+// HasCertificates 报告配置自身是否有可提供的证书，即未被停用的一张。它们由每个 TLS 监听在自身证书之外一并提供。
+func (c *Config) HasCertificates() bool {
+	if c == nil {
+		return false
+	}
+	for i := range c.Certificates {
+		if !c.Certificates[i].Disabled {
+			return true
+		}
+	}
+	return false
+}
+
 // autoNames returns the host names HTTPS by default obtains certificates
 // for among the routes and hosts listener serves, or every route's and
 // host's when listener is empty; in lower case, each once, in the order
