@@ -31,6 +31,7 @@ const (
 	EventUsage      = "usage"       // a model call's tokens: Usage, and Today, the user's today
 	EventSummary    = "summary"     // the early turns were summarized, up to Folded
 	EventProposal   = "proposal"    // a step joined the conversation's proposal: ID, Revision, Name (the tool), Text (its summary)
+	EventConfirm    = "confirm"     // a write waits for the person: Write (write.go)
 	EventSkill      = "skill"       // skill_load made Skill the conversation's skill
 	EventDone       = "done"        // the end: Reason
 )
@@ -39,6 +40,7 @@ const (
 const (
 	ReasonAnswer       = "answer"             // the model answered
 	ReasonAsk          = "ask"                // ask_user waits for the person's choice
+	ReasonConfirm      = "confirm"            // a write waits for the person to confirm it
 	ReasonToolCalls    = "max_tool_calls"     // limits.max_tool_calls was reached
 	ReasonTokensPerDay = "max_tokens_per_day" // the user's tokens for the day are spent
 	ReasonStopped      = "stopped"            // the person stopped it, or left
@@ -66,6 +68,8 @@ type Event struct {
 	Revision     int             `json:"revision,omitempty"`
 	Skill        string          `json:"skill,omitempty"`
 	Reason       string          `json:"reason,omitempty"`
+	// Write is the write that waits for the person, with a confirm event.
+	Write *Write `json:"write,omitempty"`
 }
 
 // The chat's own bounds.
@@ -475,6 +479,9 @@ type chat struct {
 	// the proposal its propose tools left, with the members it changes.
 	audit    []AuditCall
 	proposal *AuditProposal
+	// staged is the write a write tool prepared and kept for the person:
+	// the turn ends with a confirm event.
+	staged *Write
 	// wait is the page tool's call waiting on the page's answer.
 	wait *pageWait
 }
@@ -672,12 +679,13 @@ func (c *chat) request() (req *model.Request, fold int) {
 	msgs := slices.Clone(c.conv.Messages)
 	from, summary := c.conv.Folded, c.conv.Summary
 	state := proposalState(c.conv.Proposal, c.conv.ProposalNote)
+	write := writeState(c.conv.Write, c.conv.WriteNote)
 	c.a.chats.mu.Unlock()
 	c.mu.Lock()
 	sk, tools, inputs := c.skill, c.tools, c.inputs
 	c.mu.Unlock()
-	parts := promptParts{level: c.level, lang: c.lang, page: c.page, summary: summary, proposal: c.red.text(state), cluster: c.a.o.Cluster != nil,
-		pageGet: hasTool(tools, ToolPageGet), pageEdit: hasTool(tools, ToolPageEdit),
+	parts := promptParts{level: c.level, lang: c.lang, page: c.page, summary: summary, proposal: c.red.text(state), write: c.red.text(write),
+		cluster: c.a.o.Cluster != nil, pageGet: hasTool(tools, ToolPageGet), pageEdit: hasTool(tools, ToolPageEdit),
 		pageFill: hasTool(tools, ToolPageFill)}
 	switch {
 	case sk != nil:
@@ -830,7 +838,7 @@ func (c *chat) runCalls(calls []model.ToolCall, i int, ask *model.ToolCall) {
 		t := c.tool(tc.Name)
 		switch {
 		case t == nil:
-			c.result(nil, tc, "error: there is no tool "+tc.Name+" you may call", true)
+			c.refuse(tc)
 		case tc.Invalid:
 			c.result(t, tc, "error: the arguments are not JSON: "+clip(string(tc.Arguments), 200), true)
 		case int(c.calls.Load()) >= c.s.Limits.ToolCalls():
@@ -852,6 +860,17 @@ func (c *chat) runCalls(calls []model.ToolCall, i int, ask *model.ToolCall) {
 				continue
 			}
 			ask = &calls[i]
+		case t.Kind == KindWrite:
+			c.calls.Add(1)
+			next := i + 1
+			c.runWrite(t, tc, func() {
+				if w := c.takeStaged(); w != nil {
+					c.finishWriteTurn(calls, next, w)
+					return
+				}
+				c.runCalls(calls, next, ask)
+			})
+			return
 		case t.Kind == KindPage:
 			c.calls.Add(1)
 			next := i + 1
@@ -883,6 +902,48 @@ func (c *chat) runCalls(calls []model.ToolCall, i int, ask *model.ToolCall) {
 	}
 }
 
+// refuse tells the model why a call is not one this answer offers: the
+// user's level, when that is what stops it.
+func (c *chat) refuse(tc model.ToolCall) {
+	msg := "error: there is no tool " + tc.Name + " you may call"
+	if rt := c.a.registry.Tool(tc.Name); rt != nil {
+		s := c.a.Settings()
+		if level := c.a.Level(s, c.user); levelRank(level) < levelRank(rt.Level) {
+			msg = "error: not run: " + c.user + "'s level is " + level + ", and the tool " + rt.Name + " needs the level " + rt.Level
+		}
+	}
+	c.result(nil, tc, msg, true)
+}
+
+// setStaged keeps w as the write the turn ends on, for the person to decide.
+func (c *chat) setStaged(w *Write) {
+	c.mu.Lock()
+	c.staged = w
+	c.mu.Unlock()
+}
+
+// takeStaged returns the write a write tool kept for the person, and clears
+// it; nil when none was.
+func (c *chat) takeStaged() *Write {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	w := c.staged
+	c.staged = nil
+	return w
+}
+
+// finishWriteTurn ends the turn at a write that waits for the person: the
+// calls after it did not run, and the confirm event carries the write, which
+// the conversation keeps.
+func (c *chat) finishWriteTurn(calls []model.ToolCall, from int, w *Write) {
+	for i := from; i < len(calls); i++ {
+		tc := calls[i]
+		c.result(c.tool(tc.Name), tc, "error: not run: the write waits for the person to confirm it", true)
+	}
+	c.emit(Event{Type: EventConfirm, Write: c.a.viewWrite(c.red, w)})
+	c.finish(ReasonConfirm, "")
+}
+
 // allowedNow reports whether the user may call t under the settings in use
 // now.
 func (c *chat) allowedNow(t *Tool) bool {
@@ -899,9 +960,40 @@ func (c *chat) setProposal(p *Proposal, changed []string) {
 	c.mu.Unlock()
 }
 
+// runWrite runs a write tool's call on the console's pool: Prepare makes
+// the change it would make, and the chat either makes it at once or keeps it
+// for the person, within toolTimeout; then next.
+func (c *chat) runWrite(t *Tool, tc model.ToolCall, next func()) {
+	c.runOnPool(t, tc, func(call *Call) (string, error) {
+		w, err := t.Prepare(call)
+		if err != nil {
+			return "", err
+		}
+		if w == nil {
+			return "", errors.New("the write tool prepared no write")
+		}
+		if w.Tool == "" {
+			w.Tool = t.Name
+		}
+		if w.ID == "" {
+			w.ID = newID()
+		}
+		if w.Created == 0 {
+			w.Created = nowMs()
+		}
+		return c.writeCall(call, t, w)
+	}, next)
+}
+
 // runPool runs a call of t on the console's pool, within toolTimeout, and
 // then next.
 func (c *chat) runPool(t *Tool, tc model.ToolCall, next func()) {
+	c.runOnPool(t, tc, t.Run, next)
+}
+
+// runOnPool runs run for a call of t on the console's pool, within
+// toolTimeout, and then next.
+func (c *chat) runOnPool(t *Tool, tc model.ToolCall, run func(*Call) (string, error), next func()) {
 	var done atomic.Bool
 	call := &Call{Context: c.ctx, Args: tc.Arguments, User: c.user, Level: c.level, Settings: c.s, Conversation: c.conv.ID,
 		Emit: c.emit, Skill: c.skillName(), a: c.a, expired: &done, proposed: c.setProposal}
@@ -930,7 +1022,7 @@ func (c *chat) runPool(t *Tool, tc model.ToolCall, next func()) {
 				deliver("", fmt.Errorf("the tool failed: %v", p))
 			}
 		}()
-		out, err := t.Run(call)
+		out, err := run(call)
 		deliver(out, err)
 	})
 	if !ok {

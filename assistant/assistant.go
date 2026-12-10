@@ -157,6 +157,9 @@ type Assistant struct {
 	audit    auditLog
 	// applyMu lets one proposal be applied at a time.
 	applyMu sync.Mutex
+	// writeMu lets one write be confirmed or cancelled at a time, so that
+	// two confirms of one write do not both make it (write.go).
+	writeMu sync.Mutex
 	// saveMu lets one saveDirty run at a time, so that one returns only
 	// once what an earlier one took is written, and writes land in order.
 	saveMu sync.Mutex
@@ -475,6 +478,7 @@ func (a *Assistant) routes(api *console.API) {
 	api.HandlePrefix("", "/api/conversations/", a.conversationHandler)
 	api.Handle("GET", "/api/proposals", a.proposalsHandler)
 	api.HandlePrefix("", "/api/proposals/", a.proposalHandler)
+	api.HandlePrefix("", "/api/writes/", a.writesHandler)
 	api.Handle("GET", "/api/audit", a.auditHandler)
 	api.Handle("GET", "/api/skills", a.skillsHandler)
 	api.Handle("POST", "/api/skills", a.skillsPost)

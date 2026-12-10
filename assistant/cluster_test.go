@@ -395,7 +395,8 @@ func TestClusterLevels(t *testing.T) {
 	if len(reqs) == 0 || fakeapi.HasTool(reqs[0], ToolRolloutPropose) || !fakeapi.HasTool(reqs[0], "cluster_members") {
 		t.Fatalf("%v", offered(reqs[0]))
 	}
-	if res := s.of(EventToolResult); len(res) != 1 || !res[0].Error || !strings.Contains(res[0].Content, "no tool rollout_propose you may call") {
+	if res := s.of(EventToolResult); len(res) != 1 || !res[0].Error || !strings.Contains(res[0].Content, "ada's level is read") ||
+		!strings.Contains(res[0].Content, "needs the level propose") {
 		t.Fatalf("%+v", res)
 	}
 	level := f.a.Level(f.a.Settings(), "ada")

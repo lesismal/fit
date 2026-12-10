@@ -25,10 +25,14 @@ const (
 	// workbench (I139): an upload, a rename, a move, a delete or a
 	// sidecar written, its call the change and its arguments.
 	AuditMedia = "media"
+	// AuditWrite is a write the assistant prepared: one it made at once
+	// (the user's confirm_writes off), one the person confirmed, or one
+	// that was cancelled or expired.
+	AuditWrite = "write"
 )
 
-// The outcomes of an apply, beside a chat's, which are its reasons
-// (ReasonAnswer and the rest).
+// The outcomes of an apply or a write, beside a chat's, which are its
+// reasons (ReasonAnswer and the rest).
 const (
 	OutcomeApplied   = "applied"   // the config and the purges were applied
 	OutcomePartial   = "partial"   // the config was applied, a purge failed
@@ -36,6 +40,8 @@ const (
 	OutcomeStale     = "stale"     // the config changed since: offered again on the new one
 	OutcomeRefused   = "refused"   // the user's level, or a proposal that does not check
 	OutcomeDiscarded = "discarded" // discarded, or deleted with its conversation
+	OutcomeCancelled = "cancelled" // a write the person cancelled: nothing changed
+	OutcomeExpired   = "expired"   // a write the config changed since: not saved
 )
 
 // The sources of an entry: the panel's; I130's MCP server adds its own.
@@ -77,11 +83,15 @@ type AuditEntry struct {
 	Calls     []AuditCall    `json:"calls,omitempty"`
 	MoreCalls int            `json:"more_calls,omitempty"`
 	Proposal  *AuditProposal `json:"proposal,omitempty"`
+	// Tool and Members are a write's tool, and the config's top-level
+	// members it writes (AuditWrite).
+	Tool    string   `json:"tool,omitempty"`
+	Members []string `json:"members,omitempty"`
 	// Outcome is how it ended: a chat's reason, or an apply's outcome;
 	// Detail why, when it failed.
 	Outcome string `json:"outcome"`
 	Detail  string `json:"detail,omitempty"`
-	// Version is the config version an apply made.
+	// Version is the config version an apply or a write made.
 	Version uint64 `json:"version,omitempty"`
 }
 
@@ -186,6 +196,10 @@ func (a *Assistant) Audit(e AuditEntry) {
 	}
 	// The entry is the log's own: never changed once in it.
 	e.Calls = slices.Clone(e.Calls)
+	e.Members = slices.Clone(e.Members)
+	if len(e.Members) > maxAuditNames {
+		e.Members = e.Members[:maxAuditNames]
+	}
 	for i := range e.Calls {
 		e.Calls[i].Args = clip(e.Calls[i].Args, maxAuditArgs)
 	}

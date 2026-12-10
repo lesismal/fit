@@ -61,6 +61,11 @@ type Conversation struct {
 	// the model's next call.
 	Proposal     *Proposal `json:"proposal,omitempty"`
 	ProposalNote string    `json:"proposal_note,omitempty"`
+	// Write is the change a write tool prepared, kept until the person
+	// confirms or cancels it, and then what became of it (write.go); and
+	// WriteNote what the model is told of it.
+	Write     *Write `json:"write,omitempty"`
+	WriteNote string `json:"write_note,omitempty"`
 	// Skill is the skill the conversation runs, set by /name, the panel's
 	// picker or skill_load, and SkillInputs the inputs the person gave it.
 	Skill       string            `json:"skill,omitempty"`
@@ -201,12 +206,15 @@ func (u *userChats) boundLocked(max int) {
 // for each message's JSON around it. It is counted, not encoded, since it
 // runs under a.chats.mu, on the goroutines that end chats.
 func convBytes(c *Conversation) int {
-	n := 128 + len(c.ID) + len(c.Title) + len(c.Summary) + len(c.ProposalNote) + len(c.Skill)
+	n := 128 + len(c.ID) + len(c.Title) + len(c.Summary) + len(c.ProposalNote) + len(c.WriteNote) + len(c.Skill)
 	for k, v := range c.SkillInputs {
 		n += 8 + len(k) + len(v)
 	}
 	if c.Proposal != nil {
 		n += c.Proposal.bytes() + len(c.Proposal.Error)
+	}
+	if c.Write != nil {
+		n += c.Write.bytes()
 	}
 	for i := range c.Messages {
 		m := &c.Messages[i]

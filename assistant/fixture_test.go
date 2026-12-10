@@ -281,6 +281,7 @@ type convWire struct {
 	Folded   int    `json:"folded"`
 	Busy     bool   `json:"busy"`
 	Ask      *Event `json:"ask"`
+	Write    *Write `json:"write"`
 }
 
 // script answers each request with the next turn, the last one again past

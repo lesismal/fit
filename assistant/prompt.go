@@ -120,6 +120,8 @@ type promptParts struct {
 	// summary stands for the early turns, and proposal is the state of
 	// the conversation's proposal.
 	summary, proposal string
+	// write is the state of the conversation's write (write.go).
+	write string
 	// pageGet and pageEdit say the page tools are offered (I154).
 	pageGet, pageEdit bool
 	// pageFill says page_fill is offered: the page shows a form.
@@ -163,6 +165,11 @@ func systemPrompt(p promptParts) string {
 		b.WriteString("\n\nThis conversation's proposal:\n<proposal>\n")
 		b.WriteString(strings.ReplaceAll(p.proposal, "</proposal", `<\/proposal`))
 		b.WriteString("\n</proposal>")
+	}
+	if p.write != "" {
+		b.WriteString("\n\nThis conversation's write:\n<write>\n")
+		b.WriteString(strings.ReplaceAll(p.write, "</write", `<\/write`))
+		b.WriteString("\n</write>")
 	}
 	if p.lang == "zh-CN" || p.lang == "zh" {
 		b.WriteString(" The workbench is shown in Chinese: answer in Chinese unless the person writes in another language.")
@@ -264,6 +271,20 @@ func proposalState(p *Proposal, note string) string {
 		fmt.Fprintf(&b, "\nIt does not check (%d problems), so it cannot be applied until a step mends it.", p.Problems)
 	default:
 		b.WriteString("\nIt checks, and waits for the person to apply it.")
+	}
+	return b.String()
+}
+
+// writeState says what the model is told of a conversation's write: the
+// pending one, or what became of the last one.
+func writeState(w *Write, note string) string {
+	if w == nil || w.Status != WritePending {
+		return note
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "The write %s (%s) waits for the person to confirm it in the panel: it has changed nothing, and you cannot make it. The person confirms or cancels it.", w.Tool, clip(w.Summary, maxSummaryBytes))
+	if len(w.Members) > 0 {
+		fmt.Fprintf(&b, " It writes the config's %s, checked on version %d.", strings.Join(w.Members, ", "), w.BaseVersion)
 	}
 	return b.String()
 }

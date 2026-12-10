@@ -137,11 +137,16 @@ func (a *Assistant) conversationHandler(r *console.Request) {
 			}
 			u.convs = slices.DeleteFunc(u.convs, func(x *Conversation) bool { return x == c })
 			p := c.Proposal
+			w := c.Write
 			a.chats.mu.Unlock()
 			a.saveChats(user)
 			if p != nil {
 				a.Audit(AuditEntry{User: user, Kind: AuditDiscard, Conversation: id, Proposal: auditOf(p, nil), Outcome: OutcomeDiscarded,
 					Detail: "deleted with its conversation"})
+			}
+			if w != nil && w.Status == WritePending {
+				a.Audit(AuditEntry{User: user, Kind: AuditWrite, Conversation: id, Tool: w.Tool, Members: slices.Clone(w.Members),
+					Outcome: OutcomeCancelled, Detail: "deleted with its conversation"})
 			}
 			_ = r.JSON(200, map[string]any{"deleted": id})
 			return

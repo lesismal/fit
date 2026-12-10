@@ -22,6 +22,11 @@ const (
 	// buttons, and the conversation waits for the choice, which comes back
 	// as the call's result with the user's next request.
 	KindAsk = "ask"
+	// KindWrite is a write tool: its call prepares a change and makes
+	// nothing. The chat makes it at once when the user's confirm_writes is
+	// off, or keeps it with the conversation and ends the turn with a
+	// confirm event for the person (write.go).
+	KindWrite = "write"
 )
 
 // The tools' groups, as the Functions page shows them.
@@ -61,8 +66,8 @@ type Tool struct {
 	// MaxBytes, when not 0, bounds its result below the settings'
 	// max_tool_result_bytes.
 	MaxBytes int64
-	// Kind says where a call runs: KindPool, KindAsk, or KindPage (the
-	// open page, I154).
+	// Kind says where a call runs: KindPool, KindAsk, KindPage (the
+	// open page, I154), or KindWrite (a change the person confirms).
 	Kind string
 	// Enabled, when not nil, says whether the settings let it run, and why
 	// not: log_tail needs data.send_logs. A tool not enabled is not offered.
@@ -71,8 +76,20 @@ type Tool struct {
 	// its result for the model: text or JSON, redacted and bounded after.
 	// An error is handed back to the model as the call's failure. For a
 	// KindPage tool it is optional: it checks the call, on the pool, and
-	// returns the arguments the page gets.
+	// returns the arguments the page gets. It is not called for a KindWrite
+	// tool, whose Prepare makes the change instead.
 	Run func(c *Call) (string, error)
+	// Prepare makes a KindWrite tool's call into the write it would make, on
+	// the console's pool: it checks and diffs the change and changes
+	// nothing. A call that cannot be made returns an error, as any tool's
+	// does, and no write is prepared.
+	Prepare func(c *Call) (*Write, error)
+	// Execute makes the write w, a KindWrite tool's Prepare returned: at
+	// once when the user's confirm_writes is off, or after the person
+	// confirms it, on the console's pool. It runs to its end once begun.
+	// Its error, when from errWriteStale, says the config changed since
+	// Prepare checked it: nothing is saved, and the write expires.
+	Execute func(c *Call, w *Write) (*Written, error)
 }
 
 // Call is a call of a tool being run.
@@ -136,18 +153,20 @@ type Registry struct {
 func NewRegistry() *Registry { return &Registry{tools: map[string]*Tool{}} }
 
 // Add registers t, refusing a name taken or not valid, a level not one of
-// read, edit and propose, parameters that are not a JSON object, and a
-// pool tool without Run.
+// read, edit, propose and write, parameters that are not a JSON object, a
+// pool tool without Run, and a write tool without Prepare and Execute.
 func (r *Registry) Add(t *Tool) error {
 	switch {
 	case !toolName.MatchString(t.Name):
 		return fmt.Errorf("assistant: %q is not a tool's name", t.Name)
-	case !slices.Contains([]string{config.AssistantRead, config.AssistantEdit, config.AssistantPropose}, t.Level):
+	case !slices.Contains([]string{config.AssistantRead, config.AssistantEdit, config.AssistantPropose, config.AssistantWrite}, t.Level):
 		return fmt.Errorf("assistant: tool %s: %q is not a level a tool may need", t.Name, t.Level)
 	case !isObject(t.Parameters):
 		return fmt.Errorf("assistant: tool %s: its parameters are not a JSON Schema object", t.Name)
 	case t.Kind == KindPool && t.Run == nil:
 		return fmt.Errorf("assistant: tool %s has nothing to run", t.Name)
+	case t.Kind == KindWrite && (t.Prepare == nil || t.Execute == nil):
+		return fmt.Errorf("assistant: tool %s has no prepare or execute of a write", t.Name)
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
