@@ -60,7 +60,7 @@
   var CATS = ['settings', 'listeners', 'routes', 'upstreams', 'services', 'tls', 'roles', 'cache', 'providers'];
 
   WB.module({
-    id: 'sys.check', server: 'admin', group: 'system', order: 4, icon: 'check', label: 'mod.label', words: WORDS,
+    id: 'sys.check', server: 'admin', group: 'system', order: 4, icon: 'check', label: 'mod.label', words: WORDS, hidden: true,
     nav: [{ id: 'check', icon: 'check', label: 'mod.label' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;

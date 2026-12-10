@@ -8561,3 +8561,26 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   changed: measure hits a second and hit latency at a full zone, `lru` on and off, in a benchmark
   task.
 - **Next**: the milestone is M8 in wd2law; the pages are the ones the console guide describes.
+
+### I257 The Overview section, General config, and certificates managed on their page — done
+
+- **Why**: the person asked (2026-12-11) for the **Runtime** heading to become **Overview** and its
+  **Overview** page **Runtime**, for the Configuration section to go with **General config** as the
+  second entry under Overview (JSON, Consistency and Config history inside it, between the config's
+  sources and Import / Export, Other after Import / Export), and for the certificates page to add,
+  edit, delete, enable and disable certificates.
+- **Change**: the sections are Overview (Runtime and General config), Cluster, Feature config and
+  Administration; General config's pages run log, access log, telemetry, metrics, profiling, limits,
+  engine, sources, then JSON, Consistency and Config history, then Import / Export, Other and Logs.
+  JSON, Consistency, Config history and Logs are hidden modules with their URLs unchanged, linked
+  from General config. Certificates get `disabled`: the loader skips a disabled certificate's files
+  unread and unwatched, `TLS.HasCertificates` counts the ones left (all off needs ACME or on-demand
+  TLS), and automatic HTTPS treats such a `tls` as empty. The certificates page lists the configured
+  certificates by listener with Add, Edit, Delete and an on/off switch, its tls forms leaving the
+  certificates to that table; Save and apply applies the changes. The `tls-acme` skill and the
+  console guide in both languages describe it.
+- **Tests**: `go test -race ./app/workbench ./config ./tlsmgr ./runtime ./schema` (the sections and
+  their order, General config's pages, the certificates page's operations, a disabled certificate
+  unread and unwatched and all off needing ACME).
+- **Benchmark**: none; the control plane only (rule 26).
+- **Next**: the milestone is M9 in wd2law.

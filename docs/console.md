@@ -337,11 +337,12 @@ behaves as before. The design is [decision 040](decisions/040-api-tokens.md).
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Runtime** (the overview), **Configuration** (the general settings,
-the whole config as JSON, the config history, the consistency check, the logs), **Cluster** (when the config sets
-`admin.cluster`, which makes this fit a manager of other fits), **Feature config** (the listeners and the hosts first,
-then every protocol and feature module, and last of all WebDav, BitTorrent and sync) and **Administration** (the
-assistant's pages and the account pages). A role's own pages are no entries of their own: a role running under a feature
+headings: **Overview** (the **Runtime** page — what fit runs now — and **General config**, the config's own pages),
+**Cluster** (when the config sets `admin.cluster`, which makes this fit a manager of other fits), **Feature config**
+(the listeners and the hosts first, then every protocol and feature module, and last of all WebDav, BitTorrent and
+sync) and **Administration** (the assistant's pages and the account pages). General config holds the config's members
+first, then **JSON**, **Consistency** and **Config history**, then **Import / Export**, **Other** and **Logs**. A
+role's own pages are no entries of their own: a role running under a feature
 config — the tunnel's hub, node and proxy under **Tunnel roles**, the LLM's under **LLM roles** — hangs under that
 module, below its own pages, and the module's **Overview** lists it with whether it is on and the page that edits it.
 Each feature config opens with an **Overview** of what it has configured now: one row for each listener, host, route,
@@ -381,7 +382,7 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 `/legacy/` (**Legacy UI** at the foot of the menu), deprecated: they use the same API, get no new
 features, and are removed in a later release.
 
-- **General**: an overview of the running config, as blocks in the menu's order: one block for the
+- **Runtime**: what fit runs now, as blocks in the menu's order: one block for the
   listeners — each port once, with its type (configured, or made by HTTPS by default), its address and
   the one the kernel bound, protocols and tags, the features it serves, and its notes (ACME, plain HTTP,
   redirects) — then the hosts (the engine's and the config's `hosts` member), the config's sources and
@@ -391,12 +392,17 @@ features, and are removed in a later release.
   tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the config having no
   block, and an **Assistant** block at the end: whether it is on,
   where its settings come from, its providers and default model, the switch, and the way to its
-  Settings page (hidden in a build without the assistant); and the rest of the config, part by part (log,
-  access log, telemetry, metrics, profiling, limits, engine, providers, and whatever else the schema
-  holds; Profiling turns `pprof` on and off at once, and the Admin API, not the console, then serves
-  the profiles at `/debug/pprof/`); the
-  whole config as JSON; and the config history: the versions applied (`admin.history` of them), each
-  as v<number>-<the start of its hash>, where each came from, its text, and a button to roll back to it.
+  Settings page (hidden in a build without the assistant).
+- **General config**: the config's own pages, in the menu's order, then the pages about the config. First its
+  members: the log, access log, telemetry, metrics, profiling, limits, engine and the config's sources (Profiling
+  turns `pprof` on and off at once, and the Admin API, not the console, then serves the profiles at
+  `/debug/pprof/`), each with its form. Then **JSON**: the whole config, editable as text, and the effective config
+  with where each part came from. Then **Consistency**: what fit runs compared with the config it runs from, its
+  drift and the fixes. Then **Config history**: the versions applied (`admin.history` of them), each as
+  v<number>-<the start of its hash>, where each came from, its text, and a button to roll back to it. Then
+  **Import / Export** (the whole config to a file and back), **Other** (the members of the schema no page of its own
+  edits) and **Logs** (below). The JSON, Consistency, Config history and Logs pages belong to modules of their own:
+  they are reached from this menu, and keep their own URLs.
 - **Host**: every host name fit serves or is configured with, once, with its type: the engine's (the
   routes' match hosts, the listeners' ACME names, HTTPS by default and the layer 4 services' server
   names) and the config's (`hosts`, with its listeners and note), its listeners and sources joined.
@@ -410,7 +416,10 @@ features, and are removed in a later release.
   layer 4 services (TCP and UDP), and TLS's certificates, HTTPS by default and ACME. The cache page's
   **General** edits the `cache` member — the default `max_size` of every zone, the `default_ttl` of a response that
   names none, and whether a full zone evicts the least recently used responses (`lru`, on by default) — and its zones
-  page edits the routes with the `cache` middleware; the certificates page each listener's `tls`.
+  page edits the routes with the `cache` middleware. The certificates page lists the certificates served, then the
+  configured certificates — one row per certificate from files, by listener, with **Add**, **Edit**, **Delete** and an
+  on/off switch; a certificate turned off keeps its files and settings and is not served — above each listener's other
+  TLS settings, all applied by Save and apply like the rest of the config.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
@@ -790,7 +799,7 @@ offered again; `422` when it does not check or the Admin API refused it), `POST
 ### Drafts on the page
 
 A user whose level is `edit` or above has the change they ask for drafted where they are: on a page
-that edits the config (the Feature config and Configuration pages with a form and `.conf`, `.yaml` and
+that edits the config (the Feature config and General config pages with a form and `.conf`, `.yaml` and
 `.json` tabs, and the roles' pages), the assistant writes it into the page's form or text tab as an
 unsaved draft, and the person reviews it there and clicks **Save and apply**, which goes through the
 page's ordinary apply path and is recorded as that person's change. The assistant never presses it.

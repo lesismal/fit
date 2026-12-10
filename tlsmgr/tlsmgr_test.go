@@ -259,3 +259,58 @@ func BenchmarkStatic(b *testing.B) {
 		}
 	}
 }
+
+// TestLoadStaticSkipsDisabled checks a certificate turned off in the config: its files are not read or watched, and
+// its names fall to the certificates still served. A listener whose certificates are all off needs ACME or on-demand
+// TLS, as one with none.
+func TestLoadStaticSkipsDisabled(t *testing.T) {
+	dir := t.TempDir()
+	a, err := certtest.Write(dir, "a.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := certtest.Write(dir, "b.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := load(t, `{"name": "web", "address": ":443", "tls": {"certificates": [
+		{"cert_file": "`+a.CertFile+`", "key_file": "`+a.KeyFile+`", "disabled": true},
+		{"cert_file": "`+b.CertFile+`", "key_file": "`+b.KeyFile+`"}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadStatic(l.TLS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.GetCertificate(hello("a.example")); got != nil && got.Leaf.Subject.CommonName == "a.example" {
+		t.Error("a disabled certificate is served")
+	}
+	if got, err := s.GetCertificate(hello("b.example")); err != nil || got.Leaf.Subject.CommonName != "b.example" {
+		t.Errorf("b.example: %v, %v", got, err)
+	}
+	if files := s.Files(); len(files) != 2 || files[a.CertFile] != [sha256.Size]byte{} {
+		t.Errorf("a disabled certificate's files are watched: %v", files)
+	}
+	// Its files are not read at all: a disabled certificate whose files are gone loads. / 停用证书的文件根本不读：文件
+	// 不存在的停用证书也能加载。
+	l, err = load(t, `{"name": "web", "address": ":443", "tls": {"certificates": [
+		{"cert_file": "`+filepath.Join(dir, "missing.crt")+`", "key_file": "`+filepath.Join(dir, "missing.key")+`", "disabled": true},
+		{"cert_file": "`+b.CertFile+`", "key_file": "`+b.KeyFile+`"}]}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadStatic(l.TLS); err != nil {
+		t.Fatalf("a disabled certificate's missing files: %v", err)
+	}
+	// All off: no certificate to serve, and no ACME either. / 全部停用：没有可提供的证书，也没有 ACME。
+	if _, err := load(t, `{"name": "web", "address": ":443", "tls": {"certificates": [
+		{"cert_file": "`+a.CertFile+`", "key_file": "`+a.KeyFile+`", "disabled": true}]}}`); err == nil ||
+		!strings.Contains(err.Error(), "a certificate, a name for acme or on_demand is needed") {
+		t.Errorf("all certificates disabled: %v", err)
+	}
+	if _, err := load(t, `{"name": "web", "address": ":443", "tls": {"acme": ["a.example"], "certificates": [
+		{"cert_file": "`+a.CertFile+`", "key_file": "`+a.KeyFile+`", "disabled": true}]}}`); err != nil {
+		t.Errorf("all certificates disabled with acme: %v", err)
+	}
+}

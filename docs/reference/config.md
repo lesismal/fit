@@ -283,6 +283,7 @@ Also at `webrtc.turn.tls.certificates[]`.
 | --- | --- | --- | --- |
 | `cert_file` | string |  | Required. A PEM file with the certificate, followed by any intermediates. |
 | `key_file` | string |  | Required. A PEM file with the certificate's private key. |
+| `disabled` | boolean |  | Keep the certificate and its files in the config but do not serve it: a client is never given it, and the names it had are served by another certificate, ACME or on-demand TLS. The workbench's certificates page turns it off and on. A listener whose certificates are all disabled needs acme or on_demand. |
 
 <a id="config-clientauth"></a>
 

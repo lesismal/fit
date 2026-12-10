@@ -229,6 +229,10 @@ type TURNTLS struct {
 // package tlsmgr to load.
 func (t *TURNTLS) Config() *TLS { return &TLS{Certificates: t.Certificates, At: t.At} }
 
+// HasCertificates reports whether t has a certificate to serve: one that is not disabled.
+// HasCertificates 报告 t 是否有可提供的证书，即未被停用的证书。
+func (t *TURNTLS) HasCertificates() bool { return t != nil && t.Config().HasCertificates() }
+
 // TURNUser is a user of a TURN server, with a password or the key it
 // derives.
 type TURNUser struct {
@@ -338,7 +342,7 @@ func (c *Config) checkWebRTC(add func(Value, string, ...any)) {
 		}
 	}
 	switch {
-	case len(t.ListenTLS) > 0 && (t.TLS == nil || len(t.TLS.Certificates) == 0):
+	case len(t.ListenTLS) > 0 && !t.TLS.HasCertificates():
 		add(t.At.Field("tls"), "listen_tls needs certificates: set tls.certificates")
 	case len(t.ListenTLS) == 0 && t.TLS != nil:
 		add(t.At.Field("tls"), "tls is for listen_tls, which is empty")

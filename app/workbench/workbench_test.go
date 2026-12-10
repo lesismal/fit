@@ -214,9 +214,10 @@ func TestMenuOrder(t *testing.T) {
 		}
 		return -1
 	}
-	// The Runtime section's overview, then the Feature config section's first two
-	// pages: the listeners and the hosts. / 先“运行时”的概览，再“功能配置”的前两页：监听与 Host。
-	gw := []string{"gw.overview", "gw.listeners", "hosts"}
+	// The Overview section's Runtime page and General config, then the Feature config
+	// section's first two pages: the listeners and the hosts. / 先“概览”分组的运行时与通用配置，
+	// 再“功能配置”的前两页：监听与 Host。
+	gw := []string{"gw.overview", "sys.config", "gw.listeners", "hosts"}
 	for i, id := range gw {
 		if got := at(id); got != i {
 			t.Errorf("RANK[%d] is %q, want %q", got, id, gw[i])
@@ -243,20 +244,39 @@ func TestMenuOrder(t *testing.T) {
 			t.Errorf("core/workbench.js lacks the %s section", sec)
 		}
 	}
-	// Runtime and Feature config, as the headings say. / 小标题为“运行时”与“功能配置”。
-	for _, want := range []string{"'sec.gateway': 'Runtime'", "'sec.gateway': '运行时'", "'sec.features': 'Feature config'", "'sec.features': '功能配置'"} {
+	// Overview and Feature config, as the headings say: the Runtime page and General config sit under Overview.
+	// 小标题为“概览”与“功能配置”：运行时与通用配置在“概览”下。
+	for _, want := range []string{"'sec.gateway': 'Overview'", "'sec.gateway': '概览'", "'sec.features': 'Feature config'", "'sec.features': '功能配置'"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("core/workbench.js does not word a section as %q", want)
 		}
 	}
-	// The listeners and the hosts are Feature config's, not the Runtime section's.
-	// 监听与 Host 属于“功能配置”，不属于“运行时”。
-	if !strings.Contains(s, "['sec.gateway', ['gw.overview']]") {
-		t.Error("core/workbench.js keeps more than the overview in the Runtime section")
+	if !strings.Contains(s, "['sec.gateway', ['gw.overview', 'sys.config']]") {
+		t.Error("core/workbench.js does not keep the Runtime page and General config under Overview")
+	}
+	if strings.Contains(s, "'sec.config'") {
+		t.Error("core/workbench.js still has the Configuration section")
+	}
+	// The JSON, Consistency, Config history and Logs pages are links of General config, their modules hidden.
+	// JSON、一致性检查、配置历史与日志是通用配置的链接，其模块为 hidden。
+	for _, want := range []string{"if (m.def.under || m.def.hidden) return;", "function hitNodes(a)",
+		"m.def.under === id", "nodes2[n.getAttribute('data-key')]"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("core/workbench.js does not hide a module whose pages another links: lacks %q", want)
+		}
+	}
+	for _, file := range []string{"gateway/modules.js", "gateway/check.js", "gateway/logs.js"} {
+		b, err := fs.ReadFile(Pages(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "hidden: true") {
+			t.Errorf("%s registers no hidden module", file)
+		}
 	}
 	// A module with under is no menu entry of its own: it hangs under the feature config that runs it.
 	// 带 under 的模块不单独成为菜单项，挂在运行它的功能配置下。
-	for _, want := range []string{"if (m.def.under) return;", "function underOf(id)", "function underNode(c)"} {
+	for _, want := range []string{"if (m.def.under || m.def.hidden) return;", "function underOf(id)", "function underNode(c)"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("core/workbench.js does not nest a feature config's roles: lacks %q", want)
 		}
@@ -275,8 +295,8 @@ func TestMenuOrder(t *testing.T) {
 			t.Errorf("%s (%s) is not under %s", file, id, under)
 		}
 	}
-	if !strings.Contains(s, "return 3; // the Features'") {
-		t.Error("core/workbench.js does not sort an unlisted module into the Features section")
+	if !strings.Contains(s, "return FEATURE_SECTION;") || !strings.Contains(s, "var FEATURE_SECTION = (function () {") {
+		t.Error("core/workbench.js does not sort an unlisted module into the Feature config section")
 	}
 	// A module's node and a port's node are collapsed unless localStorage says
 	// an open one, and visiting a page never opens its module.
@@ -429,6 +449,107 @@ func TestFeatureOverview(t *testing.T) {
 	for _, want := range []string{"id: 'general'", "function general()", "FitConfig.with(UI).section('cache'", "cache: 1,"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("gateway/modules.js's cache page lacks %q", want)
+		}
+	}
+}
+
+// TestGeneralConfigMenu keeps the Overview section's two entries — the Runtime page and General config — and General
+// config's pages in the order asked: the listeners' JSON, Consistency and Config history below the config's sources,
+// then Import / Export and the other members, then Logs. Those pages belong to hidden modules, linked from here.
+func TestGeneralConfigMenu(t *testing.T) {
+	b, err := fs.ReadFile(Pages(), "gateway/modules.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	for _, want := range []string{
+		"['m.config', 'General config', '通用配置']",
+		"var LINKS = [",
+		"{ label: 'm.json', href: '#/sys.json/json', icon: 'code' }",
+		"{ label: 'm.check', href: '#/sys.check/check', icon: 'check' }",
+		"{ label: 'm.versions', href: '#/sys.versions/versions', icon: 'history' }",
+		"{ id: 'transfer', icon: 'swap', label: 'cf.ie.page' }",
+		"{ id: 'other', icon: 'cube', label: 's.other' }",
+		"{ label: 'm.logs', href: '#/sys.logs/logs', icon: 'log' }",
+		"nav: SYS.map(function (s) { return { id: s, icon: SYS_ICONS[s], label: 's.' + s }; }).concat(LINKS),",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("gateway/modules.js lacks %q", want)
+		}
+	}
+	// The order asked, inside LINKS: JSON, Consistency, Config history, Import / Export, the other members, Logs.
+	start := strings.Index(s, "var LINKS = [")
+	if start < 0 {
+		t.Fatal("gateway/modules.js has no LINKS")
+	}
+	end := strings.Index(s[start:], "];")
+	if end < 0 {
+		t.Fatal("gateway/modules.js's LINKS has no end")
+	}
+	links := s[start : start+end]
+	at := func(x string) int { return strings.Index(links, x) }
+	order := []string{"'#/sys.json/json'", "'#/sys.check/check'", "'#/sys.versions/versions'", "'cf.ie.page'", "'s.other'", "'#/sys.logs/logs'"}
+	for i := 1; i < len(order); i++ {
+		if at(order[i-1]) < 0 || at(order[i]) < 0 || at(order[i-1]) > at(order[i]) {
+			t.Errorf("General config's pages are out of order: %q before %q", order[i-1], order[i])
+		}
+	}
+	// The Runtime page, under Overview. / 运行时页面，位于“概览”分组。
+	b, err = fs.ReadFile(Pages(), "gateway/overview.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "['mod.label', 'Runtime', '运行时']") {
+		t.Error("gateway/overview.js names its page something other than Runtime")
+	}
+	b, err = fs.ReadFile(Pages(), "core/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"'wb.global': 'General config'", "'wb.global': '通用配置'"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("core/workbench.js lacks %q", want)
+		}
+	}
+}
+
+// TestCertificateManagement keeps the certificates page's regular operations: Add, Edit, Delete and an on/off switch
+// for each certificate from files, and the config field and loader behind the switch.
+func TestCertificateManagement(t *testing.T) {
+	checks := []struct{ file, want string }{
+		{"gateway/modules.js", "['c.configured', 'Configured certificates', '已配置的证书']"},
+		{"gateway/modules.js", "function configured()"},
+		{"gateway/modules.js", "function add()"},
+		{"gateway/modules.js", "function editCert(row)"},
+		{"gateway/modules.js", "function del(row)"},
+		{"gateway/modules.js", "r.cc.disabled = !cb.checked"},
+		{"gateway/modules.js", "l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file })"},
+		{"gateway/modules.js", "omit: ['certificates']"},
+		{"gateway/config.js", "if (opts.omit && s.properties)"},
+	}
+	for _, c := range checks {
+		b, err := fs.ReadFile(Pages(), c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("%s does not keep %q", c.file, c.want)
+		}
+	}
+	for _, c := range []struct{ file, want string }{
+		{"config/config.go", "Disabled bool"},
+		{"config/config.go", "func (t *TLS) HasCertificates() bool"},
+		{"config/autohttps.go", "!t.HasCertificates()"},
+		{"config/webrtc.go", "!t.TLS.HasCertificates()"},
+		{"runtime/graph.go", "if t.HasCertificates() {"},
+		{"tlsmgr/static.go", "if cc.Disabled {"},
+	} {
+		b, err := os.ReadFile("../../" + c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("%s does not keep %q", c.file, c.want)
 		}
 	}
 }

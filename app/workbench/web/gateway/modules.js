@@ -14,7 +14,8 @@
   var WORDS = [
     ['m.reverse', 'Reverse proxy', '反向代理'], ['m.forward', 'Forward proxy', '正向代理'],
     ['m.l4', 'L4 proxy', '四层代理'], ['m.tls', 'TLS', 'TLS 证书'], ['m.cache', 'Cache', '缓存'],
-    ['m.config', 'General', '通用'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Config history', '配置历史'],
+    ['m.config', 'General config', '通用配置'], ['m.json', 'JSON', 'JSON'], ['m.versions', 'Config history', '配置历史'],
+    ['m.check', 'Consistency', '一致性检查'], ['m.logs', 'Logs', '日志'],
     ['s.routes', 'Routes', '路由'], ['s.upstreams', 'Upstreams', '上游'],
     ['s.services', 'Layer 4 services', '四层服务'], ['s.auto_https', 'Automatic HTTPS', '自动 HTTPS'], ['s.acme', 'ACME', 'ACME'],
     ['s.certs', 'Certificates', '证书'], ['s.zones', 'Cache zones', '缓存区'],
@@ -45,8 +46,8 @@
     ['u.ask', 'The upstream {name} has {down} of {all} backends down. Why, and what should I fix?',
       '上游 {name} 的 {all} 个后端中有 {down} 个不可用。原因是什么？应该修复什么？'],
     // TLS / 证书
-    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. Each listener\'s tls is edited here as on the Listeners page; ACME and automatic HTTPS have their own pages.',
-      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。各监听的 tls 在此编辑（与“监听”页相同）；ACME 与自动 HTTPS 各有单独页面。'],
+    ['c.note', 'The certificates served now: explicit listener TLS and automatic HTTPS are both listed, with their type. The configured certificates are managed in the table below; each listener\'s other TLS settings are edited here too, and ACME and automatic HTTPS have their own pages.',
+      '当前提供的证书：显式监听的 TLS 与自动 HTTPS 都会列出并标注类型。已配置的证书在下面的表格中管理；各监听其余的 TLS 设置也在此编辑；ACME 与自动 HTTPS 各有单独页面。'],
     ['c.tls', 'Explicit listener TLS', '显式监听的 TLS'],
     ['c.nolisteners', 'No explicit listener TLS is configured; the certificates above are provided by automatic HTTPS.', '没有显式配置 TLS 的监听；上方证书由自动 HTTPS 提供。'],
     ['c.raw.note', 'This is the listeners member of the config: every listener, whole, not only its tls.', '这是配置的 listeners 成员：全部监听的完整内容，而不只是其 tls。'],
@@ -58,6 +59,19 @@
     ['c.auto.note', 'HTTPS by default makes the listeners for a config that writes none: HTTPS on https_port, with certificates for the routes\' and hosts\' names, and HTTP on http_port only to redirect. A listener whose tls is empty gets its certificates too.', '默认 HTTPS 为未写监听的配置生成监听：在 https_port 上提供 HTTPS，为路由与 hosts 中的名称获取证书，并在 http_port 上仅作重定向。tls 为空的监听也因此获得证书。'],
     ['c.auto.port', 'The listener {port}, made by automatic HTTPS', '自动 HTTPS 生成的监听 {port}'],
     ['c.acme.port', 'ACME settings for the listener {port}', '监听 {port} 的 ACME 设置'],
+    ['c.configured', 'Configured certificates', '已配置的证书'],
+    ['c.configured.note', 'The certificates from files, by listener. Add, edit, delete or turn one off; Save and apply makes the change. A disabled certificate keeps its files and settings, and is not served.',
+      '按监听列出从文件加载的证书。可添加、编辑、删除或停用；修改由“保存并应用”生效。停用的证书保留其文件与设置，但不再提供。'],
+    ['c.add', 'Add certificate', '添加证书'], ['c.add.title', 'Add certificate', '添加证书'],
+    ['c.add.note', 'The files are read on the fit host, by path, when the config is applied.', '文件按路径在 fit 所在主机上读取，在配置应用时生效。'],
+    ['c.edit.title', 'Edit certificate', '编辑证书'],
+    ['c.edit.note', 'The listener stays as it is; the files are read on the fit host, by path, when the config is applied.', '监听不变；文件按路径在 fit 所在主机上读取，在配置应用时生效。'],
+    ['c.listener', 'Listener', '监听'], ['c.certfile', 'Certificate file', '证书文件'], ['c.keyfile', 'Key file', '私钥文件'],
+    ['c.state', 'State', '状态'], ['c.on', 'Enabled', '已启用'], ['c.off', 'Disabled', '已停用'],
+    ['c.none', 'No certificate is configured. Add one, or use ACME on the Automatic HTTPS page.', '还没有配置证书。添加一个，或在“自动 HTTPS”页使用 ACME。'],
+    ['c.need.listener', 'Add a listener first: a certificate belongs to one.', '请先添加监听：证书属于某个监听。'],
+    ['c.need.files', 'Enter the certificate file and the key file.', '请填写证书文件与私钥文件。'],
+    ['c.del.q', 'Delete the certificate {file}?', '删除证书 {file}？'],
     // cache / 缓存
     ['z.routes', 'Cached routes', '缓存的路由'],
     ['z.routes.note', 'Routes with the cache middleware: its zone, sizes and rules are set in each route\'s middleware.', '带 cache 中间件的路由：缓存区、大小与规则在各路由的中间件中设置。'],
@@ -366,37 +380,158 @@
     nav: [FitFeatureOverview.nav(), { id: 'certs', icon: 'shield', label: 's.certs' }, { id: 'auto_https', icon: 'lock', label: 's.auto_https' }, { id: 'acme', icon: 'key', label: 's.acme' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
-      // certs shows the certificates served, then each listener's tls, edited in place (I245). / 显示所提供的证书，
-      // 然后是各监听的 tls，就地编辑（I245）。
+      // certs shows the certificates served, then the configured certificates — one row per listener's certificate,
+      // with Add, Edit, Delete and an on/off switch, the changes going into the draft to be saved and applied — and
+      // then each listener's remaining tls settings (ACME, on-demand TLS, a client CA, the TLS versions), edited in
+      // place. / certs 页显示所服务的证书，然后是已配置的证书——每个监听的一张证书一行，可添加、编辑、删除并用开关启停，
+      // 修改写入草稿、由“保存并应用”保存——最后是各监听其余的 tls 设置（ACME、按需证书、客户端 CA、TLS 版本），就地编辑。
       function certs() {
-        var box = h('div'), port = FitConfig.with(UI).pagePort(), status;
-        status = UI.card(port ? t('c.certs.port', { port: port }) : t('s.certs'), box, null, true);
+        var C = FitConfig.with(UI), port = C.pagePort();
+        var box = h('div'), timer = null;
+        // load redraws the served certificates from /api/status, into the box shown now. / load 从 /api/status 重绘所服务的
+        // 证书，绘制到当前显示的那个框中。
         function load() {
-          var ls = FitConfig.with(UI).draft.listeners || [];
           UI.api('GET', '/api/status').then(function (st) {
             var certs = st.certificates || [];
             if (port) certs = certs.filter(function (c) { return c && c.listener === port; });
-            UI.mount(box, FitConfig.certTable(UI, certs, ls));
+            UI.mount(box, FitConfig.certTable(UI, certs, C.draft.listeners || []));
           }).catch(UI.fail);
         }
+        function start() {
+          if (timer) return;
+          timer = UI.every(30000, function () { if (document.body.contains(box)) load(); });
+          load();
+        }
+        // rowsOf lists the configured certificates: each listener's tls.certificates, disabled ones included.
+        // rowsOf 列出已配置的证书：各监听 tls.certificates 的每一项，含已停用的。
+        function rowsOf() {
+          var out = [], ls = C.draft.listeners || [];
+          ls.forEach(function (l, li) {
+            if (!l || !l.tls) return;
+            if (port && l.name !== port) return;
+            (l.tls.certificates || []).forEach(function (cc, ci) { out.push({ l: l, li: li, cc: cc, ci: ci }); });
+          });
+          return out;
+        }
+        // changed marks the draft and redraws the page, so that the tls forms below show the same certificates.
+        // changed 标记草稿并重绘页面，使下方的 tls 表单与证书表一致。
+        function changed() { C.changed(); C.redraw(); }
+        // form is the certificate's editor: its listener (fixed for an edit), the certificate file and the key file.
+        // form 是证书编辑器：所在的监听（编辑时固定）、证书文件与私钥文件。
+        function form(li, cc, isNew) {
+          var ls = C.draft.listeners || [];
+          var sel = h('select.select', ls.map(function (l, i) {
+            return h('option', { value: String(i), selected: String(i) === String(li) }, (l && l.name ? l.name : '#' + (i + 1)) + ' ' + ((l && l.address) || ''));
+          }));
+          sel.disabled = !isNew;
+          var cert = h('input.input', { value: (cc && cc.cert_file) || '', placeholder: '/etc/fit/example.com.pem', spellcheck: 'false' });
+          var key = h('input.input', { value: (cc && cc.key_file) || '', placeholder: '/etc/fit/example.com.key', spellcheck: 'false' });
+          return {
+            body: h('div.form', UI.field(t('c.listener'), sel), UI.field(t('c.certfile'), cert), UI.field(t('c.keyfile'), key)),
+            read: function () {
+              if (!cert.value.trim() || !key.value.trim()) return null;
+              return { li: +sel.value, cert_file: cert.value.trim(), key_file: key.value.trim() };
+            }
+          };
+        }
+        // add opens the editor for a new certificate, on the port the page names when it has one.
+        // add 打开新证书的编辑器；页面带端口时默认选它。
+        function add() {
+          var ls = C.draft.listeners || [];
+          if (!ls.length) { UI.toast(t('c.need.listener'), 'error'); return; }
+          var li = 0;
+          ls.forEach(function (l, i) { if (l && l.name === port) li = i; });
+          if (!port) {
+            for (var i = 0; i < ls.length; i++) if (ls[i] && ls[i].tls) { li = i; break; }
+          }
+          var f = form(li, null, true);
+          UI.modal({
+            title: t('c.add.title'),
+            body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.add.note')), f.body),
+            actions: [{ label: t('cancel') }, { label: t('c.add'), kind: 'primary', onclick: function () {
+              var v = f.read();
+              if (!v) { UI.toast(t('c.need.files'), 'error'); return false; }
+              var l = ls[v.li];
+              l.tls = l.tls || {};
+              l.tls.certificates = l.tls.certificates || [];
+              l.tls.certificates.push({ cert_file: v.cert_file, key_file: v.key_file });
+              changed();
+            } }]
+          });
+        }
+        // editCert opens the editor for a configured certificate. / editCert 打开已配置证书的编辑器。
+        function editCert(row) {
+          var f = form(row.li, row.cc, false);
+          UI.modal({
+            title: t('c.edit.title'),
+            body: h('div.stack', h('div.callout', UI.icon('info'), ' ', t('c.edit.note')), f.body),
+            actions: [{ label: t('cancel') }, { label: t('save'), kind: 'primary', onclick: function () {
+              var v = f.read();
+              if (!v) { UI.toast(t('c.need.files'), 'error'); return false; }
+              row.cc.cert_file = v.cert_file;
+              row.cc.key_file = v.key_file;
+              changed();
+            } }]
+          });
+        }
+        // del removes a configured certificate, after asking. / del 询问后删除一张已配置的证书。
+        function del(row) {
+          UI.confirm(t('c.del.q', { file: row.cc.cert_file || '—' }), t('delete'), true).then(function (ok) {
+            if (!ok) return;
+            var arr = row.l.tls.certificates || [];
+            arr.splice(row.ci, 1);
+            row.l.tls.certificates = arr;
+            changed();
+          });
+        }
+        // configured is the table of the certificates the config holds, each with its state and actions.
+        // configured 是配置中证书的表格，各含状态与操作。
+        function configured() {
+          var rows = rowsOf();
+          return UI.table([
+            { label: t('c.listener'), render: function (r) {
+              return h('span', h('b', (r.l && r.l.name) || '#' + (r.li + 1)), ' ', h('code.small', (r.l && r.l.address) || ''));
+            } },
+            { label: t('c.certfile'), render: function (r) { return h('code.small', r.cc.cert_file || '—'); } },
+            { label: t('c.keyfile'), render: function (r) { return h('code.small', r.cc.key_file || '—'); } },
+            { label: t('c.state'), render: function (r) {
+              var cb = h('input.state-bar__sw', {
+                type: 'checkbox', checked: !r.cc.disabled, disabled: UI.readOnly(),
+                title: t(r.cc.disabled ? 'c.off' : 'c.on'), 'aria-label': t('c.state')
+              });
+              cb.onchange = function () { r.cc.disabled = !cb.checked; changed(); };
+              return h('span.row', UI.badge(t(r.cc.disabled ? 'c.off' : 'c.on'), r.cc.disabled ? 'warn' : 'ok', true), cb);
+            } },
+            { label: '', cls: 'actions', render: function (r) {
+              var eb = UI.btn(t('edit'), 'edit', function () { editCert(r); }, 'ghost sm');
+              var db = UI.btn(t('delete'), 'trash', function () { del(r); }, 'ghost sm danger');
+              eb.disabled = UI.readOnly();
+              db.disabled = UI.readOnly();
+              return h('span.btn-row', { style: { justifyContent: 'flex-end' } }, eb, db);
+            } }
+          ], rows, { empty: t('c.none') });
+        }
         edit(UI, sh, 'certs', port ? t('s.certs') + ' · ' + port : t('s.certs'), function (body) {
-          var C = FitConfig.with(UI);
           body.appendChild(h('div.callout', UI.icon('info'), ' ', t('c.note')));
           if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.port', { port: port }), ' ',
             h('a', { href: '#/gw.tls/certs' }, t('r.all'))));
-          body.appendChild(status);
+          body.appendChild(UI.card(port ? t('c.certs.port', { port: port }) : t('s.certs'), box, null, true));
+          var addBtn = UI.btn(t('c.add'), 'plus', add, 'primary sm');
+          addBtn.disabled = UI.readOnly();
+          body.appendChild(UI.card(t('c.configured'), h('div.stack',
+            h('div.small.muted', t('c.configured.note')), configured()), addBtn, true));
           var ls = C.draft.listeners || [];
-          // A ?port= link from the Listeners menu shows that listener's tls alone. / 监听菜单的 ?port= 链接只显示该监听的 tls。
+          // A ?port= link from the Listeners menu shows that listener's tls alone; the certificates are the table above.
+          // 监听菜单的 ?port= 链接只显示该监听的 tls；证书由上面的表格管理。
           var rows = ls.map(function (l, i) { return { l: l, i: i }; });
           if (port) rows = rows.filter(function (x) { return x.l && x.l.name === port; });
           var forms = rows.map(function (x) {
             return h('div.stack', h('b', (x.l && x.l.name) || '#' + (x.i + 1), ' ', h('code.small', (x.l && x.l.address) || '')),
-              C.subsection('listeners[' + x.i + '].tls', { noDoc: x.i > 0 }));
+              C.subsection('listeners[' + x.i + '].tls', { noDoc: x.i > 0, omit: ['certificates'] }));
           });
           if (port && !forms.length) forms.push(UI.empty(t('c.noport', { port: port })));
           body.appendChild(UI.card(port ? t('c.tls.port', { port: port }) : t('c.tls'), forms.length ? h('div.stack', forms) : UI.empty(t('c.nolisteners')), null, true));
-          load();
-          UI.every(30000, load);
+          start();
         }, { members: ['listeners'], rawNote: t('c.raw.note') });
       }
       // autoHTTPS is the Automatic HTTPS page: the whole member, or with ?port=http|https the part of it that makes that
@@ -514,12 +649,22 @@
     }
   });
 
-  // ---- System: the config's other members / 系统：配置的其余成员 ----
+  // ---- System: General config, the config's members and the pages about the config / 系统：通用配置，配置的各成员及关于配置的页面 ----
+  // LINKS are pages of their own modules, linked here in this order: JSON, the consistency check and the config history
+  // below the config's sources, then Import / Export, the other members, and the logs. Those modules are hidden: their
+  // pages are reached here, their URLs unchanged. / LINKS 是各自模块的页面，按此顺序链接到这里：配置来源下方的 JSON、一致性
+  // 检查与配置历史，然后是导入/导出、其他成员与日志。那些模块是 hidden 的：其页面从这里进入，URL 不变。
+  var LINKS = [
+    { label: 'm.json', href: '#/sys.json/json', icon: 'code' },
+    { label: 'm.check', href: '#/sys.check/check', icon: 'check' },
+    { label: 'm.versions', href: '#/sys.versions/versions', icon: 'history' },
+    { id: 'transfer', icon: 'swap', label: 'cf.ie.page' },
+    { id: 'other', icon: 'cube', label: 's.other' },
+    { label: 'm.logs', href: '#/sys.logs/logs', icon: 'log' }
+  ];
   WB.module({
     id: 'sys.config', server: 'admin', group: 'system', order: 1, icon: 'settings', label: 'm.config', words: WORDS,
-    // The last page, transfer, exports and imports the whole config (config.js's dialogs). / 最后一页 transfer 导出与导入整个配置。
-    nav: SYS.concat(['other']).map(function (s) { return { id: s, icon: SYS_ICONS[s], label: 's.' + s }; })
-      .concat([{ id: 'transfer', icon: 'swap', label: 'cf.ie.page' }]),
+    nav: SYS.map(function (s) { return { id: s, icon: SYS_ICONS[s], label: 's.' + s }; }).concat(LINKS),
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
       var routes = {};
@@ -562,7 +707,7 @@
 
   // ---- System: the config as JSON / 系统：JSON 配置 ----
   WB.module({
-    id: 'sys.json', server: 'admin', group: 'system', order: 2, icon: 'code', label: 'm.json', words: WORDS,
+    id: 'sys.json', server: 'admin', group: 'system', order: 2, icon: 'code', label: 'm.json', words: WORDS, hidden: true,
     nav: [{ id: 'json', icon: 'code', label: 'm.json' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
@@ -638,7 +783,7 @@
 
   // ---- System: the config's history / 系统：配置历史 ----
   WB.module({
-    id: 'sys.versions', server: 'admin', group: 'system', order: 3, icon: 'history', label: 'm.versions', words: WORDS,
+    id: 'sys.versions', server: 'admin', group: 'system', order: 3, icon: 'history', label: 'm.versions', words: WORDS, hidden: true,
     nav: [{ id: 'versions', icon: 'history', label: 'm.versions' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;

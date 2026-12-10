@@ -41,6 +41,11 @@ const MaxCertFileBytes = 1 << 20
 func LoadStatic(c *config.TLS) (*Static, error) {
 	s := &Static{exact: map[string][]int{}, wildcard: map[string][]int{}, files: map[string][sha256.Size]byte{}}
 	for i, cc := range c.Certificates {
+		// A disabled certificate is kept in the config but not loaded: its files are not read, and a name it had falls
+		// to another certificate. / 停用的证书保留在配置中但不加载：不读取其文件，它原有的名称由其他证书提供。
+		if cc.Disabled {
+			continue
+		}
 		certPEM, err := s.read(cc.CertFile)
 		var keyPEM []byte
 		if err == nil {

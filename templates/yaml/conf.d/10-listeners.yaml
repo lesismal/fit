@@ -71,6 +71,13 @@ listeners:
           # # string; required.
           # key_file: "/etc/fit/example.com.key"
 
+          # # Keep the certificate and its files in the config but do not serve it: a client is never
+          # # given it, and the names it had are served by another certificate, ACME or on-demand TLS. The
+          # # workbench's certificates page turns it off and on. A listener whose certificates are all
+          # # disabled needs acme or on_demand.
+          # # boolean.
+          # disabled: true
+
       # # Host names to obtain certificates for with ACME, as the top-level acme says, through its
       # # challenges: the CA must reach fit at each name on port 80, where any listener of fit's in
       # # the clear answers HTTP-01, or on port 443, where this listener answers TLS-ALPN-01. A client

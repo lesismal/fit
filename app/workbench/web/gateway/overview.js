@@ -20,7 +20,7 @@
 
   // [key, en, zh] / [键, 英文, 中文]
   var WORDS = [
-    ['mod.label', 'Overview', '概览'],
+    ['mod.label', 'Runtime', '运行时'],
     ['t.version', 'Config version', '配置版本'], ['t.version.sub', '{source}, {ago}', '{source}，{ago}'],
     ['t.reloads', 'Reloads', '重载'], ['t.reloads.sub', '{n} failed', '{n} 次失败'],
     ['t.conns', 'Open connections', '当前连接'], ['t.conns.sub', '{n} refused', '{n} 个被拒绝'],

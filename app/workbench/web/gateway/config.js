@@ -1794,6 +1794,14 @@
       opts.only.forEach(function (k) { if (s.properties[k]) keep[k] = s.properties[k]; });
       s = Object.assign({}, s, { properties: keep, required: (s.required || []).filter(function (k) { return keep[k]; }) });
     }
+    // opts.omit leaves out fields edited elsewhere on the page, as the certificates page's table edits certificates and
+    // the tls forms below it keep the rest. / opts.omit 不显示在页面别处编辑的字段，如证书页的表格编辑证书，下方的 tls
+    // 表单保留其余设置。
+    if (opts.omit && s.properties) {
+      var rest = {};
+      Object.keys(s.properties).forEach(function (k) { if (opts.omit.indexOf(k) < 0) rest[k] = s.properties[k]; });
+      s = Object.assign({}, s, { properties: rest, required: (s.required || []).filter(function (k) { return rest[k]; }) });
+    }
     var body;
     if (kind(s) === 'array') {
       var o = {};

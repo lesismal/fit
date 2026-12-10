@@ -76,7 +76,7 @@
   }
 
   WB.module({
-    id: 'sys.logs', server: 'admin', group: 'system', order: 5, icon: 'log', label: 'm.logs', words: WORDS,
+    id: 'sys.logs', server: 'admin', group: 'system', order: 5, icon: 'log', label: 'm.logs', words: WORDS, hidden: true,
     nav: [{ id: 'logs', icon: 'log', label: 'm.logs' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;

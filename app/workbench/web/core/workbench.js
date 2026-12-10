@@ -30,6 +30,8 @@
 //   under    optional: the id of the feature config module this module belongs to (a tunnel or LLM role, e.g. tunnel.hub
 //            under gw.tunnel). It is then no menu entry of its own: its pages hang under that module's entry, below its
 //            own pages, and the feature config's Overview page lists it while it runs. Its routes are reached as before.
+//   hidden   optional: the module has pages but no menu entry of its own; another module's pages link them, as General
+//            config's JSON, Consistency, Config history and Logs, whose pages are the modules' own. Its URL still opens.
 //   roles    optional: the roles (fit's app roles, as llm.hub or sync) the module's pages need; the module is shown
 //           only when the binary was built with one of them, as GET /api/workbench's built lists (a server that
 //           sends no list shows it), so a fit built -without app/standard shows no LLM, tunnel or sync page.
@@ -85,9 +87,9 @@
     'en': {
       'wb.sub': 'Workbench', 'wb.version': 'fit version', 'wb.home': 'Home', 'wb.filter': 'Filter the menu', 'wb.fold': 'Collapse the menu', 'wb.none': 'Nothing here',
       'wb.empty': 'This console serves no module: nothing runs that has pages.',
-      'wb.global': 'General', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
+      'wb.global': 'General config', 'wb.legacy': 'Legacy UI', 'wb.legacyT': 'Open the earlier (deprecated) design of these pages',
       'wb.noMatch': 'No menu item matches.', 'wb.jump': 'Enter opens the first match',
-      'sec.gateway': 'Runtime', 'sec.config': 'Configuration', 'sec.cluster': 'Cluster', 'sec.features': 'Feature config',
+      'sec.gateway': 'Overview', 'sec.cluster': 'Cluster', 'sec.features': 'Feature config',
       'sec.admin': 'Administration',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': 'media tokens', 'tag.webrtc': 'WebRTC',
@@ -107,9 +109,9 @@
     'zh-CN': {
       'wb.sub': '工作台', 'wb.version': 'fit 版本', 'wb.home': '主页', 'wb.filter': '筛选菜单', 'wb.fold': '收起菜单', 'wb.none': '没有匹配项',
       'wb.empty': '此控制台没有提供任何模块：没有带页面的功能在运行。',
-      'wb.global': '通用', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
+      'wb.global': '通用配置', 'wb.legacy': '旧版界面', 'wb.legacyT': '打开这些页面之前的（已废弃）设计',
       'wb.noMatch': '没有匹配的菜单项。', 'wb.jump': '按 Enter 打开第一个匹配项',
-      'sec.gateway': '运行时', 'sec.config': '配置', 'sec.cluster': '集群', 'sec.features': '功能配置',
+      'sec.gateway': '概览', 'sec.cluster': '集群', 'sec.features': '功能配置',
       'sec.admin': '管理',
       'tag.http': 'HTTP', 'tag.connect': 'HTTP CONNECT', 'tag.tcpudp': 'TCP/UDP', 'tag.tls': 'TLS',
       'tag.streaming': 'RTMP / RTSP / SRT', 'tag.mediaauth': '媒体令牌', 'tag.webrtc': 'WebRTC',
@@ -128,15 +130,17 @@
     }
   });
 
-  // RANK is the menu's order inside its sections: the runtime's overview first, then the feature config's pages —
-  // listeners and hosts first, the protocol and feature modules after them, ending with WebDav, BitTorrent and sync —
-  // then the Configuration pages, the Cluster menu (a manager's) and the account pages. The modules it does not name
-  // sort after those by group and order, so a role keeps its place without renumbering. A role's own pages are not
-  // menu entries of their own: they hang under the feature config that runs them (under). / RANK 即菜单在各分组内的顺序：
-  // 先“运行时”的概览，再“功能配置”的各页面——监听与 Host 在最前，其后是各协议与功能模块，末尾依次为 WebDav、BitTorrent、
-  // 数据同步——然后是配置页面、集群菜单（管理端的）与账户页面。未列出的模块按组与 order 排在后面，角色因此无需改 order。
-  // 角色自己的页面不单独成为菜单项：它们挂在运行它们的“功能配置”模块下（under）。
-  var RANK = ['gw.overview', 'gw.listeners', 'hosts', 'sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs', 'cluster', 'account', 'ai',
+  // RANK is the menu's order inside its sections: the Runtime page and General config first, then the
+  // feature config's pages — listeners and hosts first, the protocol and feature modules after them, ending with WebDav,
+  // BitTorrent and sync — then the Cluster menu (a manager's) and the account pages. The modules it does not name sort
+  // after those by group and order, so a role keeps its place without renumbering. A role's own pages are not menu
+  // entries of their own: they hang under the feature config that runs them (under), and the JSON, Consistency, Config
+  // history and Logs pages are linked from General config (hidden). / RANK 即菜单在各分组内的顺序：先“概览”分组的
+  // 运行时与通用配置，再“功能配置”的各页面——监听与 Host 在最前，其后是各协议与功能模块，末尾依次为 WebDav、BitTorrent、
+  // 数据同步——然后是集群菜单（管理端的）与账户页面。未列出的模块按组与 order 排在后面，角色因此无需改 order。角色自己的
+  // 页面不单独成为菜单项：它们挂在运行它们的“功能配置”模块下（under）；JSON、一致性检查、配置历史与日志的页面由
+  // “通用配置”链接它们（hidden）。
+  var RANK = ['gw.overview', 'sys.config', 'gw.listeners', 'hosts',
     'gw.reverse', 'gw.forward', 'gw.l4', 'gw.tls', 'gw.cache', 'gw.streaming', 'gw.mediaauth', 'gw.medialib', 'gw.webrtc', 'gw.tunnel', 'gw.llm'];
   // TAGS are the small muted protocol or feature tags under a module's label. / 模块标签下方的小号协议或功能标记。
   var TAGS = { 'gw.reverse': 'tag.http', 'gw.forward': 'tag.connect', 'gw.l4': 'tag.tcpudp', 'gw.tls': 'tag.tls', 'gw.cache': 'tag.http',
@@ -148,22 +152,27 @@
   // MANAGER_ONLY are the modules of the manager's own, beside those with managerOnly, never drawn against a member.
   // MANAGER_ONLY 为管理端自己的模块（另有带 managerOnly 的模块），从不针对成员绘制。
   var MANAGER_ONLY = ['account'];
-  // SECTIONS group the menu under small headings, in this order: Runtime (the overview), Configuration, Cluster, Feature
-  // config (the listeners and the hosts first, then every protocol and feature module, the tunnel's and the LLM's roles
-  // under them, ending with WebDav, BitTorrent and sync) and Administration. A module none names is a feature config
-  // module. / SECTIONS 以小标题对菜单分组（按此顺序）：运行时（概览）、配置、集群、功能配置（监听与 Host 在最前，其后是各
-  // 协议与功能模块，隧道与 LLM 各角色挂在它们下面，末尾依次为 WebDav、BitTorrent、数据同步）与管理。未列出的模块归入
-  // “功能配置”。
+  // SECTIONS group the menu under small headings, in this order: Overview (the Runtime page and General config), Cluster,
+  // Feature config (the listeners and the hosts first, then every protocol and feature module, the tunnel's and the
+  // LLM's roles under them, ending with WebDav, BitTorrent and sync) and Administration. A module none names is a feature
+  // config module. / SECTIONS 以小标题对菜单分组（按此顺序）：概览（运行时页面与通用配置）、集群、功能配置（监听与 Host 在最前，
+  // 其后是各协议与功能模块，隧道与 LLM 各角色挂在它们下面，末尾依次为 WebDav、BitTorrent、数据同步）与管理。未列出的模块
+  // 归入“功能配置”。
   var SECTIONS = [
-    ['sec.gateway', ['gw.overview']],
-    ['sec.config', ['sys.config', 'sys.json', 'sys.versions', 'sys.check', 'sys.logs']],
+    ['sec.gateway', ['gw.overview', 'sys.config']],
     ['sec.cluster', ['cluster']],
     ['sec.features', null],
     ['sec.admin', ['ai', 'account']]
   ];
+  // FEATURE_SECTION is the section no list names, whose list is null: Feature config, where a module sorts by group
+  // and order. / FEATURE_SECTION 为没有列出模块的分组（其列表为 null）：功能配置，模块按组与 order 排序。
+  var FEATURE_SECTION = (function () {
+    for (var i = 0; i < SECTIONS.length; i++) if (!Array.isArray(SECTIONS[i][1])) return i;
+    return 0;
+  })();
   function sectionOf(m) {
     for (var i = 0; i < SECTIONS.length; i++) if (Array.isArray(SECTIONS[i][1]) && SECTIONS[i][1].indexOf(m.id) >= 0) return i;
-    return 3; // the Features', where a feature or a role sorts by group and order / 功能分组：功能与角色按组与 order 排
+    return FEATURE_SECTION;
   }
   var defs = [], frames = [];
   var OPEN_KEY = 'fit_wb_open', MINI_KEY = 'fit_wb_mini';
@@ -325,7 +334,8 @@
     // under (a SECTIONS key), for pages that follow the menu, as the Overview's blocks do. / menu 按菜单顺序列出模块、
     // 菜单名称与其分组（SECTIONS 的键），供跟随菜单顺序的页面（如概览分块）使用。
     menu: function () {
-      return mods.filter(function (m) { return !m.def.under; }).map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
+      return mods.filter(function (m) { return !m.def.under && !m.def.hidden; })
+        .map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
     },
     // refresh reads the modules served again and rebuilds the menu when they changed, as after a config that starts
     // or stops a role. / 重新读取所提供的模块，变化时重建菜单（如启动或停止角色的配置之后）。
@@ -420,13 +430,15 @@
   // tree builds the menu: modules, and the pages of each module with several of them under it. A module with one
   // page or one external link is a direct link; a nav item with kids is a collapsible node whose children are the
   // third level. A module with under is no entry of its own: it is drawn under its feature config module, below that
-  // module's own pages. / 构建菜单：一级为模块，多页模块的页面在其下（缩进）；只有一页或一个外链的模块直接链接；
-  // 带 kids 的条目为可折叠节点，其子项为第三级。带 under 的模块不单独成为条目：它绘制在所属“功能配置”模块的条目下，
-  // 在其自身页面之后。
+  // module's own pages; one with hidden has no entry at all, another module's pages linking its pages (General config's
+  // JSON, Consistency, Config history and Logs). / 构建菜单：一级为模块，多页模块的页面在其下（缩进）；只有一页或一个外链的
+  // 模块直接链接；带 kids 的条目为可折叠节点，其子项为第三级。带 under 的模块不单独成为条目：它绘制在所属“功能配置”模块
+  // 的条目下，在其自身页面之后；带 hidden 的模块完全不成为条目，其页面由其他模块的页面链接（通用配置的 JSON、一致性检查、
+  // 配置历史与日志）。
   function tree() {
     var out = [], sec = -1;
     mods.forEach(function (m) {
-      if (m.def.under) return;
+      if (m.def.under || m.def.hidden) return;
       var s2 = sectionOf(m);
       if (s2 !== sec) { sec = s2; out.push(h('div.nav__label', { 'data-sec': String(s2) }, t(SECTIONS[s2][0]))); }
       out.push(entry(m));
@@ -632,7 +644,12 @@
   // markLinks highlights the kid (or external) link whose href is the hash shown. / 高亮 href 即当前哈希的子项（或外链）。
   function markLinks() {
     if (!navEl) return;
-    var hash = location.hash, hit = {}, roles = {};
+    var hash = location.hash, hit = {}, roles = {}, nodes2 = {};
+    function hitNodes(a) {
+      for (var n = a.parentElement; n && n !== navEl; n = n.parentElement) {
+        if (n.classList && n.classList.contains('tree__node') && n.getAttribute('data-key')) nodes2[n.getAttribute('data-key')] = true;
+      }
+    }
     navEl.querySelectorAll('a[data-href]').forEach(function (a) {
       var on = a.getAttribute('data-href') === hash;
       a.classList.toggle('is-active', on);
@@ -641,6 +658,13 @@
       if (on && port) hit[port.getAttribute('data-key')] = true;
       var role = a.closest('.tree__role');
       if (on && role) roles[role.getAttribute('data-key')] = true;
+      if (on) hitNodes(a);
+    });
+    // A link to a hidden module's page (General config's JSON, Consistency and the like) marks the module whose menu
+    // links it: the page's own module has no row to mark. / 指向 hidden 模块页面的链接标记链接它的模块：页面自己的模块
+    // 没有可标记的行。
+    navEl.querySelectorAll('.tree__node').forEach(function (n) {
+      if (nodes2[n.getAttribute('data-key')]) n.classList.add('has-active');
     });
     Object.keys(ports).forEach(function (k) { ports[k].classList.toggle('has-active', !!hit[k]); });
     navEl.querySelectorAll('.tree__role').forEach(function (n) {
@@ -705,7 +729,7 @@
   function firstPage() {
     for (var i = 0; i < mods.length; i++) {
       var m = mods[i];
-      if (typeof m.setup !== 'function') continue;
+      if (typeof m.setup !== 'function' || m.def.hidden) continue;
       for (var j = 0; j < m.nav.length; j++) if (m.nav[j].id && !m.nav[j].kids) return '#/' + m.id + '/' + m.nav[j].id;
     }
     return '';

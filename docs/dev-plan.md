@@ -11398,3 +11398,41 @@ decisions pending review. The design's own text, in Chinese, is in git history (
 - **Benchmark**: not run (rule 26, a feature task). The cache store's eviction path changed; measure
   the hits a second and the hit latency at a full zone, with `lru` on and off, in a benchmark task.
 - **Next**: the milestone is M8 in wd2law; the pages are the ones the console guide describes.
+
+### I257 The Overview section, General config, and certificates managed on their page — done
+
+- **Why**: the person asked (2026-12-11) to rename the **Runtime** heading **Overview** and its
+  **Overview** page **Runtime**, to drop the **Configuration** section, and to make **General**,
+  renamed **General config**, the second entry under Overview, with **JSON**, **Consistency** and
+  **Config history** inside it below the config's sources and above **Import / Export**, and
+  **Other** below Import / Export; and to let the certificates page add, edit, delete and turn
+  certificates off and on, which it could not.
+- **Done**:
+  - **The menu**: the sections are **Overview** (the **Runtime** page and **General config**),
+    **Cluster**, **Feature config** and **Administration**; the Configuration heading is gone.
+    General config's pages are the config's members (log, access log, telemetry, metrics, profiling,
+    limits, engine, the config's sources), then JSON, Consistency and Config history, then Import /
+    Export, Other and Logs. The JSON, Consistency, Config history and Logs pages keep their own
+    modules and URLs but are `hidden`: no entries of their own, linked from General config, which a
+    link to them marks in the menu.
+  - **The certificates**: `Certificate.Disabled` keeps a certificate and its files in the config
+    without serving it; `TLS.HasCertificates` counts the ones left, so a listener whose certificates
+    are all off needs ACME or on-demand TLS, as one with none; the loader skips a disabled
+    certificate's files unread and unwatched, and automatic HTTPS treats such a `tls` as empty. The
+    certificates page lists the configured certificates by listener — certificate and key file,
+    state — above each listener's other TLS settings, with **Add**, **Edit**, **Delete** and an
+    on/off switch; changes go into the draft and are applied by Save and apply. The tls forms below
+    leave the certificates out (`subsection`'s `omit`), so the table is the one place they are
+    edited.
+  - **The assistant and the docs**: the `tls-acme` skill says what a disabled certificate is and when
+    a listener needs another source; the console guide, in both languages, describes the new
+    sections, General config's order and the certificates' operations; the schema, templates and
+    reference carry `disabled`.
+- **Tests**: `app/workbench`'s `TestMenuOrder` (the Overview section, the four first entries, no
+  Configuration section, hidden modules and the links marked), `TestGeneralConfigMenu` (General
+  config's labels and the order of its pages) and `TestCertificateManagement` (the page's Add, Edit,
+  Delete and switch, the `omit`, and the config, loader and validation behind `disabled`);
+  `tlsmgr`'s `TestLoadStaticSkipsDisabled` (a disabled certificate unread and unwatched, its name
+  falling to the others, and all off needing ACME).
+- **Benchmark**: not run (rule 26); the control plane only.
+- **Next**: the milestone is M9 in wd2law.

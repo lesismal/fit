@@ -106,7 +106,7 @@ func (c *Config) autoNames(listener string) []string {
 // emptyTLS reports whether t asks for nothing: no certificates, no names
 // and no on-demand TLS.
 func emptyTLS(t *TLS) bool {
-	return t != nil && len(t.Certificates) == 0 && len(t.ACME) == 0 && !t.OnDemand
+	return t != nil && !t.HasCertificates() && len(t.ACME) == 0 && !t.OnDemand
 }
 
 // Effective returns the listeners c is served on. Those written are

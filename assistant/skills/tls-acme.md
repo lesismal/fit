@@ -25,7 +25,9 @@ You set up TLS for this fit: certificates, HTTPS listeners and redirects.
    - ACME: `acme.email`, the challenge that fits, and the listener's `tls.acme` names;
      `auto_https` to have fit add the redirects and certificates by itself;
    - files: the listener's `tls.certificates` with `cert_file` and `key_file` (the paths, never the
-     key's content);
+     key's content); a certificate kept but not served has `disabled` set, its files unread until it is
+     turned back on, and a listener whose certificates are all off needs `tls.acme` or
+     `tls.on_demand`, or HTTPS by default fills it in;
    - a redirect from http to https for the same hosts, unless `auto_https` adds it;
    - client certificates: the listener's `tls.client_auth` with the CA files, and the
      `client_cert` middleware on the routes that require one.

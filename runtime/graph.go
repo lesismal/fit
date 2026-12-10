@@ -496,7 +496,7 @@ func Compile(c *config.Config, env Env) (*Graph, error) {
 				l.MaxTLSVersion = tls.VersionTLS12
 			}
 			var static *tlsmgr.Static
-			if len(t.Certificates) > 0 {
+			if t.HasCertificates() {
 				certs, err := tlsmgr.LoadStatic(t)
 				if err != nil {
 					errs = append(errs, config.AsErrors(err)...)

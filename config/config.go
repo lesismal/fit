@@ -708,8 +708,23 @@ type ClientAuth struct {
 type Certificate struct {
 	CertFile string `json:"cert_file" fit:"required" doc:"A PEM file with the certificate, followed by any intermediates."`
 	KeyFile  string `json:"key_file" fit:"required" doc:"A PEM file with the certificate's private key."`
+	Disabled bool   `json:"disabled,omitempty" doc:"Keep the certificate and its files in the config but do not serve it: a client is never given it, and the names it had are served by another certificate, ACME or on-demand TLS. The workbench's certificates page turns it off and on. A listener whose certificates are all disabled needs acme or on_demand."`
 
 	At Value `json:"-" fit:"self"`
+}
+
+// HasCertificates reports whether t has a certificate to serve: one that is not disabled.
+// HasCertificates 报告 t 是否有可提供的证书，即未被停用的证书。
+func (t *TLS) HasCertificates() bool {
+	if t == nil {
+		return false
+	}
+	for i := range t.Certificates {
+		if !t.Certificates[i].Disabled {
+			return true
+		}
+	}
+	return false
 }
 
 // Route matches requests and says what handles them: its middleware in

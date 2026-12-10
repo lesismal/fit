@@ -2014,6 +2014,13 @@
           # # string; required.
           # key_file: "/etc/fit/example.com.key"
 
+          # # Keep the certificate and its files in the config but do not serve it: a client is never
+          # # given it, and the names it had are served by another certificate, ACME or on-demand TLS. The
+          # # workbench's certificates page turns it off and on. A listener whose certificates are all
+          # # disabled needs acme or on_demand.
+          # # boolean.
+          # disabled: true
+
     # # The client addresses the server serves on listen, listen_tcp and listen_tls, deciding before
     # # the global access: a connection it refuses is closed as soon as it is accepted, and the
     # # datagrams of a UDP client it refuses are dropped. Peers are not clients: allowed_peers and
