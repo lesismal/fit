@@ -50,6 +50,9 @@
     ['tool.media_scan_propose', 'Library rescan', '媒体库重新扫描'], ['tool.media_session_end_propose', 'End playback sessions', '结束播放会话'],
     ['tool.media_key_rotate_propose', 'Key rotation', '密钥轮换'], ['tool.media_file_propose', 'Library files', '媒体库文件'],
     ['tool.bt_add_propose', 'Add a torrent', '添加种子'], ['tool.bt_pause_propose', 'Pause torrents', '暂停种子'], ['tool.bt_resume_propose', 'Resume torrents', '恢复种子'],
+    ['tool.webdav_unlock_propose', 'Remove WebDAV locks', '移除 WebDAV 锁'],
+    ['pr.m.webdavUnlock', 'Remove {n} WebDAV locks:', '移除 {n} 个 WebDAV 锁：'],
+    ['pr.m.webdavLock', 'the lock of {principal} on {path}', '{principal} 在 {path} 上的锁'], ['pr.m.webdavAnon', 'an unknown user', '未知用户'],
     ['pr.m.btAdd', 'Add the torrent {what} to the BitTorrent client.', '向 BitTorrent 客户端添加种子 {what}。'],
     ['pr.m.btIn', 'in the category {category}', '分类 {category}'], ['pr.m.btPaused', 'paused', '暂停'], ['pr.m.btSeq', 'sequential', '顺序下载'],
     ['pr.m.btPause', 'Pause {n} torrents:', '暂停 {n} 个种子：'], ['pr.m.btResume', 'Resume {n} torrents:', '恢复 {n} 个种子：'],
@@ -71,8 +74,8 @@
     ['pr.m.why.sidecar', 'A sidecar that changes its ID loses it to what names it by the old one.', '若 sidecar 改变其 ID，按旧 ID 引用它的地方将找不到它。'],
     ['pr.m.sidecarDiff', 'Sidecar', 'Sidecar'],
     ['pr.confirmActions', 'The steps below run in order, as you, through the Admin API: one that fails leaves the others done, and says why.', '以下步骤以你的身份经 Admin API 依次执行：某一步失败时其余步骤仍会完成，并说明原因。'],
-    ['pr.confirmMedia', 'The media and BitTorrent steps run after the config, in order, as you; one that fails leaves the others done.', '媒体与 BitTorrent 步骤在配置之后以你的身份依次执行；某一步失败时其余步骤仍会完成。'],
-    ['pr.appliedMedia', 'Applied: the media and BitTorrent steps ran.', '已应用：媒体与 BitTorrent 步骤已执行。'],
+    ['pr.confirmMedia', 'The media, BitTorrent and WebDAV steps run after the config, in order, as you; one that fails leaves the others done.', '媒体、BitTorrent 与 WebDAV 步骤在配置之后以你的身份依次执行；某一步失败时其余步骤仍会完成。'],
+    ['pr.appliedMedia', 'Applied: the media, BitTorrent and WebDAV steps ran.', '已应用：媒体、BitTorrent 与 WebDAV 步骤已执行。'],
     ['pr.partialMedia', 'Applied, but step {step} failed: {error}', '已应用，但第 {step} 步失败：{error}']
   ];
   var en = {}, zh = {};
@@ -124,6 +127,7 @@
       }
       case 'bt_pause': what = t('pr.m.btPause', { n: (m.torrents || []).length }); break;
       case 'bt_resume': what = t('pr.m.btResume', { n: (m.torrents || []).length }); break;
+      case 'webdav_unlock': what = t('pr.m.webdavUnlock', { n: (m.locks || []).length }); break;
       default: what = t('pr.m.' + m.op, { item: m.item, lib: m.library, name: m.name || '' });
     }
     var u = m.usage, use = null;
@@ -141,6 +145,9 @@
       })) : null,
       m.op !== 'bt_add' && (m.torrents || []).length ? h('ul.ai-prop__sessions', m.torrents.map(function (x) {
         return h('li', x.name || x.id, ' · ', h('code', x.id.slice(0, 12)));
+      })) : null,
+      (m.locks || []).length ? h('ul.ai-prop__sessions', m.locks.map(function (x) {
+        return h('li', t('pr.m.webdavLock', { principal: x.principal || t('pr.m.webdavAnon'), path: x.path }), ' · ', h('code', x.id.slice(0, 24)));
       })) : null,
       m.warning && !use ? h('div.small.muted', m.warning) : null,
       use,

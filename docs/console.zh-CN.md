@@ -645,11 +645,13 @@ Read the status and each upstream's health, and say what is down and why.
 最多 32 KiB。不符合上述格式的 front matter（未列出的键、类型不对的值、已被占用的名称、无法解析的 YAML）会被拒绝，并给出出错
 的行号。
 
-fit 内置 22 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
+fit 内置 29 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
 `cache-tuning`、`diagnose`、`drift-explain`、`log-analysis`、`security-review`、`migrate`、`media-setup`、
 `llm-mesh-setup`、`tunnel-setup`，媒体库的 `vod-setup`、`channel-scheduler`、`library-health` 与
-`playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`，以及
-数据同步的 `sync-pipeline`。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
+`playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`
+（见[下文](#跨集群)），数据同步的 `sync-pipeline`（见[下文](#数据同步)），BitTorrent 的 `bittorrent-setup` 与
+`torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)），以及 `l4-proxy`、
+`forward-proxy`、`access-lists`，和 `change-review`——保存前的审核对话框中的 **让 AI 审核** 运行它。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
 调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 的用户可以添加技能
 （从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任意技能；内置技能不能修改或删除，但可以导出、改名后作为自己的
 技能添加，再停用内置的那个。添加的技能由所有控制台用户共享，最多 64 个，与停用了哪些内置技能一起保存在 store 的
@@ -691,6 +693,11 @@ fit 内置 22 个技能，嵌入在二进制中：`explain`、`route-builder`、
 | 发布页上失败的批次 | `rollout-planner` | `rollout`、`batch`，及其 `group` 或 `template` | 发布的类型、状态、原因与策略，以及该批成员的健康检查与错误 |
 | **集群 → 漂移与告警**上漂移的成员 | `cluster-drift` | `member` | 其与模板的同步及一致性检查的计数 |
 | LLM 角色的链路图，隧道的全景图与链路 | `diagnose` | — | 选中的方框或连线，以及所绘制的图：方框及其信息，连线的延迟、调用、错误与速率（隧道图会先关闭，以便看到面板） |
+| **WebDAV** 页上某个共享的计数 | `webdav-setup` | — | 该共享：其根目录、锁的存放方式、已持有的锁与上限、按方法的请求数、字节数、失败的上传与 503 |
+| **WebDAV** 页上的一把锁 | `webdav-setup` | `path`：它所锁定的路径 | 该锁：根目录、路径、深度、类型、用户与持有者，以及到期时间 |
+| **BitTorrent → 种子** 中种子的行与其页面 | `torrent-troubleshoot` | `torrent`：其名称或 ID | 其状态、被角色保持的原因、错误、进度、速率、对端与分类 |
+| **BitTorrent → Tracker** 页上的拒绝 | `torrent-troubleshoot` | — | 按原因统计的拒绝、跟踪的种子与对端、是否私有及其白名单 |
+| **BitTorrent → RSS** 上订阅源的错误 | `torrent-troubleshoot` | `error`：所显示的错误 | 该订阅源的结果、错误、间隔，以及已见过与已添加的条目 |
 
 只有面板出现的地方才有这些按钮：控制台提供 `ai` 模块，且用户级别不是 `off`。没有该模块时不创建按钮，级别为 `off` 的用户
 也没有；面板读到用户级别之前按钮保持隐藏。已停用的技能不使用——问题照常发送，对话中会说明；回答进行中点击会被拒绝并提示。密钥不外泄：路径含密钥的字段
@@ -783,6 +790,21 @@ passkey（由 Tracker 页面为人读取）。**BitTorrent 步骤**与提案的�
 种子保留；URL 为 http 或 https；分类属于客户端；所列种子存在，已暂停或未暂停的会附说明后略去），然后在任何配置修改之后、
 按顺序经 `/bittorrent/torrents` 以应用提案的人的身份执行。期间被移除的种子会使提案不再通过检查；在检查与该步骤之间被移除的
 计为已不存在。在管理端上，只读工具接受 `member`。
+
+### WebDAV
+
+[WebDAV](webdav.zh-CN.md) 处理器的共享（I237–I242）由两个只读工具读取，锁则通过提案移除，与媒体、BitTorrent 的步骤相同：
+
+| 工具 | 级别 | 作用 |
+| --- | --- | --- |
+| `webdav_shares` | `read` | 当前提供的目录：各自的根目录、锁的存放方式（`memory`，或配置 `shared_locks` 时的 `redis`）、已持有的锁与其上限、服务它的路由、按方法的请求数、上传与下载字节数、成功与失败的上传，以及磁盘繁忙被拒的请求 |
+| `webdav_locks` | `read` | 已持有的锁：根目录、路径、id、深度、类型、持有该锁的用户、持有者与到期时间；可按共享筛选并分页 |
+| `webdav_unlock_propose` | `propose` | 按 id 移除崩溃客户端遗留的锁 |
+
+共享的设置、用户与只读名单属于配置：`config_get` 的 `routes` 列出处理器为 `webdav` 的路由及其中间件。**到达模型的内容**：
+锁的令牌以锁的 `id` 出现，移除时按它指定；口令哈希不会到达模型，配置的脱敏会处理它们。该步骤与媒体、BitTorrent 的步骤同在
+一个提案中，在配置变更之后按顺序经 `DELETE /webdav/locks/{token}` 以应用者的身份执行；在此期间已消失的锁计为已不存在。
+技能 `webdav-setup` 配置共享，并找出客户端被拒或文件被锁的原因；WebDAV 页面上的共享与锁带有运行它的 **问 AI** 按钮。
 
 ### 跨集群
 

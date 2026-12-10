@@ -304,6 +304,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I152 | 助手的媒体库工具与 skill：编目、频道、会话，以及以提议方式进行的重新扫描、密钥轮换与文件修改；`vod-setup`、`channel-scheduler`、`library-health`、`playback-troubleshoot` | I127, I138 | done |
 | I153 | 跨集群的助手：读取成员状态、模板与发布，以发布计划提出修改，检查管理节点的角色；`fleet-health`、`rollout-planner`、`cluster-drift` | I127, I146, I148 | done |
 | I154 | 助手在页面上的修改：`edit` 级别，以及把修改作为未保存草稿写进当前页面编辑器与表单的页面工具，可撤销，从不提交——**保存并应用** 仍由人完成 | I125, I126, I120 | done |
+| I252 | 助手的 WebDAV 工具与后来功能的技能：提示词的概念、`webdav_shares`、`webdav_locks` 与 `webdav_unlock_propose`，技能 `bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与 `access-lists`，以及页面的问 AI 按钮 | I127, I154, I195, I196–I208, I237–I242 | done |
 | **日志** | | | |
 | I155 | 决定 034；文件写入器：有上限的队列与自己的写 goroutine，`log` 的 `time_zone`（默认本地，可设 UTC 或 IANA 时区），按大小和时间切割，按时间、数量和总大小保留，压缩，以及 `log` 的文件输出及其 `rotate` 配置 | I21, I82, I83 | done |
 | I156 | 访问日志的文件走同一个写入器：`access_log.rotate` 与 `time_zone`，`log` 与访问日志对同一路径共用一个写入器，先写尽缓冲再切割，以及配置拒绝同一路径的两组设置 | I155 | done |
@@ -1717,6 +1718,9 @@ API 的客户端（带密钥的托管 API、本地服务器，或本 fit 自己�
 | 集群（I153） | `cluster_op_propose` | propose | 对多个成员的操作（重载、回滚、校验、清除缓存） |
 | 集群（I153） | `drift_fix_propose` | propose | 以一次发布修复成员相对模板的漂移 |
 
+| WebDAV（I252） | `webdav_shares`、`webdav_locks` | read | 以 WebDAV 提供的目录及其锁与上限、计数与被拒请求；已持有的锁，按共享与路径 |
+| WebDAV（I252） | `webdav_unlock_propose` | propose | 按 id 经 `DELETE /webdav/locks/{token}` 移除锁，作为提案的媒体步骤 |
+
 所有工具都触及不到：`admin.console` 的用户与密码、store 的密钥、`admin.assistant` 本身、Admin API 自身的地址与 token，以及
 配置之外的任何文件；`media_auth` 的密钥、播放 URL 及其签名（测试 URL 只在 I138 的表单中签发）以及上传；集群成员的凭据、
 注册 token，以及添加或删除成员。页面工具只能触及当前页面的编辑器与该页面所编辑的成员和字段，不能写进其中的密钥字段；
@@ -1751,6 +1755,12 @@ skill 嵌入在 bundle 中；用户可在 Skills 页面添加自己的（保存�
 | `fleet-health`（I153） | 综合读取各成员状态：哪些下线、落后、漂移或证书即将到期 | 集群 |
 | `rollout-planner`（I153） | 规划跨组的修改：策略、金丝雀成员、批次、健康门槛与回滚 | 集群、修改 |
 | `cluster-drift`（I153） | 解释每个成员的漂移，并以一次发布修复 | 集群、修改 |
+| `bittorrent-setup`（I252） | 根据服务描述配置客户端及其分类、队列、限制与 RSS、私有 tracker、发布目录与 `bt_stream` | 配置、BitTorrent、修改 |
+| `torrent-troubleshoot`（I252） | 种子为何停滞、排队、出错、没有对端或不做种，tracker 为何拒绝 announce，订阅源为何没有添加任何内容 | BitTorrent、配置、日志 |
+| `webdav-setup`（I252） | 通过 WebDAV 共享目录或媒体库，配置用户、只读名单与锁设置，并找出客户端被拒或文件被锁的原因 | 配置、WebDAV、修改 |
+| `l4-proxy`（I252） | 带 upstream 的 tcp 与 udp service、按服务器名透传 TLS、PROXY 协议、多路径 TCP 与 `websockify` | 配置、修改 |
+| `forward-proxy`（I252） | 为允许的客户端与目标提供 HTTP CONNECT 路由与 SOCKS5 监听，并避开 Admin API 与本机地址 | 配置、修改 |
+| `access-lists`（I252） | 各级客户端地址的允许与拒绝名单，可内联或读取防火墙文件，并说明是哪一份决定了结果 | 配置、修改 |
 
 ### 设置
 
@@ -2831,6 +2841,44 @@ workbench 的集群菜单，由下列迭代逐步建成：
 13. **`Manager.Call`** 是调用成员（HTTP 或链路）的唯一方式，供 I143 起使用。
 14. **I142 的页面** 在其扩展点旁改了几行，因为扩展点没有覆盖列与编辑表单中的 `link` 访问方式。
 15. **fib WebSocket 的缺口**（A52，强制关闭；A53，发送背压）采用与 LLM mesh 相同的临时方案：按远端地址找连接，队列以在途调用数乘其大小为限。*已由 I228 取代（2026-11-21）*：改用 fib 的 `Abort`、附加数据与发送背压。
+
+### I252 助手的 WebDAV 工具，以及后来功能的技能
+
+- **为什么**：助手的提示词、工具与技能是随 I124–I130 与 I152–I154 做的，早于 WebDAV（I237–I242）、BitTorrent
+  （I196–I210）、L4 service、SOCKS 与 HTTP CONNECT 正向代理以及访问名单（I195）。它的概念只提到较早的功能；WebDAV
+  根本没有工具（共享与锁由 Admin API 提供，却没有任何工具读取）；技能集到同步角色为止。关于崩溃客户端留下的锁、始终
+  不开始的种子、拒绝某个目标的代理，或对客户端返回 403 的路由，此前无据可答。
+- **做了什么**：系统提示词的概念现在覆盖每个功能与角色：带协议、TLS 与访问名单的监听、四层 service、SOCKS 与正向
+  代理、处理器与中间件、upstream、各角色（llm、tunnel、webrtc、streaming、sync、bittorrent）、媒体库及其播放 URL、
+  带锁的 WebDAV，以及 BitTorrent 客户端、tracker、发布与 `bt_stream`；工具的组说明各自读取什么，读取未运行角色的工具
+  会说明它未运行。工具 `webdav_shares` 与 `webdav_locks` 像 WebDAV 页面一样经 Admin API 读取 `GET /webdav` 与
+  `GET /webdav/locks`，可筛选分页，锁的令牌以锁的 `id` 出现（名为 `token` 的成员会被当作机密脱敏），两个工具在管理
+  节点上都接受 `member`。`webdav_unlock_propose` 把移除锁加入对话的提案：作为媒体步骤，按当前持有的锁检查，在任何配置
+  变更之后经 `DELETE /webdav/locks/{token}` 以应用提案者的身份执行，其间已消失的锁计为已不存在；面板会画出该步骤及其锁。
+  六个技能：`bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与
+  `access-lists`。WebDAV 页面的共享与锁，以及 BitTorrent 页面的种子、tracker 拒绝与订阅源，都带运行它们的**问 AI**
+  按钮。
+- **完成标准**：关于 WebDAV 锁、种子状态或被拒客户端的问题能从工具得到回答，给出锁的 id、种子的 tracker 与对端，或
+  做出决定的名单；每个新技能以各自的工具运行，且只列出已注册的工具；不管理集群的 fit 的提示词中不出现集群；经提案移除
+  的锁在人应用后消失，原持有者可以写入；中英文；在竞态检测下通过。
+- **涉及**：`assistant`、`app/workbench`、`docs`。
+- **测试**：`assistant/webdav_test.go` 对假的 Admin API：共享、带 id 与筛选的锁、未内置该处理器的构建的 404、提案按
+  当前持有的锁检查、以确认者身份应用、一步失败而其余完成、工具的组与级别，以及只读工具的 `member`；
+  `TestBuiltinSkills`、`TestBuiltinSkillsRun` 与 `TestWebDAVToolsServed`；新按钮的 `TestAskSkills`；提示词的
+  `TestNoCluster`。
+- **基准**：无；只涉及助手的控制面（规则 26）。
+
+**待复核的决定**（构建时做出，2026-12-10；在用户裁决前各自生效）：
+
+1. **WebDAV 步骤与媒体步骤同列**（`MediaAction`），与 BitTorrent 步骤一样，而不是自己的步骤类型：面板、应用与审计
+   一视同仁，提案可自由混合它们。
+2. **锁的令牌会到达模型**，作为锁的 `id`：移除时按它指定，它不是模型必须看不到的机密。任何客户端都不再持有的 id 是
+   错误；在提案与它的应用之间消失的锁会让该步骤不再通过检查，与种子一样。
+3. **新技能不按构建裁剪**：即使构建中没有相应处理器，`bittorrent-setup` 与 `webdav-setup` 也会列出，如 `vod-setup`；
+   工具会说明该处理器或角色未在此运行。
+4. **排序**：WebDAV 工具在功能页上位于 BitTorrent 之后、集群之前，单独一组（`webdav`）。
+5. **问 AI 按钮发送页面所显示的内容**：锁、共享的计数、种子、订阅源，或 API 返回的条目；输入由技能命名（`path`、
+   `torrent`、`error`）。
 
 ### I150 跨集群的指标、日志与证书
 

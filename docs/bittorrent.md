@@ -719,6 +719,14 @@ with a note those that are), applied after any config change of the proposal, in
 the Admin API as the person who applies it after the second confirm. A step that fails leaves the
 others applied, the outcome `partial`.
 
+The skills `bittorrent-setup` and `torrent-troubleshoot`
+([the console](console.md#bittorrent)) do the two whole tasks: the first sets the client, its
+categories, queue, limits, RSS, a tracker, publishing and `bt_stream` up from a description of the
+service; the second finds why a torrent stalls, queues, errors, gets no peers or does not seed, why
+the tracker refuses an announce, and why a feed adds nothing, from the torrents, the tracker's
+swarms and the feeds. A torrent's row and page, the tracker's refusals and a feed's last error
+have **Ask AI** buttons that run it, with the torrent, the refusal or the error as the selection.
+
 ## Playing a file while it downloads
 
 The route handler `bt_stream` serves a file of a torrent of the role over HTTP while the torrent

@@ -167,6 +167,24 @@ The metrics, by `root`: `fit_webdav_requests_total` (by `method`), `fit_webdav_b
 `disk_io_timeout`. Each request is in the access log too, its method as the client sent it
 (PROPFIND, MOVE and the rest).
 
+## The assistant
+
+The [assistant](console.md#webdav) reads the running shares and their locks with two read tools, and
+removes a lock a crashed client left with a propose tool:
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `webdav_shares` | `read` | the directories served now: each root, where its locks are kept (`memory`, or `redis` with `shared_locks`), the locks held against `max_locks`, the routes serving it, requests by method, bytes uploaded and downloaded, uploads that replaced their target and those that failed, and the 503s of a busy disk |
+| `webdav_locks` | `read` | the locks held: root, path, id, depth, scope, the user whose lock it is, its owner, and when it ends unless refreshed |
+| `webdav_unlock_propose` | `propose` | locks removed, by id, through `DELETE /webdav/locks/{token}` when the person applies the proposal |
+
+A share's settings, its users and its read-only lists are the config's: the assistant reads them with
+`config_get` on `routes`. A lock's token reaches the model as the lock's `id`; a password hash never
+does. The skill `webdav-setup` sets a share up from a description (a directory or a media library, the
+users, the read-only lists, `user_dirs`, `shared_locks`) and finds why a client is refused (`401`,
+`403`, `405`, `413`, `423`, a `503` from the disk pool, a refused `PROPFIND` of a whole tree); the
+WebDAV page's shares and locks have **Ask AI** buttons that run it.
+
 ## Tested
 
 The handler's tests drive every method under a prefix, users, user directories, read-only users,

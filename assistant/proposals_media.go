@@ -102,6 +102,10 @@ type MediaAction struct {
 	Category   string  `json:"category,omitempty"`
 	Paused     bool    `json:"paused,omitempty"`
 	Sequential bool    `json:"sequential,omitempty"`
+	// The WebDAV step's (proposals_webdav.go): the share whose locks it
+	// removes, and the locks.
+	Root  string    `json:"root,omitempty"`
+	Locks []LockRef `json:"locks,omitempty"`
 
 	// modified is the sidecar's time the change is made from, "" when the
 	// item has none.

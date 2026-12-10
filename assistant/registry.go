@@ -32,7 +32,8 @@ const (
 	GroupMedia   = "media"
 	// GroupSync (tools_sync.go) is the sync role's tools.
 	GroupSync = "sync"
-	// GroupBitTorrent (tools_bittorrent.go) is the BitTorrent tools'.
+	// GroupBitTorrent (tools_bittorrent.go) is the BitTorrent tools', and
+	// GroupWebDAV (tools_webdav.go) the WebDAV ones'.
 	// GroupCluster (tools_cluster.go) is the cluster tools'.
 	GroupLogs    = "logs"
 	GroupPage    = "page"
@@ -185,7 +186,7 @@ func (r *Registry) Tools() []*Tool {
 	return out
 }
 
-var groupOrder = []string{GroupConfig, GroupRuntime, GroupRoles, GroupMedia, GroupSync, GroupBitTorrent, GroupCluster, GroupLogs, GroupPage, GroupChange, GroupConvert, GroupAgent}
+var groupOrder = []string{GroupConfig, GroupRuntime, GroupRoles, GroupMedia, GroupSync, GroupBitTorrent, GroupWebDAV, GroupCluster, GroupLogs, GroupPage, GroupChange, GroupConvert, GroupAgent}
 
 func groupRank(g string) int {
 	if i := slices.Index(groupOrder, g); i >= 0 {

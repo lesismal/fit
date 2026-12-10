@@ -314,6 +314,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I152 | The assistant's media library tools and skills: the catalog, channels, sessions, rescans, key rotation and file changes proposed; `vod-setup`, `channel-scheduler`, `library-health`, `playback-troubleshoot` | I127, I138 | done |
 | I153 | The assistant across a cluster: members' state, templates and rollouts read, changes proposed as rollout plans, the manager's roles checked; `fleet-health`, `rollout-planner`, `cluster-drift` | I127, I146, I148 | done |
 | I154 | The assistant's page edits: the `edit` level, and the page tools that draft a change into the open page's editor and forms as an unsaved draft, reverted on request, never submitted — **Save and apply** stays the person's | I125, I126, I120 | done |
+| I252 | The assistant's WebDAV tools and the skills of the features added later: the prompt's concepts, `webdav_shares`, `webdav_locks` and `webdav_unlock_propose`, the skills `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and `access-lists`, and the pages' Ask AI buttons | I127, I154, I195, I196–I208, I237–I242 | done |
 | **Logging** | | | |
 | I155 | Decision 034; the file sink: a bounded queue and a writer of its own, the log's `time_zone` (local by default, UTC or an IANA zone), rotation by size and by time, retention by age, number and total size, compression, and `log`'s file outputs and their `rotate` | I21, I82, I83 | done |
 | I156 | The access log's file through the same sink: `access_log.rotate` and `time_zone`, one sink per path, shared with `log`'s, a rotation only after the buffers are written, and the config's refusal of two settings for one path | I155 | done |
@@ -2006,6 +2007,9 @@ disabled by the settings.
 | Cluster (I153) | `cluster_op_propose` | propose | an operation on many members (reload, rollback, check, purge) |
 | Cluster (I153) | `drift_fix_propose` | propose | members' drift against their templates fixed by a rollout |
 
+| WebDAV (I252) | `webdav_shares`, `webdav_locks` | read | the directories served over WebDAV with their locks against their bound, counters and refused requests; the locks held, by share and path |
+| WebDAV (I252) | `webdav_unlock_propose` | propose | locks removed, by id, through `DELETE /webdav/locks/{token}`, a media step of the proposal |
+
 Out of reach of every tool: `admin.console` users and passwords, the store's key, `admin.assistant`
 itself, the Admin API's own addresses and tokens, and any file outside the config; `media_auth`'s
 secrets, playback URLs and their signatures (a test URL is issued only in the form of I138), and
@@ -2044,6 +2048,12 @@ name the assistant picks from the enabled skills' descriptions.
 | `fleet-health` (I153) | the members' state read together: who is down, behind, drifting or near a certificate's expiry | cluster |
 | `rollout-planner` (I153) | a change across groups planned: strategy, canary members, batches, health gates and rollback | cluster, change |
 | `cluster-drift` (I153) | each member's drift explained and fixed by a rollout | cluster, change |
+| `bittorrent-setup` (I252) | the client with its categories, queue, limits and RSS, a private tracker, a published directory and `bt_stream`, from a description of the service | config, bt, change |
+| `torrent-troubleshoot` (I252) | why a torrent stalls, queues, errors, gets no peers or does not seed, why the tracker refuses an announce, and why a feed adds nothing | bt, config, logs |
+| `webdav-setup` (I252) | a directory or a media library shared over WebDAV, its users, read-only lists and lock settings, and why a client is refused or a file is locked | config, webdav, change |
+| `l4-proxy` (I252) | tcp and udp services with upstreams, TLS passed through by name, the PROXY protocol, Multipath TCP and `websockify` | config, change |
+| `forward-proxy` (I252) | an HTTP CONNECT route and a SOCKS5 listener, for the clients and destinations allowed, kept off the Admin API and the host's addresses | config, change |
+| `access-lists` (I252) | allow and deny lists of client addresses at every level, inline or from firewall files, and which one decided | config, change |
 
 ### Settings
 
@@ -3665,6 +3675,59 @@ also in decision 033 as its items 28–42):
 15. **fib's WebSocket gaps** (A52, a forced close; A53, send backpressure) have stopgaps as the LLM mesh's:
     connections found by remote address, queues bounded by calls in flight times their size.
     *Replaced by I228 (2026-11-21)*: fib's `Abort`, attachments and send backpressure.
+
+### I252 The assistant's WebDAV tools and the skills of the features added later
+
+- **Why**: the assistant's prompt, tools and skills were made with I124–I130 and I152–I154, before
+  WebDAV (I237–I242), BitTorrent (I196–I210), L4 services, the SOCKS and HTTP CONNECT proxies and
+  the access lists (I195). Its concepts named the older features only; WebDAV had no tool at all
+  (the shares and locks are served by the Admin API, and no tool read them); and the skill set
+  stopped at the sync role's. A question about a lock a crashed client left, a torrent that never
+  starts, a forward proxy that refuses a destination or a client answered 403 was answered from
+  nothing.
+- **Do**: the system prompt's concepts name every feature and role: the listeners with their
+  protocols, TLS and access lists, the services at layer 4, the SOCKS and forward proxies, the
+  handlers and middleware, the upstreams, the roles (llm, tunnel, webrtc, streaming, sync,
+  bittorrent), the media library and its playback URLs, WebDAV with its locks, and the BitTorrent
+  client, tracker, publishing and `bt_stream`; the tools' groups say what reads what, and a tool
+  that reads a role not running fails saying so. The tools `webdav_shares` and `webdav_locks` read
+  `GET /webdav` and `GET /webdav/locks` through the Admin API as the WebDAV page does, filtered and
+  paged, a lock's token shown as its `id` (a member named `token` would be redacted as a secret),
+  and both take `member` on a manager. `webdav_unlock_propose` adds a lock's removal to the
+  conversation's proposal: a media step, checked against the locks held now, applied after any
+  config change through `DELETE /webdav/locks/{token}` as the person who applies it, a lock that
+  went meanwhile counted gone; the panel draws the step with its locks. Six skills:
+  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and
+  `access-lists`. The WebDAV page's shares and locks and the BitTorrent pages' torrents, tracker
+  refusals and feeds have **Ask AI** buttons that run them.
+- **Done when**: a question about a WebDAV lock, a torrent's state or a refused client is answered
+  from the tools, with the lock's id, the torrent's trackers and peers, or the list that refused;
+  every new skill runs with its own tools and names only registered ones; the prompt of a fit that
+  manages no cluster has no word of one; a lock removed by a proposal is gone when the person
+  applies it and the client that held it can write; English and Chinese; under the race detector.
+- **Touches**: `assistant`, `app/workbench`, `docs`.
+- **Tests**: `assistant/webdav_test.go` against a fake Admin API: the shares, the locks with their
+  ids and filters, the 404 of a build without the handler, the proposal's check on the locks held
+  now, its apply as the person who confirms, a failed removal leaving the rest done, the tool's
+  group and level, and the read tools' `member`; `TestBuiltinSkills`, `TestBuiltinSkillsRun` and
+  `TestWebDAVToolsServed`; `TestAskSkills` for the new buttons; `TestNoCluster` for the prompt.
+- **Benchmark**: none; the assistant's control paths only (rule 26).
+
+**Decisions pending review** (made while building it, 2026-12-10; each stands until the user rules on it):
+
+1. **A WebDAV step joins the media ones** (`MediaAction`), as a BitTorrent step does, rather than a
+   step type of its own: the panel, the apply and the audit treat them alike, and a proposal mixes
+   them freely.
+2. **A lock's token reaches the model**, as the lock's `id`: a removal names it, and it is not a
+   secret the model must not see. A lock named by an id no client holds any more is an error, and
+   one that goes between the proposal and its apply makes the step not check, as a torrent does.
+3. **The new skills are not gated by a build**: `bittorrent-setup` and `webdav-setup` are listed
+   even in a fit whose build lacks those handlers, as `vod-setup` is; the tools say the handler or
+   the role does not run here.
+4. **README/Icons**: the WebDAV tools sort before the cluster's, after the BitTorrent ones, in a
+   group of their own (`webdav`) on the Functions page.
+5. **The Ask AI buttons send what the page shows**: a lock, a share's counters, a torrent, a feed,
+   or the item as the API had it; the inputs are named by the skills (`path`, `torrent`, `error`).
 
 ### I150 Metrics, logs and certificates across the cluster
 

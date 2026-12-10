@@ -41,15 +41,17 @@
 
 ### 功能
 
-注册表中的每个工具，按组列出（配置、运行时、角色、媒体、数据同步、BitTorrent、集群、日志、页面、变更、
+注册表中的每个工具，按组列出（配置、运行时、角色、媒体、数据同步、BitTorrent、WebDAV、集群、日志、页面、变更、
 转换、代理）：它所需的级别、当前设置下本用户能否调用及原因、它做什么，以及参数的 JSON Schema。页首显示本
 用户的级别与正在使用的模型（是否调用工具）。没有任何工具会写入配置、版本或 store：页面工具只在打开的页面上
 起草，提案工具只向提案加入步骤。较新模块加入的两个组见下文[工具分组](#工具分组)。
 
 ### 技能
 
-所有技能：22 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
-管理端上提供，所以不管理其他 fit 的 fit 列出 19 个；最后一个是同步角色的 `sync-pipeline`。每个技能以工作台的
+所有技能：29 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
+管理端上提供，所以不管理其他 fit 的 fit 列出 26 个；其中有同步角色的 `sync-pipeline`、`bittorrent-setup`、
+`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与 `access-lists`，最后一个是
+`change-review`，由保存前审核的**让 AI 审核**运行。每个技能以工作台的
 语言显示标题与用途、它所列的工具（本用户不可调用的会标出原因）以及是否启用。**查看**显示技能全文，**导出**
 保存其 `.md`，**试用**运行它的某个示例，**在对话中使用**在面板中选中它。级别为
 `apply` 的用户才能添加（从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任何技能；内置技能不能
@@ -105,8 +107,8 @@
 
 ## 工具分组
 
-注册表的组按功能页的顺序为：配置、运行时、角色、媒体、数据同步、BitTorrent、集群、日志、页面、变更、转换、
-代理。各组工具读什么见[控制台文档的助手一节](../console.zh-CN.md#助手)；较新模块加入的两个组是下面这些。
+注册表的组按功能页的顺序为：配置、运行时、角色、媒体、数据同步、BitTorrent、WebDAV、集群、日志、页面、变更、
+转换、代理。各组工具读什么见[控制台文档的助手一节](../console.zh-CN.md#助手)；较新模块加入的组是下面这些。
 
 ### 数据同步
 
@@ -146,7 +148,26 @@
 用户的 passkey——那由 Tracker 页展示给人看。BitTorrent 的步骤与提案的媒体步骤合在一起，随提案在任何配置
 变更之后按顺序经 `/bittorrent/torrents` 以应用提案的人的身份执行；其中提到一个已被删除的种子时，提案不再
 通过检查。在管理端上，只读工具接受 `member`，`cluster_bittorrent` 读取集群自己的视图
-（[第 12 章](12-cluster.zh-CN.md#bittorrent)）。BitTorrent 页面没有**问 AI** 按钮：这些工具从面板中使用。
+（[第 12 章](12-cluster.zh-CN.md#bittorrent)）。技能 `bittorrent-setup`（客户端及其分类、队列与 RSS、私有
+tracker、发布与 `bt_stream`）与 `torrent-troubleshoot`（种子为何停滞、排队、出错、没有对端或不做种，tracker 或
+订阅源为何拒绝）使用这些工具；种子的行、种子页、tracker 的拒绝与订阅源的错误都带运行 `torrent-troubleshoot`
+的**问 AI** 按钮。
+
+### WebDAV
+
+[WebDAV 页面](../webdav.zh-CN.md)共享一个目录，或只读共享一个媒体库，并显示运行中的共享及其锁。助手用两个只读
+工具读取它们，用一个提案工具移除锁：
+
+| 工具 | 级别 | 做什么 |
+| --- | --- | --- |
+| `webdav_shares` | `read` | 当前提供的目录：根目录、锁的存放方式、已持有的锁与其上限、服务它的路由、按方法的请求数、上下行字节数、成功与失败的上传，以及磁盘繁忙时的 503 |
+| `webdav_locks` | `read` | 已持有的锁：根目录、路径、id、深度、类型、持有该锁的用户、持有者与到期时间；可按共享筛选并分页 |
+| `webdav_unlock_propose` | `propose` | 按 id 移除崩溃客户端遗留的锁 |
+
+共享的设置、用户与只读名单属于配置：`config_get` 的 `routes` 读取处理器为 `webdav` 的路由（已脱敏）。锁的令牌以锁的
+`id` 到达模型，移除时按它指定；口令哈希不会到达模型。该步骤与媒体、BitTorrent 的步骤同在一个提案中，在任何配置变更
+之后按顺序经 `DELETE /webdav/locks/{token}` 以应用者的身份执行；在此期间已消失的锁计为已不存在。技能
+`webdav-setup` 配置共享，并找出客户端被拒或文件被锁的原因；WebDAV 页面上的锁与共享带有运行它的**问 AI** 按钮。
 
 ## 参数
 
@@ -250,8 +271,8 @@ admin {
 - [配置参考：Admin API](../reference/config.md#admin-api)：`admin.assistant` 的全部字段。
 - [登录](02-login.zh-CN.md)与[账户](13-account.zh-CN.md)：助手用的正是控制台的登录与用户。
 - [集群](12-cluster.zh-CN.md)：管理端上的助手与其集群工具（含 `cluster_bittorrent`）。
-- [数据同步](26-sync.zh-CN.md)与 [BitTorrent](27-bittorrent.zh-CN.md)：较新工具组读取的模块；
-  功能本身见 [sync](../sync.md) 与 [BitTorrent](../bittorrent.md)。
+- [数据同步](26-sync.zh-CN.md)与 [BitTorrent](27-bittorrent.zh-CN.md)：较新工具组读取的模块，
+  [WebDAV](../webdav.zh-CN.md) 同样如此；功能本身见 [sync](../sync.md) 与 [BitTorrent](../bittorrent.md)。
 - [LLM 角色](25-llm.zh-CN.md)：`llm_proxy` 提供方。
 - [决定 031](../decisions/031-assistant.zh-CN.md)。
 - 前端代码：[app/workbench/web/ai/](../../app/workbench/web/ai/)。

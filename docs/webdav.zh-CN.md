@@ -123,6 +123,21 @@ Admin API（受其令牌保护）：
 `fit_webdav_puts_total`（按 `result`：`ok` 与 `failed`）、`fit_webdav_locks`（使用 `shared_locks` 时为所有实例的，取最近一次锁操作所见）、`fit_webdav_overloaded_total`；以及按池的
 `disk_io_timeout` 的 `fit_webdav_pool_queued`。每个请求也会记入访问日志，方法按客户端发送的原样（PROPFIND、MOVE 等）。
 
+## 助手
+
+[助手](console.zh-CN.md#webdav)用两个只读工具读取运行中的共享及其锁，并用一个提案工具移除崩溃客户端留下的锁：
+
+| 工具 | 级别 | 作用 |
+| --- | --- | --- |
+| `webdav_shares` | `read` | 当前提供的目录：各根目录、锁的存放方式（`memory`，或配置 `shared_locks` 时的 `redis`）、已持有的锁与 `max_locks`、服务它的路由、按方法的请求数、上传与下载字节数、替换了目标文件的上传与失败的上传，以及磁盘繁忙时的 503 |
+| `webdav_locks` | `read` | 已持有的锁：根目录、路径、id、深度、类型、持有该锁的用户、持有者，以及未续期时的到期时间 |
+| `webdav_unlock_propose` | `propose` | 在人应用提案时经 `DELETE /webdav/locks/{token}` 按 id 移除锁 |
+
+共享的设置、用户与只读名单属于配置：助手用 `config_get` 读取 `routes`。锁的令牌以锁的 `id` 到达模型；口令哈希不会。
+技能 `webdav-setup` 根据描述配置共享（目录或媒体库、用户、只读名单、`user_dirs`、`shared_locks`），并找出客户端
+被拒的原因（`401`、`403`、`405`、`413`、`423`、磁盘池的 `503`、被拒绝的整树 `PROPFIND`）；WebDAV 页面的共享与锁
+带有运行它的**问 AI** 按钮。
+
 ## 测试
 
 处理器的测试覆盖前缀下的每个方法、用户、用户目录、只读用户、各项限额，以及卡住的磁盘（在超时内应答 503）。借助 Docker 中的 Redis：

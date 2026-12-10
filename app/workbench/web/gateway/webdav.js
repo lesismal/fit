@@ -65,6 +65,8 @@
     ['l.path', 'Path', '路径'], ['l.who', 'Held by', '持有者'], ['l.kind', 'Kind', '类型'], ['l.until', 'Until', '到期'],
     ['l.forever', 'until unlocked', '直到解锁'], ['l.anon', 'anonymous', '匿名'],
     ['l.unlock', 'Remove', '移除'],
+    ['l.ask', 'Is this lock on {p} stale? Who holds it, and does the client still hold it?', '这个 {p} 上的锁是否已失效？谁持有它，其客户端是否还在？'],
+    ['r.ask', 'Why is the WebDAV share {root} refusing clients or uploads?', 'WebDAV 共享 {root} 为什么拒绝客户端或上传？'],
     ['l.q', 'Remove the lock on {p}? A client that still holds it can then lose changes another client makes meanwhile.',
       '移除 {p} 上的锁？仍持有该锁的客户端可能因此丢失其他客户端在此期间所做的修改。'],
     ['l.done', 'The lock is removed.', '锁已移除。']
@@ -74,6 +76,10 @@
   var AUTH = ['basic_auth', 'forward_auth', 'jwt', 'client_cert'];
 
   function isWebDAV(r) { return r && r.handler && r.handler.module === 'webdav'; }
+
+  // askOf is the Ask AI button of a spec, or null while the assistant is off for this user. / spec 的问 AI 按钮；本用户的
+  // 助手关闭时为 null。
+  function askOf(spec, o) { return window.FitAI && FitAI.askButton ? FitAI.askButton(spec, o) : null; }
 
   // prefixOf is the URL path a webdav route serves under: its prefix param, or the part of its paths before *. / webdav
   // 路由的 URL 路径：其 prefix 参数，或其路径中 * 之前的部分。
@@ -306,7 +312,10 @@
             { label: t('r.up'), cls: 'num', render: function (s) { return bytes(s.uploaded_bytes); } },
             { label: t('r.down'), cls: 'num', render: function (s) { return bytes(s.downloaded_bytes); } },
             { label: t('r.puts'), cls: 'num', render: function (s) { return h('span', s.puts, ' / ', s.puts_failed ? UI.badge(String(s.puts_failed), 'warn') : '0'); } },
-            { label: t('r.busy'), cls: 'num', render: function (s) { return s.overloaded ? UI.badge(String(s.overloaded), 'danger') : '0'; } }
+            { label: t('r.busy'), cls: 'num', render: function (s) { return s.overloaded ? UI.badge(String(s.overloaded), 'danger') : '0'; } },
+            { label: '', cls: 'num', render: function (s) {
+              return askOf({ skill: 'webdav-setup', message: t('r.ask', { root: s.root }), selection: s }, { label: false });
+            } }
           ], shares);
           var lockTable = UI.table([
             { label: t('l.path'), render: function (l) { return h('span', h('code.small', l.path), shares.length > 1 ? h('div.muted.small', l.root) : null); } },
@@ -316,6 +325,9 @@
             } },
             { label: t('l.kind'), render: function (l) { return h('span.small', l.scope + ', depth ' + l.depth); } },
             { label: t('l.until'), render: function (l) { return l.expires ? h('span.small', UI.fmtTime(Math.floor(Date.parse(l.expires) / 1000))) : h('span.muted.small', t('l.forever')); } },
+            { label: '', cls: 'num', render: function (l) {
+              return askOf({ skill: 'webdav-setup', message: t('l.ask', { p: l.path }), inputs: { path: l.path }, selection: l }, { label: false });
+            } },
             { label: '', cls: 'num', render: function (l) {
               var b = UI.btn(t('l.unlock'), 'trash', function () {
                 UI.confirm(t('l.q', { p: l.path }), t('l.unlock'), true).then(function (ok) {

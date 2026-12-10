@@ -84,6 +84,9 @@
     ['l.withData', 'Delete their downloaded files too', '同时删除已下载的文件'],
     ['l.withData1', 'Delete its downloaded files too', '同时删除已下载的文件'],
     ['l.dataNote', 'Without it, the files stay on disk.', '不勾选则文件保留在磁盘上。'],
+    ['l.ask', 'Why is the torrent {name} like this?', '种子 {name} 为什么是这个状态？'],
+    ['k.ask', 'Why does the tracker refuse announces?', 'tracker 为什么拒绝 announce？'],
+    ['x.ask', 'Why did the feed {feed} fail?', '订阅源 {feed} 为什么失败？'],
     ['l.events', 'Recent events', '最近事件'], ['l.noEvents', 'No event since the page opened.', '页面打开以来没有事件。'],
     ['l.live', 'live', '实时'], ['l.polling', 'polling', '轮询'],
     // events / 事件
@@ -211,6 +214,10 @@
   // ratio is uploaded over size, as seed_ratio counts it; eta the seconds left of what it wants, while it downloads.
   // ratio 为已上传量除以大小（与 seed_ratio 的计算一致）；eta 为下载中时剩余所需的秒数。
   function ratio(s) { return s.size > 0 ? (s.uploaded || 0) / s.size : 0; }
+  // askOf is the Ask AI button of a spec, or null while the assistant is off for this user. / spec 的问 AI 按钮；本用户的
+  // 助手关闭时为 null。
+  function askOf(spec, o) { return window.FitAI && FitAI.askButton ? FitAI.askButton(spec, o) : null; }
+
   function eta(s) { var left = (s.wanted || 0) - (s.completed || 0); return s.state === 'downloading' && left > 0 && s.download_rate >= 1 ? left / s.download_rate : 0; }
   function stateKind(s) {
     if (!s) return '';
@@ -441,7 +448,8 @@
             { label: t('l.name'), render: function (s) {
               return h('div.bt-name', h('a', { href: '#/' + ID + '/torrent/' + enc(s.id), title: s.name || s.id }, h('b', s.name || s.id)),
                 s.error ? h('div.small.bt-bad.bt-clip', { title: s.error }, s.error) : null,
-                s.temporary ? h('span.small.muted', ' ' + t('l.temporary')) : null);
+                s.temporary ? h('span.small.muted', ' ' + t('l.temporary')) : null,
+                askOf({ skill: 'torrent-troubleshoot', message: t('l.ask', { name: s.name || s.id }), inputs: { torrent: s.name || s.id }, selection: s }, { label: false }));
             } },
             { label: t('l.size'), cls: 'bt-num', render: function (s) { return fmtBytes(s.wanted || s.size); } },
             { label: t('l.progress'), render: function (s) { return progressBar(h, s.progress, s.complete ? 'ok' : s.state === 'error' ? 'danger' : ''); } },
@@ -579,7 +587,8 @@
             if (!document.body.contains(body)) return;
             last = s;
             UI.mount(head, h('div.row', h('h2.bt-title', s.name || s.id), stateBadge(s), s.held ? UI.badge(t('held.' + s.held), 'warn') : null,
-              s.category ? UI.badge(s.category, 'primary') : null));
+              s.category ? UI.badge(s.category, 'primary') : null,
+              askOf({ skill: 'torrent-troubleshoot', message: t('l.ask', { name: s.name || s.id }), inputs: { torrent: s.name || s.id }, selection: s })));
             drawTools(s);
             if (tab === 'overview') {
               drawStats(s);
@@ -828,13 +837,15 @@
             if (!document.body.contains(statsBox)) return;
             priv = s.private;
             var ref = s.refused || {}, refused = Object.keys(ref).reduce(function (n, k) { return n + (ref[k] || 0); }, 0);
-            UI.mount(statsBox, h('div.stack', h('div.bt-stats',
+            var stats = h('div.bt-stats',
               UI.stat('layers', t('k.torrents'), String(s.torrents), t('k.of', { n: s.torrents, max: s.max_torrents })),
               UI.stat('users', t('k.peers'), String(s.peers), t('k.of', { n: s.peers, max: s.max_peers })),
               UI.stat('radio', t('k.announces'), String(s.announces), t('k.scrapes') + ': ' + s.scrapes),
               UI.stat('shield', t('k.refused'), String(refused), Object.keys(ref).sort().map(function (k) { return t('k.ref.' + k) + ' ' + ref[k]; }).join(' · '), refused ? 'warn' : ''),
               UI.stat('lock', t('k.access'), s.private ? t('k.private') : t('k.public'),
-                [s.allowed ? t('k.allowedN', { n: s.allowed }) : t('k.noList'), s.udp ? t('k.udp') + ' ' + s.udp : ''].filter(Boolean).join(' · ')))));
+                [s.allowed ? t('k.allowedN', { n: s.allowed }) : t('k.noList'), s.udp ? t('k.udp') + ' ' + s.udp : ''].filter(Boolean).join(' · ')));
+            UI.mount(statsBox, h('div.stack', stats,
+              refused ? h('div.ai-askrow', askOf({ skill: 'torrent-troubleshoot', message: t('k.ask'), selection: { refused: ref, torrents: s.torrents, peers: s.peers, private: s.private, allowed: s.allowed } })) : null));
             drawKey();
           }).catch(function (e) {
             if (!document.body.contains(statsBox)) return;
@@ -985,7 +996,8 @@
               { label: t('x.last'), render: function (x) {
                 return h('div', x.polling ? UI.badge(t('x.polling'), 'info') : resultBadge(x.last_result), ' ',
                   h('span.small.muted', x.last_poll ? UI.ago(unix(x.last_poll)) : t('never')),
-                  x.last_error ? h('div.small.bt-bad.bt-clip', { title: x.last_error }, x.last_error) : null);
+                  x.last_error ? h('div.small.bt-bad.bt-clip', { title: x.last_error }, x.last_error) : null,
+                  x.last_error ? askOf({ skill: 'torrent-troubleshoot', message: t('x.ask', { feed: x.name }), inputs: { error: x.last_error }, selection: x }, { label: false }) : null);
               } },
               { label: t('x.next'), render: function (x) { return x.next_poll ? UI.fmtTime(unix(x.next_poll)) : h('span.muted', '—'); } },
               { label: t('x.seen'), cls: 'bt-num', render: function (x) { return String(x.seen || 0); } },

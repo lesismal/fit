@@ -383,7 +383,7 @@ var builtinFiles embed.FS
 var builtinOrder = []string{"explain", "route-builder", "reverse-proxy", "tls-acme", "rate-limit-auth", "cache-tuning", "diagnose",
 	"drift-explain", "log-analysis", "security-review", "migrate", "media-setup", "llm-mesh-setup", "tunnel-setup",
 	"vod-setup", "channel-scheduler", "library-health", "playback-troubleshoot", "fleet-health", "rollout-planner", "cluster-drift", "sync-pipeline",
-	"change-review"}
+	"bittorrent-setup", "torrent-troubleshoot", "webdav-setup", "l4-proxy", "forward-proxy", "access-lists", "change-review"}
 
 // builtinSkills reads the built-in skills, in builtinOrder; one that does
 // not parse, or is not in the order, is an error of the build.

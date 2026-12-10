@@ -483,9 +483,12 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 	}
 	for _, m := range b.media {
 		var mr mediaResult
-		if isBTTool(m.Tool) {
+		switch {
+		case isBTTool(m.Tool):
 			mr = a.applyBT(ctx, viewer, m)
-		} else {
+		case isWebDAVTool(m.Tool):
+			mr = a.applyWebDAV(ctx, viewer, m)
+		default:
 			mr = a.applyMedia(ctx, viewer, m)
 		}
 		if mr.Error != "" {

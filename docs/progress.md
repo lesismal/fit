@@ -8400,3 +8400,28 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
 - **Benchmark**: none; the control plane only (rule 26). While tokens exist, each API request adds
   a SHA-256 and a map lookup, worth a micro-benchmark if it ever matters.
 - **Next**: the design is [040](decisions/040-api-tokens.md), accepted.
+
+### I252 The assistant's WebDAV tools and the skills of the features added later — done
+
+- **Why**: the assistant's prompt, tools and skills were made with I124–I130 and I152–I154, before
+  WebDAV, BitTorrent, L4 services, the forward proxies and the access lists. Its concepts named the
+  older features only, WebDAV had no tool at all, and the skill set stopped at the sync role's.
+- **Change**: the system prompt's concepts name every feature and role, and the tools' groups say
+  what reads what; a tool whose role is off says so. `webdav_shares` and `webdav_locks` read
+  `GET /webdav` and `GET /webdav/locks` through the Admin API as the WebDAV page does, filtered and
+  paged, a lock's token given as its `id` (a member named `token` would be redacted as a secret),
+  both taking `member` on a manager. `webdav_unlock_propose` adds a lock's removal to the
+  conversation's proposal as a media step, checked against the locks held now, applied after any
+  config change through `DELETE /webdav/locks/{token}` as the person who applies it, a lock that
+  went meanwhile counted gone; the panel draws the step with its locks. Six skills:
+  `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`, `l4-proxy`, `forward-proxy` and
+  `access-lists`. The WebDAV page's shares and locks, and the BitTorrent pages' torrents, tracker
+  refusals and feed errors, have **Ask AI** buttons that run them; the Functions page has the
+  `webdav` group.
+- **Tests**: `assistant/webdav_test.go` against a fake Admin API (the shares, the locks with their
+  ids and filters, the 404 of a build without the handler, the proposal's check on the locks held
+  now, its apply as the person, a failed removal leaving the rest done, the group and level, and
+  `member`); `TestBuiltinSkills`, `TestBuiltinSkillsRun`, `TestWebDAVToolsServed`, `TestAskSkills`
+  and `TestNoCluster`; `go test -race ./assistant ./app/workbench ./schema` green.
+- **Benchmark**: none; the assistant's control paths only (rule 26).
+- **Next**: the iteration is I252 in [the development plan](dev-plan.md#i252-the-assistants-webdav-tools-and-the-skills-of-the-features-added-later).

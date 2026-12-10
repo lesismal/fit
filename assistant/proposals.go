@@ -140,6 +140,8 @@ type stepArgs struct {
 	Paused     bool     `json:"paused"`
 	Sequential bool     `json:"sequential"`
 	Torrents   []string `json:"torrents"`
+	// the WebDAV propose tool (proposals_webdav.go)
+	Locks []string `json:"locks"`
 }
 
 // patchOp is an operation of config_propose: add, replace or remove at a
@@ -353,6 +355,9 @@ func (b *built) step(a *Assistant, ctx context.Context, i int, st ProposalStep) 
 	}
 	if isBTTool(st.Tool) {
 		return b.btStep(a, ctx, i, st.Tool, args)
+	}
+	if isWebDAVTool(st.Tool) {
+		return b.webdavStep(a, ctx, i, args)
 	}
 	return fmt.Errorf("%s is not a propose tool", st.Tool)
 }

@@ -662,7 +662,8 @@ the last message again; the head picks a conversation, starts a new one or delet
 The assistant reads, and never changes anything itself: the tools it calls (the **Functions** page
 lists them, with the level each needs and whether it is enabled) read the config, the schema, the
 versions, the status, the metrics, the upstreams' health, the Consistency check, the certificates,
-the cache, the media libraries, channels and playback sessions, fit's own log and the access log,
+the cache, the media libraries, channels and playback sessions, the WebDAV shares and their locks,
+the BitTorrent torrents, tracker and feeds, the sync pipelines, fit's own log and the access log,
 check a config as `fit validate` does, convert nginx or Caddyfile text, and ask the user. They run on
 the console's pool, through the Admin API in process, each within 30 seconds. Every result is redacted before the model sees it (keys, password hashes,
 tokens, private keys, the providers' keys, `data.redact`'s patterns, and the members no tool reads:
@@ -874,12 +875,15 @@ may call, and is narrowed again by the user's level and the settings (`ask_user`
 skill is at most 32 KiB. Front matter that is not this — a key not listed, a value of the wrong
 kind, a name taken, YAML that does not parse — is refused with the line it is about.
 
-fit has twenty-two built-in skills, embedded in the binary: `explain`, `route-builder`,
+fit has twenty-nine built-in skills, embedded in the binary: `explain`, `route-builder`,
 `reverse-proxy`, `tls-acme`, `rate-limit-auth`, `cache-tuning`, `diagnose`, `drift-explain`,
 `log-analysis`, `security-review`, `migrate`, `media-setup`, `llm-mesh-setup`, `tunnel-setup`, the
 media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback-troubleshoot`
 ([below](#the-media-library)), the cluster's `fleet-health`, `rollout-planner` and `cluster-drift`
-([below](#across-a-cluster)), and the sync role's `sync-pipeline`.
+([below](#across-a-cluster)), the sync role's `sync-pipeline` ([below](#sync)), `bittorrent-setup`
+and `torrent-troubleshoot` ([below](#bittorrent)), `webdav-setup` ([below](#webdav)), `l4-proxy`,
+`forward-proxy` and `access-lists`, and `change-review`, which the review dialog's **Ask AI**
+runs on the changes a page is about to save.
 The **Skills** page lists them with those users added: each one's title and what it is for, the
 tools it names (those the user may not call struck through), and whether it is enabled; a skill is
 viewed whole, exported as its `.md`, and run from one of its examples with **Try**. A user whose
@@ -935,6 +939,11 @@ user's message, as if typed.
 | A failed batch of a rollout, on its page | `rollout-planner` | `rollout`, `batch`, its `group` or `template` | the rollout's kind, state, reason and strategy, and the batch's members with their gates and errors |
 | A drifting member on **Cluster → Drift and alerts** | `cluster-drift` | `member` | its sync with its templates and its consistency check's counts |
 | The LLM roles' link map, and the tunnel's map and paths | `diagnose` | — | the box or line selected, and the map as drawn: boxes with their facts, lines with latency, calls, errors and rates (the tunnel's diagram is closed, so the panel shows) |
+| A share's counters, on the **WebDAV** page | `webdav-setup` | — | the share: its root, where its locks are kept, the locks held against their bound, its requests by method, bytes, failed uploads and 503s |
+| A lock, on the **WebDAV** page | `webdav-setup` | `path`: the path it locks | the lock: root, path, depth, scope, the user and owner, and its expiry |
+| A torrent's row and page, on **BitTorrent → Torrents** and a torrent's page | `torrent-troubleshoot` | `torrent`: its name or ID | its state, why the role holds it, its error, progress, rates, peers and category |
+| The tracker's refusals, on **BitTorrent → Tracker** | `torrent-troubleshoot` | — | the refusals by reason, the torrents and peers tracked, whether it is private and its allow-list |
+| A feed's error, on **BitTorrent → RSS** | `torrent-troubleshoot` | `error`: the error it shows | the feed's result, error, interval, and the items it has seen and added |
 
 The buttons show only where the panel does: the console serves the module `ai` and the user's level
 is not `off`. Without the module no button is made, nor for a user whose level is `off`, and until
@@ -1059,6 +1068,26 @@ named exist, and those already paused, or not paused, are left out with a note),
 any config change, in order, through `/bittorrent/torrents` as the person who applies the proposal.
 A torrent removed meanwhile makes the proposal no longer check; one removed between the check and
 its step is counted as gone. On a manager, the read tools take `member`.
+
+### WebDAV
+
+The [WebDAV](webdav.md) handler's shares (I237–I242) are read with two read tools, and a lock is
+removed through a proposal, as the media and BitTorrent steps are:
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `webdav_shares` | `read` | the directories served now: each one's root, where its locks are kept (`memory`, or `redis` with `shared_locks`), the locks held against their bound, the routes serving it, its requests by method, bytes uploaded and downloaded, uploads ok and failed, and the requests refused for a busy disk |
+| `webdav_locks` | `read` | the locks held: root, path, id, depth, scope, the user whose lock it is, its owner and when it ends; by share, and paged |
+| `webdav_unlock_propose` | `propose` | locks removed, by id, for a client that crashed and left one behind |
+
+A share's settings, its users and its read-only lists are the config's: `config_get` with `routes`
+shows the routes whose handler is `webdav`, with their middleware. **What reaches the model**: a
+lock's token reaches it as the lock's `id`, which is what a removal names, and no password hash
+does, as the config's redaction takes them. The step joins the proposal with the media and
+BitTorrent ones, runs after any config change and in order with them, through
+`DELETE /webdav/locks/{token}` as the person who applies it; a lock that went meanwhile is counted
+gone. The skill `webdav-setup` sets a share up and finds why a client is refused or a file is
+locked; the shares and locks on the WebDAV page have **Ask AI** buttons that run it.
 
 ### Across a cluster
 

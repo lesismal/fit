@@ -5904,3 +5904,22 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
 - **基准**：不需要；只涉及控制面（规则 26）。存在令牌时每个 API 请求多一次 SHA-256 与一次映射查找，若今后成为问题
   可做微基准。
 - **下一步**：设计见[决定 040](decisions/040-api-tokens.zh-CN.md)，已接受。
+
+### I252 助手的 WebDAV 工具与后来功能的技能 — 已完成
+
+- **为什么**：助手的提示词、工具与技能是随 I124–I130 与 I152–I154 做的，早于 WebDAV、BitTorrent、L4 service、
+  正向代理与访问名单。它的概念只提到较早的功能，WebDAV 根本没有工具，技能集到同步角色为止。
+- **改动**：系统提示词的概念覆盖每个功能与角色，工具的组说明各自读取什么；角色未运行时工具会说明。`webdav_shares`
+  与 `webdav_locks` 像 WebDAV 页面一样经 Admin API 读取 `GET /webdav` 与 `GET /webdav/locks`，可筛选分页，锁的
+  令牌以锁的 `id` 给出（名为 `token` 的成员会被当作机密脱敏），两者在管理节点上都接受 `member`。
+  `webdav_unlock_propose` 把移除锁作为媒体步骤加入对话的提案，按当前持有的锁检查，在任何配置变更之后经
+  `DELETE /webdav/locks/{token}` 以应用提案者的身份执行，其间已消失的锁计为已不存在；面板会画出该步骤及其锁。六个
+  技能：`bittorrent-setup`、`torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy` 与
+  `access-lists`。WebDAV 页面的共享与锁，以及 BitTorrent 页面的种子、tracker 拒绝与订阅源错误，都带运行它们的
+  **问 AI** 按钮；功能页新增 `webdav` 组。
+- **测试**：`assistant/webdav_test.go` 对假的 Admin API（共享、带 id 与筛选的锁、未内置该处理器的构建的 404、提案按
+  当前持有的锁检查、以应用者身份执行、一步失败而其余完成、组与级别，以及 `member`）；`TestBuiltinSkills`、
+  `TestBuiltinSkillsRun`、`TestWebDAVToolsServed`、`TestAskSkills` 与 `TestNoCluster`；
+  `go test -race ./assistant ./app/workbench ./schema` 通过。
+- **基准**：无；只涉及助手的控制面（规则 26）。
+- **下一步**：该迭代见[开发计划](dev-plan.zh-CN.md#i252-助手的-webdav-工具以及后来功能的技能)中的 I252。

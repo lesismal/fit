@@ -76,6 +76,7 @@
       'sg.media': 'Check the media library: failed probes, missing posters or subtitles.',
       'sg.bt': 'Which torrents are stalled, and what is limiting them?',
       'sg.sync': 'Which sync pipelines lag or have dead letters, and why?',
+      'sg.webdav': 'Why is this WebDAV share refusing clients, or is a file left locked?',
       'sg.sel': 'Explain the selected text.',
       'off.title': 'AI assistant — not turned on', 'off.side': 'AI assistant', 'off.badge': 'off',
       'off.what': 'The assistant answers questions about this fit — routes, upstreams, certificates, metrics, log errors — by reading the running config and status through read-only tools. It can draft changes on a page or propose them as a diff for you to approve; it never saves anything itself.',
@@ -127,6 +128,7 @@
       'sg.media': '检查媒体库：探测失败、缺少海报或字幕的条目。',
       'sg.bt': '哪些种子停滞了？是什么在限制它们？',
       'sg.sync': '哪些同步管道有延迟或死信？原因是什么？',
+      'sg.webdav': '这个 WebDAV 共享为什么拒绝客户端？或者有文件被锁住了吗？',
       'sg.sel': '解释选中的内容。',
       'off.title': 'AI 助手 —— 尚未开启', 'off.side': 'AI 助手', 'off.badge': '未开启',
       'off.what': '助手回答关于本 fit 的问题——路由、上游、证书、指标、日志错误——它通过只读工具读取运行中的配置与状态。它可以在页面上起草修改，或把修改整理成差异提案供你批准；它自己从不保存任何内容。',
@@ -824,7 +826,7 @@
     function suggestions(mod) {
       var by = [['gw.overview', ['sg.health']], ['gw.listeners', ['sg.engine']], ['gw.reverse', ['sg.route']], ['gw.tls', ['sg.tls']],
         ['sys.config', ['sg.config']], ['sys.json', ['sg.config']], ['sys.check', ['sg.config']], ['sys.logs', ['sg.errors']], ['cluster', ['sg.cluster']],
-        ['gw.medialib', ['sg.media']], ['bittorrent', ['sg.bt']], ['sync', ['sg.sync']]];
+        ['gw.medialib', ['sg.media']], ['bittorrent', ['sg.bt']], ['sync', ['sg.sync']], ['gw.webdav', ['sg.webdav']]];
       var out = [];
       by.forEach(function (x) { if (mod === x[0]) out = out.concat(x[1]); });
       ['sg.page', 'sg.health', 'sg.errors', 'sg.config'].forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });

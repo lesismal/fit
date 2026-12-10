@@ -44,6 +44,12 @@ var skillRuns = map[string][2]string{
 	"library-health":        {`{"library": "films", "errors": true}`, `{"summary": "Keep the broken file aside", "library": "films", "item": "films/broken", "op": "rename", "name": "broken-old.mp4"}`},
 	"playback-troubleshoot": {`{}`, `{"summary": "End bob's old player", "policy": "site", "sessions": [{"subject": "{{bob}}", "id": "s3"}]}`},
 	"sync-pipeline":         {`{"members": ["sync"]}`, ""},
+	"bittorrent-setup":      {`{"members": ["bittorrent"]}`, ""},
+	"torrent-troubleshoot":  {`{"members": ["bittorrent"]}`, ""},
+	"webdav-setup":          {`{"members": ["routes"]}`, ""},
+	"l4-proxy":              {`{"members": ["services", "listeners"]}`, ""},
+	"forward-proxy":         {`{"members": ["routes", "listeners"]}`, ""},
+	"access-lists":          {`{"members": ["access"]}`, ""},
 	"change-review":         {`{"members": ["listeners", "routes"]}`, ""},
 }
 

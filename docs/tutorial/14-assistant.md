@@ -47,8 +47,8 @@ The menu's pages, in order: **Functions**, **Skills**, **Proposals**, **Audit lo
 
 ### Functions
 
-Every tool of the registry, by group (Config, Runtime, Roles, Media, Sync, BitTorrent, Cluster, Logs, Page,
-Change, Convert, Agent): the level it needs, whether this user may call it under the settings in use and why
+Every tool of the registry, by group (Config, Runtime, Roles, Media, Sync, BitTorrent, WebDAV, Cluster, Logs,
+Page, Change, Convert, Agent): the level it needs, whether this user may call it under the settings in use and why
 not, what it does, and the JSON Schema of its arguments. The top of the page shows the user's level and the
 model in use (whether it calls tools). No tool writes the config, a version or the store: the page tools only
 draft into the open page, and the propose tools only add steps to a proposal. The two groups the newer modules
@@ -56,9 +56,11 @@ added are in [Tools by group](#tools-by-group) below.
 
 ### Skills
 
-Every skill: the 22 built-in ones and those users added. The cluster's three (`fleet-health`,
-`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 19;
-the last of them is the sync role's `sync-pipeline`. Each shows its title and what it is for in the workbench's language,
+Every skill: the 29 built-in ones and those users added. The cluster's three (`fleet-health`,
+`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 26;
+among them are the sync role's `sync-pipeline`, `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`,
+`l4-proxy`, `forward-proxy` and `access-lists`, and the last is `change-review`, which the save review's
+**Ask AI** runs. Each shows its title and what it is for in the workbench's language,
 the tools it names (those this user may not call marked, with why) and whether it is enabled. **View** shows a
 skill whole, **Export** saves its `.md`, **Try** runs one of its examples, and **Use in chat** picks it in the
 panel. Only a user whose level is
@@ -131,10 +133,10 @@ question in the user's language and send it at once.
 
 ## Tools by group
 
-The registry's groups, in the Functions page's order: Config, Runtime, Roles, Media, Sync, BitTorrent, Cluster,
-Logs, Page, Change, Convert and Agent. What each group's tools read is in
-[the assistant section of the console guide](../console.md#the-assistant); the two groups the newer modules
-added are these.
+The registry's groups, in the Functions page's order: Config, Runtime, Roles, Media, Sync, BitTorrent, WebDAV,
+Cluster, Logs, Page, Change, Convert and Agent. What each group's tools read is in
+[the assistant section of the console guide](../console.md#the-assistant); the groups the newer modules added
+are these.
 
 ### Sync
 
@@ -178,8 +180,28 @@ peers their IDs; no tool reads a user's passkey, which the Tracker page shows to
 steps join the proposal's media steps and are applied with the proposal, after any config change, in order,
 through `/bittorrent/torrents`, as the person who applies it, and one that names a torrent removed meanwhile
 stops checking. On a manager the read tools take `member`, and `cluster_bittorrent` reads the cluster's own view
-([chapter 12](12-cluster.md#bittorrent)). The BitTorrent pages have no **Ask AI** buttons: these tools are
-reached from the panel.
+([chapter 12](12-cluster.md#bittorrent)). The skills `bittorrent-setup` (the client, its categories, queue and
+RSS, a private tracker, publishing and `bt_stream`) and `torrent-troubleshoot` (why a torrent stalls, queues,
+errors, gets no peers or does not seed, and why the tracker or a feed refuses) run these tools; a torrent's row,
+its page, the tracker's refusals and a feed's error have **Ask AI** buttons that run `torrent-troubleshoot`.
+
+### WebDAV
+
+The [WebDAV page](../webdav.md) shares a directory, or a media library read-only, and shows the running shares
+and their locks. The assistant reads them with two read tools and removes a lock through one propose tool:
+
+| tool | level | what it does |
+| --- | --- | --- |
+| `webdav_shares` | `read` | the directories served now: root, where the locks are kept, the locks held against their bound, the routes serving it, requests by method, bytes up and down, uploads ok and failed, and the 503s of a busy disk |
+| `webdav_locks` | `read` | the locks held: root, path, id, depth, scope, the user whose lock it is, its owner and when it ends; by share, paged |
+| `webdav_unlock_propose` | `propose` | locks removed, by id, for a client that crashed and left one behind |
+
+A share's settings, its users and its read-only lists are the config's: `config_get` with `routes` reads the
+routes whose handler is `webdav`, redacted. A lock's token reaches the model as the lock's `id`, which is what a
+removal names; no password hash does. The step joins the proposal with the media and BitTorrent ones and runs
+after any config change, in order, through `DELETE /webdav/locks/{token}` as the person who applies it; a lock
+that went meanwhile is counted gone. The skill `webdav-setup` sets a share up and finds why a client is refused
+or a file is locked; the locks and shares on the WebDAV page have **Ask AI** buttons that run it.
 
 ## Key parameters
 
@@ -285,8 +307,9 @@ admin {
 - [The config reference: Admin API](../reference/config.md#admin-api): every field of `admin.assistant`.
 - [Login](02-login.md) and [Account](13-account.md): the assistant uses the console's logins and users.
 - [Cluster](12-cluster.md): the assistant on a manager and its cluster tools, `cluster_bittorrent` among them.
-- [Sync](26-sync.md) and [BitTorrent](27-bittorrent.md), the modules the tools of the newer groups read;
-  [sync](../sync.md) and [BitTorrent](../bittorrent.md) for the features themselves.
+- [Sync](26-sync.md) and [BitTorrent](27-bittorrent.md), the modules the tools of the newer groups read,
+  [WebDAV](../webdav.md) likewise; [sync](../sync.md) and [BitTorrent](../bittorrent.md) for the features
+  themselves.
 - [LLM roles](25-llm.md): the `llm_proxy` provider.
 - [Decision 031](../decisions/031-assistant.md).
 - The front end: [app/workbench/web/ai/](../../app/workbench/web/ai/).

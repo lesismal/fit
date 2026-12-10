@@ -582,6 +582,11 @@ passkey 不会到达模型：种子的磁力链接被省略（其 tracker URL �
 暂停或尚未恢复，已处于该状态的会附说明后略去），在提案的配置修改之后按顺序、经 Admin API 以二次确认后应用提案的人的身份
 执行。某一步失败时其余步骤仍会完成，结果为 `partial`。
 
+技能 `bittorrent-setup` 与 `torrent-troubleshoot`（[控制台](console.zh-CN.md#bittorrent)）完成这两类完整任务：
+前者根据服务描述配置客户端及其分类、队列、限制、RSS、tracker、发布与 `bt_stream`；后者根据种子、tracker 的 swarm 与
+订阅源，找出种子为何停滞、排队、出错、没有对端或不做种，tracker 为何拒绝 announce，以及订阅源为何没有添加任何内容。
+种子的行与页面、tracker 的拒绝以及订阅源的最近错误都带运行它的**问 AI** 按钮，并以该种子、该拒绝或该错误作为选中项。
+
 ## 边下载边播放
 
 路由处理器 `bt_stream` 在种子下载期间通过 HTTP 提供该角色某个种子的文件，使浏览器的 `<video>` 或播放器能随数据到来而
