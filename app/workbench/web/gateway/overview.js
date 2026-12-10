@@ -1,17 +1,17 @@
 // The gateway's overview: what fit runs now, read only, from the Admin API's GET endpoints (/status,
-// /config/effective, /versions), as blocks in the order of the menu's own entries: one block for the engine's ports and
-// listeners — each port once, with its features, type, bound address and notes — then the hosts (the engine's and the
-// config's), one block for every configured feature module of the Engine section (reverse and forward proxy, layer 4,
-// TLS and its certificates, cache, streaming, media auth, the media library, WebRTC, the tunnel's and the LLM's roles,
-// WebDAV, BitTorrent and sync), then the config's sources and versions, and the assistant. Each block is the format the
-// page had: a card of tables. A module that is not configured has no block. Ask AI (I128): an upstream with backends down, and a spike of the error counters between two refreshes
+// /config/effective, /versions), as blocks in the order of the menu's own entries: one block for the listeners — each
+// port once, with its features, type, bound address and notes — then the hosts (the engine's and the config's), the
+// config's sources and versions, one block for every configured feature module of the Features section (reverse and
+// forward proxy, layer 4, TLS and its certificates, cache, streaming, media auth, the media library, WebRTC, the
+// tunnel's and the LLM's roles, WebDAV, BitTorrent and sync), and the assistant. Each block is the format the page had:
+// a card of tables. A module that is not configured has no block. Ask AI (I128): an upstream with backends down, and a spike of the error counters between two refreshes
 // (requests failed on an upstream, connections refused, reloads failed), have a button that asks the skill diagnose
 // about it; a spike stays listed for a minute.
 //
 // 网关概览：当前运行状态，只读，来自 Admin API 的 GET 接口（/status、/config/effective、/versions），按左侧菜单的顺序分块：
-// 引擎的端口与监听合成一块——每个端口一次，含其功能、类型、实际绑定地址与说明；然后是 Host（引擎的与配置的），每个已配置的
-// “引擎”分组功能模块一块（反向与正向代理、四层、TLS 及其证书、缓存、流媒体、媒体认证、媒体库、WebRTC、隧道与 LLM 各角色、
-// WebDAV、BitTorrent、数据同步），再是配置来源与配置版本，以及 AI 助手。块内格式与原概览相同：卡片与表格。未配置的模块不出现。
+// 监听一块——每个端口一次，含其功能、类型、实际绑定地址与说明；然后是 Host（引擎的与配置的）、配置来源与配置版本、每个已配置的
+// 功能模块一块（反向与正向代理、四层、TLS 及其证书、缓存、流媒体、媒体认证、媒体库、WebRTC、隧道与 LLM 各角色、WebDAV、
+// BitTorrent、数据同步），以及 AI 助手。块内格式与原概览相同：卡片与表格。未配置的模块不出现。
 // 依赖 ui.js、workbench.js 与 config.js（证书表）。
 // “问 AI”（I128）：有后端不可用的上游，以及两次刷新之间错误计数的突增（上游的失败请求、被拒绝的连接、失败的重载）都有按钮，
 // 以技能 diagnose 诊断它；突增在列表中保留一分钟。
@@ -29,7 +29,7 @@
     ['t.certs', 'Certificates', '证书'], ['t.certs.soon', '{n} expire within 14 days', '{n} 个将在 14 天内过期'],
     ['t.certs.ok', 'none expire within 14 days', '14 天内无过期'],
     // the blocks / 分块
-    ['sec.engine', 'Engine', '引擎'], ['sec.hosts', 'Hosts', 'Host'], ['sec.assistant', 'Assistant', 'AI 助手'],
+    ['sec.listeners', 'Listeners', '监听'], ['sec.hosts', 'Hosts', 'Host'], ['sec.assistant', 'Assistant', 'AI 助手'],
     ['as.on', 'On', '已开启'], ['as.off', 'Off', '已关闭'], ['as.store', 'kept in the store', '保存在 store'],
     ['as.config', 'from the config file', '来自配置文件'], ['as.providers', '{n} provider(s)', '{n} 个提供方'],
     ['as.none', 'No assistant is built into this fit.', '本构建没有助手。'], ['as.open', 'Settings', '设置'],
@@ -397,10 +397,7 @@
       // is configured: the page's own data in tables, or nothing when the module is left out of the config.
       // featureCards 为菜单“功能”分组中每个已配置模块各一张卡片，按菜单顺序：以表格列出其页面的数据；未配置则不出现。
       function featureCards(cfg, st, srcs) {
-        // The Engine section holds the ports, the listeners and the hosts too; the blocks account for those, so only the
-        // feature modules of the section get a card each. / “引擎”分组也含端口、监听与 Host，它们已有分块，故只有功能模块各得一块。
-        var own = ['engine', 'gw.listeners', 'hosts'];
-        var order = window.WB && WB.menu ? WB.menu().filter(function (m) { return m.section === 'sec.engine' && own.indexOf(m.id) < 0; }) : [];
+        var order = window.WB && WB.menu ? WB.menu().filter(function (m) { return m.section === 'sec.features'; }) : [];
         return order.map(function (m) {
           var fn = FEATURES[m.id];
           if (!fn) return null;
@@ -631,12 +628,12 @@
         var srcBox = h('div'), shBox = h('div'), verBox = h('div'), featBox = h('div.stack');
         var asCard = UI.card(t('sec.assistant'), h('div.stack', asBox, asErr), pageLink('#/ai/settings', 'settings', t('as.open')), true);
         UI.mount(el, spBox, tiles,
-          UI.card(t('sec.engine'), engBox, pageLink('#/gw.listeners/listeners', 'listen', t('edit')), true),
+          UI.card(t('sec.listeners'), engBox, pageLink('#/gw.listeners/listeners', 'listen', t('edit')), true),
           UI.card(t('sec.hosts'), hostBox, pageLink('#/hosts/hosts', 'server', t('edit')), true),
-          featBox,
           UI.card(t('sources'), srcBox, null, true),
           shBox,
           UI.card(t('versions'), verBox, pageLink('#/sys.versions/versions', 'history', t('all.versions')), true),
+          featBox,
           asCard);
 
           // assistantBlock shows the assistant's state and the switch: on, its provider and model; off, what is missing, and the

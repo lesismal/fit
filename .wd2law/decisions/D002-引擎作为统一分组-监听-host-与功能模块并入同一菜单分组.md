@@ -1,11 +1,13 @@
 ---
 id: D002
 title: 引擎作为统一分组：监听、Host 与功能模块并入同一菜单分组
-status: accepted
+status: superseded
 owner: lesismal
+refs:
+    - superseded-by:D003
 created_at: "2026-12-10T12:12:31+08:00"
 created_by: lesismal
-updated_at: "2026-12-10T12:12:31+08:00"
+updated_at: "2026-12-10T13:03:32+08:00"
 updated_by: lesismal
 ---
 

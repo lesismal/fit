@@ -183,10 +183,9 @@ func TestSchemaZh(t *testing.T) {
 }
 
 // TestMenuOrder keeps the workbench menu's order and its collapsed-by-default
-// nodes: the overview in its own Workbench section, then the Engine section
-// with the ports, the listeners, the hosts and every feature module (ending
-// with WebDav, BitTorrent and sync), no Roles or Data section, and a module
-// opened only by a click.
+// nodes: the gateway's pages first (overview, listeners, hosts), the Features
+// section ending with WebDav, BitTorrent and sync, no Engine, Roles or Data
+// section, and a module opened only by a click.
 func TestMenuOrder(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "core/workbench.js")
 	if err != nil {
@@ -214,38 +213,37 @@ func TestMenuOrder(t *testing.T) {
 		}
 		return -1
 	}
-	// The gateway's pages come first, in the order 概览, 引擎, 监听, then hosts.
-	gw := []string{"gw.overview", "engine", "gw.listeners", "hosts"}
+	// The gateway's pages come first, in the order 概览, 监听, then hosts; the
+	// ports are the Listeners page's now, not a menu entry of their own.
+	gw := []string{"gw.overview", "gw.listeners", "hosts"}
 	for i, id := range gw {
 		if got := at(id); got != i {
 			t.Errorf("RANK[%d] is %q, want %q", got, id, gw[i])
 		}
 	}
-	// The Engine section ends with WebDav, BitTorrent and sync: the last two
+	if at("engine") >= 0 {
+		t.Error("RANK names engine: the ports are in the Listeners module now")
+	}
+	// The Features section ends with WebDav, BitTorrent and sync: the last two
 	// are not named in RANK but sort by their order after the one WebDav gets.
 	for _, id := range []string{"gw.webdav", "bittorrent", "sync"} {
 		if at(id) >= 0 {
 			t.Errorf("RANK names %s: it must sort at the end of Features", id)
 		}
 	}
-	// Two sections hold it all: Workbench (the overview) and Engine (the
-	// engine's own entries and every feature and role); no Roles, Data or
-	// separate Features section is left, and the engine item is named Ports.
-	for _, sec := range []string{"sec.roles", "sec.data", "sec.features", "sec.gateway"} {
+	// Gateway and Features, as before: no Engine, Roles or Data section.
+	for _, sec := range []string{"sec.roles", "sec.data", "sec.engine", "sec.workbench"} {
 		if strings.Contains(s, "'"+sec+"'") {
 			t.Errorf("core/workbench.js still has the %s section", sec)
 		}
 	}
-	for _, sec := range []string{"sec.workbench", "sec.engine"} {
+	for _, sec := range []string{"sec.gateway", "sec.features"} {
 		if !strings.Contains(s, "'"+sec+"'") {
 			t.Errorf("core/workbench.js lacks the %s section", sec)
 		}
 	}
-	if !strings.Contains(s, "'engine': 'wb.ports'") {
-		t.Error("core/workbench.js does not name the engine item Ports under the Engine section")
-	}
-	if !strings.Contains(s, "return 1; // the Engine's") {
-		t.Error("core/workbench.js does not sort an unlisted module into the Engine section")
+	if !strings.Contains(s, "return 3; // the Features'") {
+		t.Error("core/workbench.js does not sort an unlisted module into the Features section")
 	}
 	// A module's node and a port's node are collapsed unless localStorage says
 	// an open one, and visiting a page never opens its module.

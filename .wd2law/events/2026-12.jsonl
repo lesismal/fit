@@ -106,3 +106,5 @@
 {"ts":"2026-12-10T12:08:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"决定 D001（proposed）：引擎/监听职责与概览去重"}
 {"ts":"2026-12-10T12:12:31+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.add","id":"D002","to":"accepted","note":"引擎作为统一分组：监听、Host 与功能模块并入同一菜单分组"}
 {"ts":"2026-12-10T12:12:31+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.status","id":"D001","from":"proposed","to":"superseded","note":"D002"}
+{"ts":"2026-12-10T13:03:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.add","id":"D003","to":"accepted","note":"去掉引擎菜单：监听即端口与功能视图"}
+{"ts":"2026-12-10T13:03:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.status","id":"D002","from":"accepted","to":"superseded","note":"D003"}

@@ -822,7 +822,7 @@
         h('div.ai-tips', t('p.tips', { key: KEY }))));
     }
     function suggestions(mod) {
-      var by = [['gw.overview', ['sg.health']], ['engine', ['sg.engine']], ['gw.listeners', ['sg.engine']], ['gw.reverse', ['sg.route']], ['gw.tls', ['sg.tls']],
+      var by = [['gw.overview', ['sg.health']], ['gw.listeners', ['sg.engine']], ['gw.reverse', ['sg.route']], ['gw.tls', ['sg.tls']],
         ['sys.config', ['sg.config']], ['sys.json', ['sg.config']], ['sys.check', ['sg.config']], ['sys.logs', ['sg.errors']], ['cluster', ['sg.cluster']],
         ['gw.medialib', ['sg.media']], ['bittorrent', ['sg.bt']], ['sync', ['sg.sync']]];
       var out = [];

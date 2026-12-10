@@ -289,17 +289,17 @@ change a user made with the config version it applied.
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
-headings: **Workbench** (the overview), **Engine** (everything the engine serves: its **Ports** entry,
-the listeners, the hosts, and every protocol and feature module — a module for each role running, and
-last of all WebDav, BitTorrent and sync), **Configuration** (the global settings, the whole config as
-JSON, the config history, the consistency check, the logs), **Cluster** and **Administration** (the
-assistant's pages and the account pages). A module's
+headings: **Gateway** (the overview, the listeners, the hosts), **Configuration** (the global settings,
+the whole config as JSON, the config history, the consistency check, the logs), **Cluster**,
+**Features** (every protocol and feature module, a module for each role running, and last of all
+WebDav, BitTorrent and sync) and **Administration** (the assistant's pages and the account pages). A module's
 pages open under it, hanging from a guide rail under its icon, and a port's features from one under the
 port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
 features start collapsed and open only when the person clicks their head; what is open is kept in the
-browser, so a reload shows it again.
-The **Engine** section's **Ports** entry is the running listeners seen from their ports: each port opens to the features it
-serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
+browser, so a reload shows it again. The **Listeners** page itself lists the same ports once, with their
+features, type, bound address and notes, above the form that edits the listeners.
+The **Listeners** entry is the running listeners seen from their ports — the listeners, the ports they bind and the
+features they serve are one view: each port opens to the features it serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
 that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The menu can
 be filtered (**Ctrl+K**, **⌘K** or **/** from any page; **Enter** opens the first match, **Esc**
@@ -315,13 +315,13 @@ the Skills page are imported, and a `.json` dropped on the JSON editor is loaded
 features, and are removed in a later release.
 
 - **Global**: an overview of the running config, as blocks in the menu's order: one block for the
-  engine's ports and listeners together — each port once, with its type (configured, or made by HTTPS
-  by default), its address and the one the kernel bound, protocols and tags, the features it serves,
-  and its notes (ACME, plain HTTP, redirects) — then the hosts (the engine's and the config's `hosts`
-  member), one block for every configured feature module of the Engine section (reverse and forward
+  listeners — each port once, with its type (configured, or made by HTTPS by default), its address and
+  the one the kernel bound, protocols and tags, the features it serves, and its notes (ACME, plain HTTP,
+  redirects) — then the hosts (the engine's and the config's `hosts` member), the config's sources and
+  versions, one block for every configured feature module of the Features section (reverse and forward
   proxy, layer 4, TLS and certificates, cache, streaming, media auth, the media library, WebRTC, the
   tunnel's and LLM's roles, WebDAV, BitTorrent and sync), a module left out of the config having no
-  block, the config's sources and versions, and an **Assistant** block at the end: whether it is on,
+  block, and an **Assistant** block at the end: whether it is on,
   where its settings come from, its providers and default model, the switch, and the way to its
   Settings page (hidden in a build without the assistant); and the rest of the config, part by part (log,
   access log, telemetry, metrics, profiling, limits, engine, providers, and whatever else the schema
@@ -411,7 +411,7 @@ features, and are removed in a later release.
   their peers link with ([the tunnel](tunnel.md#tokens), [the LLM feature](llm.md#tokens)), which
   the Admin API's `/tokens` endpoints and `fit token` manage too.
 
-The **Engine** menu is that same view in the menu, one submenu per listener port, in the order the
+The **Listeners** entry is that same view in the menu, one submenu per listener port, in the order the
 config and HTTPS by default make them: a port opens to its handlers (static, respond, FastCGI, media
 tokens, media pages — each linking to the page that edits its routes), its reverse-proxy and
 forward-proxy routes, its cache (the cache page, which edits the cached routes too) and other middleware, the
@@ -421,8 +421,8 @@ its layer 4 services, SOCKS, TLS certificates, ACME, HTTPS by default and
 the redirect to it, and finally a link to the listener form. The bound address is shown beside the
 written one (and the ports HTTPS by default made when the config writes none), and the port's line
 carries its tags: PROXY protocol, HTTP/3, on-demand and client certificates, and VOD when it serves
-`vod` routes. The Listeners page edits
-the listeners themselves and says the features are in the Engine menu. A link to a handler's routes
+`vod` routes. The Listeners page lists the same ports once, above the form that edits the listeners.
+A link to a handler's routes
 opens its module's page for them (I245), or the routes page filtered to that handler when no module
 has one.
 
@@ -877,7 +877,7 @@ user's message, as if typed.
 | A save's problems, a failed save, a `.conf`/`.yaml`/`.json` tab whose text does not parse | `explain` | `error`: the error and each problem with its path, line and column; `path`: the member, when the problems name one | the problems; the text they are about, the lines around each problem's line, numbered, or, for a save of the forms, the draft's values at the problems' paths |
 | Each field of a form (the button beside its name) | `explain` | `path`: its schema path (`routes.handler`, indexes and keys left out) | the field's path in the draft (`routes[0].handler`), its type and its value |
 | Each difference on the **Consistency** page | `drift-explain` | `difference`: its ID | its name, kind, category, detail and the fixes offered (not its values: the skill reads them) |
-| Each port of the **Engine** menu, and each of its entries that lists routes | `diagnose` | `route`: the names of the port's or the entry's routes | the port (name, address, the address bound, protocols, tags), its entries, and its routes' match, handler, upstream and middleware |
+| Each port of the **Listeners** entry, and each of its entries that lists routes | `diagnose` | `route`: the names of the port's or the entry's routes | the port (name, address, the address bound, protocols, tags), its entries, and its routes' match, handler, upstream and middleware |
 | Each route of **Reverse proxy → Routes** | `diagnose` | `route`: its name | its match, handler, upstream, listeners and middleware |
 | An upstream with backends down, on the **Overview** and **Reverse proxy → Upstreams** | `diagnose` | `route`: the routes that proxy to it | its backends: address, up, probed down, in flight, succeeded, failed |
 | A spike on the **Overview**: an error counter that rose between two refreshes (requests failed on an upstream, connections refused, reloads failed), listed for a minute | `diagnose` | `route`, for an upstream's | the counter, by how much it rose and in how many seconds, its total, and the upstream's backends |
