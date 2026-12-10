@@ -292,14 +292,27 @@
           return { name: r.name, address: r.address, protocols: r.protocols, generated: r.generated, feats: r.feats,
             notes: l.notes || [], bound: b && b.address && b.address !== r.address ? b.address : '' };
         });
+        // The roles' listeners too, as the Listeners page lists them: tunnel, LLM, streaming, WebRTC and BitTorrent.
+        // 各角色的监听也与监听页一致列出：隧道、LLM、流媒体、WebRTC 与 BitTorrent。
+        (window.FitListeners && FitListeners.roles ? FitListeners.roles(cfg, t) : []).forEach(function (r) {
+          rows.push({ name: r.name, address: r.address, protocols: r.protocols, role: r.type, href: r.href, feats: [], notes: [], bound: '' });
+        });
         return UI.table([
-          { label: t('en.port'), render: function (r) { return h('div', h('b', r.name), ' ', r.generated ? UI.badge(t('en.gen'), 'info') : UI.badge(t('en.conf'), 'ok')); } },
+          { label: t('en.port'), render: function (r) {
+            return h('div', h('b', r.name), ' ', r.role ? UI.badge(r.role, 'info') : (r.generated ? UI.badge(t('en.gen'), 'info') : UI.badge(t('en.conf'), 'ok')));
+          } },
           { label: t('en.address'), render: function (r) {
             return h('span', h('code.small', r.address || '—'), r.bound ? h('div.muted.small', t('l.bound', { address: r.bound })) : null);
           } },
           { label: t('en.protocols'), render: function (r) { return (r.protocols || []).map(function (p) { return UI.badge(p); }); } },
-          { label: t('en.features'), render: function (r) { return r.feats.length ? h('span.small', r.feats.join(' · ')) : h('span.muted.small', '—'); } },
-          { label: t('l.notes'), render: function (r) { return r.notes.length ? h('span.small.muted', r.notes.join('; ')) : '—'; } }
+          { label: t('en.features'), render: function (r) {
+            if (r.role) return r.href ? h('a.small', { href: r.href }, t('edit')) : h('span.muted.small', '—');
+            return r.feats.length ? h('span.small', r.feats.join(' · ')) : h('span.muted.small', '—');
+          } },
+          { label: t('l.notes'), render: function (r) {
+            if (r.role) return h('span.muted.small', '—');
+            return r.notes.length ? h('span.small.muted', r.notes.join('; ')) : '—';
+          } }
         ], rows, { empty: t('en.none') });
       }
 

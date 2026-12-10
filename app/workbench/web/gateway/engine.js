@@ -400,65 +400,11 @@
   // features it serves, each a link to the page that edits it. The listener form below it edits the bindings.
   // portTable 是本页对端口的视图：每个端口一次，含地址、协议与标签、类型和它提供的功能，每项链接到编辑它的页面；
   // 下方的监听表单编辑绑定。
-  // roleListeners are the listeners a configured role runs besides the engine's ports: the tunnel's hub and proxy, the
-  // LLM roles' mesh, console and API addresses, streaming's ingest ports, WebRTC's TURN, media and proxy ports, and the
-  // BitTorrent client's and tracker's, each with its type and the page that edits it.
-  // roleListeners 为已配置角色在引擎端口之外的监听：隧道 hub 与代理、LLM 各角色的 mesh、控制台与 API、流媒体的接入端口、
-  // WebRTC 的 TURN、媒体与代理端口，以及 BitTorrent 客户端与 tracker 的端口，各含类型与编辑它的页面。
+  // roleListeners are the roles' listeners, collected by gateway/listeners.js so that the Listeners page and the
+  // Overview's Listeners block list the same rows. / roleListeners 由 gateway/listeners.js 收集，使监听页与概览的监听块列出
+  // 同样的行。
   function roleListeners(draft) {
-    var out = [];
-    function add(type, name, address, protocols, href) {
-      if (!address) return;
-      out.push({ name: name, address: address, protocols: protocols || [], type: type, href: href });
-    }
-    function consoleOf(type, role, name, href) {
-      if (role && role.console && role.console.address) {
-        add(type, (name ? name + ' console' : 'console'), role.console.address, [role.console.cert_file ? 'https' : 'http'], href);
-      }
-    }
-    var tun = draft.tunnel || {}, llm = draft.llm || {}, st = draft.streaming || {}, wr = draft.webrtc || {}, bt = draft.bittorrent || {};
-    if (tun.hub) {
-      var hn = tun.hub.name || 'hub';
-      (tun.hub.listeners || []).forEach(function (l) {
-        if (l && l.address) add(t('e.role.tunnel'), hn, l.address, [l.protocol || 'tcp'], '#/gw.tunnel/tunnel');
-      });
-      consoleOf(t('e.role.tunnel'), tun.hub, hn, '#/gw.tunnel/tunnel');
-    }
-    if (tun.node) consoleOf(t('e.role.tunnel'), tun.node, tun.node.name || 'node', '#/gw.tunnel/tunnel');
-    if (tun.proxy) {
-      var pn = tun.proxy.name || 'proxy';
-      (tun.proxy.forwards || []).forEach(function (f) {
-        add(t('e.role.tunnel'), pn + ' → ' + (f.node || '') + '/' + (f.service || ''), f.listen, ['tcp'], '#/gw.tunnel/tunnel');
-      });
-      (tun.proxy.web_proxies || []).forEach(function (w) {
-        add(t('e.role.tunnel'), pn + ' web ' + (w.name || ''), w.listen, ['tcp'], '#/gw.tunnel/tunnel');
-      });
-      consoleOf(t('e.role.tunnel'), tun.proxy, pn, '#/gw.tunnel/tunnel');
-    }
-    function llmRole(role, kind) {
-      if (!role) return;
-      var n = role.name || kind;
-      if (role.listen && role.listen.address) add(t('e.role.llm'), n + ' mesh', role.listen.address, ['wss'], '#/gw.llm/llm');
-      consoleOf(t('e.role.llm'), role, n, '#/gw.llm/llm');
-      if (role.api && role.api.address) add(t('e.role.llm'), n + ' API', role.api.address, [role.api.cert_file ? 'https' : 'http'], '#/gw.llm/llm');
-    }
-    llmRole(llm.hub, 'hub');
-    llmRole(llm.node, 'node');
-    llmRole(llm.proxy, 'proxy');
-    [['RTMP', 'rtmp', 'tcp'], ['RTSP', 'rtsp', 'tcp'], ['SRT', 'srt', 'udp'], ['WebRTC', 'webrtc', 'udp']].forEach(function (x) {
-      var r = st[x[1]];
-      if (r && r.listen) add(t('e.role.streaming'), x[0], r.listen, [x[2]], '#/gw.streaming/streaming');
-    });
-    if (wr.turn) {
-      (wr.turn.listen || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN UDP', a, ['udp'], '#/gw.webrtc/webrtc'); });
-      (wr.turn.listen_tcp || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TCP', a, ['tcp'], '#/gw.webrtc/webrtc'); });
-      (wr.turn.listen_tls || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TLS', a, ['tls'], '#/gw.webrtc/webrtc'); });
-    }
-    if (wr.media && wr.media.listen) add(t('e.role.webrtc'), 'Media', wr.media.listen, ['udp'], '#/gw.webrtc/webrtc');
-    if (wr.proxy && wr.proxy.listen) add(t('e.role.webrtc'), 'Proxy', wr.proxy.listen, ['udp'], '#/gw.webrtc/webrtc');
-    if (bt.client && bt.client.listen) add(t('e.role.bt'), 'Client', bt.client.listen, ['tcp', 'udp'], '#/bittorrent/config');
-    if (bt.tracker && bt.tracker.listen) add(t('e.role.bt'), 'Tracker', bt.tracker.listen, ['udp'], '#/bittorrent/config');
-    return out;
+    return window.FitListeners && FitListeners.roles ? FitListeners.roles(draft, t) : [];
   }
   // roleNav is the sidebar's "Other listeners": the roles' listeners, each linking to the page that edits it.
   // roleNav 为侧栏的“其他监听”：各角色的监听，每项链接到编辑它的页面。
