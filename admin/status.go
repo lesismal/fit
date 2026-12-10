@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lesismal/fit/config"
 	"github.com/lesismal/fit/observe"
 	"github.com/lesismal/fit/tlsmgr"
 )
@@ -98,15 +99,53 @@ type certificateState struct {
 	SourceFile string `json:"source_file,omitempty"`
 }
 
+// annotateListeners says what the config says of each bound listener: one
+// automatic HTTPS made from a config that writes no listeners, whether it
+// terminates TLS, the names it obtains certificates for and whether it may
+// obtain one during a handshake. A listener the config writes is never
+// automatic, even when it is named https.
+// annotateListeners 说明配置对每个已绑定监听的描述：是否为自动 HTTPS 为未写监听的配置生成的、是否终止 TLS、为哪些名称
+// 获取证书，以及是否可能在握手中获取证书。配置写出的监听永远不算自动，即使名为 https。
+func annotateListeners(ls []listenerJSON, cfg *config.Config) {
+	if cfg == nil {
+		return
+	}
+	written := make(map[string]bool, len(cfg.Listeners))
+	for _, l := range cfg.Listeners {
+		written[l.Name] = true
+	}
+	listeners, _ := cfg.Effective()
+	byName := make(map[string]config.Listener, len(listeners))
+	for _, l := range listeners {
+		byName[l.Name] = l
+	}
+	for i := range ls {
+		l, ok := byName[ls[i].Name]
+		if !ok {
+			continue
+		}
+		if !written[ls[i].Name] && (ls[i].Name == config.AutoHTTPSListener || ls[i].Name == config.AutoHTTPListener) {
+			ls[i].Auto = true
+		}
+		if l.TLS != nil {
+			ls[i].TLS = true
+			ls[i].ACME = slices.Clone(l.TLS.ACME)
+			ls[i].OnDemand = l.TLS.OnDemand
+		}
+	}
+}
+
 // Status returns what fit is doing now: the running config's version, its
 // listeners and connections, its upstreams and their backends' health,
 // and the certificates its listeners serve.
 func (cs *Configs) Status() Status {
 	cur := cs.Current()
+	cfg := cs.CurrentConfig()
 	tried, failed := cs.Reloads()
 	st := Status{Version: cur.Number, FitVersion: cs.Node().FitVersion, Applied: cur.Applied, Source: cur.Source,
 		Reloads: reloadsStatus{Succeeded: tried - failed, Failed: failed}, Admin: cs.adminListeners()}
 	st.Listeners = listeners(cs.server.Addrs())
+	annotateListeners(st.Listeners, cfg)
 	ss := cs.server.Stats()
 	st.Connections = connectionsStatus{Open: ss.OpenConns, Refused: ss.ConnsRefused, PendingBytes: ss.PendingBytes}
 	st.Upstreams, st.Certs = []upstreamStatus{}, []certificateState{}
@@ -136,7 +175,7 @@ func (cs *Configs) Status() Status {
 		// file it is, or the ACME or on-demand TLS that obtained it.
 		// 每张所服务证书的来源：其文件所属的配置项，或取得它的 ACME、按需 TLS。
 		var srcs *certSourceIndex
-		if cfg := cs.CurrentConfig(); cfg != nil {
+		if cfg != nil {
 			srcs = cs.certSources(cur.Number, cfg)
 		}
 		for _, l := range g.Listeners {

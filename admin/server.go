@@ -830,6 +830,17 @@ type listenerJSON struct {
 	Name      string   `json:"name"`
 	Address   string   `json:"address"`
 	Protocols []string `json:"protocols"`
+	// Auto says automatic HTTPS made the listener from a config that writes
+	// none: the https and http ports it makes. / Auto 表示监听由自动 HTTPS
+	// 为未写监听的配置生成：它生成的 https 与 http 端口。
+	Auto bool `json:"auto,omitempty"`
+	// TLS says the listener terminates TLS, and ACME lists the names it
+	// obtains certificates for; OnDemand says it may obtain one during a
+	// handshake. / TLS 表示监听终止 TLS；ACME 列出它为其获取证书的名称；
+	// OnDemand 表示它可能在握手中获取证书。
+	TLS      bool     `json:"tls,omitempty"`
+	ACME     []string `json:"acme,omitempty"`
+	OnDemand bool     `json:"on_demand,omitempty"`
 }
 
 func listeners(as []listener.Addr) []listenerJSON {
