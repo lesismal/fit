@@ -1,39 +1,44 @@
 // The assistant's audit log (GET /api/audit): what it did for each user, the latest first: an answer's tool calls, a
-// proposal applied (with the config version it made), refused, stale or discarded, a media library's files changed
-// on the workbench's pages (I139), with the conversation, the skill and
-// how it ended. Picked by user, kind and conversation, a page at a time; kept in the store within
+// proposal applied (with the config version it made), refused, stale or discarded, a write the assistant made or the
+// person confirmed, cancelled or left to expire, a media library's files changed on the workbench's pages (I139), with
+// the conversation, the skill and how it ended. Picked by user, kind and conversation, a page at a time; kept in the store within
 // limits.max_audit_entries.
 //
 // 助手的审计日志（GET /api/audit）：助手为每个用户做过的事，最新的在前：一次回答的工具调用，提案的应用（及生成的配置版本）、
-// 拒绝、过期或丢弃，工作台页面上对媒体库文件的修改（I139），连同对话、技能与结果。可按用户、类型与对话筛选，分页读取；在 limits.max_audit_entries 的限度内保存在
+// 拒绝、过期或丢弃，助手做出或经用户确认、取消或过期的写入，工作台页面上对媒体库文件的修改（I139），连同对话、技能与结果。
+// 可按用户、类型与对话筛选，分页读取；在 limits.max_audit_entries 的限度内保存在
 // store 中。
 (function () {
   'use strict';
 
   var WORDS = [
     ['n.audit', 'Audit log', '审计日志'],
-    ['au.note', 'What the assistant did for each user: the tools an answer called, and each proposal applied, refused, offered again or discarded; and the media library files each user changed on the workbench\'s pages. Arguments are redacted and cut.',
-      '助手为每个用户做过的事：每次回答调用的工具，以及每个提案的应用、拒绝、重新提供或丢弃；以及每个用户在工作台页面上修改的媒体库文件。参数已脱敏并截断。'],
+    ['au.note', 'What the assistant did for each user: the tools an answer called, each proposal applied, refused, offered again or discarded; each write made, confirmed, cancelled or expired; and the media library files each user changed on the workbench\'s pages. Arguments are redacted and cut.',
+      '助手为每个用户做过的事：每次回答调用的工具，以及每个提案的应用、拒绝、重新提供或丢弃；每次写入的完成、确认、取消或过期；以及每个用户在工作台页面上修改的媒体库文件。参数已脱敏并截断。'],
     ['au.kept', 'Kept in the store, the latest {max} entries.', '保存在 store 中，最多 {max} 条。'],
     ['au.notKept', 'Without admin.store, the log lasts until fit restarts; the latest {max} entries.', '未配置 admin.store：日志只保留到 fit 重启，最多 {max} 条。'],
     ['au.time', 'Time', '时间'], ['au.user', 'User', '用户'], ['au.kind', 'Kind', '类型'], ['au.conv', 'Conversation', '对话'],
-    ['au.calls', 'Tool calls', '工具调用'], ['au.proposal', 'Proposal', '提案'], ['au.outcome', 'Outcome', '结果'], ['au.version', 'Version', '版本'],
+    ['au.calls', 'Tool calls', '工具调用'], ['au.proposal', 'Proposal', '提案'], ['au.write', 'Write', '写入'],
+    ['au.members', 'members: {members}', '成员：{members}'], ['au.outcome', 'Outcome', '结果'], ['au.version', 'Version', '版本'],
     ['au.all', 'All', '全部'], ['au.more', 'Older entries', '更早的记录'], ['au.none', 'No entries.', '没有记录。'],
     ['au.for', 'for {user}', '代 {user}'], ['au.moreCalls', 'and {n} more', '另有 {n} 个'], ['au.skill', 'skill {skill}', '技能 {skill}'],
     ['au.convFilter', 'Conversation ID', '对话 ID'],
     ['k.chat', 'answer', '回答'], ['k.apply', 'apply', '应用'], ['k.discard', 'discard', '丢弃'], ['k.tool', 'MCP call', 'MCP 调用'],
-    ['k.media', 'media files', '媒体文件'], ['au.workbench', 'on the workbench\'s pages', '在工作台页面上'],
+    ['k.media', 'media files', '媒体文件'], ['k.write', 'write', '写入'], ['au.workbench', 'on the workbench\'s pages', '在工作台页面上'],
     ['au.mcp', 'over MCP, token {token}', '经 MCP，令牌 {token}'], ['o.ok', 'ok', '成功'],
     ['o.answer', 'answered', '已回答'], ['o.ask', 'asked', '已提问'], ['o.stopped', 'stopped', '已停止'], ['o.error', 'error', '出错'],
     ['o.max_tool_calls', 'tool call limit', '达到工具调用上限'], ['o.max_tokens_per_day', 'day\'s tokens spent', '当日 token 用尽'],
+    ['o.confirm', 'awaited confirmation', '等待确认'],
     ['o.applied', 'applied', '已应用'], ['o.partial', 'applied, a purge failed', '已应用，清除失败'], ['o.failed', 'failed', '失败'],
-    ['o.stale', 'offered again', '已重新提供'], ['o.refused', 'refused', '已拒绝'], ['o.discarded', 'discarded', '已丢弃']
+    ['o.stale', 'offered again', '已重新提供'], ['o.refused', 'refused', '已拒绝'], ['o.discarded', 'discarded', '已丢弃'],
+    ['o.cancelled', 'cancelled, nothing changed', '已取消，未做改动'], ['o.expired', 'not saved, the config changed', '未保存，配置已变化']
   ];
   var en = {}, zh = {};
   WORDS.forEach(function (w) { en[w[0]] = w[1]; zh[w[0]] = w[2]; });
   UI.addI18n({ 'en': en, 'zh-CN': zh }, 'ai');
 
-  var KIND = { ok: 'ok', applied: 'ok', answer: 'ok', partial: 'warn', stale: 'warn', ask: '', stopped: '', discarded: '', failed: 'danger', refused: 'danger', error: 'danger' };
+  var KIND = { ok: 'ok', applied: 'ok', answer: 'ok', partial: 'warn', stale: 'warn', expired: 'warn', ask: '', stopped: '', discarded: '',
+    cancelled: '', failed: 'danger', refused: 'danger', error: 'danger' };
 
   function word(UI, k) { var w = UI.t(k); return w === k ? k.replace(/^\w+\./, '') : w; }
 
@@ -44,7 +49,7 @@
     var f = { user: '', kind: '', conversation: '' }, rows = [], last = 0;
     var userSel = h('select.select.select--sm', { onchange: function () { f.user = userSel.value; load(true); } });
     var kindSel = h('select.select.select--sm', { onchange: function () { f.kind = kindSel.value; load(true); } },
-      [['', t('au.all')], ['chat', t('k.chat')], ['apply', t('k.apply')], ['discard', t('k.discard')], ['tool', t('k.tool')], ['media', t('k.media')]].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+      [['', t('au.all')], ['chat', t('k.chat')], ['apply', t('k.apply')], ['discard', t('k.discard')], ['write', t('k.write')], ['tool', t('k.tool')], ['media', t('k.media')]].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
     var convIn = h('input.input.input--sm', { placeholder: t('au.convFilter'), onchange: function () { f.conversation = convIn.value.trim(); load(true); } });
     var note = h('div.small.muted'), table = h('div'), more = h('div.btn-row');
     sh.tools.appendChild(UI.btn('', 'refresh', function () { load(true); }, 'ghost icon'));
@@ -65,6 +70,11 @@
         h('div', h('ol.small.ai-prop__steps', (p.steps || []).map(function (s) { return h('li', word(UI, 'tool.' + s.tool), ': ', s.summary); })),
           p.changed && p.changed.length ? h('div.small.muted', t('pr.changes', { members: p.changed.join(', ') })) : null));
     }
+    // written shows a write's tool and the config's members it writes. / written 显示写入的工具与它写入的配置成员。
+    function written(e) {
+      if (!e.tool) return '—';
+      return h('span', h('code.small', e.tool), e.members && e.members.length ? h('div.small.muted', t('au.members', { members: e.members.join(', ') })) : null);
+    }
     function draw() {
       UI.mount(table, UI.table([
         { label: t('au.time'), render: function (e) { return h('span.small', UI.fmtTime(Math.floor(e.at / 1000))); } },
@@ -77,6 +87,7 @@
         { label: t('au.conv'), render: function (e) { return e.conversation ? h('code.small', e.conversation.slice(0, 8)) : '—'; } },
         { label: t('au.calls'), render: calls },
         { label: t('au.proposal'), render: proposal },
+        { label: t('au.write'), render: written },
         { label: t('au.outcome'), render: function (e) {
           return h('span', UI.badge(word(UI, 'o.' + e.outcome), KIND[e.outcome] || '', true), e.detail ? h('div.small.muted.ai-audit__detail', e.detail) : null);
         } },

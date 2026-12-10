@@ -692,3 +692,49 @@ func TestAssistantWriteSettings(t *testing.T) {
 		}
 	}
 }
+
+// TestAssistantWriteAudit: the Audit log page shows a write's kind, tool and
+// members, has a write filter, and words its outcomes in both languages.
+func TestAssistantWriteAudit(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "ai/audit.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"['k.write', 'write', '写入']",
+		"['au.write', 'Write', '写入']",
+		"['au.members', 'members: {members}', '成员：{members}']",
+		"['o.cancelled', 'cancelled, nothing changed', '已取消，未做改动']",
+		"['o.expired', 'not saved, the config changed', '未保存，配置已变化']",
+		"['write', t('k.write')]",
+		"render: written",
+		"e.members.join(', ')",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("ai/audit.js lacks %q", want)
+		}
+	}
+}
+
+// TestAssistantWriteConfirmPanel: the panel draws the confirm event's write
+// and the write a conversation keeps, in both languages, and does not offer a
+// retry while a write waits for the person (M12-T03 adds its card).
+func TestAssistantWriteConfirmPanel(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "ai/panel.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"case 'confirm': T.write(ev.write); break;",
+		"if (c.write) { if (!T) T = turn(); T.write(c.write); }",
+		"if (why !== 'ask' && why !== 'confirm') T.retry();",
+		"'p.writeWait': 'Waiting for you to confirm the write {summary} ({tool}): nothing has changed yet.'",
+		"'p.writeApplied': '已保存为配置版本 {n}：{summary}'",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("ai/panel.js lacks %q", want)
+		}
+	}
+}

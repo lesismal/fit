@@ -48,6 +48,11 @@
       'p.limit.max_tokens_per_day': 'Today\'s tokens are spent.', 'p.kept': 'Conversations are kept in the store, encrypted.',
       'p.notKept': 'Without admin.store, conversations last until fit restarts.', 'p.copy': 'Copy', 'p.you': 'You',
       'p.step': 'Added to the proposal — {tool}: {summary}',
+      'p.writeWait': 'Waiting for you to confirm the write {summary} ({tool}): nothing has changed yet.',
+      'p.writeApplied': 'Saved as config version {n}: {summary}',
+      'p.writeCancelled': 'Cancelled, nothing changed: {summary}',
+      'p.writeExpired': 'Not saved, the config changed since it was checked: {summary}',
+      'p.writeFailed': 'Not saved: {summary} ({error})',
       'p.st.wait': 'Thinking…', 'p.st.think': 'Thinking…', 'p.st.write': 'Writing the answer…', 'p.st.tool': 'Running {tool}…',
       'p.st.page': 'Working on the page…', 'p.filled': 'Filled {n} field(s) on the page, marked and not saved: check them, then Save, review and confirm.', 'p.st.read': 'Reading the results…', 'p.st.time': '{n}s',
       'p.skills': 'Skills', 'p.skillsHint': 'Pick a skill, or type /name at the start of a message', 'p.noSkill': 'No skill: the assistant picks one when it fits',
@@ -101,6 +106,11 @@
       'p.limit.max_tokens_per_day': '今日的 token 已用完。', 'p.kept': '对话加密保存在 store 中。',
       'p.notKept': '未配置 admin.store：对话只保留到 fit 重启。', 'p.copy': '复制', 'p.you': '你',
       'p.step': '已加入提案 — {tool}：{summary}',
+      'p.writeWait': '等待你确认写入 {summary}（{tool}）：尚未做任何改动。',
+      'p.writeApplied': '已保存为配置版本 {n}：{summary}',
+      'p.writeCancelled': '已取消，未做改动：{summary}',
+      'p.writeExpired': '未保存，配置已在其校验之后发生变化：{summary}',
+      'p.writeFailed': '未保存：{summary}（{error}）',
       'p.st.wait': '思考中…', 'p.st.think': '思考中…', 'p.st.write': '正在回答…', 'p.st.tool': '正在调用 {tool}…',
       'p.st.page': '正在页面上操作…', 'p.filled': '已在页面上填写 {n} 个字段（已标出，未保存）：请核对后点“保存”，审核并确认。', 'p.st.read': '正在分析结果…', 'p.st.time': '{n} 秒',
       'p.skills': '技能', 'p.skillsHint': '选择一个技能，或在消息开头输入 /name', 'p.noSkill': '未选技能：合适时助手会自行选择',
@@ -646,6 +656,23 @@
           scrollDown(true);
         },
         note: function (msg, kind) { T.flush(); text = null; add(h('div.callout.small' + (kind ? '.callout--' + kind : ''), msg)); scrollDown(); },
+        // write draws the state of a write the assistant prepared: waiting for the person (M12-T03 adds its card), or
+        // what became of it. / write 绘制助手准备好的写入的状态：等待用户确认（确认卡由 M12-T03 加入），或它的结果。
+        write: function (w) {
+          if (!w) return;
+          T.idle();
+          T.flush();
+          text = null;
+          var s = w.summary || w.tool || '';
+          switch (w.status) {
+            case 'applied': add(h('div.callout.small.callout--ok', t('p.writeApplied', { n: w.version || 0, summary: s }))); break;
+            case 'cancelled': add(h('div.callout.small', t('p.writeCancelled', { summary: s }))); break;
+            case 'expired': add(h('div.callout.small.callout--warn', t('p.writeExpired', { summary: s }))); break;
+            case 'failed': add(h('div.callout.small.callout--danger', t('p.writeFailed', { summary: s, error: w.error || '' }))); break;
+            default: add(h('div.callout.small.callout--warn', t('p.writeWait', { summary: s, tool: toolName(w.tool) })));
+          }
+          scrollDown(true);
+        },
         retry: function () {
           add(h('div.btn-row.ai-retry', h('button.btn.btn--sm', { type: 'button', onclick: function (e) { e.currentTarget.parentNode.remove(); retry(T); } },
             UI.icon('refresh'), t('p.retry'))));
@@ -674,10 +701,11 @@
           T.result(m.tool_call_id, m.tool_name, m.content, m.is_error, m.cut);
         }
       });
+      if (c.write) { if (!T) T = turn(); T.write(c.write); }
       if (c.ask) { if (!T) T = turn(); T.ask(c.ask, true); }
       st.last = T;
       var lastMsg = msgs[msgs.length - 1];
-      if (T && !c.ask && !c.busy && lastMsg && (lastMsg.role !== 'user')) T.retry();
+      if (T && !c.ask && !c.write && !c.busy && lastMsg && (lastMsg.role !== 'user')) T.retry();
       else if (lastMsg && lastMsg.role === 'user' && !c.busy) { T = turn(); st.last = T; T.retry(); }
       scrollDown(true);
     }
@@ -784,6 +812,7 @@
           case 'tool_result': T.result(ev.id, ev.name, ev.content, ev.error, ev.cut); break;
           case 'page_call': pageCall(T, ev); break;
           case 'ask': T.ask(ev, true); break;
+          case 'confirm': T.write(ev.write); break;
           case 'usage': footer(ev.today); break;
           case 'summary': T.note(t('p.summary')); break;
           case 'proposal': T.note(t('p.step', { tool: t('tool.' + ev.name), summary: ev.text || '' })); break;
@@ -795,7 +824,7 @@
         var why = end && end.reason;
         if (why === 'stopped') T.note(t('p.stopped'));
         else if (why === 'max_tool_calls' || why === 'max_tokens_per_day') T.note(t('p.limit.' + why), 'warn');
-        if (why !== 'ask') T.retry();
+        if (why !== 'ask' && why !== 'confirm') T.retry();
       }, function (e) {
         T.idle();
         T.flush();

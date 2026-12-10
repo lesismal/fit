@@ -112,7 +112,8 @@ func TestSkillAboveLevel(t *testing.T) {
 	if got := offered(reqs[0]); slices.Contains(got, ToolConfigPropose) || !slices.Contains(got, "config_get") {
 		t.Errorf("%v", got)
 	}
-	if r := s.of(EventToolResult); len(r) != 1 || !r[0].Error || !strings.Contains(r[0].Content, "there is no tool config_propose") {
+	if r := s.of(EventToolResult); len(r) != 1 || !r[0].Error || !strings.Contains(r[0].Content, "ada's level is edit") ||
+		!strings.Contains(r[0].Content, "needs the level propose") {
 		t.Errorf("%+v", r)
 	}
 	if fakeapi.LastUser(reqs[0]) != "answer /healthz with ok" {
