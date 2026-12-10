@@ -422,6 +422,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I245 | A module's routes edited in its module (`FitConfig.routes`): WebDAV, streaming, WebRTC, media tokens, library, sync ingest, BitTorrent; cached routes on the cache page, listener `tls` on the certificates page | — | done |
 | I246 | Common settings first: `fit:"common"` tag, schema `x-fit-common`, forms fold the rest under More settings | — | done |
 | I250 | The assistant turned on and off from the workbench: `admin.assistant.enabled`, the store's switch and `POST /api/m/ai/state`; the module served while off, a Start page, the Settings switch and the Global block | I124 | done |
+| I251 | API tokens for the Admin API and the cluster API: named tokens kept by their hashes in the store's `api_tokens` section, accepted beside `token_file`'s while one exists, issued, expired and revoked on the workbench's Account pages and through `GET`, `POST`, `PATCH` and `DELETE /api-tokens` | I104, I141 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11111,3 +11112,38 @@ decisions pending review. The design's own text, in Chinese, is in git history (
 - **Decisions**: [039](decisions/039-assistant-switch.md), accepted: the module is always served,
   off by default; the store keeps the switch; one gate for chats, tools, proposals and MCP; the
   rest of `admin` still takes a restart.
+
+### I251 API tokens for the Admin API and the cluster API, managed in the workbench — done
+
+- **Why**: the person asked (2026-12-10): fit's cluster management and Admin API should support
+  access by API token, with the tokens managed on the management pages. Until now the only token
+  was `admin.token_file`'s, read when fit started: a new token meant editing the file and
+  restarting, every program shared it, and it could not be named, expire, be revoked or say where
+  it was last used. The cluster management API is the same Admin API under `/cluster/`, and a
+  member's `admin_api` credentials are that token too, so `fit cluster`, a manager's automation and
+  the credentials it keeps for its members all had the gap.
+- **Done**: the Admin API takes named tokens beside `token_file`'s: `fitad1.<16 hex>.<32 bytes in
+  base64url>`, shown once when issued and kept as the SHA-256 of the whole token in the store's
+  `api_tokens` section, with name, note, creation and expiry. `GET /api-tokens` lists them (with
+  whether the store keeps them, whether `token_file` is set, and whether the API asks every
+  request for a token), `POST` issues one, `PATCH /api-tokens/{id}` changes its expiry and
+  `DELETE` revokes it, at once. While the API has a token of either kind every request must carry
+  one; with neither it is loopback-only as before, so the first token turns authentication on and
+  the last revocation (or a restart without a store) returns it to open. The check is a lock-free
+  lookup on a replaced snapshot; the last use (second and address) is kept in memory. The
+  workbench's **Account → API tokens** page issues (shown once, with a copy button), lists,
+  expires and revokes them, says when a store does not keep them, and says that a token is a
+  cluster-wide administrator's credential. The cluster management API under `/cluster/` and the
+  members' `admin_api` credentials take the tokens as `token_file`'s did.
+- **Tests**: `go test -race ./admin ./internal/apitoken ./schema`: the token's form and hash; the
+  API open, the first token's effect, listing and last use, expiry (including a clock past it),
+  revocation, and the API open again after the last; the store's section read at start, written by
+  a change and loaded by a fresh `Configs`; what the section may and may not say; the bounds and
+  refusals; and the console's own route issuing a token the Admin API accepts at once, and a
+  revocation refusing it.
+- **Benchmark**: not run (rule 26); the control plane only. The request path adds a SHA-256 and a
+  map lookup per request while tokens exist, worth a micro-benchmark if it ever matters.
+- **Decisions**: [040](decisions/040-api-tokens.md), accepted: named tokens kept by hash in the
+  store; accepted beside `token_file`'s; a token, once there is one, is required; managed on the
+  Account page and `/api-tokens`; a token acts as `Admin API` (a cluster-wide administrator); the
+  tokens are not in the config.

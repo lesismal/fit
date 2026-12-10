@@ -47,13 +47,41 @@
     ['nd.version', 'Config version', '配置版本'], ['nd.etag', 'ETag', 'ETag'], ['nd.applied', 'Applied', '应用时间'], ['nd.source', 'Source', '来源'],
     ['nd.roles', 'Roles running', '运行中的角色'], ['nd.noroles', 'none', '无'],
     ['nd.schema', 'Config schema', '配置 schema'], ['nd.caps', 'Capabilities', '能力'],
-    ['nd.copy', 'Copy the node ID', '复制节点 ID']
+    ['nd.copy', 'Copy the node ID', '复制节点 ID'],
+    ['n.apitokens', 'API tokens', 'API 令牌'],
+    ['at.issue', 'New token', '新建令牌'], ['at.issued', 'Token created', '令牌已创建'],
+    ['at.name', 'Name', '名称'], ['at.note', 'Note', '备注'], ['at.id', 'ID', 'ID'],
+    ['at.created', 'Created', '创建时间'], ['at.expires', 'Expires', '过期时间'], ['at.expiry', 'Expiry', '过期时间'],
+    ['at.never', 'never', '永不过期'], ['at.expired', 'expired', '已过期'],
+    ['at.last_used', 'Last used', '最近使用'], ['at.unused', 'not since fit started', 'fit 启动以来未使用'],
+    ['at.revoke', 'Revoke', '吊销'], ['at.none', 'No API token yet.', '暂无 API 令牌。'],
+    ['at.ttl', 'Lifetime', '有效期'], ['at.ttl_hint', 'From now, as 720h or 30d; empty: never expires', '从现在起计算，如 720h 或 30d；留空表示永不过期'],
+    ['at.at', 'Or expires at', '或在此时过期'],
+    ['at.shown_once', 'This is the only time the token is shown: copy it now. Only a hash of it is kept.',
+      '令牌只显示这一次：请立即复制。系统只保存它的哈希。'],
+    ['at.revoke_q', 'Revoke token {name}? The programs that use it are refused at their next request.',
+      '吊销令牌 {name}？使用它的程序在下一次请求时会被拒绝。'],
+    ['at.revoke_last', 'It is the last token, and admin.token_file is not set: the API goes back to accepting loopback clients without a token.',
+      '这是最后一个令牌，且未设置 admin.token_file：API 将回到允许本机客户端不带令牌访问的状态。'],
+    ['at.revoked', 'Token revoked', '令牌已吊销'], ['at.expiry_saved', 'Expiry changed', '过期时间已修改'],
+    ['at.expiry_title', 'Expiry of {name}', '{name} 的过期时间'],
+    ['at.usage', 'A token is sent as Authorization: Bearer <token> to the Admin API, and to the cluster management endpoints under /cluster/ on a manager: whoever holds one acts as a cluster-wide administrator, so keep it secret.',
+      '令牌以 Authorization: Bearer <token> 发给 Admin API，以及管理端 /cluster/ 下的集群管理端点：持有者等同集群管理员，请妥善保管。'],
+    ['at.enforced', 'Every request now needs a token: the one admin.token_file holds, or one from this list.',
+      '现在每个请求都必须携带令牌：admin.token_file 中的，或此列表中的。'],
+    ['at.open', 'The API has no token yet, so only loopback clients reach it without one. The first token made here asks every request for one.',
+      'API 尚无令牌，因此只有本机客户端能不带令牌访问。在此签发第一个令牌后，每个请求都必须携带令牌。'],
+    ['at.token_file', 'The token in admin.token_file is accepted too.', 'admin.token_file 中的令牌同样可用。'],
+    ['at.no_store', 'This fit runs without admin.store: a token made here is not saved, and stops working when fit restarts.',
+      '本 fit 未配置 admin.store：在此签发的令牌不会保存，fit 重启后失效。'],
+    ['at.note_text', 'Each token is its own credential, kept by its hash, and can be revoked at any time; a token is shown only when it is made.',
+      '每个令牌都是独立凭据，按哈希保存，可随时吊销；令牌只在创建时显示一次。']
   ];
 
   WB.module({
     id: 'account', server: 'admin', icon: 'users', label: 'm.account', words: WORDS,
     nav: [{ id: 'password', icon: 'key', label: 'n.password' }, { id: 'users', icon: 'users', label: 'n.users' },
-      { id: 'node', icon: 'server', label: 'n.node' }],
+      { id: 'apitokens', icon: 'shield', label: 'n.apitokens' }, { id: 'node', icon: 'server', label: 'n.node' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
 
@@ -219,7 +247,154 @@
         draw();
       }
 
-      return { routes: { password: password, users: usersList, node: node } };
+      // ---- API tokens / API 令牌 ----
+      // The Admin API's own tokens (decision 040): the credentials programs send as Authorization: Bearer, to the
+      // Admin API and to the cluster management endpoints it serves under /cluster/. GET /api/api-tokens lists them,
+      // with whether a store keeps them (store), whether admin.token_file's token is accepted too, and whether every
+      // request must carry one (enforced); POST issues one (the token shown this once), PATCH changes an expiry and
+      // DELETE revokes one. / Admin API 自己的令牌（决定 040）：程序以 Authorization: Bearer 发送的凭据，用于 Admin API
+      // 及其在 /cluster/ 下提供的集群管理端点。GET /api/api-tokens 列出令牌，以及是否有 store 保存（store）、是否也接受
+      // admin.token_file（token_file）、是否每个请求都必须带令牌（enforced）；POST 签发（令牌只显示一次），PATCH 修改过期时间，
+      // DELETE 吊销。
+      var AT = '/api/api-tokens';
+
+      // tokenExpiryFields are the inputs of an expiry: a lifetime or a time; neither, never. read() returns
+      // {ttl, expires_at}, or null when both are given. / 过期时间的输入：有效期或时间点；都不填则永不过期。read() 返回
+      // {ttl, expires_at}，两者都填时为 null。
+      function tokenExpiryFields() {
+        var ttl = h('input.input.mono', { placeholder: '30d', autocomplete: 'off', spellcheck: 'false' });
+        var at = h('input.input', { type: 'datetime-local' });
+        return {
+          nodes: h('div.form-row', UI.field(t('at.ttl'), ttl, t('at.ttl_hint')), UI.field(t('at.at'), at)),
+          read: function () {
+            var v = ttl.value.trim(), when = at.value ? Math.floor(new Date(at.value).getTime() / 1000) : 0;
+            if (v && when) { ttl.focus(); return null; }
+            return { ttl: v, expires_at: when };
+          }
+        };
+      }
+
+      // filled is r without its empty fields, as a review lists it. / r 去掉空字段，供审核列出。
+      function filled(r) {
+        var out = {};
+        Object.keys(r || {}).forEach(function (k) { if (r[k] !== '' && r[k] !== 0 && r[k] != null) out[k] = r[k]; });
+        return out;
+      }
+
+      function tokenIssued(is) {
+        var code = h('code', { style: { overflowWrap: 'anywhere', userSelect: 'all' } }, is.token);
+        UI.modal({
+          title: t('at.issued') + ': ' + is.name, wide: true,
+          body: h('div.stack', h('div.callout.callout--warn', UI.icon('key'), ' ', t('at.shown_once')),
+            h('div.row', { style: { flexWrap: 'nowrap' } }, code, UI.btn(t('copy'), 'copy', function () { UI.copy(is.token); }, 'sm'))),
+          actions: [{ label: t('close'), kind: 'primary' }]
+        });
+      }
+
+      function apiTokenPage(el) {
+        var set = {};
+        function load() {
+          UI.mount(el, h('div.row', h('span.spinner'), h('span.muted', t('loading'))));
+          return UI.api('GET', AT).then(function (v) {
+            set = v || {};
+            draw();
+          }, function (e) {
+            if (!document.body.contains(el) || (e && e.status === 401)) return;
+            UI.mount(el, h('div.callout.callout--danger', e && e.message ? e.message : String(e)));
+          });
+        }
+
+        function issue() {
+          var name = h('input.input', { placeholder: 'ci-deploy', autocomplete: 'off' });
+          var note = h('input.input', { autocomplete: 'off' });
+          var ex = tokenExpiryFields();
+          UI.modal({
+            title: t('at.issue'),
+            body: h('div.form', h('div.form-row', UI.field(t('at.name'), name), UI.field(t('at.note'), note)), ex.nodes,
+              set.store ? null : h('div.callout.callout--warn', UI.icon('info'), ' ', t('at.no_store'))),
+            actions: [{ label: t('cancel') }, {
+              label: t('at.issue'), kind: 'primary', onclick: function () {
+                var e = ex.read();
+                if (!name.value.trim()) { name.focus(); return false; }
+                if (!e) return false;
+                var req = { name: name.value.trim(), note: note.value.trim(), ttl: e.ttl, expires_at: e.expires_at };
+                // Reviewed first: the name, note and expiry are all new; its value does not exist yet. / 先审核：
+                // 名称、备注与过期时间均为新增，令牌值尚未生成。
+                return UI.reviewed({ what: t('at.issue'), after: filled(req) }, function () {
+                  return UI.api('POST', AT, req).then(function (is) {
+                    load();
+                    tokenIssued(is);
+                    return true;
+                  });
+                }).then(function (r) { return r === undefined ? false : r; });
+              }
+            }]
+          });
+        }
+
+        function expiry(v) {
+          var ex = tokenExpiryFields();
+          UI.modal({
+            title: t('at.expiry_title', { name: v.name }),
+            body: h('div.form', ex.nodes),
+            actions: [{ label: t('cancel') }, {
+              label: t('save'), kind: 'primary', onclick: function () {
+                var e = ex.read();
+                if (!e) return false;
+                // Reviewed first: the expiry as it is, against the one sent. / 先审核：当前过期时间与提交的过期时间。
+                var was = v.expires_at ? { expires_at: v.expires_at } : {};
+                return UI.reviewed({ what: t('at.expiry_title', { name: v.name }), before: was, after: filled(e) }, function () {
+                  return UI.api('PATCH', AT + '/' + v.id, e).then(function () { UI.toast(t('at.expiry_saved')); load(); return true; });
+                }).then(function (r) { return r === undefined ? false : r; });
+              }
+            }]
+          });
+        }
+
+        function revoke(v) {
+          var q = t('at.revoke_q', { name: v.name });
+          if ((set.tokens || []).length === 1 && !set.token_file) q += ' ' + t('at.revoke_last');
+          UI.confirm(q, t('at.revoke'), true).then(function (ok) {
+            if (ok) UI.api('DELETE', AT + '/' + v.id).then(function () { UI.toast(t('at.revoked')); load(); }).catch(UI.fail);
+          });
+        }
+
+        function draw() {
+          var tokens = set.tokens || [];
+          var state = h('div.callout', UI.icon('shield'), ' ', t(set.enforced ? 'at.enforced' : 'at.open'),
+            set.token_file ? h('div.small.muted', t('at.token_file')) : null);
+          var table = UI.table([
+            { label: t('at.name'), render: function (v) { return h('div', h('b', v.name), v.note ? h('div.small.muted', v.note) : null); } },
+            { label: t('at.id'), render: function (v) { return h('span.mono.small', v.id); } },
+            { label: t('at.created'), render: function (v) { return v.created_at ? UI.fmtTime(v.created_at) : '—'; } },
+            { label: t('at.expires'), render: function (v) {
+              if (!v.expires_at) return h('span.muted', t('at.never'));
+              return h('div', UI.fmtTime(v.expires_at), v.expired ? h('div', UI.badge(t('at.expired'), 'danger')) : null);
+            } },
+            { label: t('at.last_used'), render: function (v) {
+              return v.last_used ? h('div', UI.ago(v.last_used), h('div.small.muted.mono', v.last_addr || '')) : h('span.muted', t('at.unused'));
+            } },
+            { label: '', cls: 'actions', render: function (v) {
+              return h('div.btn-row', { style: { justifyContent: 'flex-end' } },
+                UI.btn(t('at.expiry'), 'history', function () { expiry(v); }, 'ghost sm'),
+                UI.btn(t('at.revoke'), 'trash', function () { revoke(v); }, 'danger sm'));
+            } }
+          ], tokens, { empty: t('at.none') });
+          UI.mount(el, h('div.stack', set.store ? null : h('div.callout.callout--warn', UI.icon('info'), ' ', t('at.no_store')),
+            state, UI.card(t('n.apitokens'), table, UI.btn(t('at.issue'), 'key', issue, 'primary sm'), true),
+            h('div.callout', UI.icon('info'), ' ', t('at.usage'), h('div.small.muted', t('at.note_text')))));
+        }
+
+        UI.mount(sh.tools, UI.btn(t('refresh'), 'refresh', load, 'ghost sm'));
+        load();
+      }
+
+      function apiTokens() {
+        var el = sh.page('apitokens', t('n.apitokens'));
+        apiTokenPage(el);
+      }
+
+      return { routes: { password: password, users: usersList, apitokens: apiTokens, node: node } };
     }
   });
 })();

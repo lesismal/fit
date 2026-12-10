@@ -451,7 +451,8 @@ Webhook 的**测试**需要集群范围的管理员。
 ### 命令行：fit cluster
 
 `fit cluster` 通过管理端的 **Admin API** 访问管理端，与 `fit check` 访问 fit 的方式相同：`-c` 指定引导配置，其 `admin` 说明
-Admin API 的监听地址及其 `token_file`；`-ca`、`-server-name`、`-cert` 与 `-key` 用于基于 TLS 的 Admin API。管理端在其下的
+Admin API 的监听地址及其 `token_file`，或以同样方式携带管理端 **账户 → API 令牌** 页面签发的 API 令牌；`-ca`、`-server-name`、
+`-cert` 与 `-key` 用于基于 TLS 的 Admin API。管理端在其下的
 `/cluster/` 提供端点。持有 Admin API 令牌的人可以修改管理端自己的配置，因此 Admin API 不论角色如何都作为集群范围的管理员
 行事，审计日志将其记录为用户 `Admin API`（同名的控制台用户没有角色）。
 
@@ -518,7 +519,9 @@ fit cluster rollout pause|resume|go|abort|rollback ID
   API（`/api/node`、`/api/m/admin/status`、`/api/m/admin/config/check`），调用返回 401 时（例如成员重启或会话到期）重新登录。
   登录被拒后，除非修改或测试该成员，一分钟内不再发送，之后每次加倍，最长 15 分钟，因此错误的密码不会把成员的用户锁在外面；
   被成员限速的登录按其 `Retry-After` 等待。要求修改临时密码的控制台会被报告，其会话随即登出：管理端从不修改成员的密码。
-- **`admin_api`**：成员 Admin API 的 bearer 令牌，直接访问 Admin API 的地址（`/node`、`/status`、`/config/check`）。
+- **`admin_api`**：成员 Admin API 的 bearer 令牌，直接访问 Admin API 的地址（`/node`、`/status`、`/config/check`）。令牌可以是
+  成员的 `admin.token_file` 令牌，也可以是成员在控制台 **账户 → API 令牌** 页面签发的令牌（[Admin API 的令牌](console.zh-CN.md#api-令牌)），
+  成员的 Administrator 无需复制文件即可为管理端签发一个。
 - **`link`**：主动连接管理端的成员（见 [NAT 后面的成员](#nat-后面的成员)），通过注册而非 URL 添加，管理端经其连接访问其 Admin API。
 
 两者都提供时宜选择控制台：控制台用户是人所持有的，其登录减速机制也在网络上保护它。成员的 URL 必须是 `https`，或只指向回环

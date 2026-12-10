@@ -108,7 +108,7 @@ func StartConsoleWith(engine *fib.Engine, c *config.Console, a *config.Admin, co
 	// The logins exist once the console is started, which may serve /mcp
 	// at once.
 	var logins atomic.Pointer[login.Logins]
-	inner := &Server{configs: configs, report: report, maxBody: a.ConfigBytes(), source: SourceConsole}
+	inner := &Server{configs: configs, report: report, maxBody: a.ConfigBytes(), source: SourceConsole, tokenFile: a.TokenFile != ""}
 	cs.inner = inner
 	cs.api = inner.routes()
 	// The assistant is made whenever the build has one, even without

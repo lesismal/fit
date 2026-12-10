@@ -631,7 +631,8 @@ inventory are any role's to read, as the members' states are; a member's logs ne
 ### The command line: fit cluster
 
 `fit cluster` reaches a manager through **its Admin API**, as `fit check` reaches a fit: `-c` names
-the bootstrap config whose `admin` says where the Admin API listens and its `token_file`; `-ca`,
+the bootstrap config whose `admin` says where the Admin API listens and its `token_file`, or the API
+token the manager's **Account → API tokens** page issued, carried the same way; `-ca`,
 `-server-name`, `-cert` and `-key` are for an Admin API over TLS. The manager serves its endpoints
 there under `/cluster/`. Whoever holds the Admin API's token can change the manager's own config,
 so the Admin API acts as a cluster-wide admin whatever the roles say, and the audit log records it
@@ -729,7 +730,9 @@ A member is a fit the manager can reach, one of three ways:
   password to be changed is reported, and its session logged out: the manager never changes a
   member's password.
 - **`admin_api`**: its Admin API's bearer token, at the Admin API's own address (`/node`,
-  `/status`, `/config/check`).
+  `/status`, `/config/check`). The token is the member's `admin.token_file` token, or one issued
+  on its console's **Account → API tokens** page ([the Admin API's tokens](console.md#api-tokens)),
+  which a member's administrator can make for a manager without copying a file.
 - **`link`**: a member that links out to the manager (see [members behind NAT](#members-behind-nat)),
   added by enrollment rather than by its URL, whose Admin API the manager reaches over its link.
 

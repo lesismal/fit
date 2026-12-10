@@ -111,6 +111,12 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            one role's; POST issues one, PATCH
 //	                            /tokens/{role}/{id} changes its expiry,
 //	                            DELETE revokes it (see tokens.go)
+//	GET    /api-tokens          the Admin API's own tokens (apitokens.go),
+//	                            which it accepts beside token_file's, for
+//	                            itself and the cluster API it serves; POST
+//	                            issues one, answered with the token shown
+//	                            this once; PATCH /api-tokens/{id} changes
+//	                            its expiry, DELETE revokes it
 //	GET    /media/library       the media libraries and their scans;
 //	                            /media/library/{name} one library, with a
 //	                            page of its items; .../items/{id} one item;
@@ -206,12 +212,15 @@ const DryRunHeader = "Fit-Dry-Run"
 // config, and applies the result as any change, with If-Match required. A
 // reapply fix applies the running config again, as a reload does.
 type Server struct {
-	configs  *Configs
-	report   func(Result)
-	token    []byte // nil when no token is asked for
-	loopback bool   // a TCP address without a token: the Host field must name a loopback host
-	maxBody  int64
-	source   string // what the configs this server applies are from
+	configs *Configs
+	report  func(Result)
+	token   []byte // the token admin.token_file holds; nil when there is none
+	// tokenFile says admin.token_file is set, which GET /api-tokens answers
+	// with: the token is accepted beside the tokens the store keeps.
+	tokenFile bool
+	loopback  bool // a TCP address without a token: the Host field must name a loopback host
+	maxBody   int64
+	source    string // what the configs this server applies are from
 	// audit, when not nil, writes the changes of media files to the
 	// assistant's audit log (module.AdminHost's Audit): the console's
 	// server sets it.
@@ -246,6 +255,12 @@ func Start(a *config.Admin, configs *Configs, report func(Result), warnf func(fo
 		if s.token = []byte(strings.TrimSpace(string(data))); len(s.token) == 0 {
 			return nil, fmt.Errorf("admin: token_file %s is empty", a.TokenFile)
 		}
+		s.tokenFile = true
+	}
+	// The tokens the store keeps, issued on the console's pages or through
+	// these endpoints, are accepted beside that one.
+	if err := s.configs.loadAPITokens(); err != nil {
+		return nil, fmt.Errorf("admin: API tokens: %w", err)
 	}
 	var certs *certFiles
 	if a.TLS() {
@@ -356,6 +371,12 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /tokens/{role}", s.issueToken)
 	mux.HandleFunc("PATCH /tokens/{role}/{id}", s.tokenExpiry)
 	mux.HandleFunc("DELETE /tokens/{role}/{id}", s.revokeToken)
+	// The Admin API's own tokens (apitokens.go), accepted beside
+	// admin.token_file's by this API and the cluster API it serves.
+	mux.HandleFunc("GET /api-tokens", s.listAPITokens)
+	mux.HandleFunc("POST /api-tokens", s.issueAPIToken)
+	mux.HandleFunc("PATCH /api-tokens/{id}", s.apiTokenExpiry)
+	mux.HandleFunc("DELETE /api-tokens/{id}", s.revokeAPIToken)
 	// What module packages linked into this fit add (module.RegisterAdmin).
 	for _, ext := range module.AdminExtensions() {
 		for _, ep := range ext.Endpoints {
@@ -411,41 +432,50 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 // guard refuses what must not reach the API: a request without the token,
-// when one is asked for, but for the dashboard's files, which hold no data
-// and ask for the token themselves; one from a web page, which a browser
-// marks with Origin, but a GET from the API's own origin, as the
-// dashboard's are; and, on a TCP address without a token, one whose Host is
-// not a loopback name, as a web page's is after DNS rebinding.
+// when one is asked for, admin.token_file's or one the store keeps, but for
+// the dashboard's files, which hold no data and ask for the token
+// themselves; one from a web page, which a browser marks with Origin, but a
+// GET from the API's own origin, as the dashboard's are; and, on a TCP
+// address without a token, one whose Host is not a loopback name, as a web
+// page's is after DNS rebinding.
 func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if user, _ := s.configs.TemporaryPassword(); user != "" {
 			writeError(w, http.StatusForbidden, fmt.Sprintf("the console user %q still has its temporary password: change it on the console first", user))
 			return
 		}
+		tokens := s.configs.tokenSet()
+		issued := tokens.len() > 0
+		// required: while the API has a token of its own, admin.token_file's
+		// or one the store keeps, every request must carry one.
+		required := s.token != nil || issued
 		valid := false
-		if s.token != nil {
-			got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-			valid = ok && subtle.ConstantTimeCompare([]byte(got), s.token) == 1
-			if !valid && !isDashboard(r) {
-				w.Header().Set("WWW-Authenticate", `Bearer realm="fit admin"`)
-				// Nothing more is taken on a connection that asks without
-				// the token: it is not kept for another try.
-				w.Header().Set("Connection", "close")
-				writeError(w, http.StatusUnauthorized, "a valid bearer token is needed")
-				return
+		got, bearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if bearer && required {
+			valid = s.token != nil && subtle.ConstantTimeCompare([]byte(got), s.token) == 1
+			if !valid && issued {
+				valid = tokens.verify(got, r.RemoteAddr)
 			}
+		}
+		if required && !valid && !isDashboard(r) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="fit admin"`)
+			// Nothing more is taken on a connection that asks without
+			// the token: it is not kept for another try.
+			w.Header().Set("Connection", "close")
+			writeError(w, http.StatusUnauthorized, "a valid bearer token is needed")
+			return
 		}
 		if o := r.Header.Get("Origin"); o != "" && !sameOriginRead(r, o) {
 			writeError(w, http.StatusForbidden, "requests from web pages are refused")
 			return
 		}
-		if s.loopback && !loopbackHost(r.Host) {
+		if s.loopback && !valid && !loopbackHost(r.Host) {
 			writeError(w, http.StatusForbidden, "the Host field must name a loopback host")
 			return
 		}
 		if c, ok := r.Context().Value(connKey{}).(*limitConn); ok {
 			switch {
-			case s.token == nil || valid:
+			case !required || valid:
 				c.authenticate()
 			case !c.authenticated():
 				// A dashboard file asked for without the token: nothing

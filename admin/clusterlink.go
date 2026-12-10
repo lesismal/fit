@@ -21,7 +21,7 @@ const SourceCluster = "cluster"
 // nil, is told of each config applied; logf, when not nil, of each change,
 // as the console logs its users'.
 func LinkAPI(a *config.Admin, configs *Configs, report func(Result), logf func(format string, args ...any)) http.Handler {
-	s := &Server{configs: configs, report: report, maxBody: a.ConfigBytes(), source: SourceCluster}
+	s := &Server{configs: configs, report: report, maxBody: a.ConfigBytes(), source: SourceCluster, tokenFile: a.TokenFile != ""}
 	mux := s.routes()
 	if logf == nil {
 		logf = func(string, ...any) {}

@@ -46,8 +46,10 @@ func start(t *testing.T, doc string, a *config.Admin) *fixture {
 	return startEnv(t, doc, a, runtime.Env{Metrics: observe.NewMetrics()})
 }
 
-// startEnv is start with env for compiling configs.
-func startEnv(t *testing.T, doc string, a *config.Admin, env runtime.Env) *fixture {
+// startEnv is start with env for compiling configs, and before, when given,
+// a call on the Configs made before the Admin API starts: how a test gives
+// the Configs a store.
+func startEnv(t *testing.T, doc string, a *config.Admin, env runtime.Env, before ...func(*Configs)) *fixture {
 	t.Helper()
 	data := []byte(doc)
 	c, err := config.Load(data)
@@ -69,6 +71,9 @@ func startEnv(t *testing.T, doc string, a *config.Admin, env runtime.Env) *fixtu
 	}
 	f := &fixture{configs: NewConfigs(rt, s, env, c, data, SourceFile, a.HistoryLen()), server: s,
 		client: &http.Client{Timeout: 10 * time.Second}}
+	for _, fn := range before {
+		fn(f.configs)
+	}
 	if f.admin, err = Start(a, f.configs, nil, nil); err != nil {
 		t.Fatal(err)
 	}

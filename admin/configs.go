@@ -104,6 +104,11 @@ type Configs struct {
 	// the fitstore files exported and imported.
 	sealer *store.Store
 
+	// tokens are the Admin API's own tokens (decision 040), kept in the
+	// store's section, or in memory without a store; their own lock, since
+	// the Admin API's guard reads them on every request.
+	tokens apiTokens
+
 	// tempUser is the console user whose password is a temporary one, as
 	// fit run -admin makes it, until tempUntil; while tempUser is set the
 	// Admin API refuses every request. Under tempMu, a lock of its own,

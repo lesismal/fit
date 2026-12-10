@@ -18,10 +18,16 @@ a client certificate. It is off when `admin` is left out. Read when fit starts. 
 where the kernel offers it (Linux 5.6+, with `net.mptcp.enabled`), falling back to plain TCP;
 off by default, and a Unix socket has no paths.
 
-A connection that has not made a request with the token (with no `token_file`, any request) is
-closed 5s after it is accepted, whatever it is doing, reading a request or writing an answer;
-the dashboard's files it may fetch are answered with `Connection: close`, so that requests queued
-on it do not hold it. `max_conns` keeps a quarter of the connections for those that have; when
+`GET /api-tokens` lists the API's own tokens, which it accepts beside `token_file`'s: named
+tokens kept, by their hashes, in the store's `api_tokens` section, issued with `POST /api-tokens`
+(the token itself is shown once, never kept), their expiry changed with `PATCH /api-tokens/{id}`
+and revoked with `DELETE`, and managed on the console's Account pages. While the API has one, every
+request must carry a token; with neither, only loopback clients reach it.
+
+A connection that has not made a request with the token (with no `token_file` and no API token,
+any request) is closed 5s after it is accepted, whatever it is doing, reading a request or writing
+an answer; the dashboard's files it may fetch are answered with `Connection: close`, so that
+requests queued on it do not hold it. `max_conns` keeps a quarter of the connections for those that have; when
 they are taken, a new connection closes the oldest unauthenticated one of the client holding the
 most of them, rather than being refused, so that clients that only reconnect cannot keep an admin
 out.

@@ -1499,10 +1499,16 @@ a client certificate. It is off when `admin` is left out. Read when fit starts. 
 where the kernel offers it (Linux 5.6+, with `net.mptcp.enabled`), falling back to plain TCP;
 off by default, and a Unix socket has no paths.
 
-A connection that has not made a request with the token (with no `token_file`, any request) is
-closed 5s after it is accepted, whatever it is doing, reading a request or writing an answer;
-the dashboard's files it may fetch are answered with `Connection: close`, so that requests queued
-on it do not hold it. `max_conns` keeps a quarter of the connections for those that have; when
+`GET /api-tokens` lists the API's own tokens, which it accepts beside `token_file`'s: named
+tokens kept, by their hashes, in the store's `api_tokens` section, issued with `POST /api-tokens`
+(the token itself is shown once, never kept), their expiry changed with `PATCH /api-tokens/{id}`
+and revoked with `DELETE`, and managed on the console's Account pages. While the API has one, every
+request must carry a token; with neither, only loopback clients reach it.
+
+A connection that has not made a request with the token (with no `token_file` and no API token,
+any request) is closed 5s after it is accepted, whatever it is doing, reading a request or writing
+an answer; the dashboard's files it may fetch are answered with `Connection: close`, so that
+requests queued on it do not hold it. `max_conns` keeps a quarter of the connections for those that have; when
 they are taken, a new connection closes the oldest unauthenticated one of the client holding the
 most of them, rather than being refused, so that clients that only reconnect cannot keep an admin
 out.
@@ -1606,13 +1612,13 @@ In JSON:
 | --- | --- | --- | --- |
 | `address` | string | `"127.0.0.1:2019"` | Where the Admin API listens: a host and port, or "unix/" and the path of a Unix socket, as in "unix//run/fit/admin.sock". A host that is not a loopback address or localhost needs token_file, cert_file and key_file, so that only holders of the token reach the API and the token never crosses a network in the clear. 127.0.0.1:2019 when left out. |
 | `mptcp` | boolean |  | Listen the Admin API with Multipath TCP where the kernel offers it (Linux 5.6+, net.mptcp.enabled), falling back to plain TCP where it does not. Off by default; a Unix socket has no paths. |
-| `token_file` | string |  | A file holding a token that every request must carry, as "Authorization: Bearer <token>"; no token is asked for when left out. |
+| `token_file` | string |  | A file holding a token that every request must carry, as "Authorization: Bearer <token>". The tokens issued on the console's Account pages are accepted beside it; while the API has one, every request must carry a token. No token is asked for when there is neither, on a loopback address. |
 | `cert_file` | string |  | A PEM file with the Admin API's certificate, followed by any intermediates; with key_file, the API is served over TLS, 1.2 or later. The files are read again when they change, so that a renewed certificate is served without a restart. Not for a Unix socket. |
 | `key_file` | string |  | A PEM file with the certificate's private key. |
 | `client_ca_file` | string |  | A PEM file with the CAs that clients' certificates must chain to: with it, every client must present a valid certificate, besides the token, before it is heard. Needs cert_file and key_file; read again when it changes, as they are. |
 | `history` | integer, 0 or more | `10` | How many of the configs applied, the running one included, are kept to be read back. 10 when left out or 0. |
 | `max_config_bytes` | integer, 0 or more | `4194304` | The largest config the Admin API takes; a larger one gets 413. 4 MiB when left out or 0. |
-| `max_conns` | integer, 0 or more | `16` | The most connections the Admin API keeps open at once, a quarter of them kept for those that have made a request with the token (any request, without token_file). When they are taken, a new connection closes the oldest of those that have not, of the client holding the most, and is closed as it is accepted only when every one has; one past a client's share, a quarter of them, is closed too, but for loopback clients. A connection that has not is closed 5s after it is accepted, whatever it is doing. 16 when left out or 0. |
+| `max_conns` | integer, 0 or more | `16` | The most connections the Admin API keeps open at once, a quarter of them kept for those that have made a request with the token (any request, without a token at all). When they are taken, a new connection closes the oldest of those that have not, of the client holding the most, and is closed as it is accepted only when every one has; one past a client's share, a quarter of them, is closed too, but for loopback clients. A connection that has not is closed 5s after it is accepted, whatever it is doing. 16 when left out or 0. |
 | `node_id` | string |  | This fit's node ID, which the Admin API's GET /node answers and a manager of many fits knows it by: 1 to 64 letters, digits, '.', '_' and '-', starting with a letter or digit. Left out, fit makes one, a random UUID, once, and keeps it in the store, or without one in a file beside the config, as fit.node-id beside fit.json; set it where neither lasts, as in a container whose config is read-only. |
 | `disable_dashboard` | boolean |  | Do not serve the dashboard, the read-only web pages at /dashboard/ that show the routes, services, upstreams and their health, certificates and config versions from the Admin API's GET endpoints; served when left out or false. |
 | `store` | [object](#config-store) |  | Keep the config encrypted in a file of its own, the store, which is the base config fit runs from then on: every config applied is written to it, and what this file sets beside admin is only the store's first content, used when the store does not exist yet. Left out, the config lives in this file. |

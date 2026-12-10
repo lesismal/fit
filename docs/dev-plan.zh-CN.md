@@ -412,6 +412,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I245 | 模块的路由在模块内编辑（`FitConfig.routes`）：WebDAV、流媒体、WebRTC、媒体令牌、媒体库、同步接收、BitTorrent；缓存页编辑缓存的路由，证书页编辑监听的 `tls` | — | done |
 | I246 | 常用设置在前：`fit:"common"` 标签、schema `x-fit-common`，表单把其余字段折叠到“更多设置” | — | done |
 | I250 | 在工作台里开启与关闭助手：`admin.assistant.enabled`、store 中的开关与 `POST /api/m/ai/state`；关闭时模块仍提供，新增“开始”页、设置页开关与 Global 区块 | I124 | done |
+| I251 | Admin API 与集群 API 的 API 令牌：命名令牌以哈希保存在 store 的 `api_tokens` 分区，与 `token_file` 的令牌并列接受（存在任一时要求），在工作台账户页面及 `GET`、`POST`、`PATCH`、`DELETE /api-tokens` 上签发、过期与吊销 | I104, I141 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7720,3 +7721,25 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 - **基准**：不需要；只涉及控制台与助手的控制路径。
 - **决定**：[039](decisions/039-assistant-switch.zh-CN.md)，已接受：模块常驻提供、默认关闭；store 保存开关；对话、
   工具、提案与 MCP 同一道门；`admin` 的其余部分仍需重启。
+
+### I251 Admin API 与集群 API 的 API 令牌，在工作台管理 — done
+
+- **原因**：用户提出（2026-12-10）：fit 的集群管理与管理 API 应支持用 API 令牌访问，并在管理页面中管理 API 令牌。
+  此前唯一的令牌是 `admin.token_file`，在 fit 启动时读取：换令牌要改文件并重启，所有程序共用一个，且不能命名、
+  过期、吊销，也无法知道最近在哪里用过。集群管理 API 就是同一个 Admin API 在 `/cluster/` 下的端点，成员的
+  `admin_api` 凭据也是这个令牌，所以 `fit cluster`、管理端的自动化，以及管理端为成员保存的凭据都有这个缺口。
+- **完成**：Admin API 在 `token_file` 的令牌之外接受命名令牌：`fitad1.<16 位十六进制>.<32 字节 base64url>`，签发时
+  显示一次，只把整个令牌的 SHA-256 连同名称、备注、创建与过期时间保存在 store 的 `api_tokens` 分区。`GET /api-tokens`
+  列出令牌（以及 store 是否保存、是否设置了 `token_file`、API 是否要求每个请求携带令牌），`POST` 签发，
+  `PATCH /api-tokens/{id}` 修改过期时间，`DELETE` 立即吊销。只要 API 有其中任一种令牌，每个请求都必须携带一个；两者
+  都没有时与以前一样只限本机，因此第一个令牌开启认证，吊销最后一个（或在没有 store 时重启）回到开放状态。检查是在
+  被替换的快照上无锁查找；最近使用（秒与地址）保存在内存中。工作台的 **账户 → API 令牌** 页面签发（只显示一次，带
+  复制按钮）、列出、修改过期时间并吊销，没有 store 时说明不会保存，并说明令牌是集群范围管理员的凭据。`/cluster/` 下的
+  集群管理 API 与成员的 `admin_api` 凭据都可使用这些令牌，与 `token_file` 的相同。
+- **测试**：`go test -race ./admin ./internal/apitoken ./schema`：令牌的格式与哈希；API 开放、第一个令牌的作用、列出与
+  最近使用、过期（包括把时钟拨到过期之后）、吊销、最后一个吊销后重新开放；store 分区在启动时读取、由修改写入、由新的
+  `Configs` 加载；分区允许与拒绝的内容；上限与各种拒绝；以及控制台自己的路由签发令牌后 Admin API 立即接受、吊销后立即
+  拒绝。
+- **基准**：未运行（规则 26）；只涉及控制面。存在令牌时请求路径多一次 SHA-256 与一次映射查找，若今后成为问题可做微基准。
+- **决定**：[040](decisions/040-api-tokens.zh-CN.md)，已接受：命名令牌按哈希保存在 store；与 `token_file` 并列接受；
+  只要有令牌就要求令牌；在账户页面与 `/api-tokens` 管理；令牌等同 `Admin API`（集群范围管理员）；令牌不在配置中。

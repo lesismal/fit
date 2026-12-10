@@ -19,6 +19,7 @@ once, is sealed in the store, and is what fit starts from next time. The design 
 - [The console](#the-console)
 - [Users and fit hash-password](#users-and-fit-hash-password)
 - [Logins and sessions](#logins-and-sessions)
+- [API tokens](#api-tokens)
 - [The pages](#the-pages)
 - [Checking the running config](#checking-the-running-config)
 - [Limits and timeouts](#limits-and-timeouts)
@@ -286,6 +287,48 @@ endpoints answer `409`. The users and their first hashes stay in the bootstrap f
 The `admin` logger records who logged in and from where, each failed login, each logout, and each
 change a user made with the config version it applied.
 
+## API tokens
+
+The **Account → API tokens** page issues the Admin API's own tokens: named credentials a program
+sends as `Authorization: Bearer <token>` to the Admin API, and so to the cluster management
+endpoints a manager serves under `/cluster/`, for `fit cluster`, an automation, or the `admin_api`
+credentials a manager keeps for a member. A token is shown once, when it is made, and only its
+SHA-256 is kept, in the store's `api_tokens` section; the page lists the tokens with their expiry
+and last use, changes an expiry and revokes one. Without `admin.store` there is nowhere to keep
+them: they last until fit restarts, and the page says so.
+
+A token is a cluster-wide administrator's credential, as `admin.token_file`'s is: whoever holds one
+can change the manager's config and the members' credentials, so the page says to keep it secret.
+On a manager whose cluster has roles, only a cluster-wide admin may change the manager's own config
+and credentials, and its tokens are among them.
+
+While the API has a token, `token_file`'s or one made here, every request must carry one:
+
+```sh
+curl -H "Authorization: Bearer fitad1.0123456789abcdef..." https://fit.example.com:2019/status
+```
+
+With neither, the API is reached by loopback clients without a token, as it was, and its `Host`
+field must name a loopback host. Making the first token ends that: every request asks for one from
+then on, and revoking the last (or a restart without a store) returns the API to open on loopback.
+A token expires never, at a time, or after a lifetime (`720h`, `30d`); an expired or revoked token
+is refused at its next request. The last use the page shows (the time and the
+address) is kept in memory, so it starts again at each restart.
+
+The endpoints are the Admin API's, and the console serves the same ones to its pages under
+`/api/m/admin/`:
+
+| | |
+| --- | --- |
+| `GET /api-tokens` | the tokens, with `store` (whether the store keeps them), `token_file` (whether `admin.token_file`'s token is accepted too) and `enforced` (whether every request must carry one) |
+| `POST /api-tokens` | issue one from `{"name", "note", "expires_at" \| "ttl"}`, answered with `{"token", "id", ...}`; the token is shown this once |
+| `PATCH /api-tokens/{id}` | change its expiry from `{"expires_at" \| "ttl"}` |
+| `DELETE /api-tokens/{id}` | revoke it |
+
+The `api_tokens` section is the store's, not the config's: `GET /config` never shows it, and a
+config exported, imported or synced by a manager carries no token. A fit that has never issued one
+behaves as before. The design is [decision 040](decisions/040-api-tokens.md).
+
 ## The pages
 
 After logging in, the workbench. Its menu lists the modules the console serves under small section
@@ -402,7 +445,8 @@ features, and are removed in a later release.
   links; and **BitTorrent config**. They read the client's events on the console's own route,
   `GET /api/m/admin/bittorrent/events`, a stream the console writes on its connection, and poll
   for the rates.
-- **Account**: the signed-in user's password, and the console users' (below); **This node**, who
+- **Account**: the signed-in user's password, and the console users' (below); **API tokens**, the
+  Admin API's own tokens, issued and revoked from the page (above); **This node**, who
   this fit is, as `GET /api/node` says: its node ID (copied with a click), where the ID is kept, the
   host, fit's, fib's and Go's versions (a release tag as it is; a build from a checkout as its Go
   pseudo-version, `v0.0.0-<time>-<hash>`), the start and uptime, the running config's version
@@ -460,8 +504,9 @@ module's endpoints are under `/api/m/<module>/`: the config's module, `admin`, s
 `GET /api/m/admin/schema`, the Admin API's endpoints under `/api/m/admin/`, behind a session instead
 of the token, as `GET /api/m/admin/config`, and the pages' own: `GET /api/m/admin/users` (the
 signed-in user, the users, and whether a store keeps them), `POST /api/m/admin/account/password`
-(one's own password, with the current one), `POST /api/m/admin/users/password` (another user's), and
-the raw editors' `POST /api/m/admin/config/render?format=`, `POST /api/m/admin/config/parse?format=`
+(one's own password, with the current one), `POST /api/m/admin/users/password` (another user's), the API tokens' `GET`, `POST`, `PATCH` and
+`DELETE` on `/api/m/admin/api-tokens[/{id}]` (above), and the raw editors'
+`POST /api/m/admin/config/render?format=`, `POST /api/m/admin/config/parse?format=`
 and `PUT /api/m/admin/config/text?format=&members=`. A role's module serves its pages' API, as
 `POST /api/m/llm.hub/rpc/hub/nodes`.
 
