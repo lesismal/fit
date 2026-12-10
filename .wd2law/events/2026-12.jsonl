@@ -142,3 +142,27 @@
 {"ts":"2026-12-10T20:42:53+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M3 完成：AI 助手覆盖全部功能（提示词、WebDAV 工具、六个技能、问 AI 按钮、中英文文档）"}
 {"ts":"2026-12-10T20:47:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M3 追加：service-discovery 技能与 config_sources 工具（提供方）；技能 30 个，文档与测试同步"}
 {"ts":"2026-12-10T21:38:28+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"新增规则 29：适合助手的功能须在同一任务补齐提示词/工具/技能/问AI/中英文文档"}
+{"ts":"2026-12-10T21:49:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-214911","to":"open"}
+{"ts":"2026-12-10T21:53:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M4","to":"planned","note":"隧道多协议传输：KCP 与 HTTP/2（h2/h2c），每个角色可配多种协议"}
+{"ts":"2026-12-10T21:53:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M4-T01","to":"todo","note":"后端：配置新增 kcp/h2/h2c，实现两种传输层，hub/node/proxy 多协议可用"}
+{"ts":"2026-12-10T21:53:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M4-T02","to":"todo","note":"控制台：hub 监听编辑器与 node/proxy 端点编辑器支持 kcp/h2/h2c"}
+{"ts":"2026-12-10T21:53:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M4-T03","to":"todo","note":"助手：提示词、工具、技能、Ask AI 与函数页补新协议（规则 29）"}
+{"ts":"2026-12-10T21:53:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M4-T04","to":"todo","note":"测试与文档：kcp/h2/h2c e2e 与慢速/大报文/断连测试，中英文文档、dev-plan/progress"}
+{"ts":"2026-12-10T21:53:39+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M4-T02"}
+{"ts":"2026-12-10T21:53:39+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M4-T03"}
+{"ts":"2026-12-10T21:53:39+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M4-T04"}
+{"ts":"2026-12-10T21:53:40+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-214911","from":"open","to":"closed"}
+{"ts":"2026-12-10T21:53:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M4-T01","from":"todo","to":"doing","note":"session S20261210-215341"}
+{"ts":"2026-12-10T21:53:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M4","from":"planned","to":"active"}
+{"ts":"2026-12-10T21:53:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-215341","to":"open","note":"M4-T01"}
+{"ts":"2026-12-10T22:00:26+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261210-215341","note":"M4-T01 后端：config 增加 kcp/h2/h2c（enum、TLS、path、bare、端点校验、UDP 绑定），新增 transport/kcp 与 transport/h2（h2 用 fib HTTP/2 流双工，客户端 SendQueue 不阻塞 fib worker），hub/uplink 已接入；e2e 新增 kcp/h2/h2c 全量用例与多协议用例均通过"}
+{"ts":"2026-12-10T22:14:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M4-T02","from":"todo","to":"done","note":"hub.js/shared.js/node.js/proxy.js: 协议名、徽标、地址提示、监听协议下拉与路径字段、默认端点；失败的监听与出错的上联加问 AI（tunnel-setup）"}
+{"ts":"2026-12-10T22:14:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M4-T03","from":"todo","to":"done","note":"prompt 概念与读取说明、tunnel-setup 技能（选型与排障）、控制台指南问 AI 表英文中文、函数页无需新工具"}
+{"ts":"2026-12-10T22:14:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M4-T04","from":"todo","to":"done","note":"transport 单测（含错误 pin）、e2e 全量用例与 TestMultiProtocol、决定 041 中英文、tunnel/console/tutorial/reference/schema 中英文、dev-plan 与 progress 中英文；make test-changed 通过"}
+{"ts":"2026-12-10T22:14:06+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261210-215341","note":"M4-T01 完成：config kcp/h2/h2c；transport/kcp 与 transport/h2；hub/uplink 接入；e2e kcp/h2/h2c + 多协议通过；test-changed 通过"}
+{"ts":"2026-12-10T22:14:06+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M4","from":"active","to":"done"}
+{"ts":"2026-12-10T22:14:06+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M4"}
+{"ts":"2026-12-10T22:14:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"verify","id":"M4-T01","to":"fail","note":"go build ./...","meta":{"verify":"build fail","verify_failed":"build","verify_ms":"480"}}
+{"ts":"2026-12-10T22:14:20+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M4-T01","from":"doing","to":"review","note":"隧道新增 kcp/h2/h2c 传输；config 与 hub/node/proxy 多协议；控制台、助手、决定 041 与中英文文档；e2e 与 make test-changed 通过","meta":{"checked":"","verify":"build ok,test ok","verify_ms":"8011"}}
+{"ts":"2026-12-10T22:14:20+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M4","from":"done","to":"active","note":"task reopened"}
+{"ts":"2026-12-10T22:14:20+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"隧道新增 kcp/h2/h2c 传输；config 与 hub/node/proxy 多协议；控制台、助手、决定 041 与中英文文档；e2e 与 make test-changed 通过"}
