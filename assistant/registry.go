@@ -199,6 +199,10 @@ func groupRank(g string) int {
 // levelRank orders the levels, off lowest.
 func levelRank(level string) int { return slices.Index(config.AssistantLevels, level) }
 
+// canApply reports whether a level applies proposals: apply, and write,
+// which includes it.
+func canApply(level string) bool { return levelRank(level) >= levelRank(config.AssistantApply) }
+
 // Allowed reports whether a user of level may call t under settings s, and
 // why not.
 func (t *Tool) Allowed(level string, s *config.Assistant) (bool, string) {

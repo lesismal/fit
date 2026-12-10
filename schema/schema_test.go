@@ -108,3 +108,39 @@ func TestCommonFields(t *testing.T) {
 		}
 	}
 }
+
+// TestAssistantWriteSchema: the assistant's users' level and its
+// default_level offer write, above apply, and confirm_writes is a boolean
+// on when left out.
+func TestAssistantWriteSchema(t *testing.T) {
+	out, err := Generate()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Defs map[string]struct {
+			Properties map[string]struct {
+				Enum    []string        `json:"enum"`
+				Type    string          `json:"type"`
+				Default json.RawMessage `json:"default"`
+			} `json:"properties"`
+		} `json:"$defs"`
+	}
+	if err := json.Unmarshal(out, &s); err != nil {
+		t.Fatal(err)
+	}
+	levels := func(def, prop string) []string {
+		t.Helper()
+		got := s.Defs[def].Properties[prop].Enum
+		if len(got) == 0 || got[len(got)-1] != "write" {
+			t.Errorf("%s.%s: %v", def, prop, got)
+		}
+		return got
+	}
+	levels("config.Assistant", "default_level")
+	levels("config.AssistantUser", "level")
+	cw := s.Defs["config.AssistantUser"].Properties["confirm_writes"]
+	if cw.Type != "boolean" || string(cw.Default) != "true" {
+		t.Errorf("confirm_writes: %+v", cw)
+	}
+}

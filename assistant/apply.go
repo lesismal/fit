@@ -178,7 +178,7 @@ func (a *Assistant) viewFrom(ctx context.Context, user, conv string, p *Proposal
 	v := &ProposalView{ID: p.ID, User: user, Conversation: conv, Revision: p.Revision, Created: p.Created, Updated: p.Updated,
 		BaseVersion: p.BaseVersion, BaseETag: p.BaseETag, Version: b.cur.version, ETag: b.cur.etag, Stale: b.kind != "" && p.BaseETag != b.cur.etag,
 		Kind: b.kind, Changed: b.changed, Diff: map[string]string{}, Valid: b.valid, Errors: b.errors, Fixes: b.fixes, Rollback: b.rollback,
-		Purges: b.purges, Media: b.media, MediaTag: b.mediaTag, Error: p.Error, Level: level, CanApply: level == config.AssistantApply}
+		Purges: b.purges, Media: b.media, MediaTag: b.mediaTag, Error: p.Error, Level: level, CanApply: canApply(level)}
 	if v.Changed == nil {
 		v.Changed = []string{}
 	}
@@ -265,7 +265,7 @@ func (a *Assistant) proposalsHandler(r *console.Request) {
 	r.Go(func() {
 		s := a.Settings()
 		users := []string{viewer}
-		if a.Level(s, viewer) == config.AssistantApply && a.o.Console != nil {
+		if canApply(a.Level(s, viewer)) && a.o.Console != nil {
 			for _, u := range a.o.Console.Users {
 				if u.Username != viewer {
 					users = append(users, u.Username)
@@ -298,7 +298,7 @@ func (a *Assistant) owner(viewer, named string) (string, bool) {
 	if named == "" || named == viewer {
 		return viewer, true
 	}
-	return named, a.Level(a.Settings(), viewer) == config.AssistantApply
+	return named, canApply(a.Level(a.Settings(), viewer))
 }
 
 // proposalHandler answers GET /api/proposals/{conversation} (?user= for
@@ -312,7 +312,7 @@ func (a *Assistant) proposalHandler(r *console.Request) {
 	case method == "GET" && action == "":
 		user, ok := a.owner(r.User, r.Request.URL.Query().Get("user"))
 		if !ok {
-			_ = console.Error(r.Context, 403, "only a user whose level is apply reads another user's proposal")
+			_ = console.Error(r.Context, 403, "only a user whose level is apply or write reads another user's proposal")
 			return
 		}
 		viewer := r.User
@@ -340,7 +340,7 @@ func (a *Assistant) proposalHandler(r *console.Request) {
 		}
 		user, ok := a.owner(r.User, body.User)
 		if !ok {
-			_ = console.Error(r.Context, 403, "only a user whose level is apply acts on another user's proposal")
+			_ = console.Error(r.Context, 403, "only a user whose level is apply or write acts on another user's proposal")
 			return
 		}
 		viewer := r.User
@@ -420,10 +420,10 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 		a.Audit(entry)
 		_ = r.JSON(status, applyResult{Outcome: outcome, Error: msg, Proposal: v})
 	}
-	if level := a.Level(a.Settings(), viewer); level != config.AssistantApply {
+	if level := a.Level(a.Settings(), viewer); !canApply(level) {
 		p := a.pending(r, user, conv, body.ID)
 		if p != nil {
-			refuse(403, OutcomeRefused, fmt.Sprintf("%s's level is %s: only a user whose level is apply applies a proposal", viewer, level), p, nil)
+			refuse(403, OutcomeRefused, fmt.Sprintf("%s's level is %s: only a user whose level is apply or write applies a proposal", viewer, level), p, nil)
 		}
 		return
 	}

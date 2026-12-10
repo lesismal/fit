@@ -231,3 +231,42 @@ func TestAssistantMCP(t *testing.T) {
 		t.Error("the settings")
 	}
 }
+
+// TestAssistantWriteLevel: write is the level above apply, listed like the
+// others; confirm_writes says whether a write waits for the person, on when
+// left out, so settings saved before it existed still need a confirmation.
+func TestAssistantWriteLevel(t *testing.T) {
+	console := &Console{Users: []ConsoleUser{{Username: "ada"}, {Username: "bob"}, {Username: "cy"}}}
+	a, err := LoadAssistant([]byte(`{"default_level": "write",
+		"users": [{"username": "ada", "level": "write", "confirm_writes": false}, {"username": "bob", "level": "write"}]}`), console)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Level("ada") != AssistantWrite || a.Level("bob") != AssistantWrite || a.Level("cy") != AssistantWrite {
+		t.Errorf("levels: %s %s %s", a.Level("ada"), a.Level("bob"), a.Level("cy"))
+	}
+	if a.ConfirmWrites("ada") || !a.ConfirmWrites("bob") || !a.ConfirmWrites("cy") {
+		t.Errorf("confirm_writes: %v %v %v", a.ConfirmWrites("ada"), a.ConfirmWrites("bob"), a.ConfirmWrites("cy"))
+	}
+	if got := AssistantLevels[len(AssistantLevels)-1]; got != AssistantWrite {
+		t.Errorf("the last level is %q", got)
+	}
+	// A store saved before confirm_writes existed reads it as on.
+	old, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write"}]}`), console)
+	if err != nil || !old.ConfirmWrites("ada") {
+		t.Errorf("a setting without confirm_writes: %v %v", old, err)
+	}
+	// Said as true, it is on as well.
+	on, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": true}]}`), console)
+	if err != nil || !on.ConfirmWrites("ada") {
+		t.Errorf("confirm_writes true: %v %v", on, err)
+	}
+	// A level not one of the enum is refused, and so is a confirm_writes
+	// that is not a boolean.
+	if _, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "writes"}]}`), console); err == nil {
+		t.Error("a level not one of the enum loaded")
+	}
+	if _, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": "no"}]}`), console); err == nil {
+		t.Error("a confirm_writes that is not a boolean loaded")
+	}
+}

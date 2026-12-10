@@ -669,3 +669,26 @@ func TestListenerSelection(t *testing.T) {
 		}
 	}
 }
+
+// TestAssistantWriteSettings: the assistant's Settings page offers the
+// write level and the switch that turns its confirmation off, worded in both
+// languages; the levels it lists are the server's, so the page has only to
+// word write.
+func TestAssistantWriteSettings(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "ai/settings.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"['lv.write', 'write', '写入']",
+		"['u.confirm', 'Write without confirmation', '写入无需确认']",
+		"u.confirm_writes === false",
+		"setOrDelete(users[i], 'confirm_writes', on ? false : undefined)",
+		"disabled = effective(u) !== 'write'",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("ai/settings.js lacks %q", want)
+		}
+	}
+}

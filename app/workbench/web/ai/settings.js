@@ -59,9 +59,11 @@
     ['a.redact', 'More to redact', '额外脱敏'], ['a.redactHint', 'Regular expressions, one per line; keys, hashes, tokens and private keys always are.', '正则表达式，每行一个；密钥、哈希、令牌与私钥始终会被脱敏。'],
     ['u.default', 'Level of users not listed', '未列出用户的级别'], ['u.user', 'User', '用户'], ['u.level', 'Level', '级别'],
     ['u.inherit', 'default ({level})', '默认（{level}）'],
-    ['u.note', 'off: no assistant. read: the read tools. edit: also drafts on the open page, never submitted. propose: also proposals. apply: also applies them.',
-      'off：无助手。read：读取类工具。edit：另可在打开的页面上起草，从不提交。propose：另可提出提案。apply：另可应用提案。'],
+    ['u.confirm', 'Write without confirmation', '写入无需确认'], ['u.noConfirm', 'without confirmation', '无需确认'],
+    ['u.note', 'off: no assistant. read: the read tools. edit: also drafts on the open page, never submitted. propose: also proposals. apply: also applies them. write: also saves changes itself, after you confirm, unless write without confirmation is on.',
+      'off：无助手。read：读取类工具。edit：另可在打开的页面上起草，从不提交。propose：另可提出提案。apply：另可应用提案。write：另可保存修改，默认在本页确认后执行，勾选“写入无需确认”则不再询问。'],
     ['lv.off', 'off', '关闭'], ['lv.read', 'read', '只读'], ['lv.edit', 'edit', '编辑'], ['lv.propose', 'propose', '提案'], ['lv.apply', 'apply', '应用'],
+    ['lv.write', 'write', '写入'],
     ['th.off', 'off', '关闭'], ['th.low', 'low', '低'], ['th.medium', 'medium', '中'], ['th.high', 'high', '高'],
     ['s.save', 'Save settings', '保存设置'], ['s.saved', 'Settings saved', '设置已保存'], ['s.unsaved', 'Unsaved changes', '有未保存的更改'],
     ['s.reset', 'Discard changes', '放弃更改'], ['s.errors', 'The settings are not valid:', '设置无效：'],
@@ -463,20 +465,42 @@
         function usersCard() {
           var S = state.S;
           var levels = state.view.levels.map(function (l) { return [l, t('lv.' + l)]; });
-          var def = select(levels, S.default_level || 'read', function () { setOrDelete(S, 'default_level', def.value === 'read' ? '' : def.value); changed(); draw(); });
+          // The config reads an unset default_level as edit, so the page's
+          // inherit rows say the same.
+          var def = select(levels, S.default_level || 'edit', function () { setOrDelete(S, 'default_level', def.value === 'edit' ? '' : def.value); changed(); draw(); });
           var users = S.users = S.users || [];
+          function entryOf(name) { return users.filter(function (x) { return x.username === name; })[0]; }
+          // effective is a user's level: its own, or default_level's.
+          function effective(u) { return (u && u.level) || S.default_level || 'edit'; }
           var rows = state.view.users.map(function (name) {
-            var u = users.filter(function (x) { return x.username === name; })[0];
-            var sel = select([['', t('u.inherit', { level: t('lv.' + (S.default_level || 'read')) })]].concat(levels), u ? u.level : '', function () {
+            var u = entryOf(name);
+            var sel = select([['', t('u.inherit', { level: t('lv.' + (S.default_level || 'edit')) })]].concat(levels), u ? u.level : '', function () {
               var i = users.findIndex(function (x) { return x.username === name; });
+              // A user entry needs its level: the config refuses one without. / 用户条目必须带级别：配置不接受没有级别的条目。
+              var keep = i >= 0 && users[i].confirm_writes === false;
               if (i >= 0) users.splice(i, 1);
-              if (sel.value) users.push({ username: name, level: sel.value });
-              changed();
+              if (sel.value) users.push({ username: name, level: sel.value, confirm_writes: keep ? false : undefined });
+              changed(); draw();
             });
-            return { name: name, sel: sel };
+            // A write user's changes wait for the person unless this is on;
+            // below write there is nothing to confirm.
+            // write 用户保存的修改默认由本人确认；低于 write 级别时无从确认，故不可选。
+            var noConfirm = check(t('u.noConfirm'), u && u.confirm_writes === false, function (on) {
+              var i = users.findIndex(function (x) { return x.username === name; });
+              if (i < 0) {
+                users.push({ username: name, level: effective(u) });
+                i = users.length - 1;
+              }
+              setOrDelete(users[i], 'confirm_writes', on ? false : undefined);
+              changed(); draw();
+            });
+            noConfirm.querySelector('input').disabled = effective(u) !== 'write';
+            return { name: name, sel: sel, noConfirm: noConfirm };
           });
           return h('div.stack', h('div.small.muted', t('u.note')), UI.field(t('u.default'), def),
-            UI.table([{ label: t('u.user'), render: function (r) { return h('b', r.name); } }, { label: t('u.level'), render: function (r) { return r.sel; } }], rows));
+            UI.table([{ label: t('u.user'), render: function (r) { return h('b', r.name); } },
+              { label: t('u.level'), render: function (r) { return r.sel; } },
+              { label: t('u.confirm'), render: function (r) { return r.noConfirm; } }], rows));
         }
 
         load();

@@ -166,6 +166,13 @@ func (s *Server) proposalsURL() string {
 	return strings.TrimSuffix(s.o.URL(), "/") + "/#/ai/proposals"
 }
 
+// canApply reports whether a level applies proposals: apply, and write,
+// which includes it.
+func canApply(level string) bool {
+	lv := config.AssistantLevels
+	return slices.Index(lv, level) >= slices.Index(lv, config.AssistantApply)
+}
+
 // effective returns the level a token's call has: its own, within its
 // user's, and at most propose.
 func effective(token, user string) string {
