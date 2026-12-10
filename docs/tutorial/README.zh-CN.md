@@ -151,7 +151,7 @@
 ### 14 助手
 
 - `admin.assistant`：提供方（Anthropic、OpenAI、Gemini、Azure OpenAI、Ollama、OpenAI 兼容、`llm.proxy`）、密钥（只写不读）、默认模型、上限。
-- 用户级别：`off`、`read`、`edit`、`propose`、`apply`；对话面板（以当前页面为上下文）；提案（审阅并应用）；技能（22 个内置，未管理集群时为 19 个，另可自定义）；MCP 服务器（`/mcp` 与令牌）；审计日志；数据同步与 BitTorrent 两组工具，以及把它们的记录原样发送的设置。
+- 用户级别：`off`、`read`、`edit`、`propose`、`apply`；对话面板（以当前页面为上下文）；提案（审阅并应用）；技能（29 个内置，未管理集群时为 26 个，另可自定义）；MCP 服务器（`/mcp` 与令牌）；审计日志；数据同步、BitTorrent 与 WebDAV 三组工具，以及把它们的记录原样发送的设置。
 - 资料来源：[控制台与 store](../console.zh-CN.md#助手)、`app/workbench/web/ai/`。
 
 ### 15 反向代理

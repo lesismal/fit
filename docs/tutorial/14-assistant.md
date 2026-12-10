@@ -51,7 +51,7 @@ Every tool of the registry, by group (Config, Runtime, Roles, Media, Sync, BitTo
 Page, Change, Convert, Agent): the level it needs, whether this user may call it under the settings in use and why
 not, what it does, and the JSON Schema of its arguments. The top of the page shows the user's level and the
 model in use (whether it calls tools). No tool writes the config, a version or the store: the page tools only
-draft into the open page, and the propose tools only add steps to a proposal. The two groups the newer modules
+draft into the open page, and the propose tools only add steps to a proposal. The groups the newer modules
 added are in [Tools by group](#tools-by-group) below.
 
 ### Skills

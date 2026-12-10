@@ -154,7 +154,7 @@ The pages, the config members each chapter edits, and the main sources:
 ### 14 Assistant
 
 - `admin.assistant`: the providers (Anthropic, OpenAI, Gemini, Azure OpenAI, Ollama, OpenAI-compatible, `llm.proxy`), the keys (write-only), the default model, the limits.
-- The user levels: `off`, `read`, `edit`, `propose`, `apply`; the chat panel (the current page as context); the proposals (review and apply); the skills (22 built-in, 19 on a fit that manages no cluster, plus custom); the MCP server (`/mcp` and its tokens); the audit log; the Sync and BitTorrent tool groups, and the setting that sends their records as they are.
+- The user levels: `off`, `read`, `edit`, `propose`, `apply`; the chat panel (the current page as context); the proposals (review and apply); the skills (29 built-in, 26 on a fit that manages no cluster, plus custom); the MCP server (`/mcp` and its tokens); the audit log; the Sync, BitTorrent and WebDAV tool groups, and the setting that sends their records as they are.
 - Sources: [the console and the store](../console.md#the-assistant), `app/workbench/web/ai/`.
 
 ### 15 Reverse proxy
