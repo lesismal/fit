@@ -1,12 +1,13 @@
 ---
 id: M11
 title: 证书菜单重设计：完整清晰的展示与明确完善的管理交互
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-11T05:01:10+08:00"
+finished_at: "2026-12-11T05:18:55+08:00"
 created_at: "2026-12-11T05:01:04+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T05:01:10+08:00"
+updated_at: "2026-12-11T05:18:55+08:00"
 updated_by: lesismal
 order: 11
 ---
