@@ -109,6 +109,21 @@ func (f *fakeConfigs) handler() http.Handler {
 		defer f.mu.Unlock()
 		_, _ = io.WriteString(w, f.check)
 	})
+	mux.HandleFunc("GET /admin-api", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{
+			"api":    map[string]any{"address": "127.0.0.1:2019", "bound": "127.0.0.1:2019", "enforced": true},
+			"tunnel": map[string]any{"enabled": true, "address": ":8443", "bound": "[::]:8443", "cert": "self", "max_conns": 16, "source": "store", "running": true},
+			"store":  true,
+		})
+	})
+	mux.HandleFunc("GET /api-tokens", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{
+			"tokens":     []map[string]any{{"id": "0123456789abcdef", "name": "ci", "created_at": 1765000000, "last_used": 1765000100, "last_addr": "10.0.0.7:5000"}},
+			"store":      true,
+			"token_file": false,
+			"enforced":   true,
+		})
+	})
 	mux.HandleFunc("GET /cache", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

@@ -109,6 +109,10 @@ type Configs struct {
 	// the Admin API's guard reads them on every request.
 	tokens apiTokens
 
+	// tunnel is the Admin API's encrypted tunnel (decision 041), made by
+	// Start, which the console's server reads through tunnelManager.
+	tunnel atomic.Pointer[tunnelManager]
+
 	// tempUser is the console user whose password is a temporary one, as
 	// fit run -admin makes it, until tempUntil; while tempUser is set the
 	// Admin API refuses every request. Under tempMu, a lock of its own,

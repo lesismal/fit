@@ -58,6 +58,7 @@ func fakeAdmin() http.Handler {
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		write(w, "application/json", `{"version":3,"applied":"2026-11-06T00:00:00Z","source":"file","listeners":[{"name":"web","address":":8080"}],
+"admin":{"api":{"address":"127.0.0.1:2019","bound":"127.0.0.1:2019","enforced":true},"tunnel":{"enabled":true,"address":":8443","running":true}},
 "connections":{"open":2},"upstreams":[{"name":"api","in_flight":0,"backends":[{"address":"10.0.0.7:9000","up":false,"probed_down":true,"succeeded":10,"failed":7}]},
 {"name":"static","in_flight":1,"backends":[{"address":"10.0.0.8:80","up":true}]}],
 "certificates":[{"listener":"web","names":["example.com"],"issuer":"R3","not_after":"`+time.Now().Add(240*time.Hour).UTC().Format(time.RFC3339)+`"}]}`)
@@ -72,6 +73,15 @@ fit_upstream_requests_in_flight{upstream="api"} 0
 fit_label_escape{route="a\"b",x="y"} 1
 go_goroutines 12
 `)
+	})
+	mux.HandleFunc("GET /admin-api", func(w http.ResponseWriter, r *http.Request) {
+		write(w, "application/json", `{"api":{"address":"127.0.0.1:2019","bound":"127.0.0.1:2019","enforced":true},
+"tunnel":{"enabled":true,"address":":8443","bound":"[::]:8443","cert":"self","max_conns":16,"source":"store","running":true,
+"fingerprint":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},"store":true}`)
+	})
+	mux.HandleFunc("GET /api-tokens", func(w http.ResponseWriter, r *http.Request) {
+		write(w, "application/json", `{"tokens":[{"id":"0123456789abcdef","name":"ci","created_at":1765000000,"last_used":1765000100,"last_addr":"10.0.0.7:5000"}],
+"store":true,"token_file":false,"enforced":true}`)
 	})
 	mux.HandleFunc("GET /cache", func(w http.ResponseWriter, r *http.Request) {
 		write(w, "application/json", `[{"zone":"z","entries":3,"hits":9,"misses":1}]`)

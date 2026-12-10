@@ -415,6 +415,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I246 | 常用设置在前：`fit:"common"` 标签、schema `x-fit-common`，表单把其余字段折叠到“更多设置” | — | done |
 | I250 | 在工作台里开启与关闭助手：`admin.assistant.enabled`、store 中的开关与 `POST /api/m/ai/state`；关闭时模块仍提供，新增“开始”页、设置页开关与 Global 区块 | I124 | done |
 | I251 | Admin API 与集群 API 的 API 令牌：命名令牌以哈希保存在 store 的 `api_tokens` 分区，与 `token_file` 的令牌并列接受（存在任一时要求），在工作台账户页面及 `GET`、`POST`、`PATCH`、`DELETE /api-tokens` 上签发、过期与吊销 | I104, I141 | done |
+| I254 | Admin API 的加密隧道：`admin.tunnel` 是转发到回环 API 并校验其令牌的 TLS 监听；证书可用 API 的、隧道自己的或自签名，可选客户端 CA 与 `max_conns`；API 令牌页面实时启用与修改（store `admin_tunnel`），`GET /admin-api` 与 `PUT`/`DELETE /admin-api/tunnel` 亦可管理，监听页与概览都列出两个监听；`admin_api`/`admin_tokens` 工具与 `admin-api-access` 技能 | I251, I141 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7832,3 +7833,27 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 - **决定**：[041](decisions/041-tunnel-transports.zh-CN.md)，已接受：KCP 采用 kcptun fast3、流模式；HTTP/2 用
   fib 服务器与客户端上的双工 POST，而不是 fib 的 HTTP 客户端不提供的 extended CONNECT；角色以列表配置协议而不是
   固定一种；tcp、ws、h2c 与 kcp 在非回环地址上需要 `body_password`；暂不加 h3，`quic://` 已经承载 QUIC。
+
+### I254 Admin API 的加密隧道，在 API 令牌页面管理 — done
+
+- **原因**：用户提出（2026-12-10）：API 令牌页面也应包含监听地址相关的配置：默认 HTTP API 监听，以及单独一个转发
+  Admin API 流量的加密隧道——API 监听 localhost，隧道监听 `:port`——两个端口都应在“监听”与“概览”中展示。此前其他主机
+  上的程序要么让 API 自己使用公网地址与 TLS，要么自建一个代理。
+- **完成**：`admin.tunnel` 是 Admin API 自己启动并持有的 TLS 监听，用 HTTP/1.1 反向代理转发到 `admin.address`（启用时
+  必须是回环地址或 Unix 套接字），请求与响应体和服务器发送事件随到随转，采用 API 的超时与头部上限、`max_conns`，未认证
+  连接在 5s 后关闭。它在转发前自己校验 API 的令牌（`token_file` 的或 store 中的），没有令牌时答 503，因此启用它绝不会暴露
+  开放的本地 API，页面上没有令牌时启用会被拒绝（409）。证书来源：API 的（`cert: "admin"`，默认）、隧道自己的文件，或由 fit
+  生成一次并保存在 store 的 `admin_tunnel_cert` 分区、页面显示指纹的自签名证书；`client_ca_file` 可要求客户端证书，文件来源
+  与 API 一样在变化时重新读取。引导配置中的块是默认值；API 令牌页面写入 store 的 `admin_tunnel` 分区（优先）并立即生效，
+  “恢复为 admin.tunnel”删除它；没有 store 时设置持续到重启。`GET /admin-api` 报告两个监听，`PUT`/`DELETE /admin-api/tunnel`
+  设置与恢复，`GET /status` 在 `admin` 下携带同样的信息；监听页与概览的监听块经 `gateway/listeners.js` 都列出两者并链接回
+  页面。`admin_api` 与 `admin_tokens` 读工具和 `admin-api-access` 技能解释、诊断它；隧道属于 `admin`，助手从不提议修改。
+- **测试**：`go test -race ./admin ./config ./app/workbench ./assistant ./schema`：在页面上以自签名证书启用（用实际提供的
+  证书核对指纹）、转发前校验令牌、无法服务的修改保持运行中的隧道与设置不变、停用、store 分区跨重启读写、证书保留、
+  `DELETE` 恢复为引导块、隧道自己的证书文件与 Admin API 的证书、无法加载的客户端 CA 被拒、没有令牌时启用后的 503 直到签发
+  令牌、配置校验与绑定冲突、状态接口，以及助手的工具与技能。
+- **基准**：未运行（规则 26）；只涉及控制面与一个有界 TLS 转发器。若今后需要，可测量隧道的每秒请求数与相对本机直连的
+  额外延迟。
+- **决定**：[041](decisions/041-admin-api-tunnel.zh-CN.md)，已接受：由 Admin API 持有的专用隧道、在隧道处校验令牌、
+  `admin.tunnel` 以 store 设置优先并立即生效、默认用 API 的证书、自签名证书保存在 store、报告两个监听，助手只读取而从不
+  提议修改 `admin`。

@@ -234,7 +234,9 @@ $2a$10$...
 
 **账户 → API 令牌** 页面签发 Admin API 自己的令牌：程序以 `Authorization: Bearer <token>` 发给 Admin API 的命名
 凭据，因而也发给管理端在 `/cluster/` 下提供的集群管理端点，用于 `fit cluster`、自动化，或管理端为成员保存的
-`admin_api` 凭据。令牌只在签发时显示一次，只把它的 SHA-256 保存在 store 的 `api_tokens` 分区中；页面列出令牌及其过期
+`admin_api` 凭据。同一页面还有 **管理 API** 卡片：API 自己的监听（只读），以及它的加密隧道——可在此启用、修改并立即
+生效，使 API 留在回环地址，而程序经 TLS 访问它（[Admin API 与加密隧道](admin-api.zh-CN.md)）。隧道属于 `admin`，
+助手只读取、从不提议修改。令牌只在签发时显示一次，只把它的 SHA-256 保存在 store 的 `api_tokens` 分区中；页面列出令牌及其过期
 时间与最近使用，可修改过期时间并吊销。没有 `admin.store` 时无处保存：令牌在 fit 重启前有效，页面会说明这一点。
 
 令牌与 `admin.token_file` 的令牌一样，是集群范围管理员的凭据：持有者可以修改管理端的配置与成员的凭据，页面因此提示
@@ -251,7 +253,8 @@ curl -H "Authorization: Bearer fitad1.0123456789abcdef..." https://fit.example.c
 也可以在某时刻过期或经过一段有效期（`720h`、`30d`）后过期；过期或吊销的令牌在下一次请求时被拒绝。页面显示的最近使用
 （时间与地址）保存在内存中，因此每次重启后重新开始。
 
-端点属于 Admin API，控制台在登录后把同样的端点以 `/api/m/admin/` 提供给页面：
+端点属于 Admin API，控制台在登录后把同样的端点以 `/api/m/admin/` 提供给页面（管理 API 卡片自己的是
+`GET /admin-api` 与 `PUT`/`DELETE /admin-api/tunnel`）：
 
 | | |
 | --- | --- |
@@ -331,8 +334,8 @@ HTTP/3、按需证书与客户端证书）。各角色的监听——隧道 hub 
   概览、文件及其优先级、peer 与 tracker，其分类、队列位置、顺序下载与限制可就地修改；**Tracker** 页显示总计、swarm 与用户的
   passkey；**发布**页列出各条目的种子及其 .torrent 文件与磁力链接；以及 **BitTorrent 配置**。页面从控制台自己的路由
   `GET /api/m/admin/bittorrent/events`（控制台在其连接上写出的事件流）读取客户端事件，并轮询速率。
-- **账户**：已登录用户的密码，以及控制台用户的密码（见下）；**API 令牌**：Admin API 自己的令牌，在页面上签发与吊销
-  （见上）；**本节点**：本 fit 是谁，即 `GET /api/node` 的内容：节点 ID
+- **账户**：已登录用户的密码，以及控制台用户的密码（见下）；**API 令牌**：Admin API 自己的令牌及其加密隧道（见上）；
+  **本节点**：本 fit 是谁，即 `GET /api/node` 的内容：节点 ID
   （点击即可复制）、ID 的保存位置、主机、fit、fib 与 Go 的版本（正式版原样显示标签；从检出构建的显示其 Go 伪版本
   `v0.0.0-<时间>-<哈希>`）、启动时间与运行时长、运行中配置的版本（`v<序号>-<哈希>`）、ETag 与来源、运行中的
   角色、schema 摘要，以及管理端会检查的能力。
@@ -370,7 +373,8 @@ cookie；程序保存该 cookie，并在除 GET、HEAD 外的每个请求的 `X-
 `/api/m/<模块>/` 下：配置模块 `admin` 提供 `GET /api/m/admin/schema`，在 `/api/m/admin/` 下提供 Admin API 的端点（用会话
 代替令牌，如 `GET /api/m/admin/config`），以及页面自己的端点：`GET /api/m/admin/users`（当前用户、各用户，以及是否有 store
 保存它们）、`POST /api/m/admin/account/password`（自己的密码，需当前密码）、`POST /api/m/admin/users/password`（另一个用户的
-密码）、API 令牌在 `/api/m/admin/api-tokens[/{id}]` 上的 `GET`、`POST`、`PATCH` 与 `DELETE`（见上），以及原始文本编辑器的 `POST /api/m/admin/config/render?format=`、`POST /api/m/admin/config/parse?format=` 和
+密码）、API 令牌在 `/api/m/admin/api-tokens[/{id}]` 上的 `GET`、`POST`、`PATCH` 与 `DELETE`，以及管理 API 卡片的
+`GET /api/m/admin/admin-api` 与 `PUT`/`DELETE /api/m/admin/admin-api/tunnel`（见上），以及原始文本编辑器的 `POST /api/m/admin/config/render?format=`、`POST /api/m/admin/config/parse?format=` 和
 `PUT /api/m/admin/config/text?format=&members=`。角色的模块提供其页面的 API，如 `POST /api/m/llm.hub/rpc/hub/nodes`。
 
 ## 检查运行中的配置

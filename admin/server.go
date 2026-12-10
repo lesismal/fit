@@ -117,6 +117,14 @@ const DryRunHeader = "Fit-Dry-Run"
 //	                            issues one, answered with the token shown
 //	                            this once; PATCH /api-tokens/{id} changes
 //	                            its expiry, DELETE revokes it
+//	GET    /admin-api           the API's own listener and its encrypted
+//	                            tunnel (tunnel.go): each one's address, the
+//	                            address it bound, its certificate and
+//	                            state, and whether a store keeps the
+//	                            tunnel's settings; PUT /admin-api/tunnel
+//	                            sets them and applies them at once,
+//	                            keeping them, DELETE goes back to
+//	                            admin.tunnel
 //	GET    /media/library       the media libraries and their scans;
 //	                            /media/library/{name} one library, with a
 //	                            page of its items; .../items/{id} one item;
@@ -228,6 +236,9 @@ type Server struct {
 	// cluster serves /cluster/ on the Admin API of a manager of other
 	// fits (SetCluster).
 	cluster clusterSlot
+	// tunnel is the encrypted tunnel this server started (tunnel.go), so
+	// that it is the one Shutdown stops.
+	tunnel *tunnelManager
 
 	ln   net.Listener
 	srv  *http.Server
@@ -297,6 +308,26 @@ func Start(a *config.Admin, configs *Configs, report func(Result), warnf func(fo
 		// life bounded, before its handshake.
 		s.ln = tls.NewListener(s.ln, certs.serverConfig())
 	}
+
+	// The encrypted tunnel, forwarding to this API: its settings are
+	// admin.tunnel's or the store's, which the workbench's API tokens page
+	// changes.
+	if prev := configs.tunnelManager(); prev != nil {
+		prev.stop()
+	}
+	tm, err := newTunnelManager(configs, a, s.token, s.tokenFile, s.Addr().String(), certs != nil, warnf)
+	if err != nil {
+		configs.setTunnelManager(nil)
+		_ = s.ln.Close()
+		return nil, fmt.Errorf("admin: tunnel: %w", err)
+	}
+	if err := tm.start(); err != nil {
+		configs.setTunnelManager(nil)
+		_ = s.ln.Close()
+		return nil, fmt.Errorf("admin: tunnel: %w", err)
+	}
+	configs.setTunnelManager(tm)
+	s.tunnel = tm
 
 	mux := s.routes()
 	mux.HandleFunc("/cluster", s.clusterAPI)
@@ -377,6 +408,10 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /api-tokens", s.issueAPIToken)
 	mux.HandleFunc("PATCH /api-tokens/{id}", s.apiTokenExpiry)
 	mux.HandleFunc("DELETE /api-tokens/{id}", s.revokeAPIToken)
+	// The API's own listeners and its encrypted tunnel (tunnel.go).
+	mux.HandleFunc("GET /admin-api", s.getAdminAPI)
+	mux.HandleFunc("PUT /admin-api/tunnel", s.putAdminTunnel)
+	mux.HandleFunc("DELETE /admin-api/tunnel", s.deleteAdminTunnel)
 	// What module packages linked into this fit add (module.RegisterAdmin).
 	for _, ext := range module.AdminExtensions() {
 		for _, ep := range ext.Endpoints {
@@ -423,6 +458,9 @@ func (s *Server) Addr() net.Addr { return s.ln.Addr() }
 // Shutdown stops taking requests and waits for those under way, until ctx
 // ends; then it closes their connections.
 func (s *Server) Shutdown(ctx context.Context) error {
+	if s.tunnel != nil && s.configs.tunnelManager() == s.tunnel {
+		s.tunnel.stop()
+	}
 	err := s.srv.Shutdown(ctx)
 	if err != nil {
 		_ = s.srv.Close()

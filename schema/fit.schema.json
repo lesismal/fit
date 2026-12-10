@@ -282,6 +282,50 @@
           "description": "A file holding a token that every request must carry, as \"Authorization: Bearer <token>\". The tokens issued on the console's Account pages are accepted beside it; while the API has one, every request must carry a token. No token is asked for when there is neither, on a loopback address.",
           "type": "string",
           "x-fit-common": true
+        },
+        "tunnel": {
+          "$ref": "#/$defs/config.AdminTunnel",
+          "description": "An encrypted tunnel to the Admin API: a TLS listener that forwards to admin.address, so that the API itself stays on loopback while programs reach it over an encrypted port. It takes the API's token, checked before a request is forwarded. The workbench's API tokens page enables it, changes its address and certificate, and applies them at once, keeping the settings in the store; this block is what fit starts with, and what the page goes back to. Off when left out. See decision 041."
+        }
+      },
+      "type": "object"
+    },
+    "config.AdminTunnel": {
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "description": "Where the tunnel listens, a host and port as \":8443\"; it is needed when the tunnel is enabled. The API's own address is admin.address, which the tunnel forwards to.",
+          "type": "string",
+          "x-fit-common": true
+        },
+        "cert": {
+          "default": "admin",
+          "description": "Where the tunnel's certificate comes from: \"admin\", admin.cert_file and key_file; \"own\", the tunnel's cert_file and key_file; or \"self\", a self-signed certificate fit makes once and keeps in the store, which clients pin by the fingerprint the page shows. \"admin\" when left out.",
+          "type": "string",
+          "x-fit-common": true
+        },
+        "cert_file": {
+          "description": "The tunnel's certificate, a PEM file with any intermediates, with cert \"own\"; with key_file, read again when it changes, as the Admin API's are.",
+          "type": "string"
+        },
+        "client_ca_file": {
+          "description": "A PEM file with the CAs a client's certificate must chain to: with it, a client presents a valid certificate, besides the API token, before it is heard. Any certificate source may ask for one; read again when it changes.",
+          "type": "string"
+        },
+        "enabled": {
+          "description": "Serve the encrypted tunnel: a TLS listener that forwards to the Admin API, so that the API itself can stay on loopback. Off when left out.",
+          "type": "boolean",
+          "x-fit-common": true
+        },
+        "key_file": {
+          "description": "The tunnel's certificate's private key, with cert \"own\".",
+          "type": "string"
+        },
+        "max_conns": {
+          "default": 16,
+          "description": "The most connections the tunnel keeps open at once, a quarter of them kept for those that have made a request with a token, as admin.max_conns keeps the API's; a connection that has not made one is closed 5s after it is accepted. 16 when left out or 0.",
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "type": "object"

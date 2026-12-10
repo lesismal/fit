@@ -5957,3 +5957,23 @@ SOCKS、TLS 证书、ACME、默认 HTTPS 与 HTTP 重定向；并把端口功能
   kcp 相对 tls 的表现。
 - **下一步**：该迭代见[开发计划](dev-plan.zh-CN.md#i253-隧道的-kcp-与-http2-传输--done)中的 I253；设计见
   [041](decisions/041-tunnel-transports.zh-CN.md)，已接受。
+
+### I254 Admin API 的加密隧道，在 API 令牌页面管理 — done
+
+- **原因**：用户提出（2026-12-10）：API 令牌页面也应包含监听地址相关的配置——默认 HTTP API 监听，以及单独一个转发
+  Admin API 流量的加密隧道（API 在 localhost，隧道在 `:port`）——两个端口都应在“监听”与“概览”中展示。
+- **改动**：`admin.tunnel` 是 Admin API 自己启动并持有的 TLS 监听：先校验 API 的令牌（`token_file` 的或 store 中的），
+  再用 HTTP/1.1 反向代理把请求转发到 API 实际绑定的回环地址，请求与响应体、服务器发送事件随到随转，采用 API 的超时与头部
+  上限、`max_conns`，未认证连接 5s 后关闭。没有令牌时答 503，因此启用它绝不会暴露开放的本地 API，页面上没有令牌时启用会被
+  拒绝（409）。证书是 API 的（`cert: "admin"`，默认）、隧道自己的文件，或生成一次并保存在 store 的 `admin_tunnel_cert`
+  中、页面显示指纹以供固定的自签名证书；`client_ca_file` 可要求客户端证书，文件来源在变化时重新读取。引导配置中的块是
+  默认值；API 令牌页面写入 store 的 `admin_tunnel` 分区（优先）并立即生效（失败的修改保持运行中的隧道不变），“恢复”回到
+  块；没有 store 时设置持续到重启。`GET /admin-api` 报告两个监听，`PUT`/`DELETE /admin-api/tunnel` 设置与恢复，
+  `GET /status` 在 `admin` 下携带它们；监听页与概览的监听块经 `gateway/listeners.js` 都列出两者。`admin_api` 与
+  `admin_tokens` 工具及 `admin-api-access` 技能解释、诊断它；助手从不提议修改 `admin`。
+- **测试**：`go test -race ./admin ./config ./app/workbench ./assistant ./schema`：在页面上以自签名证书启用（用实际提供的
+  证书核对指纹）、转发前校验令牌、被拒的修改保持运行中的隧道与设置、停用、store 跨重启读写、证书保留、`DELETE` 恢复为
+  引导块、隧道自己的证书文件与 API 的证书、无法加载的客户端 CA、没有令牌时启用后的 503 直到签发令牌、配置校验与绑定冲突、
+  状态接口，以及助手的工具与技能。
+- **基准**：不需要；只涉及控制面与一个有界 TLS 转发器（规则 26）。若今后需要，可测量每秒请求数与相对本机直连的额外延迟。
+- **下一步**：设计见[决定 041](decisions/041-admin-api-tunnel.zh-CN.md)，已接受。

@@ -521,7 +521,8 @@ fit cluster rollout pause|resume|go|abort|rollback ID
   被成员限速的登录按其 `Retry-After` 等待。要求修改临时密码的控制台会被报告，其会话随即登出：管理端从不修改成员的密码。
 - **`admin_api`**：成员 Admin API 的 bearer 令牌，直接访问 Admin API 的地址（`/node`、`/status`、`/config/check`）。令牌可以是
   成员的 `admin.token_file` 令牌，也可以是成员在控制台 **账户 → API 令牌** 页面签发的令牌（[Admin API 的令牌](console.zh-CN.md#api-令牌)），
-  成员的 Administrator 无需复制文件即可为管理端签发一个。
+  成员的 Administrator 无需复制文件即可为管理端签发一个。API 留在回环地址的成员也可以启用其加密隧道，管理端改用隧道的 URL
+  添加它（[Admin API 与加密隧道](admin-api.zh-CN.md)）。
 - **`link`**：主动连接管理端的成员（见 [NAT 后面的成员](#nat-后面的成员)），通过注册而非 URL 添加，管理端经其连接访问其 Admin API。
 
 两者都提供时宜选择控制台：控制台用户是人所持有的，其登录减速机制也在网络上保护它。成员的 URL 必须是 `https`，或只指向回环

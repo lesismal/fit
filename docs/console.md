@@ -292,7 +292,11 @@ change a user made with the config version it applied.
 The **Account → API tokens** page issues the Admin API's own tokens: named credentials a program
 sends as `Authorization: Bearer <token>` to the Admin API, and so to the cluster management
 endpoints a manager serves under `/cluster/`, for `fit cluster`, an automation, or the `admin_api`
-credentials a manager keeps for a member. A token is shown once, when it is made, and only its
+credentials a manager keeps for a member. The same page has an **Admin API** card: the API's own
+listener, read only, and its encrypted tunnel, which it enables, changes and applies at once so
+that the API can stay on loopback while programs reach it over TLS ([the Admin API and its
+tunnel](admin-api.md)). The tunnel's changes are part of `admin`, which the assistant reads and
+never proposes. A token is shown once, when it is made, and only its
 SHA-256 is kept, in the store's `api_tokens` section; the page lists the tokens with their expiry
 and last use, changes an expiry and revokes one. Without `admin.store` there is nowhere to keep
 them: they last until fit restarts, and the page says so.
@@ -316,7 +320,8 @@ is refused at its next request. The last use the page shows (the time and the
 address) is kept in memory, so it starts again at each restart.
 
 The endpoints are the Admin API's, and the console serves the same ones to its pages under
-`/api/m/admin/`:
+`/api/m/admin/` (the Admin API card's own are `GET /admin-api` and `PUT`/`DELETE
+/admin-api/tunnel`):
 
 | | |
 | --- | --- |
@@ -446,7 +451,7 @@ features, and are removed in a later release.
   `GET /api/m/admin/bittorrent/events`, a stream the console writes on its connection, and poll
   for the rates.
 - **Account**: the signed-in user's password, and the console users' (below); **API tokens**, the
-  Admin API's own tokens, issued and revoked from the page (above); **This node**, who
+  Admin API's own tokens and its encrypted tunnel (above); **This node**, who
   this fit is, as `GET /api/node` says: its node ID (copied with a click), where the ID is kept, the
   host, fit's, fib's and Go's versions (a release tag as it is; a build from a checkout as its Go
   pseudo-version, `v0.0.0-<time>-<hash>`), the start and uptime, the running config's version
@@ -505,7 +510,8 @@ module's endpoints are under `/api/m/<module>/`: the config's module, `admin`, s
 of the token, as `GET /api/m/admin/config`, and the pages' own: `GET /api/m/admin/users` (the
 signed-in user, the users, and whether a store keeps them), `POST /api/m/admin/account/password`
 (one's own password, with the current one), `POST /api/m/admin/users/password` (another user's), the API tokens' `GET`, `POST`, `PATCH` and
-`DELETE` on `/api/m/admin/api-tokens[/{id}]` (above), and the raw editors'
+`DELETE` on `/api/m/admin/api-tokens[/{id}]` and the Admin API card's `GET /api/m/admin/admin-api`
+and `PUT`/`DELETE /api/m/admin/admin-api/tunnel` (above), and the raw editors'
 `POST /api/m/admin/config/render?format=`, `POST /api/m/admin/config/parse?format=`
 and `PUT /api/m/admin/config/text?format=&members=`. A role's module serves its pages' API, as
 `POST /api/m/llm.hub/rpc/hub/nodes`.

@@ -52,6 +52,9 @@ func (c *Config) binds() []bind {
 		if con := a.Console; con != nil {
 			add("admin.console", con.At.Field("address"), "tcp", con.Addr())
 		}
+		if t := a.Tunnel; t != nil && t.Enabled && t.Address != "" {
+			add("admin.tunnel", t.At.Field("address"), "tcp", t.Address)
+		}
 	}
 	console := func(name string, rc *RoleConsole) {
 		if rc != nil {

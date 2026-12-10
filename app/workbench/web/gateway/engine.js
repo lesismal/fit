@@ -404,7 +404,15 @@
   // Overview's Listeners block list the same rows. / roleListeners 由 gateway/listeners.js 收集，使监听页与概览的监听块列出
   // 同样的行。
   function roleListeners(draft) {
-    return window.FitListeners && FitListeners.roles ? FitListeners.roles(draft, t) : [];
+    var rows = window.FitListeners && FitListeners.roles ? FitListeners.roles(draft, t) : [];
+    if (window.FitListeners && FitListeners.admin) rows = rows.concat(FitListeners.admin(S.status, t));
+    return rows;
+  }
+  // boundText is the address a listener bound, the status's string or an engine port's object. / boundText 为监听实际绑定的
+  // 地址：status 中为字符串，引擎端口为对象。
+  function boundText(r) {
+    if (!r.bound) return '';
+    return typeof r.bound === 'string' ? r.bound : (r.bound.address || '');
   }
   // roleNav is the sidebar's "Other listeners": the roles' listeners, each linking to the page that edits it.
   // roleNav 为侧栏的“其他监听”：各角色的监听，每项链接到编辑它的页面。
@@ -422,8 +430,8 @@
     return UI.table([
       { label: t2('e.table.name'), render: function (r) { return h2('b', r.name); } },
       { label: t2('e.table.address'), render: function (r) {
-        return h2('span', h2('code.small', r.address || '—'),
-          r.bound && r.bound.address && r.bound.address !== r.address ? h2('div.muted.small', t2('l.bound', { address: r.bound.address })) : null);
+        var b = boundText(r);
+        return h2('span', h2('code.small', r.address || '—'), b && b !== r.address ? h2('div.muted.small', t2('l.bound', { address: b })) : null);
       } },
       { label: t2('e.table.protocols'), render: function (r) {
         if (r.http) return h2('span.small', r.tag || '—');

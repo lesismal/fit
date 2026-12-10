@@ -14,11 +14,11 @@
   UI.addI18n({
     'en': {
       'e.role.tunnel': 'Tunnel', 'e.role.llm': 'LLM', 'e.role.streaming': 'Streaming', 'e.role.webrtc': 'WebRTC',
-      'e.role.bt': 'BitTorrent'
+      'e.role.bt': 'BitTorrent', 'e.role.admin': 'Admin API', 'e.admin.listener': 'Listener', 'e.admin.tunnel': 'Tunnel'
     },
     'zh-CN': {
       'e.role.tunnel': '隧道', 'e.role.llm': 'LLM', 'e.role.streaming': '流媒体', 'e.role.webrtc': 'WebRTC',
-      'e.role.bt': 'BitTorrent'
+      'e.role.bt': 'BitTorrent', 'e.role.admin': '管理 API', 'e.admin.listener': '监听', 'e.admin.tunnel': '隧道'
     }
   });
 
@@ -83,6 +83,27 @@
     return out;
   }
 
+  // admin returns the Admin API's own listeners, as GET /status reports them: the listener the API serves and, when
+  // it is on, the encrypted tunnel that forwards to it. They are not in the config draft, so they come from the
+  // status, and both pages list them with the roles' listeners. / admin 返回 GET /status 报告的 Admin API 自己的监听：
+  // API 所在的监听，以及启用时转发到它的加密隧道。它们不在配置草稿中，因此来自 status，两个页面与各角色的监听一起列出。
+  function admin(status, t) {
+    t = t || function (k) { return k; };
+    var a = status && status.admin;
+    if (!a) return [];
+    var out = [], type = t('e.role.admin');
+    if (a.api && a.api.address) {
+      out.push({ name: t('e.admin.listener'), address: a.api.address, protocols: [a.api.tls ? 'https' : 'http'], type: type,
+        href: '#/account/apitokens', bound: a.api.bound });
+    }
+    if (a.tunnel && a.tunnel.enabled && a.tunnel.address) {
+      out.push({ name: t('e.admin.tunnel'), address: a.tunnel.address, protocols: ['https'], type: type,
+        href: '#/account/apitokens', bound: a.tunnel.bound });
+    }
+    return out;
+  }
+
   window.FitListeners = window.FitListeners || {};
   window.FitListeners.roles = roles;
+  window.FitListeners.admin = admin;
 })();

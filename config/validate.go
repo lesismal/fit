@@ -714,6 +714,50 @@ func checkAdminAddress(a *Admin, add func(Value, string, ...any)) {
 	if a.ClientCAFile != "" && a.CertFile == "" {
 		add(a.At.Field("client_ca_file"), "client certificates are asked for over TLS: set cert_file and key_file too")
 	}
+	checkAdminTunnel(a, add)
+}
+
+// checkAdminTunnel checks a's encrypted tunnel: its address, its certificate
+// source and the files each needs.
+func checkAdminTunnel(a *Admin, add func(Value, string, ...any)) {
+	t := a.Tunnel
+	if t == nil {
+		return
+	}
+	at := t.At
+	if t.Enabled && t.Address == "" {
+		add(at.Field("address"), "the tunnel's address is needed while it is enabled, as \":8443\"")
+	}
+	if t.Address != "" {
+		if _, msg := checkAddress(t.Address); msg != "" {
+			add(at.Field("address"), "%s", msg)
+		}
+	}
+	switch t.CertMode() {
+	case AdminTunnelCertAdmin:
+		if t.Enabled && (a.CertFile == "" || a.KeyFile == "") {
+			add(at.Field("cert"), "cert \"admin\" serves admin.cert_file and key_file, which are not set: set them, or choose cert \"own\" or \"self\"")
+		}
+	case AdminTunnelCertOwn:
+		if (t.CertFile == "") != (t.KeyFile == "") {
+			add(at, "cert_file and key_file go together")
+		} else if t.Enabled && t.CertFile == "" {
+			add(at.Field("cert_file"), "cert \"own\" needs cert_file and key_file")
+		}
+	case AdminTunnelCertSelf:
+	default:
+		add(at.Field("cert"), "%q is not a certificate source: %s", t.Cert, listOf(CertSources))
+	}
+	if t.MaxConns < 0 || t.MaxConns > 1024 {
+		add(at.Field("max_conns"), "0 to 1024 connections, or 0 for the default")
+	}
+	if t.Enabled {
+		if network, address := a.Network(); network == "tcp" {
+			if host, _, err := net.SplitHostPort(address); err == nil && !isLoopback(host) {
+				add(at.Field("enabled"), "the tunnel forwards to the Admin API on this host: keep admin.address on a loopback address or a Unix socket, not %q", address)
+			}
+		}
+	}
 }
 
 // listOf joins names as English lists them: "a", "a and b", "a, b and c".

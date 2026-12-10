@@ -425,6 +425,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I246 | Common settings first: `fit:"common"` tag, schema `x-fit-common`, forms fold the rest under More settings | — | done |
 | I250 | The assistant turned on and off from the workbench: `admin.assistant.enabled`, the store's switch and `POST /api/m/ai/state`; the module served while off, a Start page, the Settings switch and the Global block | I124 | done |
 | I251 | API tokens for the Admin API and the cluster API: named tokens kept by their hashes in the store's `api_tokens` section, accepted beside `token_file`'s while one exists, issued, expired and revoked on the workbench's Account pages and through `GET`, `POST`, `PATCH` and `DELETE /api-tokens` | I104, I141 | done |
+| I254 | The Admin API's encrypted tunnel: `admin.tunnel`, a TLS listener forwarding to the loopback API and checking its token; the Admin API's, its own or a self-signed certificate, a client CA, `max_conns`; the API tokens page enables and changes it at once (store `admin_tunnel`), `GET /admin-api` and `PUT`/`DELETE /admin-api/tunnel` manage it, and the Listeners and Overview pages list both listeners; `admin_api`/`admin_tokens` tools and the `admin-api-access` skill | I251, I141 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11268,3 +11269,42 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   fib's HTTP client does not offer; a role lists its protocols rather than being pinned to one;
   tcp, ws, h2c and kcp need `body_password` off loopback; no h3 yet, `quic://` already carrying
   QUIC.
+
+### I254 The Admin API's encrypted tunnel, managed on the API tokens page — done
+
+- **Why**: the person asked (2026-12-10): the API tokens page should also carry the listener
+  settings, with the default HTTP API listener and, separately, an encrypted tunnel that relays the
+  Admin API's traffic — the API on localhost, the tunnel on `:port` — and both ports on the
+  Listeners and Overview pages. Until now a program off the host could reach the API only by
+  giving the API itself a public address and TLS, or by running a proxy of its own.
+- **Done**: `admin.tunnel` is a TLS listener the Admin API starts and owns, forwarding to
+  `admin.address` (loopback or a Unix socket while it is on) with an HTTP/1.1 reverse proxy, bodies
+  and server-sent events streamed, with the API's timeouts and header bound, `max_conns` and a 5s
+  bound on connections that have not authenticated. It checks the API's token itself, the
+  `token_file` token or one the store keeps, before forwarding, and answers 503 when there is none:
+  enabling it can never expose an open loopback API, and the page refuses to enable it without a
+  token (409). The certificate is the API's (`cert: "admin"`, the default), the tunnel's own files,
+  or a self-signed one fit makes once, keeps in the store's `admin_tunnel_cert` and shows the
+  fingerprint of; a `client_ca_file` asks for a client certificate, and file sources reload as the
+  API's do. The bootstrap block is the default; the API tokens page writes the store's
+  `admin_tunnel` section (which wins) and applies a change at once, "Reset to admin.tunnel"
+  removing it, and without a store the settings last until fit restarts. `GET /admin-api` reports
+  the API's and the tunnel's listeners, `PUT`/`DELETE /admin-api/tunnel` set and reset them, and
+  `GET /status` carries the same under `admin`; the Listeners page and the Overview's listener
+  block list both through `gateway/listeners.js`, linking to the page. The `admin_api` and
+  `admin_tokens` read tools and the `admin-api-access` skill explain and diagnose it; the tunnel is
+  part of `admin`, which the assistant never proposes to change.
+- **Tests**: `go test -race ./admin ./config ./app/workbench ./assistant ./schema`: the tunnel
+  enabled from the page with a self-signed certificate (its fingerprint checked against the served
+  certificate), the token checked before forwarding, a change that cannot be served leaving the
+  running tunnel and its settings as they were, disabling, the store's section read and written
+  across a restart, the certificate kept, `DELETE` resetting to the block, the tunnel's own
+  certificate files and the Admin API's, a client CA that does not load refused, a tunnel enabled
+  without a token answering 503 until one is issued, the config's validation and bind clash, the
+  status and the assistant's tools and skill.
+- **Benchmark**: not run (rule 26); the control plane and a bounded TLS forwarder only. Measure the
+  tunnel's requests a second and added latency against a direct loopback call if it ever matters.
+- **Decisions**: [041](decisions/041-admin-api-tunnel.md), accepted: a dedicated tunnel owned by
+  the Admin API, the token checked at it, `admin.tunnel` with the store's settings winning and
+  applied at once, the API's own certificate by default, self-signed kept in the store, both
+  listeners reported, and the assistant reading them but never proposing a change to `admin`.

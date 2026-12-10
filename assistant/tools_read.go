@@ -579,6 +579,16 @@ func toolStatusGet(c *Call) (string, error) {
 		st["upstreams"] = short
 	}
 	delete(st, "certificates")
+	// The Admin API's own address is admin.address, which no tool sends: its
+	// listener is shown by its protocol and token state, and the tunnel by
+	// its public address. / Admin API 自己的地址是 admin.address，任何工具都不发送它：其监听只显示
+	// 协议与令牌状态，隧道显示其公开地址。
+	if a, ok := st["admin"].(map[string]any); ok {
+		if api, ok := a["api"].(map[string]any); ok {
+			delete(api, "address")
+			delete(api, "bound")
+		}
+	}
 	cfg := c.localConfig()
 	var roles []string
 	if cfg != nil {

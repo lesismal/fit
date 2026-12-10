@@ -8470,3 +8470,37 @@ TURN's TCP and TLS listeners; a peer without Multipath TCP falls back to plain T
   wss over a WAN-like path, and kcp against tls on a lossy one.
 - **Next**: the iteration is I253 in [the development plan](dev-plan.md#i253-the-tunnels-kcp-and-http2-transports--done);
   the design is [041](decisions/041-tunnel-transports.md), accepted.
+
+### I254 The Admin API's encrypted tunnel, managed on the API tokens page — done
+
+- **Why**: the person asked (2026-12-10): the API tokens page should also carry listener settings —
+  the default HTTP API listener and, separately, an encrypted tunnel relaying the Admin API's
+  traffic, the API on localhost and the tunnel on `:port` — and both ports should appear on the
+  Listeners and Overview pages.
+- **Change**: `admin.tunnel` is a TLS listener the Admin API starts and owns: it checks the API's
+  token (the `token_file` one or one the store keeps), then forwards the request to the API's bound
+  loopback address with an HTTP/1.1 reverse proxy, bodies and server-sent events streamed, the
+  API's timeouts and header bound, `max_conns` and a 5s bound on unauthenticated connections. With
+  no token it answers 503, so enabling it never exposes an open loopback API, and the page refuses
+  to enable it without one (409). The certificate is the API's (`cert: "admin"`, the default), the
+  tunnel's own files, or a self-signed certificate made once, kept in the store's
+  `admin_tunnel_cert` and pinned by the fingerprint the page shows; a `client_ca_file` asks for a
+  client certificate, and file sources reload when they change. The bootstrap block is the
+  default; the API tokens page writes the store's `admin_tunnel` section, which wins, and applies
+  a change at once (a failed change leaves the running tunnel as it was), with Reset going back to
+  the block; without a store the settings last until a restart. `GET /admin-api` reports both
+  listeners, `PUT`/`DELETE /admin-api/tunnel` set and reset the tunnel, and `GET /status` carries
+  them under `admin`; the Listeners page and the Overview's listener block list both through
+  `gateway/listeners.js`. The `admin_api` and `admin_tokens` tools and the `admin-api-access` skill
+  explain and diagnose it; the assistant never proposes a change to `admin`.
+- **Tests**: `go test -race ./admin ./config ./app/workbench ./assistant ./schema`: the tunnel
+  enabled from the page with a self-signed certificate (fingerprint checked against the served
+  certificate), the token checked before forwarding, a refused change keeping the running tunnel
+  and its settings, disabling, the store read and written across a restart, the certificate kept,
+  `DELETE` resetting to the block, the tunnel's own certificate files and the API's, a client CA
+  that does not load, a tunnel enabled without a token answering 503 until one is issued, the
+  config's validation and bind clash, the status, and the assistant's tools and skill.
+- **Benchmark**: none; the control plane and a bounded TLS forwarder only (rule 26). Worth a
+  measurement of requests a second and added latency against a direct loopback call if it ever
+  matters.
+- **Next**: the design is [041](decisions/041-admin-api-tunnel.md), accepted.

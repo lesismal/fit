@@ -294,8 +294,10 @@
         });
         // The roles' listeners too, as the Listeners page lists them: tunnel, LLM, streaming, WebRTC and BitTorrent.
         // 各角色的监听也与监听页一致列出：隧道、LLM、流媒体、WebRTC 与 BitTorrent。
-        (window.FitListeners && FitListeners.roles ? FitListeners.roles(cfg, t) : []).forEach(function (r) {
-          rows.push({ name: r.name, address: r.address, protocols: r.protocols, role: r.type, href: r.href, feats: [], notes: [], bound: '' });
+        var more = window.FitListeners && FitListeners.roles ? FitListeners.roles(cfg, t) : [];
+        if (window.FitListeners && FitListeners.admin) more = more.concat(FitListeners.admin(st, t));
+        more.forEach(function (r) {
+          rows.push({ name: r.name, address: r.address, protocols: r.protocols, role: r.type, href: r.href, feats: [], notes: [], bound: r.bound || '' });
         });
         return UI.table([
           { label: t('en.port'), render: function (r) {

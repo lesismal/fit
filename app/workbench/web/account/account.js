@@ -48,7 +48,44 @@
     ['nd.roles', 'Roles running', '运行中的角色'], ['nd.noroles', 'none', '无'],
     ['nd.schema', 'Config schema', '配置 schema'], ['nd.caps', 'Capabilities', '能力'],
     ['nd.copy', 'Copy the node ID', '复制节点 ID'],
-    ['n.apitokens', 'API tokens', 'API 令牌'],
+    ['n.adminapi', 'Admin API', '管理 API'], ['n.apitokens', 'API tokens', 'API 令牌'],
+    ['at.tokens', 'API tokens', 'API 令牌'],
+    ['api.listen', 'Admin API listener', 'Admin API 监听'],
+    ['api.note', 'The API itself listens on admin.address, from the bootstrap config: a change there takes a restart. The encrypted tunnel below is the way to reach it from another host, so that the API can stay on loopback.',
+      'Admin API 本身监听 admin.address（来自引导配置），修改它需要重启。下面的加密隧道是从其他主机访问它的方式，使 API 可以只监听回环地址。'],
+    ['api.bound', 'Bound', '实际绑定'], ['api.protocol', 'Protocol', '协议'],
+    ['api.token', 'Token', '令牌'], ['api.token_required', 'required', '必需'], ['api.token_none', 'not asked for yet', '尚未要求'],
+    ['api.tunnel', 'Encrypted tunnel', '加密隧道'],
+    ['api.tunnel.note', 'TLS ends here and every request is forwarded to the API\'s own address, after the API token is checked as the API checks it. The API stays on loopback; programs reach it over this encrypted port with the same token.',
+      'TLS 在此终止，每个请求在按 API 的方式校验 API 令牌后转发到 API 自己的地址。API 留在回环地址；程序用同一个令牌经这个加密端口访问它。'],
+    ['api.enabled', 'Enabled', '启用'],
+    ['api.address', 'Listen address', '监听地址'], ['api.address_hint', 'As ":8443"; the API itself stays on 127.0.0.1.', '如 ":8443"；API 本身仍只在 127.0.0.1 上。'],
+    ['api.address_need', 'The tunnel needs a listen address, as ":8443".', '隧道需要一个监听地址，如 ":8443"。'],
+    ['api.cert', 'Certificate', '证书'],
+    ['api.cert.admin', 'the Admin API\'s (admin.cert_file)', 'Admin API 的（admin.cert_file）'],
+    ['api.cert.own', 'its own files', '自己的文件'],
+    ['api.cert.self', 'self-signed, kept in the store', '自签名，保存在 store'],
+    ['api.cert_file', 'Certificate file', '证书文件'], ['api.key_file', 'Key file', '私钥文件'],
+    ['api.client_ca', 'Client CA (optional)', '客户端 CA（可选）'],
+    ['api.client_ca_hint', 'A PEM file: with it, a client presents a certificate too.', '一个 PEM 文件：设置后客户端还须出示证书。'],
+    ['api.max_conns', 'Max connections', '最大连接数'],
+    ['api.save', 'Save the tunnel', '保存隧道'], ['api.saved', 'The tunnel is applied', '隧道已应用'],
+    ['api.reset', 'Reset to admin.tunnel', '恢复为 admin.tunnel'],
+    ['api.reset_q', 'Go back to the bootstrap config\'s admin.tunnel? What is kept here is removed, and the tunnel restarts at once.',
+      '恢复为引导配置中的 admin.tunnel？保存在此的设置会被移除，隧道立即重启。'],
+    ['api.running', 'running', '运行中'], ['api.off', 'off', '关闭'], ['api.failed', 'not running', '未运行'],
+    ['api.source', 'Settings from', '设置来源'],
+    ['api.source.config', 'admin.tunnel', 'admin.tunnel'], ['api.source.store', 'the store', 'store'],
+    ['api.source.memory', 'memory only: no store keeps them', '仅内存：没有 store 保存'],
+    ['api.fingerprint', 'Fingerprint', '指纹'],
+    ['api.self_hint', 'Clients pin the self-signed certificate by this SHA-256 fingerprint.', '客户端用这个 SHA-256 指纹固定自签名证书。'],
+    ['api.no_store', 'This fit runs without admin.store: the tunnel\'s settings are not saved, and go back to admin.tunnel when fit restarts.',
+      '本 fit 未配置 admin.store：隧道的设置不会保存，fit 重启后回到 admin.tunnel。'],
+    ['api.need_token', 'The API has no token, so the tunnel cannot be enabled yet: issue one below, or set admin.token_file.',
+      'API 还没有令牌，因此暂不能启用隧道：请在下方签发一个，或设置 admin.token_file。'],
+    ['api.ask', 'Ask AI about the Admin API', '让 AI 检查管理 API'],
+    ['api.ask.msg', 'Why does the Admin API tunnel not work, or how should it be secured?', '管理 API 隧道为什么不工作，或应如何加固？'],
+    ['api.tunnel_error', 'The tunnel could not be started: {error}', '隧道无法启动：{error}'],
     ['at.issue', 'New token', '新建令牌'], ['at.issued', 'Token created', '令牌已创建'],
     ['at.name', 'Name', '名称'], ['at.note', 'Note', '备注'], ['at.id', 'ID', 'ID'],
     ['at.created', 'Created', '创建时间'], ['at.expires', 'Expires', '过期时间'], ['at.expiry', 'Expiry', '过期时间'],
@@ -81,7 +118,7 @@
   WB.module({
     id: 'account', server: 'admin', icon: 'users', label: 'm.account', words: WORDS,
     nav: [{ id: 'password', icon: 'key', label: 'n.password' }, { id: 'users', icon: 'users', label: 'n.users' },
-      { id: 'apitokens', icon: 'shield', label: 'n.apitokens' }, { id: 'node', icon: 'server', label: 'n.node' }],
+      { id: 'apitokens', icon: 'shield', label: 'n.adminapi' }, { id: 'node', icon: 'server', label: 'n.node' }],
     setup: function (UI, sh) {
       var h = UI.h, t = UI.t;
 
@@ -291,8 +328,9 @@
         });
       }
 
-      function apiTokenPage(el) {
+      function apiTokenPage(el, changed) {
         var set = {};
+        changed = changed || function () {};
         function load() {
           UI.mount(el, h('div.row', h('span.spinner'), h('span.muted', t('loading'))));
           return UI.api('GET', AT).then(function (v) {
@@ -323,6 +361,7 @@
                 return UI.reviewed({ what: t('at.issue'), after: filled(req) }, function () {
                   return UI.api('POST', AT, req).then(function (is) {
                     load();
+                    changed();
                     tokenIssued(is);
                     return true;
                   });
@@ -344,7 +383,7 @@
                 // Reviewed first: the expiry as it is, against the one sent. / 先审核：当前过期时间与提交的过期时间。
                 var was = v.expires_at ? { expires_at: v.expires_at } : {};
                 return UI.reviewed({ what: t('at.expiry_title', { name: v.name }), before: was, after: filled(e) }, function () {
-                  return UI.api('PATCH', AT + '/' + v.id, e).then(function () { UI.toast(t('at.expiry_saved')); load(); return true; });
+                  return UI.api('PATCH', AT + '/' + v.id, e).then(function () { UI.toast(t('at.expiry_saved')); load(); changed(); return true; });
                 }).then(function (r) { return r === undefined ? false : r; });
               }
             }]
@@ -355,7 +394,7 @@
           var q = t('at.revoke_q', { name: v.name });
           if ((set.tokens || []).length === 1 && !set.token_file) q += ' ' + t('at.revoke_last');
           UI.confirm(q, t('at.revoke'), true).then(function (ok) {
-            if (ok) UI.api('DELETE', AT + '/' + v.id).then(function () { UI.toast(t('at.revoked')); load(); }).catch(UI.fail);
+            if (ok) UI.api('DELETE', AT + '/' + v.id).then(function () { UI.toast(t('at.revoked')); load(); changed(); }).catch(UI.fail);
           });
         }
 
@@ -381,17 +420,137 @@
             } }
           ], tokens, { empty: t('at.none') });
           UI.mount(el, h('div.stack', set.store ? null : h('div.callout.callout--warn', UI.icon('info'), ' ', t('at.no_store')),
-            state, UI.card(t('n.apitokens'), table, UI.btn(t('at.issue'), 'key', issue, 'primary sm'), true),
+            state, UI.card(t('at.tokens'), table, UI.btn(t('at.issue'), 'key', issue, 'primary sm'), true),
             h('div.callout', UI.icon('info'), ' ', t('at.usage'), h('div.small.muted', t('at.note_text')))));
         }
 
-        UI.mount(sh.tools, UI.btn(t('refresh'), 'refresh', load, 'ghost sm'));
         load();
+        return load;
+      }
+
+      // ---- the Admin API's listeners / 管理 API 的监听 ----
+      // The API's own listener is read here, and the encrypted tunnel is managed here: its settings are kept in the
+      // store and applied at once, the certificate's source is chosen, and the page shows where each one is bound.
+      // 这里只读显示 API 自己的监听；加密隧道在此管理：设置保存在 store 中并立即生效，可选择证书来源，并显示各自的绑定地址。
+      var AA = '/api/admin-api';
+
+      function apiListenerPanel(a) {
+        return UI.card(t('api.listen'), h('div.stack',
+          UI.kv([
+            [t('api.address'), h('code', a.address || '—')],
+            [t('api.bound'), h('code', a.bound || '—')],
+            [t('api.protocol'), a.tls ? 'https' : 'http'],
+            [t('api.token'), a.enforced ? UI.badge(t('api.token_required'), 'ok') : UI.badge(t('api.token_none'), 'info')]
+          ]),
+          h('div.small.muted', t('api.note'))));
+      }
+
+      // tunnelState is the tunnel's settings as the review lists them. / 审核列出的隧道设置。
+      function tunnelState(v) {
+        return filled({ enabled: v.enabled, address: v.address, cert: v.cert, cert_file: v.cert_file, key_file: v.key_file,
+          client_ca_file: v.client_ca_file, max_conns: v.max_conns });
+      }
+
+      function adminTunnelPage(el) {
+        var st = {};
+        function load() {
+          UI.mount(el, h('div.row', h('span.spinner'), h('span.muted', t('loading'))));
+          return UI.api('GET', AA).then(function (v) {
+            st = v || {};
+            draw();
+          }, function (e) {
+            if (!document.body.contains(el) || (e && e.status === 401)) return;
+            UI.mount(el, h('div.callout.callout--danger', e && e.message ? e.message : String(e)));
+          });
+        }
+
+        function draw() {
+          var a = st.api || {}, tun = st.tunnel || {};
+          var en = h('input', { type: 'checkbox', checked: !!tun.enabled });
+          var addr = h('input.input.mono', { value: tun.address || '', placeholder: ':8443', autocomplete: 'off' });
+          var cert = h('select.select', ['admin', 'own', 'self'].map(function (k) {
+            return h('option', { value: k, selected: (tun.cert || 'admin') === k }, t('api.cert.' + k));
+          }));
+          var certFile = h('input.input.mono', { value: tun.cert_file || '', autocomplete: 'off' });
+          var keyFile = h('input.input.mono', { value: tun.key_file || '', autocomplete: 'off' });
+          var ca = h('input.input.mono', { value: tun.client_ca_file || '', autocomplete: 'off' });
+          var conns = h('input.input', { type: 'number', min: '1', max: '1024', value: String(tun.max_conns || 16) });
+          var own = h('div.form-row', UI.field(t('api.cert_file'), certFile), UI.field(t('api.key_file'), keyFile));
+          function syncCert() { own.hidden = cert.value !== 'own'; }
+          cert.onchange = syncCert;
+          syncCert();
+
+          function req() {
+            return { enabled: en.checked, address: addr.value.trim(), cert: cert.value, cert_file: certFile.value.trim(),
+              key_file: keyFile.value.trim(), client_ca_file: ca.value.trim(), max_conns: parseInt(conns.value, 10) || 0 };
+          }
+          function save() {
+            var r = req();
+            if (r.enabled && !r.address) { addr.focus(); UI.fail(t('api.address_need')); return false; }
+            if (r.enabled && !a.enforced) { UI.fail(t('api.need_token')); en.focus(); return false; }
+            if (r.cert === 'own' && (!r.cert_file || !r.key_file)) { certFile.focus(); return false; }
+            return UI.reviewed({ what: t('api.tunnel'), before: tunnelState(tun), after: filled(r) }, function () {
+              return UI.api('PUT', AA + '/tunnel', r).then(function (v) {
+                st = v || st;
+                draw();
+                UI.toast(t('api.saved'));
+                return true;
+              }, function (e) { UI.fail(e); return false; });
+            }).then(function (x) { return x === undefined ? false : x; });
+          }
+          function reset() {
+            UI.confirm(t('api.reset_q'), t('api.reset'), true).then(function (ok) {
+              if (!ok) return;
+              UI.api('DELETE', AA + '/tunnel').then(function (v) { st = v || st; draw(); }, UI.fail);
+            });
+          }
+          var status = tun.running ? UI.badge(t('api.running'), 'ok', true) : (tun.enabled ? UI.badge(t('api.failed'), 'danger') : UI.badge(t('api.off'), 'info'));
+          // The API's own address is admin.address, which the assistant must not be sent: the answer's copy
+          // blanks it. / API 自己的地址是 admin.address，不能发给助手：发送的副本将其清空。
+          function askState() {
+            var v = JSON.parse(JSON.stringify(st || {}));
+            if (v.api) { v.api.address = ''; v.api.bound = ''; }
+            return { admin_api: v };
+          }
+          var ask = window.FitAI && FitAI.askButton ? FitAI.askButton(function () {
+            return { skill: 'admin-api-access', message: t('api.ask.msg'), selection: askState() };
+          }, { label: t('api.ask') }) : null;
+          var rows = [
+            [t('api.source'), t('api.source.' + (tun.source || 'config'))],
+            [t('api.bound'), h('code', tun.bound || '—')],
+            [t('api.cert'), t('api.cert.' + (tun.cert || 'admin'))]
+          ];
+          if (tun.fingerprint) rows.push([t('api.fingerprint'), h('code.small', tun.fingerprint)]);
+          var notes = h('div.stack',
+            st.store ? null : h('div.callout.callout--warn', UI.icon('info'), ' ', t('api.no_store')),
+            tun.error ? h('div.callout.callout--danger', UI.icon('alert'), ' ', t('api.tunnel_error', { error: tun.error })) : null,
+            tun.fingerprint ? h('div.callout', UI.icon('shield'), ' ', t('api.self_hint')) : null);
+          var body = h('div.stack',
+            notes,
+            h('div.row', { style: { gap: '12px' } }, status, ask),
+            h('div.small.muted', t('api.tunnel.note')),
+            h('div.form',
+              h('label.check', en, ' ', t('api.enabled')),
+              h('div.form-row', UI.field(t('api.address'), addr, t('api.address_hint')), UI.field(t('api.max_conns'), conns)),
+              h('div.form-row', UI.field(t('api.cert'), cert)),
+              own,
+              UI.field(t('api.client_ca'), ca, t('api.client_ca_hint'))),
+            UI.kv(rows),
+            h('div.row', UI.btn(t('api.save'), 'save', save, 'primary'), UI.btn(t('api.reset'), 'history', reset, 'ghost')));
+          UI.mount(el, h('div.stack', apiListenerPanel(a), UI.card(t('api.tunnel'), body)));
+        }
+
+        load();
+        return load;
       }
 
       function apiTokens() {
-        var el = sh.page('apitokens', t('n.apitokens'));
-        apiTokenPage(el);
+        var el = sh.page('apitokens', t('n.adminapi'));
+        var listeners = h('div'), tokens = h('div');
+        UI.mount(el, h('div.stack', listeners, tokens));
+        var loadListeners = adminTunnelPage(listeners);
+        var loadTokens = apiTokenPage(tokens, loadListeners);
+        UI.mount(sh.tools, UI.btn(t('refresh'), 'refresh', function () { loadListeners(); loadTokens(); }, 'ghost sm'));
       }
 
       return { routes: { password: password, users: usersList, apitokens: apiTokens, node: node } };

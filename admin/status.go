@@ -26,6 +26,9 @@ type Status struct {
 	// running config counts them (metrics or telemetry.metrics set;
 	// CapStatusRequests).
 	Requests *requestsStatus `json:"requests,omitempty"`
+	// Admin are the Admin API's own listeners, the API and its encrypted
+	// tunnel, when this fit serves the Admin API.
+	Admin *AdminListeners `json:"admin,omitempty"`
 }
 
 // requestsStatus counts the requests fit answered since it started, on
@@ -83,7 +86,7 @@ func (cs *Configs) Status() Status {
 	cur := cs.Current()
 	tried, failed := cs.Reloads()
 	st := Status{Version: cur.Number, FitVersion: cs.Node().FitVersion, Applied: cur.Applied, Source: cur.Source,
-		Reloads: reloadsStatus{Succeeded: tried - failed, Failed: failed}}
+		Reloads: reloadsStatus{Succeeded: tried - failed, Failed: failed}, Admin: cs.adminListeners()}
 	st.Listeners = listeners(cs.server.Addrs())
 	ss := cs.server.Stats()
 	st.Connections = connectionsStatus{Open: ss.OpenConns, Refused: ss.ConnsRefused, PendingBytes: ss.PendingBytes}

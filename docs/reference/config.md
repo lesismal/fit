@@ -34,7 +34,7 @@ a config against it and more.
 - [Limits](#limits): [`limits`](#config-limits)
 - [Access](#access)
 - [Engine](#engine): [`engine`](#config-engine)
-- [Admin API](#admin-api): [`admin`](#config-admin), [`admin.store`](#config-store), [`admin.console`](#config-console), [`admin.console.users[]`](#config-consoleuser), [`admin.assistant`](#config-assistant), [`admin.assistant.providers[]`](#config-assistantprovider), [`admin.assistant.providers[].models[]`](#config-assistantmodel), [`admin.assistant.default_model`](#config-assistantmodelref), [`admin.assistant.params`](#config-assistantparams), [`admin.assistant.limits`](#config-assistantlimits), [`admin.assistant.data`](#config-assistantdata), [`admin.assistant.users[]`](#config-assistantuser), [`admin.assistant.mcp`](#config-assistantmcp), [`admin.cluster`](#config-cluster), [`admin.cluster_member`](#config-clustermember)
+- [Admin API](#admin-api): [`admin`](#config-admin), [`admin.store`](#config-store), [`admin.console`](#config-console), [`admin.console.users[]`](#config-consoleuser), [`admin.assistant`](#config-assistant), [`admin.assistant.providers[]`](#config-assistantprovider), [`admin.assistant.providers[].models[]`](#config-assistantmodel), [`admin.assistant.default_model`](#config-assistantmodelref), [`admin.assistant.params`](#config-assistantparams), [`admin.assistant.limits`](#config-assistantlimits), [`admin.assistant.data`](#config-assistantdata), [`admin.assistant.users[]`](#config-assistantuser), [`admin.assistant.mcp`](#config-assistantmcp), [`admin.cluster`](#config-cluster), [`admin.cluster_member`](#config-clustermember), [`admin.tunnel`](#config-admintunnel)
 - [HTTPS by default](#https-by-default): [`auto_https`](#config-autohttps)
 - [Metrics](#metrics): [`metrics`](#config-metrics)
 - [Profiling](#pprof): [`pprof`](#config-pprof)
@@ -1505,6 +1505,17 @@ tokens kept, by their hashes, in the store's `api_tokens` section, issued with `
 and revoked with `DELETE`, and managed on the console's Account pages. While the API has one, every
 request must carry a token; with neither, only loopback clients reach it.
 
+`admin.tunnel` is an encrypted tunnel to the API: a TLS listener, on an address as `":8443"`, that
+forwards each request to `admin.address` after checking the API's token itself, so the API can stay
+on loopback while programs reach it over TLS. Its certificate is the API's (`cert: "admin"`, the
+default), its own files (`"own"`) or a self-signed one kept in the store (`"self"`), whose
+fingerprint clients pin; a `client_ca_file` may ask for a client certificate too, `max_conns`
+bounds it, and files are read again when they change. The workbench's API tokens page enables it
+and changes its address and certificate at once, keeping them in the store's `admin_tunnel` section
+over this block; `GET /admin-api`, `PUT /admin-api/tunnel` and `DELETE /admin-api/tunnel` do the
+same for a program. While the tunnel is on, `admin.address` must be a loopback address or a Unix
+socket. See [the Admin API and its tunnel](../admin-api.md).
+
 A connection that has not made a request with the token (with no `token_file` and no API token,
 any request) is closed 5s after it is accepted, whatever it is doing, reading a request or writing
 an answer; the dashboard's files it may fetch are answered with `Connection: close`, so that
@@ -1626,6 +1637,7 @@ In JSON:
 | `assistant` | [object](#config-assistant) |  | The workbench's assistant, a chat beside the console's pages that reads what fit does and drafts changes for a person to submit, calling the model APIs set here; off when left out, and then nothing is sent anywhere. Needs console. With a store, these settings are the first ones only: once the Settings page saves, the store's are used, keys included. |
 | `cluster` | [object](#config-cluster) |  | Manage other fits from this one, the manager: their addresses and credentials, added on the workbench's Cluster pages, are kept in the store, and each one's state is read every poll_interval. Off when left out, and then nothing is called. Needs store and console. See decision 033. |
 | `cluster_member` | [object](#config-clustermember) |  | Link this fit out to a manager of many fits, which then manages it through the link as it manages others over HTTP: for a fit behind NAT, or with no port open to the manager. The manager's Add by enrollment gives the line to paste here. Off when left out, and then nothing is dialed. Read when fit starts. See decision 033. |
+| `tunnel` | [object](#config-admintunnel) |  | An encrypted tunnel to the Admin API: a TLS listener that forwards to admin.address, so that the API itself stays on loopback while programs reach it over an encrypted port. It takes the API's token, checked before a request is forwarded. The workbench's API tokens page enables it, changes its address and certificate, and applies them at once, keeping the settings in the store; this block is what fit starts with, and what the page goes back to. Off when left out. See decision 041. |
 | `access` | [object](#config-access) |  | The client addresses the Admin API serves, deciding before the global access, which applies to the API too: a connection either refuses is closed as soon as it is accepted. Unlike the other admin settings it follows every config applied, without a restart. Set allow to "127.0.0.1" (and "::1") to keep local access whatever the global access says. A Unix socket's peers have no address and are never checked, and access is an error with one. Every address is served, unless the global access says otherwise, when left out. |
 
 <a id="config-store"></a>
@@ -1807,6 +1819,20 @@ Also at `llm.hub.console.users[]`.
 | `fingerprint` | string |  | Required. The SHA-256 of the manager's link certificate, 64 hex digits, with or without colons, as the page gives it: the only certificate this fit links to. |
 | `token` | string |  | The enrollment token the manager made for this fit, fite1.<ID>.<secret>, used once: this fit proves it to the manager, which answers a credential of this fit's own, kept in the store, or without one in a file beside the config (fit.cluster-member beside fit.json); the token is not used again. Left out once this fit has a credential; a new token enrolls this fit again. |
 | `token_file` | string |  | A file holding the enrollment token, in place of token. |
+
+<a id="config-admintunnel"></a>
+
+### `admin.tunnel`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enabled` | boolean |  | Serve the encrypted tunnel: a TLS listener that forwards to the Admin API, so that the API itself can stay on loopback. Off when left out. |
+| `address` | string |  | Where the tunnel listens, a host and port as ":8443"; it is needed when the tunnel is enabled. The API's own address is admin.address, which the tunnel forwards to. |
+| `cert` | string | `"admin"` | Where the tunnel's certificate comes from: "admin", admin.cert_file and key_file; "own", the tunnel's cert_file and key_file; or "self", a self-signed certificate fit makes once and keeps in the store, which clients pin by the fingerprint the page shows. "admin" when left out. |
+| `cert_file` | string |  | The tunnel's certificate, a PEM file with any intermediates, with cert "own"; with key_file, read again when it changes, as the Admin API's are. |
+| `key_file` | string |  | The tunnel's certificate's private key, with cert "own". |
+| `client_ca_file` | string |  | A PEM file with the CAs a client's certificate must chain to: with it, a client presents a valid certificate, besides the API token, before it is heard. Any certificate source may ask for one; read again when it changes. |
+| `max_conns` | integer, 0 or more | `16` | The most connections the tunnel keeps open at once, a quarter of them kept for those that have made a request with a token, as admin.max_conns keeps the API's; a connection that has not made one is closed 5s after it is accepted. 16 when left out or 0. |
 
 <a id="https-by-default"></a>
 

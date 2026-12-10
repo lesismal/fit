@@ -51,6 +51,7 @@ var skillRuns = map[string][2]string{
 	"forward-proxy":         {`{"members": ["routes", "listeners"]}`, ""},
 	"access-lists":          {`{"members": ["access"]}`, ""},
 	"service-discovery":     {`{"members": ["providers"]}`, ""},
+	"admin-api-access":      {`{}`, ""},
 	"change-review":         {`{"members": ["listeners", "routes"]}`, ""},
 }
 

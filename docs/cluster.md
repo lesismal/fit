@@ -733,7 +733,9 @@ A member is a fit the manager can reach, one of three ways:
 - **`admin_api`**: its Admin API's bearer token, at the Admin API's own address (`/node`,
   `/status`, `/config/check`). The token is the member's `admin.token_file` token, or one issued
   on its console's **Account → API tokens** page ([the Admin API's tokens](console.md#api-tokens)),
-  which a member's administrator can make for a manager without copying a file.
+  which a member's administrator can make for a manager without copying a file. A member that keeps
+  its API on loopback can enable its encrypted tunnel and be added by that URL instead
+  ([the Admin API and its tunnel](admin-api.md)).
 - **`link`**: a member that links out to the manager (see [members behind NAT](#members-behind-nat)),
   added by enrollment rather than by its URL, whose Admin API the manager reaches over its link.
 

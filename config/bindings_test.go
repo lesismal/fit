@@ -60,6 +60,9 @@ var bindKinds = []bindKind{
 	}},
 	{"admin", "tcp", func(c *Config, a string) { adminOf(c).Address = a }},
 	{"admin.console", "tcp", func(c *Config, a string) { adminOf(c).Console = &Console{Address: a} }},
+	{"admin.tunnel", "tcp", func(c *Config, a string) {
+		adminOf(c).Tunnel = &AdminTunnel{Enabled: true, Address: a, Cert: AdminTunnelCertSelf}
+	}},
 	{"llm.hub.console", "tcp", func(c *Config, a string) { llmOf(c).Hub.Console = &RoleConsole{Address: a} }},
 	{"llm.hub.listen", "tcp", func(c *Config, a string) { llmOf(c).Hub.Listen = &LLMListen{Address: a} }},
 	{"llm.node.console", "tcp", func(c *Config, a string) { llmOf(c).Node.Console = &RoleConsole{Address: a} }},
@@ -122,7 +125,7 @@ func bindErrors(c *Config) []string {
 func TestBindsEveryKindClashes(t *testing.T) {
 	for i, a := range bindKinds {
 		for j, b := range bindKinds {
-			if i == j && (a.name == "admin" || strings.HasSuffix(a.name, "console") ||
+			if i == j && (a.name == "admin" || a.name == "admin.tunnel" || strings.HasSuffix(a.name, "console") ||
 				strings.HasPrefix(a.name, "llm.") || strings.HasPrefix(a.name, "streaming.") ||
 				a.name == "webrtc.media" || a.name == "webrtc.proxy" || a.name == "tunnel.hub.console_socket") {
 				// A kind there is only one of.

@@ -24,6 +24,17 @@ tokens kept, by their hashes, in the store's `api_tokens` section, issued with `
 and revoked with `DELETE`, and managed on the console's Account pages. While the API has one, every
 request must carry a token; with neither, only loopback clients reach it.
 
+`admin.tunnel` is an encrypted tunnel to the API: a TLS listener, on an address as `":8443"`, that
+forwards each request to `admin.address` after checking the API's token itself, so the API can stay
+on loopback while programs reach it over TLS. Its certificate is the API's (`cert: "admin"`, the
+default), its own files (`"own"`) or a self-signed one kept in the store (`"self"`), whose
+fingerprint clients pin; a `client_ca_file` may ask for a client certificate too, `max_conns`
+bounds it, and files are read again when they change. The workbench's API tokens page enables it
+and changes its address and certificate at once, keeping them in the store's `admin_tunnel` section
+over this block; `GET /admin-api`, `PUT /admin-api/tunnel` and `DELETE /admin-api/tunnel` do the
+same for a program. While the tunnel is on, `admin.address` must be a loopback address or a Unix
+socket. See [the Admin API and its tunnel](../admin-api.md).
+
 A connection that has not made a request with the token (with no `token_file` and no API token,
 any request) is closed 5s after it is accepted, whatever it is doing, reading a request or writing
 an answer; the dashboard's files it may fetch are answered with `Connection: close`, so that
