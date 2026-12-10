@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/lesismal/fit/config"
 )
 
 // TestRefused: a request without a token, with a wrong, revoked or expired
@@ -257,5 +259,38 @@ func TestEffective(t *testing.T) {
 	}
 	if anchor("Media auth: the_x-y!") != "media-auth-the_x-y" {
 		t.Errorf("anchor: %s", anchor("Media auth: the_x-y!"))
+	}
+}
+
+// TestWriteLevel: a user whose level is write is offered every user's
+// tokens, as a user whose level is apply is, and a token of theirs is still
+// at most propose.
+func TestWriteLevel(t *testing.T) {
+	st := &memStore{}
+	f := start(t, `{"users": [{"username": "ada", "level": "write"}, {"username": "bob", "level": "read"}],
+		"mcp": {"allow": ["127.0.0.0/8", "::1"]}}`, st)
+	status, body := f.do("GET", "/api/m/ai/mcp", "")
+	var v mcpView
+	if err := json.Unmarshal([]byte(body), &v); status != 200 || err != nil || v.Level != config.AssistantWrite || !v.All {
+		t.Fatalf("the page: %d %s", status, body)
+	}
+	tok := f.token("w", "propose")
+	if a := f.modern(tok, "tools/list", nil); a.status != 200 {
+		t.Fatalf("a propose token of a write user: %d %s", a.status, a.body)
+	}
+	_, body = f.do("GET", "/api/m/ai/mcp", "")
+	v = mcpView{}
+	_ = json.Unmarshal([]byte(body), &v)
+	found := false
+	for _, tv := range v.Tokens {
+		if tv.Name == "w" {
+			found = true
+			if tv.Level != config.AssistantPropose || tv.Effective != config.AssistantPropose {
+				t.Errorf("the token: %+v", tv)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("the token is not listed: %s", body)
 	}
 }

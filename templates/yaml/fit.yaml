@@ -3122,15 +3122,23 @@ upstreams:
         # # string; required.
         # username: "fit"
 
-        # # What the user may have the assistant do: off, read, edit, propose or apply, each including
-        # # the ones before it.
-        # # one of: off, read, edit, propose, apply; required.
+        # # What the user may have the assistant do: off, read, edit, propose, apply or write, each
+        # # including the ones before it.
+        # # one of: off, read, edit, propose, apply, write; required.
         # level: "off"
+
+        # # Whether a change the assistant saves at the write level waits for the person to confirm it
+        # # in the panel: on when left out, and off the assistant saves it without asking. It changes
+        # # nothing below the write level.
+        # # boolean; default true.
+        # confirm_writes: true
 
     # # The level of a console user that users does not list: off, read (the read tools only), edit
     # # (also drafts changes on the open page, which the person saves: nothing is submitted by the
-    # # assistant), propose (also proposals) or apply (also applies them). edit when left out.
-    # # one of: off, read, edit, propose, apply; default "edit".
+    # # assistant), propose (also proposals), apply (also applies them) or write (also saves
+    # # changes: after the person confirms them in the panel, or, when the user's confirm_writes is
+    # # off, without asking). edit when left out.
+    # # one of: off, read, edit, propose, apply, write; default "edit".
     # default_level: "edit"
 
     # # An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an

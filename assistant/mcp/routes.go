@@ -56,7 +56,7 @@ func (s *Server) view(user string) mcpView {
 	set := s.a.Settings()
 	m := set.MCP
 	level := s.a.Level(set, user)
-	all := level == config.AssistantApply
+	all := canApply(level)
 	allow := []string{}
 	if m != nil {
 		allow = append(allow, m.Allow...)
@@ -127,7 +127,7 @@ func (s *Server) create(r *console.Request) {
 // and its next request is refused.
 func (s *Server) revoke(r *console.Request) {
 	id := strings.TrimPrefix(r.Path, "/api/mcp/tokens/")
-	anyone := s.a.Level(s.a.Settings(), r.User) == config.AssistantApply
+	anyone := canApply(s.a.Level(s.a.Settings(), r.User))
 	user := r.User
 	r.Go(func() {
 		t := s.tokens.remove(id, user, anyone)

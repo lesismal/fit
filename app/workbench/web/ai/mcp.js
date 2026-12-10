@@ -63,7 +63,7 @@
     function ms(v) { return v ? UI.fmtTime(Math.floor(v / 1000)) : '—'; }
 
     UI.api('GET', '/api/mcp').then(function (v) {
-      var canPropose = v.level === 'propose' || v.level === 'apply';
+      var canPropose = v.level === 'propose' || v.level === 'apply' || v.level === 'write';
 
       // The settings, saved whole with the assistant's through PUT /api/settings. / 设置经 PUT /api/settings 整体保存。
       var on = h('input', { type: 'checkbox', checked: v.enabled });

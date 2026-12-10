@@ -93,13 +93,13 @@ func TestRolesOpen(t *testing.T) {
 	f := newFixture(t, config.Cluster{})
 	us := f.serveUsers("ada", "bob")
 	code, got, _ := us["bob"].do("GET", "/api/m/cluster/me", "")
-	if code != 200 || !strings.Contains(got, `"open":true`) || !strings.Contains(got, `"role":"admin"`) || !strings.Contains(got, `"assistant":"apply"`) {
+	if code != 200 || !strings.Contains(got, `"open":true`) || !strings.Contains(got, `"role":"admin"`) || !strings.Contains(got, `"assistant":"write"`) {
 		t.Fatalf("%d %s", code, got)
 	}
 	if code, got, _ := us["bob"].do("POST", "/api/m/cluster/nodes", js(consoleInput("x", downURL(t)))); code != 201 {
 		t.Fatalf("%d %s", code, got)
 	}
-	if f.m.RolesActive() || f.m.ConsoleGate("bob", "PUT", "/api/m/admin/config", "") != "" || f.m.AssistantCap("bob") != config.AssistantApply {
+	if f.m.RolesActive() || f.m.ConsoleGate("bob", "PUT", "/api/m/admin/config", "") != "" || f.m.AssistantCap("bob") != config.AssistantWrite {
 		t.Error("open")
 	}
 	// The Users page lists every console user as an admin, and their
@@ -272,7 +272,7 @@ func TestRolesRefuse(t *testing.T) {
 		t.Errorf("%v %+v", err, me)
 	}
 	// The assistant never does more than the user may.
-	for user, want := range map[string]string{"ada": config.AssistantApply, "opal": config.AssistantPropose, "gil": config.AssistantPropose,
+	for user, want := range map[string]string{"ada": config.AssistantWrite, "opal": config.AssistantPropose, "gil": config.AssistantPropose,
 		"vic": config.AssistantRead, "nemo": config.AssistantRead} {
 		if got := f.m.AssistantCap(user); got != want {
 			t.Errorf("%s: %s", user, got)

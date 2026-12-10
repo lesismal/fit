@@ -602,11 +602,13 @@ func (m *Manager) accessView() accessBody {
 	return b
 }
 
-// capFor is AssistantCap for the roles rs.
+// capFor is AssistantCap for the roles rs: a cluster-wide admin is bounded
+// by no level, write being the highest, and an operator or a group's admin
+// by propose.
 func capFor(rs roleSet) string {
 	switch {
 	case rs.cluster == RoleAdmin:
-		return config.AssistantApply
+		return config.AssistantWrite
 	case roleRank(rs.top()) >= roleRank(RoleOperator):
 		return config.AssistantPropose
 	}

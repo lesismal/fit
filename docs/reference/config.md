@@ -1751,7 +1751,7 @@ Also at `llm.hub.console.users[]`.
 | `limits` | [object](#config-assistantlimits) |  | Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out. |
 | `data` | [object](#config-assistantdata) |  | What of fit's logs may be sent to a model, and more of what is redacted before anything is. |
 | `users` | list of [object](#config-assistantuser) |  | What each console user may have the assistant do, by user name; a user not listed has default_level. |
-| `default_level` | string: `off`, `read`, `edit`, `propose`, `apply` | `"edit"` | The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals) or apply (also applies them). edit when left out. |
+| `default_level` | string: `off`, `read`, `edit`, `propose`, `apply`, `write` | `"edit"` | The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals), apply (also applies them) or write (also saves changes: after the person confirms them in the panel, or, when the user's confirm_writes is off, without asking). edit when left out. |
 | `mcp` | [object](#config-assistantmcp) |  | An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an SDK's client) to call the assistant's tools, read the config, the schema and the docs, and use the skills as prompts, with the MCP tokens users make on the workbench's MCP page. A token has its user's level, at most propose: what it proposes is applied only in the workbench. Off when left out. |
 
 <a id="config-assistantprovider"></a>
@@ -1836,7 +1836,8 @@ Also at `llm.hub.console.users[]`.
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `username` | string |  | Required. A console user's name. |
-| `level` | string: `off`, `read`, `edit`, `propose`, `apply` |  | Required. What the user may have the assistant do: off, read, edit, propose or apply, each including the ones before it. |
+| `level` | string: `off`, `read`, `edit`, `propose`, `apply`, `write` |  | Required. What the user may have the assistant do: off, read, edit, propose, apply or write, each including the ones before it. |
+| `confirm_writes` | boolean | `true` | Whether a change the assistant saves at the write level waits for the person to confirm it in the panel: on when left out, and off the assistant saves it without asking. It changes nothing below the write level. |
 
 <a id="config-assistantmcp"></a>
 
