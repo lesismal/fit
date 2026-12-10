@@ -209,7 +209,10 @@ func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 }
 
 // settleWrite sets w's status in its conversation, and the note the model
-// is told next, and returns the write as the panel sees it. A write that is
+// is told next, and returns a copy of the write as the panel sees it. The
+// write is replaced, never changed in place: what the conversation keeps has
+// already been handed to the saver and to GET /api/conversations/{id}, which
+// encode it outside a.chats.mu (setProposal does the same). A write that is
 // no longer the conversation's is left as it is, and nil returned.
 func (a *Assistant) settleWrite(user, convID string, w *Write, status string, out *Written, detail string) *Write {
 	a.chats.mu.Lock()
@@ -217,19 +220,20 @@ func (a *Assistant) settleWrite(user, convID string, w *Write, status string, ou
 	conv := u.conversation(convID)
 	var v *Write
 	if conv != nil && conv.Write != nil && conv.Write.ID == w.ID && conv.Write.Revision == w.Revision {
-		conv.Write.Status, conv.Write.Error = status, detail
-		if out != nil {
-			conv.Write.Version, conv.Write.Result = out.Version, out.Text
-		}
-		conv.WriteNote = writeNoteFor(conv.Write)
-		conv.Updated = nowMs()
 		v = conv.Write.clone()
+		v.Status, v.Error = status, detail
+		if out != nil {
+			v.Version, v.Result = out.Version, out.Text
+		}
+		conv.Write = v
+		conv.WriteNote = writeNoteFor(v)
+		conv.Updated = nowMs()
 	}
 	a.chats.mu.Unlock()
 	if v != nil {
 		a.saveChats(user)
 	}
-	return v
+	return v.clone()
 }
 
 // writeNoteFor says what the model is told of a write once it is decided.

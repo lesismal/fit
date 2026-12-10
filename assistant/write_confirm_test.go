@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -291,6 +292,114 @@ func TestWriteReplayRefused(t *testing.T) {
 	}
 	if n, _ := f.cfgs.current(); n != 2 {
 		t.Errorf("a replay changed the config: version %d", n)
+	}
+}
+
+// TestWriteConfirmWrongRevision: a confirm naming a revision the write does
+// not have is refused 409, and makes nothing.
+func TestWriteConfirmWrongRevision(t *testing.T) {
+	f := startWrites(t, `"default_level": "write"`, writeTurn(), fakeapi.Turn{Text: "Waiting."}, fakeapi.Turn{Text: "Saved."})
+	s := f.chat(`{"message": "add a health route"}`)
+	conv, w := confirmEvent(t, s)
+	status, ans := f.confirm(conv, w.ID, w.Revision+1, w.BaseETag)
+	if status != 409 || ans.Outcome != OutcomeRefused {
+		t.Fatalf("the wrong revision: %d %+v", status, ans)
+	}
+	if !strings.Contains(ans.Error, "changed since it was confirmed") {
+		t.Errorf("the wrong revision's reason: %q", ans.Error)
+	}
+	if f.probe.count() != 0 {
+		t.Error("a write with a wrong revision was made")
+	}
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("a write with a wrong revision changed the config: version %d", n)
+	}
+	if c := f.conversation(conv); c.Write == nil || c.Write.Status != WritePending {
+		t.Errorf("the conversation's write: %+v", c.Write)
+	}
+}
+
+// TestWriteConfirmWrongETag: a confirm naming an ETag the write was not
+// checked on is refused 409, and makes nothing.
+func TestWriteConfirmWrongETag(t *testing.T) {
+	f := startWrites(t, `"default_level": "write"`, writeTurn(), fakeapi.Turn{Text: "Waiting."}, fakeapi.Turn{Text: "Saved."})
+	s := f.chat(`{"message": "add a health route"}`)
+	conv, w := confirmEvent(t, s)
+	status, ans := f.confirm(conv, w.ID, w.Revision, etagOf([]byte(propBase+"\n")))
+	if status != 409 || ans.Outcome != OutcomeRefused {
+		t.Fatalf("the wrong ETag: %d %+v", status, ans)
+	}
+	if !strings.Contains(ans.Error, "ETag is not the one") {
+		t.Errorf("the wrong ETag's reason: %q", ans.Error)
+	}
+	if f.probe.count() != 0 {
+		t.Error("a write with a wrong ETag was made")
+	}
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("a write with a wrong ETag changed the config: version %d", n)
+	}
+	if c := f.conversation(conv); c.Write == nil || c.Write.Status != WritePending {
+		t.Errorf("the conversation's write: %+v", c.Write)
+	}
+}
+
+// TestWriteBelowLevelDecide: a write prepared at the write level is neither
+// confirmed nor cancelled once the user's level is below write: both are
+// answered 403, and the write stays pending with nothing changed.
+func TestWriteBelowLevelDecide(t *testing.T) {
+	f := startWrites(t, `"default_level": "write"`, writeTurn(), fakeapi.Turn{Text: "Waiting."}, fakeapi.Turn{Text: "Saved."})
+	s := f.chat(`{"message": "add a health route"}`)
+	conv, w := confirmEvent(t, s)
+	// The write was made at the write level; the level drops to apply.
+	f.a.mu.Lock()
+	f.a.settings.Users = []config.AssistantUser{{Username: "ada", Level: config.AssistantApply}}
+	f.a.mu.Unlock()
+	status, ans := f.confirm(conv, w.ID, w.Revision, w.BaseETag)
+	if status != 403 || !strings.Contains(ans.Error, "ada's level is apply") || !strings.Contains(ans.Error, "confirms a write") {
+		t.Fatalf("a confirm below the write level: %d %+v", status, ans)
+	}
+	if status, ans := f.cancel(conv, w.ID, w.Revision); status != 403 || !strings.Contains(ans.Error, "cancels a write") {
+		t.Fatalf("a cancel below the write level: %d %+v", status, ans)
+	}
+	if f.probe.count() != 0 {
+		t.Error("a write below the write level was made")
+	}
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("a write below the write level changed the config: version %d", n)
+	}
+	if c := f.conversation(conv); c.Write == nil || c.Write.Status != WritePending {
+		t.Errorf("the conversation's write: %+v", c.Write)
+	}
+}
+
+// TestWriteSettleReplacesStoredWrite: a settled write is a new object in the
+// conversation, never a change to the one the store's saver and the
+// conversation's reader encode outside a.chats.mu (the data race review
+// found); the old object stays as it was.
+func TestWriteSettleReplacesStoredWrite(t *testing.T) {
+	f := startWrites(t, `"default_level": "write"`, writeTurn(), fakeapi.Turn{Text: "Waiting."}, fakeapi.Turn{Text: "Saved."})
+	s := f.chat(`{"message": "add a health route"}`)
+	conv, w := confirmEvent(t, s)
+	f.a.chats.mu.Lock()
+	stored := f.a.userLocked("ada").conversation(conv).Write
+	f.a.chats.mu.Unlock()
+	if stored == nil || stored.ID != w.ID {
+		t.Fatalf("the stored write: %+v", stored)
+	}
+	if status, ans := f.confirm(conv, w.ID, w.Revision, w.BaseETag); status != 200 || ans.Outcome != OutcomeApplied {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	if stored.Status != WritePending || stored.Version != 0 || stored.Result != "" || stored.Error != "" {
+		t.Errorf("the stored write was changed in place: %+v", stored)
+	}
+	f.a.chats.mu.Lock()
+	now := f.a.userLocked("ada").conversation(conv).Write
+	f.a.chats.mu.Unlock()
+	if now == nil || now.Status != WriteApplied || now.Version != 2 {
+		t.Errorf("the conversation's write after the confirm: %+v", now)
+	}
+	if now == stored {
+		t.Error("the conversation kept the write object that was settled in place")
 	}
 }
 
