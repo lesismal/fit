@@ -6,7 +6,7 @@ owner: lesismal
 started_at: "2026-12-11T05:34:16+08:00"
 created_at: "2026-12-11T05:34:16+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T06:18:58+08:00"
+updated_at: "2026-12-11T06:48:48+08:00"
 updated_by: lesismal
 lead: S20261211-053416
 mode: team
@@ -34,7 +34,7 @@ members:
       worktree: .worktrees/TM2-rev1
       sessions:
         - S20261211-055912
-      status: idle
+      status: active
 ---
 
 ## Log
