@@ -180,3 +180,14 @@ Every check costs waiting; each change gets the checks its kind needs, no more.
    - **Tests have their own deadlines.** A test that waits on a connection, a channel or a
      condition sets a read/write deadline, a `select` with a timeout or a context with a deadline,
      so a bug makes it fail rather than hang.
+
+## 15. IP addresses in the repository
+
+28. **Only a LAN address is written out in full.** Code, docs, comments and test data may carry a
+   complete private address — loopback, link-local, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` —
+   and the documentation ranges (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`,
+   `2001:db8::/32`); test data uses placeholders (`1.2.3.4`), not a real host's address. An address
+   that is not on the LAN — a public cloud host's, or the one a host is reached at over a private
+   overlay (Tailscale, WireGuard, the CGNAT range `100.64.0.0/10`) — is written as a name
+   (`gpu51`, `bench`) or abbreviated, never in full; writing one in full needs the maintainer's
+   approval for that exact address and use first.
