@@ -137,3 +137,6 @@
 {"ts":"2026-12-11T01:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","module":"-","in":31353,"out":25563,"cr":14251136,"n":36}
 {"ts":"2026-12-11T02:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","module":"-","in":19300,"out":42714,"cr":16772352,"n":37}
 {"ts":"2026-12-11T02:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","session":"S20261211-022903","tasks":["M9-T01"],"ms":"M9","module":"-","in":30395,"out":43837,"cr":29817984,"n":58}
+{"ts":"2026-12-11T02:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","module":"-","in":4223,"out":6321,"cr":6580480,"n":12}
+{"ts":"2026-12-11T03:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","module":"-","in":23831,"out":23020,"cr":17289984,"n":30}
+{"ts":"2026-12-11T03:00:00+08:00","agent":"dsh","src":"session-7e1b6a9e-3691-4858-ab6c-f491ba946330","model":"deepseek-flash","by":"lesismal","session":"S20261211-030849","tasks":["M10-T01"],"ms":"M10","module":"-","in":40070,"out":53278,"cr":52279424,"n":81}
