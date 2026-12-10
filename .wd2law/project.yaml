@@ -14,7 +14,7 @@ agents:
 conventions:
     branch: main
     build: go build ./...
-    team_worktrees: .worktrees
+    team_worktrees: ../fit-team
     test: make test-changed
     verify: "true"
 members:
