@@ -33,6 +33,7 @@
       '处理器为 forward_proxy 的路由：为所列客户端提供 HTTP CONNECT 代理（其他方法回 405）。监听也可以通过 socks 协议提供 SOCKS5 代理。'],
     ['fw.add', 'Add forward proxy route', '添加正向代理路由'], ['fw.none', 'No forward proxy route yet.', '还没有正向代理路由。'],
     ['fw.socks', 'Listeners serving SOCKS: {list}', '提供 SOCKS 的监听：{list}'],
+    ['u.add', 'Add upstream', '添加上游'], ['sv.add', 'Add service', '添加服务'],
     ['u.up', '{up} / {all} up', '{up} / {all} 可用'], ['u.addrs', '{n} addresses', '{n} 个地址'],
     // Ask AI (I128): what is asked of the assistant / “问 AI”：向助手提的问题
     ['r.ask', 'Diagnose the route {name}: does it answer, and does it fail or run slow?', '诊断路由 {name}：它是否正常应答？是否失败或变慢？'],

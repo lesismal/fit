@@ -280,3 +280,42 @@ func TestConfigClientScope(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestWordsDefined fails when a page asks for a word no script defines: a t('u.add') without its ['u.add', ...]
+// entry shows the key itself, as the Upstreams page's Add button did. The keys a page builds from a prefix and a
+// suffix end with "." and are left out. The check is over the whole bundle, so a word defined in one script counts
+// for another; a word a module registers only for itself is still the module's own business.
+func TestWordsDefined(t *testing.T) {
+	p := Pages()
+	defined := map[string]bool{}
+	used := map[string]bool{}
+	err := fs.WalkDir(p, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".js") ||
+			strings.HasPrefix(path, "legacy/") || strings.HasPrefix(path, "vendor/") {
+			return err
+		}
+		b, err := fs.ReadFile(p, path)
+		if err != nil {
+			return err
+		}
+		s := string(b)
+		for _, m := range regexp.MustCompile(`\[\s*'([A-Za-z0-9_@./-]+)'\s*,\s*'`).FindAllStringSubmatch(s, -1) {
+			defined[m[1]] = true
+		}
+		for _, m := range regexp.MustCompile(`'([A-Za-z0-9_@./-]+)'\s*:\s*'`).FindAllStringSubmatch(s, -1) {
+			defined[m[1]] = true
+		}
+		for _, m := range regexp.MustCompile(`\b(?:t|t2|tt|UI\.t|ui\.t|FC\.t)\(\s*['"]([A-Za-z0-9_@./-]+)['"]`).FindAllStringSubmatch(s, -1) {
+			used[m[1]] = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key := range used {
+		if !defined[key] && !strings.HasSuffix(key, ".") {
+			t.Errorf("the bundle uses the word %q but no script defines it", key)
+		}
+	}
+}
