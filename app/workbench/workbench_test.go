@@ -319,3 +319,20 @@ func TestWordsDefined(t *testing.T) {
 		}
 	}
 }
+
+// TestShellStatusScoped keeps the shell's version badge on the admin module's /status: the console's root serves no
+// /api/status, so asking for it there answers 404 in every page's console. A console without the admin module shows
+// no version instead.
+func TestShellStatusScoped(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "core/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Contains(s, "UI.api('GET', '/api/status')") {
+		t.Error("core/workbench.js asks the console root for /api/status, which 404s")
+	}
+	if !strings.Contains(s, "UI.scope('admin').api('GET', '/api/status')") {
+		t.Error("core/workbench.js does not read the version through the admin module")
+	}
+}

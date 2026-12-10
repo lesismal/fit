@@ -765,12 +765,18 @@
       h('div.sidebar__tools', fr.map(function (x) { return x.side || null; }), search), navEl, foot);
     var menu = h('button.btn.btn--ghost.btn--icon.menu-btn', { type: 'button', 'aria-label': t('menu'), onclick: function () { root.classList.toggle('nav-open'); } }, UI.icon('menu'));
     var extra = h('div.row.topbar__extra');
-    // The running fit's version, read from /status, in the top bar of every page. / 顶栏显示正在运行的 fit 版本，数据来自 /status。
-    var versionEl = h('span', { title: t('wb.version') });
-    extra.appendChild(versionEl);
-    UI.api('GET', '/api/status').then(function (st) {
-      if (st && st.fit_version) UI.mount(versionEl, UI.badge('fit ' + st.fit_version));
-    }).catch(function () {});
+    // The running fit's version, read from the admin module's /status, in the top bar of every page. The console's
+    // own root serves no /api/status: the module's is /api/m/admin/status (or, for a member, the manager's
+    // /api/n/<member>/m/admin/status). A console without the admin module shows no version. / 顶栏显示正在运行的 fit
+    // 版本，数据来自 admin 模块的 /status；控制台根路径没有 /api/status，模块的是 /api/m/admin/status（成员则经管理端
+    // /api/n/<成员>/m/admin/status）。没有 admin 模块的控制台不显示版本。
+    if ((wb.modules || []).indexOf('admin') >= 0) {
+      var versionEl = h('span', { title: t('wb.version') });
+      extra.appendChild(versionEl);
+      UI.scope('admin').api('GET', '/api/status').then(function (st) {
+        if (st && st.fit_version) UI.mount(versionEl, UI.badge('fit ' + st.fit_version));
+      }).catch(function () {});
+    }
     var top = h('header.topbar', menu, fr.map(function (x) { return x.title || null; }), h('div.topbar__head', titleEl, crumbEl), h('div.topbar__spacer'), toolsEl,
       fr.map(function (x) { return x.top || null; }), extra, h('div.topbar__sep'), UI.prefs());
     root = h('div.shell' + (load(MINI_KEY) === '1' ? '.is-mini' : ''), side, h('div.main', top, fr.map(function (x) { return x.band || null; }), content));
