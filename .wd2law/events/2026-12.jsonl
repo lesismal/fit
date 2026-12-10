@@ -178,3 +178,35 @@
 {"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M5","from":"planned","to":"done","note":"all tasks done"}
 {"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M5"}
 {"ts":"2026-12-10T22:16:21+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"工作台修复：概览的监听块现在列出全部监听（含各角色），与监听页一致"}
+{"ts":"2026-12-10T22:17:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M6","to":"planned","note":"管理 API 监听与加密隧道：默认 HTTP API 监听、专用 TLS 隧道、页面配置与监听页/概览展示"}
+{"ts":"2026-12-10T22:17:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M6-T01","to":"todo","note":"配置与后端：admin.tunnel、store 实时覆盖、TLS 转发隧道（令牌校验、三种证书来源）"}
+{"ts":"2026-12-10T22:17:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M6-T02","to":"todo","note":"页面与展示：API 令牌页的监听配置、Listeners/Overview 展示"}
+{"ts":"2026-12-10T22:17:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M6-T03","to":"todo","note":"助手内容（规则 29）：提示词、读取工具、技能、函数页、问 AI"}
+{"ts":"2026-12-10T22:17:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M6-T04","to":"todo","note":"测试、文档与决定 041"}
+{"ts":"2026-12-10T22:17:14+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M6-T01","from":"todo","to":"doing","note":"session S20261210-221714"}
+{"ts":"2026-12-10T22:17:14+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M6","from":"planned","to":"active"}
+{"ts":"2026-12-10T22:17:15+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-221714","to":"open","note":"M6-T01"}
+{"ts":"2026-12-10T22:19:47+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M7","to":"planned","note":"隧道每角色协议与每协议连接数：node/proxy 的每个协议端点可设连接数，hub 协议监听保持多选"}
+{"ts":"2026-12-10T22:31:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M7-T01","to":"todo","note":"后端：TunnelEndpoint.links 每协议连接数，uplink 按端点分配与回退，状态视图与校验"}
+{"ts":"2026-12-10T22:31:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M7-T02","to":"todo","note":"页面：hub 编辑器每端点连接数输入与合计，状态卡片显示每协议配置/实际连接"}
+{"ts":"2026-12-10T22:31:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M7-T03","to":"todo","note":"助手与文档：提示词/技能/问 AI、决定 042、tunnel 与 console 文档及中英文、dev-plan/progress"}
+{"ts":"2026-12-10T22:31:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M7-T04","to":"todo","note":"测试与收尾：config 校验、uplink 分配、e2e 每协议连接数，make test-changed"}
+{"ts":"2026-12-10T22:31:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M7-T02"}
+{"ts":"2026-12-10T22:31:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M7-T03"}
+{"ts":"2026-12-10T22:31:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.update","id":"M7-T04"}
+{"ts":"2026-12-10T22:31:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M7-T01","from":"todo","to":"doing","note":"另一会话 S20261210-221714 占用活动会话；本任务不使用 wd2law session，仅更新任务状态并在结束时按文件提交"}
+{"ts":"2026-12-10T22:31:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M7","from":"planned","to":"active"}
+{"ts":"2026-12-10T22:35:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M6-T01","from":"doing","to":"done","note":"提交 1b6c0830：admin.tunnel、store 实时覆盖、TLS 转发与令牌校验、三种证书来源、/admin-api 与状态"}
+{"ts":"2026-12-10T22:35:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M6-T02","from":"todo","to":"done","note":"提交 1b6c0830：API 令牌页的 Admin API 卡片与隧道表单；Listeners/Overview 经 gateway/listeners.js 展示"}
+{"ts":"2026-12-10T22:35:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M6-T03","from":"todo","to":"done","note":"提交 1b6c0830：admin_api/admin_tokens 工具、admin-api-access 技能、提示词、函数页与问 AI"}
+{"ts":"2026-12-10T22:35:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M6-T04","from":"todo","to":"done","note":"提交 1b6c0830：测试与中英文文档、决定 041、dev-plan/progress"}
+{"ts":"2026-12-10T22:35:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M6","from":"active","to":"done","note":"all tasks done"}
+{"ts":"2026-12-10T22:41:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261210-221714","note":"I254 完成：admin.tunnel 加密隧道 + API 令牌页实时配置 + Listeners/Overview 展示 + 助手内容；提交 7d587200；干净 worktree 全量 go test -race ./... 通过；M6 四项完成"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M7-T01","from":"doing","to":"done","note":"TunnelEndpoint.Links、PerEndpoint/PoolTotal、校验（混用/上限/停用承载者）、uplink.Assignments/dialOrder、Status 的 links/conns；config+uplink 测试与 race 通过；提交 659f336d"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M7-T02","from":"todo","to":"done","note":"hub 编辑器 Links 列与合计、pool 说明、保存时按需清空 pool_size；status 端点列表显示配置/当前；提交 659f336d"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M7-T03","from":"todo","to":"done","note":"prompt 与 tunnel-setup 技能、tunnel.md/教程/console 指南/参考/schema 中文、决定 042、dev-plan/progress（I255）"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M7-T04","from":"todo","to":"done","note":"config/uplink/common 单测、e2e TestLinksPerProtocol、make test-changed 通过、fit validate"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M7","from":"active","to":"done","note":"all tasks done"}
+{"ts":"2026-12-10T22:42:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M7"}
+{"ts":"2026-12-10T23:02:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-221714","from":"open","to":"closed","note":"M6 已由并行会话完成并提交 7d587200；全量 go test -race 通过，工作树干净；本会话收尾"}
+{"ts":"2026-12-10T23:02:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M6 已由并行会话完成并提交 7d587200；全量 go test -race 通过，工作树干净；本会话收尾"}
