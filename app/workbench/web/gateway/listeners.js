@@ -29,6 +29,12 @@
     if (!draft) return [];
     t = t || function (k) { return k; };
     var out = [];
+    // link is the page that edits a listener's part, with the part and the address in the hash's query so that the
+    // menu marks this listener alone and the page shows its part alone. / link 为编辑某个监听所属部分的页面，
+    // 部分与地址放在哈希的查询中，使菜单只标记这个监听、页面只显示它所属的部分。
+    function link(page, part, address) {
+      return page + '?part=' + encodeURIComponent(part) + '&addr=' + encodeURIComponent(address || '');
+    }
     function add(type, name, address, protocols, href) {
       if (!address) return;
       out.push({ name: name, address: address, protocols: protocols || [], type: type, href: href });
@@ -42,44 +48,44 @@
     if (tun.hub) {
       var hn = tun.hub.name || 'hub';
       (tun.hub.listeners || []).forEach(function (l) {
-        if (l && l.address) add(t('e.role.tunnel'), hn, l.address, [l.protocol || 'tcp'], '#/gw.tunnel/tunnel');
+        if (l && l.address) add(t('e.role.tunnel'), hn, l.address, [l.protocol || 'tcp'], link('#/gw.tunnel/tunnel', 'hub', l.address));
       });
-      consoleOf(t('e.role.tunnel'), tun.hub, hn, '#/gw.tunnel/tunnel');
+      consoleOf(t('e.role.tunnel'), tun.hub, hn, link('#/gw.tunnel/tunnel', 'hub', tun.hub.console && tun.hub.console.address));
     }
-    if (tun.node) consoleOf(t('e.role.tunnel'), tun.node, tun.node.name || 'node', '#/gw.tunnel/tunnel');
+    if (tun.node) consoleOf(t('e.role.tunnel'), tun.node, tun.node.name || 'node', link('#/gw.tunnel/tunnel', 'node', tun.node.console && tun.node.console.address));
     if (tun.proxy) {
       var pn = tun.proxy.name || 'proxy';
       (tun.proxy.forwards || []).forEach(function (f) {
-        add(t('e.role.tunnel'), pn + ' → ' + (f.node || '') + '/' + (f.service || ''), f.listen, ['tcp'], '#/gw.tunnel/tunnel');
+        add(t('e.role.tunnel'), pn + ' → ' + (f.node || '') + '/' + (f.service || ''), f.listen, ['tcp'], link('#/gw.tunnel/tunnel', 'proxy', f.listen));
       });
       (tun.proxy.web_proxies || []).forEach(function (w) {
-        add(t('e.role.tunnel'), pn + ' web ' + (w.name || ''), w.listen, ['tcp'], '#/gw.tunnel/tunnel');
+        add(t('e.role.tunnel'), pn + ' web ' + (w.name || ''), w.listen, ['tcp'], link('#/gw.tunnel/tunnel', 'proxy', w.listen));
       });
-      consoleOf(t('e.role.tunnel'), tun.proxy, pn, '#/gw.tunnel/tunnel');
+      consoleOf(t('e.role.tunnel'), tun.proxy, pn, link('#/gw.tunnel/tunnel', 'proxy', tun.proxy.console && tun.proxy.console.address));
     }
     function llmRole(role, kind) {
       if (!role) return;
       var n = role.name || kind;
-      if (role.listen && role.listen.address) add(t('e.role.llm'), n + ' mesh', role.listen.address, ['wss'], '#/gw.llm/llm');
-      consoleOf(t('e.role.llm'), role, n, '#/gw.llm/llm');
-      if (role.api && role.api.address) add(t('e.role.llm'), n + ' API', role.api.address, [role.api.cert_file ? 'https' : 'http'], '#/gw.llm/llm');
+      if (role.listen && role.listen.address) add(t('e.role.llm'), n + ' mesh', role.listen.address, ['wss'], link('#/gw.llm/llm', kind, role.listen.address));
+      consoleOf(t('e.role.llm'), role, n, link('#/gw.llm/llm', kind, role.console && role.console.address));
+      if (role.api && role.api.address) add(t('e.role.llm'), n + ' API', role.api.address, [role.api.cert_file ? 'https' : 'http'], link('#/gw.llm/llm', kind, role.api.address));
     }
     llmRole(llm.hub, 'hub');
     llmRole(llm.node, 'node');
     llmRole(llm.proxy, 'proxy');
     [['RTMP', 'rtmp', 'tcp'], ['RTSP', 'rtsp', 'tcp'], ['SRT', 'srt', 'udp'], ['WebRTC', 'webrtc', 'udp']].forEach(function (x) {
       var r = st[x[1]];
-      if (r && r.listen) add(t('e.role.streaming'), x[0], r.listen, [x[2]], '#/gw.streaming/streaming');
+      if (r && r.listen) add(t('e.role.streaming'), x[0], r.listen, [x[2]], link('#/gw.streaming/streaming', x[1], r.listen));
     });
     if (wr.turn) {
-      (wr.turn.listen || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN UDP', a, ['udp'], '#/gw.webrtc/webrtc'); });
-      (wr.turn.listen_tcp || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TCP', a, ['tcp'], '#/gw.webrtc/webrtc'); });
-      (wr.turn.listen_tls || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TLS', a, ['tls'], '#/gw.webrtc/webrtc'); });
+      (wr.turn.listen || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN UDP', a, ['udp'], link('#/gw.webrtc/webrtc', 'turn', a)); });
+      (wr.turn.listen_tcp || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TCP', a, ['tcp'], link('#/gw.webrtc/webrtc', 'turn', a)); });
+      (wr.turn.listen_tls || []).forEach(function (a) { add(t('e.role.webrtc'), 'TURN TLS', a, ['tls'], link('#/gw.webrtc/webrtc', 'turn', a)); });
     }
-    if (wr.media && wr.media.listen) add(t('e.role.webrtc'), 'Media', wr.media.listen, ['udp'], '#/gw.webrtc/webrtc');
-    if (wr.proxy && wr.proxy.listen) add(t('e.role.webrtc'), 'Proxy', wr.proxy.listen, ['udp'], '#/gw.webrtc/webrtc');
-    if (bt.client && bt.client.listen) add(t('e.role.bt'), 'Client', bt.client.listen, ['tcp', 'udp'], '#/bittorrent/config');
-    if (bt.tracker && bt.tracker.listen) add(t('e.role.bt'), 'Tracker', bt.tracker.listen, ['udp'], '#/bittorrent/config');
+    if (wr.media && wr.media.listen) add(t('e.role.webrtc'), 'Media', wr.media.listen, ['udp'], link('#/gw.webrtc/webrtc', 'media', wr.media.listen));
+    if (wr.proxy && wr.proxy.listen) add(t('e.role.webrtc'), 'Proxy', wr.proxy.listen, ['udp'], link('#/gw.webrtc/webrtc', 'proxy', wr.proxy.listen));
+    if (bt.client && bt.client.listen) add(t('e.role.bt'), 'Client', bt.client.listen, ['tcp', 'udp'], link('#/bittorrent/config', 'client', bt.client.listen));
+    if (bt.tracker && bt.tracker.listen) add(t('e.role.bt'), 'Tracker', bt.tracker.listen, ['udp'], link('#/bittorrent/config', 'tracker', bt.tracker.listen));
     return out;
   }
 
@@ -94,11 +100,11 @@
     var out = [], type = t('e.role.admin');
     if (a.api && a.api.address) {
       out.push({ name: t('e.admin.listener'), address: a.api.address, protocols: [a.api.tls ? 'https' : 'http'], type: type,
-        href: '#/account/apitokens', bound: a.api.bound });
+        href: '#/account/apitokens?listener=api', bound: a.api.bound });
     }
     if (a.tunnel && a.tunnel.enabled && a.tunnel.address) {
       out.push({ name: t('e.admin.tunnel'), address: a.tunnel.address, protocols: ['https'], type: type,
-        href: '#/account/apitokens', bound: a.tunnel.bound });
+        href: '#/account/apitokens?listener=tunnel', bound: a.tunnel.bound });
     }
     return out;
   }

@@ -28,7 +28,8 @@
     ['r.webrtc.note', 'Routes whose handler is whip, whep or webrtc_proxy: the WebRTC media server\'s publish and play endpoints, and the WebRTC proxy.',
       '处理器为 whip、whep 或 webrtc_proxy 的路由：WebRTC 媒体服务器的推流与播放端点，以及 WebRTC 代理。'],
     ['role.note', 'A role set here starts when the config is applied, and stops when it is left out. Its own pages show in this menu once it runs.',
-      '在这里设置的角色在配置应用后启动，移除后停止。角色运行后，其页面会出现在菜单中。']
+      '在这里设置的角色在配置应用后启动，移除后停止。角色运行后，其页面会出现在菜单中。'],
+    ['part.addr', 'Listener {addr}', '监听 {addr}'], ['part.all', 'All', '全部']
   ];
 
   // PAGES maps the config member each page edits to the page's route: a save's problems link there, wherever they are
@@ -66,11 +67,28 @@
     { id: 'gw.llm', icon: 'cpu', order: 12, page: 'llm', member: 'llm', label: 's.llm', roles: ['llm.hub', 'llm.node', 'llm.proxy'] }
   ];
 
+  // PARTS are the listeners a page's member holds, as a listener of the Listeners menu selects one: the tunnel and
+  // LLM roles, streaming's ingest ports and WebRTC's TURN, media and proxy. / PARTS 为页面成员所含的监听，供监听菜单
+  // 选中其一：隧道与 LLM 各角色、流媒体的接入端口、WebRTC 的 TURN、媒体与代理。
+  var PARTS = {
+    tunnel: { hub: 1, node: 1, proxy: 1 }, llm: { hub: 1, node: 1, proxy: 1 },
+    streaming: { rtmp: 1, rtsp: 1, srt: 1, webrtc: 1 }, webrtc: { turn: 1, media: 1, proxy: 1 }
+  };
+  function partOf(member) {
+    var m = /[?&]part=([A-Za-z0-9_-]+)/.exec(location.hash);
+    return m && PARTS[member] && PARTS[member][m[1]] ? m[1] : '';
+  }
+  function addrOf() {
+    var m = /[?&]addr=([^&]*)/.exec(location.hash);
+    return m ? decodeURIComponent(m[1]) : '';
+  }
   // drawPage draws a feature page: the note that belongs to the member, then its form (and raw tabs, from C.page).
-  // drawPage 绘制一个功能页面：该成员对应的提示，然后是其表单（及 C.page 提供的原始文本标签页）。
+  // With ?part=<listener>, it shows only that part's form, with the listener the menu selected. / drawPage 绘制功能页：
+  // 该成员的提示，然后是其表单（及 C.page 的原始标签页）。带 ?part=<监听> 时只显示该部分的表单，以及菜单所选的监听。
   function drawPage(UI, sh, def) {
     var h = UI.h, t = UI.t, C = FitConfig.with(UI);
-    var el = sh.page(def.page, t(def.label));
+    var part = partOf(def.member), addr = addrOf();
+    var el = sh.page(def.page, part ? t(def.label) + ' · ' + (addr || part) : t(def.label));
     return C.page(el, sh, function (body) {
       if (def.member === 'tunnel' || def.member === 'llm') {
         body.appendChild(h('div.callout.callout--warn', UI.icon('info'), ' ', t('role.note')));
@@ -79,7 +97,13 @@
         body.appendChild(h('div.callout', UI.icon('info'), ' ', t('note.streaming'), ' ',
           h('a', { href: '#/gw.streaming/routes' }, t('note.routes'))));
       }
-      body.appendChild(C.section(def.member));
+      if (part) {
+        body.appendChild(h('div.row.row--between', h('span.small.muted', addr ? t('part.addr', { addr: addr }) : ''),
+          h('a.small', { href: '#/' + def.id + '/' + def.page }, t('part.all'))));
+        body.appendChild(C.subsection(def.member + '.' + part));
+      } else {
+        body.appendChild(C.section(def.member));
+      }
     }, { members: [def.member] });
   }
 

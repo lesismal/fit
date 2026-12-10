@@ -47,6 +47,7 @@
   var WORDS = [
     ['m.bt', 'BitTorrent', 'BitTorrent'], ['tag.bt', 'client / tracker', '客户端 / tracker'],
     ['n.torrents', 'Torrents', '种子'], ['n.tracker', 'Tracker', 'Tracker'], ['n.publish', 'Publishing', '发布'], ['n.config', 'BitTorrent config', 'BitTorrent 配置'],
+    ['n.config.part', 'Listener {addr}', '监听 {addr}'], ['n.config.all', 'All', '全部'],
     ['n.routes', 'Routes', '路由'],
     ['r.raw', 'This is the routes member of the config: every route, not only the ones this page shows.',
       '这是配置的 routes 成员：全部路由，而不只是本页显示的那些。'],
@@ -1062,8 +1063,20 @@
       }
 
       function configPage() {
-        var el = sh.page('config', t('n.config'));
-        return C.page(el, sh, function (body) { body.appendChild(C.section('bittorrent')); }, { members: ['bittorrent'] });
+        var m = /[?&]part=(client|tracker)/.exec(location.hash);
+        var part = m ? m[1] : '';
+        var am = /[?&]addr=([^&]*)/.exec(location.hash);
+        var addr = am ? decodeURIComponent(am[1]) : '';
+        var el = sh.page('config', part ? t('n.config') + ' · ' + (addr || part) : t('n.config'));
+        return C.page(el, sh, function (body) {
+          if (part) {
+            body.appendChild(h('div.row.row--between', h('span.small.muted', addr ? t('n.config.part', { addr: addr }) : ''),
+              h('a.small', { href: '#/bittorrent/config' }, t('n.config.all'))));
+            body.appendChild(C.subsection('bittorrent.' + part));
+          } else {
+            body.appendChild(C.section('bittorrent'));
+          }
+        }, { members: ['bittorrent'] });
       }
       function routesPage() {
         var el = sh.page('routes', t('n.routes'));

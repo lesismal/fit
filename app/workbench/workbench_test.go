@@ -336,3 +336,25 @@ func TestShellStatusScoped(t *testing.T) {
 		t.Error("core/workbench.js does not read the version through the admin module")
 	}
 }
+
+// TestListenerSelection keeps each port config and role listener on a link of its own: while they shared a page's
+// href, every sibling row was marked and the page showed every port or every role. The page then shows the part the
+// link names.
+func TestListenerSelection(t *testing.T) {
+	checks := []struct{ file, want string }{
+		{"gateway/engine.js", "'#/gw.listeners/listeners?port=' + encodeURIComponent(port.name)"},
+		{"gateway/listeners.js", "function link(page, part, address)"},
+		{"gateway/listeners.js", "?part=' + encodeURIComponent(part) + '&addr='"},
+		{"gateway/features.js", "C.subsection(def.member + '.' + part)"},
+		{"bittorrent/bittorrent.js", "C.subsection('bittorrent.' + part)"},
+	}
+	for _, c := range checks {
+		b, err := fs.ReadFile(Pages(), c.file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("%s does not keep %q", c.file, c.want)
+		}
+	}
+}

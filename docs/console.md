@@ -345,13 +345,17 @@ pages open under it, hanging from a guide rail under its icon, and a port's feat
 port, so each level reads at a glance; a module with one page is a link. A module's pages and a port's
 features start collapsed and open only when the person clicks their head; what is open is kept in the
 browser, so a reload shows it again. The **Listeners** page itself lists the same ports once, with their
-features, type, bound address and notes, above the form that edits the listeners.
+features, type, bound address and notes, above the form that edits the listeners. A port's **Port
+config** opens that port alone: its row and its own listener form (or, for a port made by HTTPS by
+default, where that is set), while **All listeners** brings the whole list back.
 The **Listeners** entry is the running listeners seen from their ports — the listeners, the ports they bind and the
 features they serve are one view: each port opens to the features it serves — its handlers, reverse and forward proxy routes, cache, streaming and WebRTC handlers, layer 4
 services, SOCKS, and TLS/ACME/HTTPS by default — each a link to the page that edits it, with the tags
 that port carries (PROXY protocol, HTTP/3, on-demand and client certificates) on its line. The roles'
 listeners — the tunnel's hub and proxy, the LLM roles' mesh, console and API, streaming, WebRTC and
-BitTorrent — are under **Other listeners**, each linking to the page that edits it. The menu can
+BitTorrent — are under **Other listeners**, each linking to the page that edits it, at that
+listener's own part: choosing one marks that row alone and the page shows that role's form, with the
+listener's address, and **All** shows the whole member. The menu can
 be filtered (**Ctrl+K**, **⌘K** or **/** from any page; **Enter** opens the first match, **Esc**
 clears it), folded to icons, and its modules opened and closed; the theme (Light, Dark, Ocean, Sunset
 and Graphite, or the system's) and the language (English or Chinese) are picked at the top right. Each
