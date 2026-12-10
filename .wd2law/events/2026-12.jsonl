@@ -108,3 +108,35 @@
 {"ts":"2026-12-10T12:12:31+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.status","id":"D001","from":"proposed","to":"superseded","note":"D002"}
 {"ts":"2026-12-10T13:03:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.add","id":"D003","to":"accepted","note":"去掉引擎菜单：监听即端口与功能视图"}
 {"ts":"2026-12-10T13:03:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"decision.status","id":"D002","from":"accepted","to":"superseded","note":"D003"}
+{"ts":"2026-12-10T20:07:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-200737","to":"open"}
+{"ts":"2026-12-10T20:11:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M2","to":"planned","note":"管理 API 令牌：Admin API 与集群管理 API 的令牌，在管理页面签发与吊销"}
+{"ts":"2026-12-10T20:11:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M2-T01","to":"todo","note":"后端：store 中的 API 令牌、Admin API 校验与 /api-tokens 端点"}
+{"ts":"2026-12-10T20:11:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M2-T02","to":"todo","note":"工作台：Account 模块的 API 令牌页面"}
+{"ts":"2026-12-10T20:11:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M2-T03","to":"todo","note":"测试、文档与决定 040"}
+{"ts":"2026-12-10T20:11:24+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M2-T01","from":"todo","to":"doing"}
+{"ts":"2026-12-10T20:11:24+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M2","from":"planned","to":"active"}
+{"ts":"2026-12-10T20:11:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261210-200737","note":"开始 M2-T01：先做 internal/apitoken、admin 的令牌存储与 guard、/api-tokens 端点"}
+{"ts":"2026-12-10T20:28:23+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M3","to":"planned","note":"AI 助手与技能补全：按当前全部功能补齐系统提示词、WebDAV 工具、六类技能与文档"}
+{"ts":"2026-12-10T20:28:27+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M3-T01","to":"todo","note":"系统提示词补全全部功能概念，声明 WebDAV/BitTorrent/sync/cluster/tunnel/LLM/WebRTC/L4/正向代理等功能与工具组"}
+{"ts":"2026-12-10T20:28:27+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M3-T02","to":"todo","note":"WebDAV 工具：共享与锁只读，强制解锁提案"}
+{"ts":"2026-12-10T20:28:27+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M3-T03","to":"todo","note":"六个内置技能：bittorrent-setup、torrent-troubleshoot、webdav-setup、l4-proxy、forward-proxy、access-lists"}
+{"ts":"2026-12-10T20:28:27+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M3-T04","to":"todo","note":"WebDAV 与 BitTorrent 页面的问 AI 按钮，及工作台函数页的新工具组与中文标签"}
+{"ts":"2026-12-10T20:28:27+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M3-T05","to":"todo","note":"文档与收尾：console/tutorial/webdav/bittorrent/dev-plan/progress 中英文同步，完整验证"}
+{"ts":"2026-12-10T20:28:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-200737","from":"open","to":"closed","note":"M2-T01 后端已提交（1d08ca55：internal/apitoken、admin 令牌校验与 /api-tokens、文档）；M2-T02/T03 待做。转 M3：AI 助手与技能补全"}
+{"ts":"2026-12-10T20:28:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T01","from":"todo","to":"doing","note":"session S20261210-202833"}
+{"ts":"2026-12-10T20:28:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M3","from":"planned","to":"active"}
+{"ts":"2026-12-10T20:28:33+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261210-202833","to":"open","note":"M3-T01"}
+{"ts":"2026-12-10T20:35:15+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M2-T01","from":"doing","to":"done","note":"提交 1d08ca55：internal/apitoken、admin 令牌存储与校验、/api-tokens、文档与测试"}
+{"ts":"2026-12-10T20:35:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M2-T02","from":"todo","to":"done","note":"提交 1d08ca55：Account → API 令牌页面（签发只显示一次、列表、过期、吊销、无 store 提示）"}
+{"ts":"2026-12-10T20:35:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M2-T03","from":"todo","to":"done","note":"提交 1d08ca55 与 cb804d8e：测试、决定 040、console/cluster/dev-plan/progress 中英文"}
+{"ts":"2026-12-10T20:35:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M2","from":"active","to":"done","note":"all tasks done"}
+{"ts":"2026-12-10T20:35:22+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261210-202833","note":"M3-T01/T02 完成：basePrompt 覆盖全部功能；WebDAV 工具（shares/locks/unlock 提案）与测试；M3-T03 六个技能；M3-T04 函数页/提案面板/问 AI 按钮。剩文档与完整验证"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T01","from":"doing","to":"done","note":"basePrompt 重写：全部功能与角色、工具组说明、未运行角色的说明；proposePrompt 增补 WebDAV；assistant 测试通过"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T02","from":"todo","to":"done","note":"tools_webdav.go（shares/locks）、proposals_webdav.go（unlock 提案）、MediaAction Root/Locks、apply 分派、member 支持、webdav_test.go"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T03","from":"todo","to":"done","note":"bittorrent-setup、torrent-troubleshoot、webdav-setup、l4-proxy、forward-proxy、access-lists；builtinOrder 与 skillRuns；TestBuiltinSkills/Run 通过"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T04","from":"todo","to":"done","note":"WebDAV 页共享与锁、BitTorrent 种子/种子页/tracker 拒绝/RSS 错误的问 AI 按钮；functions.js webdav 组与工具标签；proposals.js 步骤与面板建议；ask_test 通过"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M3-T05","from":"todo","to":"done","note":"console/tutorial/webdav/bittorrent/dev-plan/progress 中英文；问 AI 表；go test -race ./... 全绿；提交 b64bd414"}
+{"ts":"2026-12-10T20:42:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M3","from":"active","to":"done","note":"all tasks done"}
+{"ts":"2026-12-10T20:42:51+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M3"}
+{"ts":"2026-12-10T20:42:51+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261210-202833","from":"open","to":"closed","note":"M3 全部完成：系统提示词补全、WebDAV 工具与解锁提案、六个技能、WebDAV/BitTorrent 问 AI 按钮与函数页分组、中英文文档；提交 b64bd414；go test -race ./... 通过"}
+{"ts":"2026-12-10T20:42:53+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M3 完成：AI 助手覆盖全部功能（提示词、WebDAV 工具、六个技能、问 AI 按钮、中英文文档）"}
