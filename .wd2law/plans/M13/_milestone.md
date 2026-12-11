@@ -1,12 +1,13 @@
 ---
 id: M13
 title: AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外）
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-11T12:57:18+08:00"
+finished_at: "2026-12-11T15:16:56+08:00"
 created_at: "2026-12-11T12:56:44+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T12:57:18+08:00"
+updated_at: "2026-12-11T15:16:56+08:00"
 updated_by: lesismal
 order: 13
 ---
