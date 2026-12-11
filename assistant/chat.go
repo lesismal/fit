@@ -686,7 +686,7 @@ func (c *chat) request() (req *model.Request, fold int) {
 	c.mu.Unlock()
 	parts := promptParts{level: c.level, lang: c.lang, page: c.page, summary: summary, proposal: c.red.text(state), write: c.red.text(write),
 		cluster: c.a.o.Cluster != nil, pageGet: hasTool(tools, ToolPageGet), pageEdit: hasTool(tools, ToolPageEdit),
-		pageFill: hasTool(tools, ToolPageFill)}
+		pageFill: hasTool(tools, ToolPageFill), pageSave: hasTool(tools, ToolPageSave)}
 	switch {
 	case sk != nil:
 		parts.skill = &skillPart{skill: sk, inputs: c.red.inputsJSON(inputs), tools: toolNames(tools), not: c.notOffered(sk, tools)}
@@ -910,6 +910,10 @@ func (c *chat) refuse(tc model.ToolCall) {
 		s := c.a.Settings()
 		if level := c.a.Level(s, c.user); levelRank(level) < levelRank(rt.Level) {
 			msg = "error: not run: " + c.user + "'s level is " + level + ", and the tool " + rt.Name + " needs the level " + rt.Level
+		} else if rt.Kind == KindPage && rt.Name == ToolPageSave {
+			if ed := editableOf(c.pageCtx); ed == nil || len(ed.Members) == 0 {
+				msg = "error: not run: no open page edits the config to save; open the page whose draft you want saved, or the person saves it there"
+			}
 		}
 	}
 	c.result(nil, tc, msg, true)

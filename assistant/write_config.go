@@ -27,13 +27,18 @@ type configWriteArgs struct {
 
 // writeTools returns the write tools.
 func writeTools() []*Tool {
-	return []*Tool{{
+	return []*Tool{configWriteTool(), proposalApplyTool()}
+}
+
+// configWriteTool returns the config_write tool.
+func configWriteTool() *Tool {
+	return &Tool{
 		Name: ToolConfigWrite, Group: GroupChange, Level: config.AssistantWrite, Kind: KindWrite,
 		Description: "Save a change to fit's config: top-level members set whole (members), or operations at JSON pointers (ops: add, replace or remove; /routes/- appends). fit checks the change as fit validate does and with a dry run through the Admin API, and only a change that checks is saved, as one new version: after the person confirms it in the panel, or at once when their confirmations are off. Read the config first, change only what was asked, copy [redacted] values back where they were, never write a secret, and report the new version and its warnings. If the config changed since you read it, read it again and save the change again.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{` + summarySchema + `,"members":{"type":"object","description":"top-level members set to these values; null removes one"},"ops":{"type":"array","items":{"type":"object","properties":{"op":{"type":"string","enum":["add","replace","remove"]},"path":{"type":"string","description":"a JSON pointer, as /routes/0/handle or /upstreams/-"},"value":{"description":"the value of an add or a replace"}},"required":["op","path"]}}},"required":["summary"]}`),
 		Prepare:     prepareConfigWrite,
 		Execute:     executeConfigWrite,
-	}}
+	}
 }
 
 // prepareConfigWrite checks a config_write call and makes the write it would

@@ -33,6 +33,7 @@ const (
 	ToolPageEdit   = "page_edit"
 	ToolPageRevert = "page_revert"
 	ToolPageFill   = "page_fill"
+	ToolPageSave   = "page_save"
 )
 
 // The page tools' bounds.
@@ -49,7 +50,10 @@ const (
 	maxFillValue  = 64 << 10
 )
 
-// pageTimeout bounds the wait for the page's answer to a page tool's call.
+// pageTimeout bounds the wait for the page's answer to a page tool's call,
+// but page_save's: it may wait for the person to confirm the save in the
+// page's review, which is theirs to take as long as they need; the chat's end
+// and its stop still end the wait.
 var pageTimeout = 30 * time.Second
 
 // EventPageCall is a page tool's call the panel hands the open page: ID,
@@ -121,7 +125,7 @@ func withPage(tools []*Tool, p *PageContext) []*Tool {
 			return false
 		case ed == nil:
 			return true
-		case t.Name == ToolPageEdit:
+		case t.Name == ToolPageEdit || t.Name == ToolPageSave:
 			return len(ed.Members) == 0
 		case t.Name == ToolPageFill:
 			return len(ed.Fields) == 0
@@ -147,12 +151,28 @@ func pageTools() []*Tool {
 		{Name: ToolPageRevert, Group: GroupPage, Level: config.AssistantEdit, Kind: KindPage,
 			Description: "Remove your drafts from the open page, as the person asks: the page returns to what it held before your first draft (or your fills). Refused when the person has edited the page since; they then revert or discard on the page." + note,
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`)},
+		{Name: ToolPageSave, Group: GroupChange, Level: config.AssistantWrite, Kind: KindPage,
+			Description: "Save the draft the open page holds, through the page's own Save and apply: it applies the page's part of the config after the person confirms the changes it lists (or at once when their confirmations are off), and returns the new config version and its warnings, or the page's errors. Use it when the person asks you to save the page's draft; read the page first with page_get. It does nothing when no page edits the config, or the page has no unsaved changes.",
+			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
+			Run:         checkPageSave},
 		{Name: ToolPageFill, Group: GroupPage, Level: config.AssistantEdit, Kind: KindPage,
 			Description: "Fill in the form the open page shows (its open dialog when there is one), as the person would: type into its fields, tick or untick its checkboxes, pick a select's option, by the ids page_context's editable.fields lists. Only those fields; never a secret or password field, which the person types. It never submits, saves or clicks a button: the person checks the marked fields, clicks Save, reviews the list of changes and confirms it.",
 			Parameters: json.RawMessage(`{"type":"object","properties":{"summary":{"type":"string","description":"what the fill does, in a few words, shown on the page"},` +
 				`"fields":{"type":"array","items":{"type":"object","properties":{"field":{"type":"string","description":"a field's id from editable.fields"},"value":{"description":"the text to type, a number, true or false for a checkbox, or a select's option value or label"}},"required":["field","value"]}}},"required":["summary","fields"]}`),
 			Run: checkPageFill},
 	}
+}
+
+// checkPageSave checks a page_save call before the page gets it: the open page
+// edits members of the config, and the page is told whether to confirm the save
+// with its own review (the user's confirm_writes) or to save at once. The page
+// checks again that it holds unsaved changes.
+func checkPageSave(c *Call) (string, error) {
+	ed := editableOf(c.Page)
+	if ed == nil || len(ed.Members) == 0 {
+		return "", errors.New("no open page edits the config to save: open the page whose draft you want saved, or the person saves it there")
+	}
+	return jsonText(map[string]any{"confirm": c.a.Settings().ConfirmWrites(c.User)}), nil
 }
 
 // pageFillArgs are page_fill's arguments.
@@ -394,8 +414,9 @@ type pageWait struct {
 }
 
 // runPage runs a call of t, a page tool: checked in fit by its Run, on the
-// console's pool, then sent to the page, whose answer is its result, all
-// within pageTimeout; and then next.
+// console's pool, then sent to the page, whose answer is its result, within
+// pageTimeout (but page_save waits as long as the person takes to confirm the
+// save); and then next.
 func (c *chat) runPage(t *Tool, tc model.ToolCall, next func()) {
 	if n := len(tc.Arguments); t.Name == ToolPageEdit && n > MaxDraftBytes {
 		c.result(t, tc, fmt.Sprintf("error: not drafted: the draft is %d bytes, over the page's bound of %d; draft a smaller change, or a part of it at a time", n, MaxDraftBytes), true)
@@ -424,9 +445,11 @@ func (c *chat) runPage(t *Tool, tc model.ToolCall, next func()) {
 		next()
 	}
 	c.mu.Lock()
-	timer = time.AfterFunc(pageTimeout, func() {
-		deliver("", fmt.Errorf("the page did not answer within %s: it may have been left or closed; read it with page_get before you draft again", pageTimeout))
-	})
+	if t.Name != ToolPageSave {
+		timer = time.AfterFunc(pageTimeout, func() {
+			deliver("", fmt.Errorf("the page did not answer within %s: it may have been left or closed; read it with page_get before you draft again", pageTimeout))
+		})
+	}
 	c.mu.Unlock()
 	send := func(args json.RawMessage) {
 		c.mu.Lock()
@@ -452,7 +475,11 @@ func (c *chat) runPage(t *Tool, tc model.ToolCall, next func()) {
 		}()
 		args, err := t.Run(call)
 		if err != nil {
-			deliver("", errors.New("not drafted: "+err.Error()))
+			why := "not drafted: "
+			if t.Name == ToolPageSave {
+				why = "not run: "
+			}
+			deliver("", errors.New(why+err.Error()))
 			return
 		}
 		send(json.RawMessage(args))
@@ -555,6 +582,12 @@ const pageGetPrompt = `
 
 page_get reads what the open page holds now, the person's unsaved edits included. You cannot draft on the page: describe a change, or show its config text, for the person to make there.`
 
+// pageSavePrompt is what the system prompt says of page_save while the open
+// page edits the config and the person's level has the write tools.
+const pageSavePrompt = `
+
+Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. With the person's confirmations on (the default) the page lists the changes and asks them to confirm before it saves; with them off it saves at once. It answers the new config version and warnings, or the page's errors, and nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
+
 // writePage writes what the system prompt says of the page tools offered.
 func writePage(b *strings.Builder, p promptParts) {
 	if p.pageFill {
@@ -570,6 +603,9 @@ func writePage(b *strings.Builder, p promptParts) {
 		}
 	case p.pageGet && !p.pageFill:
 		b.WriteString(pageGetPrompt)
+	}
+	if p.pageSave {
+		b.WriteString(pageSavePrompt)
 	}
 }
 

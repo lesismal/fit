@@ -54,6 +54,7 @@
       'p.writeApply': 'Apply', 'p.writeCancel': 'Cancel',
       'p.writeWait': 'Nothing has changed yet: Apply saves it as a new config version; Cancel leaves the config as it is.',
       'p.writeSaved': 'Saved as config version {n}.',
+      'p.pageSaved': 'Saved the page as config version {n}.',
       'p.writeApplied': 'Saved as config version {n}: {summary}',
       'p.writeCancelled': 'Cancelled, nothing changed: {summary}',
       'p.writeExpired': 'Not saved, the config changed since it was checked: {summary}',
@@ -118,6 +119,7 @@
       'p.writeApply': '应用', 'p.writeCancel': '取消',
       'p.writeWait': '尚未做任何改动：应用会保存为新的配置版本；取消则保持配置不变。',
       'p.writeSaved': '已保存为配置版本 {n}。',
+      'p.pageSaved': '已把页面保存为配置版本 {n}。',
       'p.writeApplied': '已保存为配置版本 {n}：{summary}',
       'p.writeCancelled': '已取消，未做改动：{summary}',
       'p.writeExpired': '未保存，配置已在其校验之后发生变化：{summary}',
@@ -653,8 +655,11 @@
           if (card) x.d.parentNode.insertBefore(card, x.d.nextSibling);
           // A config_write saved at once (confirmations off): its result has the new version, which the chat records.
           // 无需确认、直接保存的 config_write：其结果含新版本，在聊天记录中显示。
-          if (name === 'config_write' && !isErr) {
-            try { var saved = JSON.parse(content); if (saved && saved.version) T.note(t('p.writeSaved', { n: saved.version }), 'ok'); } catch (e) { /* not JSON / 非 JSON */ }
+          if ((name === 'config_write' || name === 'page_save') && !isErr) {
+            try {
+              var saved = JSON.parse(content);
+              if (saved && saved.version) T.note(t(name === 'page_save' ? 'p.pageSaved' : 'p.writeSaved', { n: saved.version }), 'ok');
+            } catch (e) { /* not JSON / 非 JSON */ }
           }
         },
         ask: function (ev, live) {
@@ -774,7 +779,7 @@
       if (st.streaming) { setTimeout(reloadConversation, 300); return; }
       UI.api('GET', '/api/conversations/' + encodeURIComponent(st.conv)).then(function (c) {
         drawConversation(c);
-        if (c.proposal) refreshProposal();
+        refreshProposal();
       }, UI.fail);
     }
     function drawConversation(c) {

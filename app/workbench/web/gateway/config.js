@@ -647,14 +647,17 @@
   function save() { return submit(false); }
   function check() { return submit(true); }
 
-  function submit(dry) {
-    if (S.rawText != null) { UI.toast(t('cf.raw.bad'), 'error'); return Promise.resolve(); }
+  // submit saves the draft (or checks it with dry). review, when false, skips the review dialog that lists the
+  // changes: the page_save tool uses it when the person's confirmations are off. / submit 保存（或 dry 时检查）草稿；
+  // review 为 false 时跳过列出变更的审阅对话框：用户的确认关闭时，page_save 工具如此。
+  function submit(dry, review) {
+    if (S.rawText != null) { UI.toast(t('cf.raw.bad'), 'error'); return Promise.resolve({ error: t('cf.raw.bad') }); }
     var c = S.current, key = c ? c.key : null, tb = key ? S.tabs[key] : null;
     var fmt = tb && RAW_FORMATS.indexOf(tb.fmt) >= 0 ? tb.fmt : null;
     var members = membersOf(c);
     S.lastRaw = null;
     return flushRaw().then(function (bad) {
-      if (bad) { UI.toast(t('cf.raw.blocked'), 'error'); return; }
+      if (bad) { UI.toast(t('cf.raw.blocked'), 'error'); return { error: t('cf.raw.blocked') }; }
       // The raw text save merges only this page's members into the running config: use it when they are the only
       // unsaved changes, so that its problems carry the text's line and column; otherwise save the whole draft.
       // 原始文本保存只把本页成员合并进运行中的配置：仅当只有它们未保存时才用它（其问题带有文本的行列）；
@@ -662,12 +665,13 @@
       // A save lists what it changes for the person to confirm first (UI.review); a check needs no confirmation.
       // 保存前列出变更要点供用户确认（UI.review）；检查不需要确认。
       if (!dry) {
+        var apply = function () { return send(); };
+        if (review === false) return apply();
         return UI.reviewed({ what: t('cf.review.what', { v: S.version || '?' }), before: S.baseDraft, after: S.draft, ai: !!S.ai,
-          secret: function (p) { try { return secretPath(p.replace(/\[[^\]]*\]/g, '')); } catch (e) { return false; } } },
-          function () { return send(); });
+          secret: function (p) { try { return secretPath(p.replace(/\[[^\]]*\]/g, '')); } catch (e) { return false; } } }, apply);
       }
       return send();
-    }).catch(UI.fail);
+    }).catch(function (e) { UI.fail(e); return { error: e && e.message ? e.message : String(e) }; });
     function send() {
       var done = dry ? handleCheck : handleSave;
       if (fmt && members.length && !otherChanges(members)) {
@@ -721,6 +725,7 @@
           UI.toast(t('cf.applied', { v: res.version }));
           paintNotice(); redraw();
           refreshMenu();
+          return { version: res.version, warnings: w };
         });
       }
       if (r.status === 401) return;
@@ -735,6 +740,7 @@
       paintNotice(); redraw();
       var n = notice && notice.firstChild;
       if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest' });
+      return { error: res.error || (r.status === 412 ? t('cf.changed') : r.status + ' ' + r.statusText), errors: res.errors || [] };
     });
   }
 
@@ -1264,6 +1270,21 @@
     if (S.errors.length) out.save_errors = S.errors.slice(0, 50);
     return out;
   }
+  // aiSave saves the page's draft through the same Save and apply path, with its review dialog unless the assistant's
+  // caller has confirmations off, and answers the version and warnings, or the page's errors: the page_save tool's
+  // result. / aiSave 走与“保存并应用”相同的路径保存页面草稿；除非调用方关闭了确认，否则先显示变更审阅，返回版本与
+  // 警告或页面错误：即 page_save 工具的结果。
+  function aiSave(args) {
+    args = args || {};
+    if (!isDirty()) return Promise.reject(new Error('the page has no unsaved changes to save: nothing to do'));
+    return submit(false, args.confirm !== false).then(function (res) {
+      if (!res) return Promise.reject(new Error('the person cancelled the save: nothing was saved'));
+      if (res.version) return { version: res.version, warnings: res.warnings || [] };
+      var list = (res.errors || []).map(function (e) { return (e.path ? e.path + ': ' : '') + e.message; });
+      return Promise.reject(new Error((res.error || 'the save did not run') + (list.length ? ': ' + list.join('; ') : '')));
+    });
+  }
+
   // editorOf is the editor a page registers with WB.editor. / 页面向 WB.editor 登记的编辑器。
   function editorOf(c) {
     function live() {
@@ -1280,6 +1301,7 @@
             case 'page_get': return aiGet(c);
             case 'page_edit': return aiEdit(c, args || {});
             case 'page_revert': return aiRevert(false);
+            case 'page_save': return aiSave(args || {});
           }
           throw new Error('the page has no tool ' + name);
         });

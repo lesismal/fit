@@ -356,10 +356,17 @@ func (a *Assistant) proposalHandler(r *console.Request) {
 	}
 }
 
-// pending returns user's conversation conv and its proposal id, answering
-// r and returning nil when there is none, or the conversation is
-// answering.
-func (a *Assistant) pending(r *console.Request, user, conv, id string) *Proposal {
+// pendingOf returns user's conversation conv and a copy of its proposal id,
+// and the status and message to answer when it cannot: no conversation (404),
+// no such proposal (409), or the conversation answering (409).
+func (a *Assistant) pendingOf(user, conv, id string) (*Proposal, int, string) {
+	return a.pendingOfIn(user, conv, id, true)
+}
+
+// pendingOfIn is pendingOf, with checkBusy: a call made in the chat that holds
+// the conversation is not refused for its being busy, as that chat is the
+// busy one; one made from the panel is.
+func (a *Assistant) pendingOfIn(user, conv, id string, checkBusy bool) (*Proposal, int, string) {
 	a.chats.mu.Lock()
 	c := a.userLocked(user).conversation(conv)
 	var p *Proposal
@@ -370,15 +377,23 @@ func (a *Assistant) pending(r *console.Request, user, conv, id string) *Proposal
 	a.chats.mu.Unlock()
 	switch {
 	case c == nil:
-		_ = console.Error(r.Context, 404, "no conversation "+conv)
+		return nil, 404, "no conversation " + conv
 	case p == nil || p.ID != id:
-		_ = console.Error(r.Context, 409, "the conversation has no proposal "+id+": read it again")
-	case busy:
-		_ = console.Error(r.Context, 409, "the conversation is answering, and may change its proposal: wait for the answer, or stop it")
-	default:
-		return p
+		return nil, 409, "the conversation has no proposal " + id + ": read it again"
+	case busy && checkBusy:
+		return nil, 409, "the conversation is answering, and may change its proposal: wait for the answer, or stop it"
 	}
-	return nil
+	return p, 0, ""
+}
+
+// pending answers r and returns user's conversation conv and the proposal id,
+// or nil when there is none, or the conversation is answering.
+func (a *Assistant) pending(r *console.Request, user, conv, id string) *Proposal {
+	p, status, msg := a.pendingOf(user, conv, id)
+	if p == nil {
+		_ = console.Error(r.Context, status, msg)
+	}
+	return p
 }
 
 // applyResult is an apply's answer.
@@ -408,56 +423,68 @@ type purgeResult struct {
 // If-Match: its config steps as one change, then its purges. A proposal
 // that is stale is moved to the running config and offered again.
 func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body proposalBody) {
+	status, res, plain := a.applyProposal(viewer, user, conv, body, false)
+	if plain {
+		_ = console.Error(r.Context, status, res.Error)
+		return
+	}
+	_ = r.JSON(status, res)
+}
+
+// applyProposal applies user's proposal conv, as viewer confirmed it at
+// body's revision, on the config at its ETag and with what uses the media it
+// changes at its media tag: the one path both the panel's apply and the
+// proposal_apply write tool (write_proposal.go) take. It returns the status
+// and the answer the panel gets; plain says the answer is a plain error (no
+// conversation or proposal, the conversation answering, or a proposal that
+// cannot be read), not an applyResult.
+func (a *Assistant) applyProposal(viewer, user, conv string, body proposalBody, inChat bool) (status int, res applyResult, plain bool) {
 	entry := AuditEntry{User: viewer, Owner: user, Kind: AuditApply, Conversation: conv}
 	if user == viewer {
 		entry.Owner = ""
 	}
-	refuse := func(status int, outcome, msg string, p *Proposal, v *ProposalView) {
+	refuse := func(status int, outcome, msg string, p *Proposal, v *ProposalView) (int, applyResult, bool) {
 		entry.Outcome, entry.Detail = outcome, msg
 		if entry.Proposal == nil {
 			entry.Proposal = auditOf(p, nil)
 		}
 		a.Audit(entry)
-		_ = r.JSON(status, applyResult{Outcome: outcome, Error: msg, Proposal: v})
+		return status, applyResult{Outcome: outcome, Error: msg, Proposal: v}, false
 	}
+	lookup := func() (*Proposal, int, string) { return a.pendingOfIn(user, conv, body.ID, !inChat) }
 	if level := a.Level(a.Settings(), viewer); !canApply(level) {
-		p := a.pending(r, user, conv, body.ID)
-		if p != nil {
-			refuse(403, OutcomeRefused, fmt.Sprintf("%s's level is %s: only a user whose level is apply or write applies a proposal", viewer, level), p, nil)
+		p, st, msg := lookup()
+		if p == nil {
+			return st, applyResult{Outcome: OutcomeRefused, Error: msg}, true
 		}
-		return
+		return refuse(403, OutcomeRefused, fmt.Sprintf("%s's level is %s: only a user whose level is apply or write applies a proposal", viewer, level), p, nil)
 	}
 	// One apply at a time, so that two confirms of one proposal do not
 	// both run it.
 	a.applyMu.Lock()
 	defer a.applyMu.Unlock()
-	p := a.pending(r, user, conv, body.ID)
+	p, st, msg := lookup()
 	if p == nil {
-		return
+		return st, applyResult{Outcome: OutcomeRefused, Error: msg}, true
 	}
 	ctx := context.Background() // an apply runs to its end once begun
 	v, b, err := a.viewProposal(ctx, user, conv, p, viewer)
 	if err != nil {
-		_ = console.Error(r.Context, 502, err.Error())
-		return
+		return 502, applyResult{Outcome: OutcomeFailed, Error: err.Error()}, true
 	}
 	entry.Proposal = auditOf(p, b.changed)
 	switch {
 	case body.Revision != p.Revision:
-		refuse(409, OutcomeRefused, "the proposal changed since it was confirmed: review it again", p, v)
-		return
+		return refuse(409, OutcomeRefused, "the proposal changed since it was confirmed: review it again", p, v)
 	case b.kind != "" && (v.Stale || body.ETag != b.cur.etag):
 		// Purges alone are not of a config, and are never stale.
-		a.rebase(r, user, conv, p, b, viewer, entry, "")
-		return
+		return a.rebase(user, conv, p, b, viewer, entry, "")
 	case body.MediaTag != b.mediaTag:
-		a.rebase(r, user, conv, p, b, viewer, entry, "what uses the files the proposal changes is not what was confirmed: it is offered again with what uses them now; review it and apply again")
-		return
+		return a.rebase(user, conv, p, b, viewer, entry, "what uses the files the proposal changes is not what was confirmed: it is offered again with what uses them now; review it and apply again")
 	case !b.valid:
-		refuse(422, OutcomeRefused, "the proposal does not check, so it cannot be applied", p, v)
-		return
+		return refuse(422, OutcomeRefused, "the proposal does not check, so it cannot be applied", p, v)
 	}
-	res := applyResult{Outcome: OutcomeApplied}
+	res = applyResult{Outcome: OutcomeApplied}
 	if b.kind != "" && (b.kind != KindPatch || len(b.changed) > 0) {
 		ans, err := a.applyConfig(ctx, b)
 		if err != nil {
@@ -465,8 +492,7 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 			var ae *apiError
 			if errors.As(err, &ae) {
 				if ae.Status == 412 {
-					a.rebase(r, user, conv, p, b, viewer, entry, "")
-					return
+					return a.rebase(user, conv, p, b, viewer, entry, "")
 				}
 				res.Error, res.Errors = ae.Msg, ae.Errors
 			}
@@ -476,8 +502,7 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 			entry.Outcome, entry.Detail = OutcomeFailed, res.Error
 			a.Audit(entry)
 			a.o.Logf("console: %q: the assistant's proposal %s was not applied: %s", viewer, p.ID, res.Error)
-			_ = r.JSON(422, res)
-			return
+			return 422, res, false
 		}
 		res.Version, res.ETag, res.Warnings = ans.Version, ans.ETag, ans.Warnings
 	}
@@ -519,15 +544,22 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 	for _, mr := range res.Media {
 		if mr.Error != "" {
 			note += fmt.Sprintf("; its step %d (%s) failed: %s", mr.Step, mr.Op, mr.Error)
+			continue
 		}
+		note += fmt.Sprintf("; its media step %d (%s) is done", mr.Step, mr.Op)
 	}
 	for _, pr := range res.Purged {
 		if pr.Error != "" {
 			note += "; a cache purge failed"
-			break
+			continue
+		}
+		if pr.Zone != "" {
+			note += fmt.Sprintf("; purged %d response(s) in %s", pr.Purged, pr.Zone)
+		} else {
+			note += fmt.Sprintf("; purged %d response(s) in every zone", pr.Purged)
 		}
 	}
-	a.setProposal(user, conv, p.ID, p.Revision, nil, note+".")
+	a.setProposal(user, conv, p.ID, p.Revision, nil, clip(note+".", 1024))
 	entry.Outcome, entry.Version = res.Outcome, res.Version
 	for _, mr := range res.Media {
 		if mr.Error != "" && entry.Detail == "" {
@@ -541,24 +573,31 @@ func (a *Assistant) apply(r *console.Request, viewer, user, conv string, body pr
 	}
 	a.Audit(entry)
 	a.o.Logf("console: %q: %s", viewer, note)
-	_ = r.JSON(200, res)
+	return 200, res, false
 }
 
-// rebase moves a stale proposal to the running config, b's, and answers
-// 412 with it, to be confirmed again, saying why: msg, or the config's
-// change when "".
-func (a *Assistant) rebase(r *console.Request, user, conv string, p *Proposal, b *built, viewer string, entry AuditEntry, msg string) {
-	p.BaseETag, p.BaseVersion, p.Updated = b.cur.etag, b.cur.version, nowMs()
-	p.Revision++
-	p.Valid = b.valid
-	a.setProposal(user, conv, p.ID, p.Revision-1, p, "")
-	v := a.viewFrom(context.Background(), user, conv, p, viewer, b)
+// rebase moves a stale proposal to the running config, b's, and returns the
+// 412 answer that offers it again, saying why: msg, or the config's change
+// when "".
+func (a *Assistant) rebase(user, conv string, p *Proposal, b *built, viewer string, entry AuditEntry, msg string) (int, applyResult, bool) {
+	v := a.rebaseProposal(user, conv, p, b, viewer)
 	if msg == "" {
 		msg = fmt.Sprintf("the config changed since the proposal was checked: it is offered again on version %d; review it and apply again", v.Version)
 	}
 	entry.Outcome, entry.Detail = OutcomeStale, msg
 	a.Audit(entry)
-	_ = r.JSON(412, applyResult{Outcome: OutcomeStale, Error: msg, Proposal: v})
+	return 412, applyResult{Outcome: OutcomeStale, Error: msg, Proposal: v}, false
+}
+
+// rebaseProposal moves p to the running config b, offers it again there, and
+// returns its view: the proposal_apply tool's Prepare uses it too, so that a
+// proposal it cannot apply yet is offered again as the panel's apply would.
+func (a *Assistant) rebaseProposal(user, conv string, p *Proposal, b *built, viewer string) *ProposalView {
+	p.BaseETag, p.BaseVersion, p.Updated = b.cur.etag, b.cur.version, nowMs()
+	p.Revision++
+	p.Valid = b.valid
+	a.setProposal(user, conv, p.ID, p.Revision-1, p, "")
+	return a.viewFrom(context.Background(), user, conv, p, viewer, b)
 }
 
 // applied is a config change's answer.
