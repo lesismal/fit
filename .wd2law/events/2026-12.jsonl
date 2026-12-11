@@ -473,3 +473,19 @@
 {"ts":"2026-12-11T09:36:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.done","id":"R2","from":"planned","to":"done","note":"web 管理页面的 AI 助手增加写权限：允许 AI 助手直接编辑修改并保存配置，更全面地完成配置变更（默认面板确认后生效，设置可为用户关闭确认；范围：配置保存、提案应用、页面草稿保存）","meta":{"tasks":"M12-T01,M12-T02,M12-T03,M12-T04,M12-T05,M12-T06"}}
 {"ts":"2026-12-11T09:36:39+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M12 完成，里程碑置为 done"}
 {"ts":"2026-12-11T12:08:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M12 已推送 origin/main（ccb1081a）"}
+{"ts":"2026-12-11T12:56:44+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M13","to":"planned","note":"AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外）"}
+{"ts":"2026-12-11T12:56:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M13-T01","to":"todo","note":"admin_exec 工具与受保护路径：经进程内 Admin API 执行，确认后恰好一次，审计 exec"}
+{"ts":"2026-12-11T12:56:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M13-T02","to":"todo","note":"admin_exec 的面板确认卡、Functions/prompt 与审计页"}
+{"ts":"2026-12-11T12:56:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M13-T03","to":"todo","note":"集群成员执行：member 参数经管理端调用成员 Admin API，RoleAdmin 门与只读/版本检查"}
+{"ts":"2026-12-11T12:56:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M13-T04","to":"todo","note":"助手内容与文档：admin-ops 技能、console/cluster 指南中英、决策 044、Ask AI"}
+{"ts":"2026-12-11T12:56:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M13-T05","to":"todo","note":"迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交"}
+{"ts":"2026-12-11T12:56:51+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.add","id":"R3","to":"new","note":"AI 助手增加在管理页面执行的能力：通过请求 fit 管理 API 执行操作；管理端的助手执行其他节点时，经管理端调用该节点的管理 API。默认面板确认（可按用户关闭），允许任意 Admin API 但拒绝受保护路径","meta":{"prio":"high"}}
+{"ts":"2026-12-11T12:56:52+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.link","id":"R3","from":"new","to":"planned","note":"M13-T01 M13-T02 M13-T03 M13-T04 M13-T05","meta":{"prio":"high","tasks":"M13-T01,M13-T02,M13-T03,M13-T04,M13-T05"}}
+{"ts":"2026-12-11T12:56:53+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261211-125653","to":"open","note":"lead TM3: AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外）"}
+{"ts":"2026-12-11T12:56:53+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.start","id":"TM3","to":"running","note":"AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外）","meta":{"branch":"main","mode":"team","pipeline":"impl,review","scope":"M13"}}
+{"ts":"2026-12-11T12:56:58+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.add","id":"TM3","to":"dev1","note":"impl","meta":{"agent":"dsh","launch":"host","tasks":"M13-T01"}}
+{"ts":"2026-12-11T12:57:10+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.join","id":"TM3","to":"S20261211-125710","meta":{"member":"dev1","team":"TM3"}}
+{"ts":"2026-12-11T12:57:10+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M13-T01","to":"impl","meta":{"member":"dev1","team":"TM3"}}
+{"ts":"2026-12-11T12:57:18+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M13-T01","from":"todo","to":"doing","note":"pickup TM3/dev1","meta":{"member":"dev1","team":"TM3"}}
+{"ts":"2026-12-11T12:57:18+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M13","from":"planned","to":"active"}
+{"ts":"2026-12-11T12:57:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M13 计划（5 任务）与 TM3 启动"}
