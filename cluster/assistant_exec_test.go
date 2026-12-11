@@ -217,7 +217,10 @@ func TestAssistantMemberExecAuditUnknown(t *testing.T) {
 		t.Errorf("the audit log's writes: %+v", got)
 	}
 	// A full audit backlog refuses the write before it is sent, and gives
-	// the place back when the backlog drains.
+	// the place back when the backlog drains. The writer gives back the
+	// places its entries held after it writes them, so wait for it: setting
+	// held while a decrement is still due would make the next write go.
+	f.waitHeld(t)
 	f.m.pass.mu.Lock()
 	f.m.pass.held = MaxPassAudit
 	f.m.pass.mu.Unlock()
@@ -231,4 +234,15 @@ func TestAssistantMemberExecAuditUnknown(t *testing.T) {
 	if status, _, _, err := a.MemberExec(t.Context(), "ann", "k", "POST", "/reload", "application/json", "", body); err != nil || status != 200 {
 		t.Fatalf("%d %v", status, err)
 	}
+}
+
+// waitHeld waits for the audit writer to give back the places its entries held,
+// so that a test that fills the backlog cannot race the writer's decrement.
+func (f *fixture) waitHeld(t *testing.T) {
+	t.Helper()
+	waitFor(t, "the audit places to be given back", func() bool {
+		f.m.pass.mu.Lock()
+		defer f.m.pass.mu.Unlock()
+		return f.m.pass.held == 0
+	})
 }

@@ -112,7 +112,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 
 ## 索引
 
-状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I261。
+状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I262。
 
 | ID | 迭代 | 依赖 | 状态 |
 | --- | --- | --- | --- |
@@ -419,6 +419,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I254 | Admin API 的加密隧道：`admin.tunnel` 是转发到回环 API 并校验其令牌的 TLS 监听；证书可用 API 的、隧道自己的或自签名，可选客户端 CA 与 `max_conns`；API 令牌页面实时启用与修改（store `admin_tunnel`），`GET /admin-api` 与 `PUT`/`DELETE /admin-api/tunnel` 亦可管理，监听页与概览都列出两个监听；`admin_api`/`admin_tokens` 工具与 `admin-api-access` 技能 | I251, I141 | done |
 | I259 | 证书页重设计：运行中所服务的证书及各自的来源、签发者、有效期与详情弹窗；已配置的证书按提供者分组、按顺序排列，显示检查到的名称、到期、密钥与证书链、是否在提供，可添加、编辑（含移动）、排序、启停、删除与全部检查，全部写入草稿；新增 `GET`/`POST /tls/inspect`，`/status` 的证书带来源、密钥类型、证书链与指纹 | I257, I258 | done |
 | I260 | 助手写级别：`config_write`（fit validate 与 Admin API 试运行后走唯一保存路径 `PUT /config/text` 并带 `If-Match`，返回版本、warnings 与差异）、`proposal_apply`（与人相同的 apply 路径：revision、ETag、media tag、purges 与媒体步骤）与 `page_save`（页面自己的保存并应用与审阅）；默认由用户在面板中确认、`page_save` 在页面上确认，`users[].confirm_writes` 关闭时直接保存；恰好一次与写入确认/取消接口（重放 409、过期 412），待确认写入随对话持久化，审计 `write` 类型，面板确认卡，Functions 页、prompt 与 `save-config` 技能，集群上限 `write`，MCP 仍止于 `propose`，以及中英 console 指南与决策 043 | I259 | done |
+| I261 | 助手执行管理 API：`admin_exec`（级别 `write`、组 `admin`），参数为方法、路径、查询、请求体、`body_format`、`if_match`，管理端上另有 `member`；签发或吊销令牌、修改管理 API 自身的监听或隧道、导入或导出配置、修改管理端对节点记录的路径被拒绝；`GET` 立即执行，其他方法等待用户确认且恰好一次（重放 `409`）；结果脱敏并截断（`hiddenMembers` 与 `GET /config/<指针>` 子树）；审计类型 `exec`，含方法、路径、查询、成员与状态码；管理端上 `member` 经 `MemberExec`，按成员上的 `viewer` 或 `admin` 角色、管理端只读与 schema 门，并记入集群的 `node.api` 审计；面板请求卡与审计页 `exec` 列、`admin-ops` 技能、中英 console 与 cluster 指南，以及决策 044 | I260 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -8032,3 +8033,47 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   `TestAssistantProposalApplyAndPageSave`、`TestAssistantConfigWriteFunctions` 与 `TestAssistantWriteWording`；docs 链接测试。
 - **基准**：无；控制面与工作台（规则 26）。
 - **下一步**：里程碑为 wd2law 的 M12。
+
+### I261 助手执行管理 API — done
+
+- **为什么**：用户于 2026-12-11 要求助手能在本 fit 上、以及经管理端在成员上执行操作，默认由面板确认；签发令牌、修改管理
+  API 自身的监听或隧道、导入或导出配置、修改管理端对节点记录的路径从不调用。
+- **改动**：
+  - **工具与参数**：`admin_exec`，级别 `write`、组 `admin`、类型 `write`，参数为 `summary`、`method`（`GET`、`POST`、
+    `PUT`、`PATCH` 或 `DELETE`）、`path`、`query`、`body`、`body_format`（`json` 或 `text`）、`if_match`，管理端上另有
+    `member`。它经控制台自己的处理器在进程内调用 Admin API，不经过 API 的监听与令牌；路径经检查（从 `/` 开始，清理、转义，
+    不含 `?`、`#` 或控制字符）。
+  - **GET 立即执行，其他方法都需确认**：`GET` 没有请求体、不做改动、立即执行，用于读取没有工具覆盖的状态；其他方法走写工具
+    的路径——`confirm` 事件、面板的确认卡以及 `POST /api/m/ai/writes/{id}/confirm` 与 `/cancel`，恰好执行一次（重放
+    `409`）——用户的 `confirm_writes` 关闭时则立即执行。exec 不带自己的配置 ETag：它不是配置变更，真正改变配置的请求由自己的
+    `If-Match` 决定，管理 API 像对程序一样返回 `412`。
+  - **受保护路径**：`/tokens`、`/api-tokens`、`/admin-api`、`/config/import`、`/config/export` 与 `/node/managed` 无论
+    方法是什么都被拒绝并说明原因；控制台自身的 API 从不访问。
+  - **结果**：管理 API 返回的状态码、脱敏并截断到 `limits.max_tool_result_bytes` 的内容、它发送的 ETag 以及执行的成员；
+    JSON 内容按 `config_get` 的方式脱敏，任何工具都不交给模型的成员从 `/config`、`/config/effective` 以及
+    `GET /config/<指针>` 自身子树中略去（指向这些成员的指针什么都不显示；密钥显示为 `[redacted]`，其选择器——`rate_limit`
+    的 `key`——按 `config_get` 的方式保留）；参数与写入一样有上限（256 KiB）。
+  - **审计**：类型 `exec`，含用户、对话、方法、路径、查询、成员、状态码与结果，以及结果 `applied`、`cancelled` 或
+    `failed`；审计日志页可筛选它并显示方法、路径、成员与状态码，失败时带问 AI，面板的卡片在刷新后仍保留请求、状态码与结果。
+  - **在管理端上**：`member` 经管理端在该成员的 Admin API 上执行（`cluster.AssistantAPI.MemberExec`）：`GET` 以该成员的
+    查看者身份执行，其他方法以其管理员身份执行，写入还要求管理端可写其成员且成员运行管理端的配置 schema——比页面的节点切换器
+    更严，后者不经管理员角色也允许文本转换、检查与试运行。管理端的集群审计把写入记为 `node.api`，detail 为
+    `admin_exec: 方法 路径: 状态码`（应答带版本时附上），并带成员变更前后的版本与请求体的摘要；条目在请求发送前先占位；请求最多
+    等待 25 秒。
+  - **内容**：写提示词的 admin_exec 段（GET 立即执行、摘要说明改什么、先读、受保护路径，以及 409、412 或失败时先重读再试一次）
+    与管理端提示的 `member` 句；Functions 页中英文案；`admin-ops` 技能（何时使用、先读、只执行一次、报告结果，含它自己的工具与
+    输入）；控制台指南的“执行管理 API”与集群指南的“在成员上执行”，中英双语；决策 044；以及失败卡片与失败审计条目的问 AI。
+- **测试**：`assistant` 的 `TestAdminExecConfirmRunsOnce`、`TestAdminExecCancelChangesNothing`、
+  `TestAdminExecConcurrentConfirm`、`TestAdminExecWithoutConfirmation`、`TestAdminExecGETRunsAtOnce`、
+  `TestAdminExecRefusedPaths`、`TestAdminExecInvalidArgs`、`TestAdminExecCutAndRedacts`、
+  `TestAdminExecAPIErrorIsAudited`、`TestAdminExecConfirmAPIError`、`TestAdminExecBelowLevel`、
+  `TestAdminExecTool`、`TestAdminExecPathDecoded`、`TestAdminExecRedactsJSON`、
+  `TestWriteNoteBoundsExecResult`、`TestAdminExecConfigPointerHides`、`TestAdminExecConfigPointerResult`、
+  `TestAdminExecMember`、`TestAdminExecMemberGet`、`TestAdminExecMemberErrors`、
+  `TestAdminExecMemberOnlyOnManager`、`TestAdminExecMemberTimeout`、`TestAdminExecPrompt`、
+  `TestClusterPromptAdminExec` 与 `TestAdminOpsSkill`；`cluster` 的 `TestAssistantMemberExec`、
+  `TestAssistantMemberExecBounds` 与 `TestAssistantMemberExecAuditUnknown`；`app/workbench` 的
+  `TestAssistantAdminExecPanel`、`TestAssistantAdminExecFunctions` 与 `TestAssistantAdminExecAudit`；
+  docs 链接测试。
+- **基准**：无；控制面与工作台（规则 26）。
+- **下一步**：里程碑为 wd2law 的 M13。

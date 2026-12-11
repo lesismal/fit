@@ -122,7 +122,7 @@ should touch as few of these as it can.
 
 ## Index
 
-Status: `todo`, `doing` or `done`. The next free iteration number is I261.
+Status: `todo`, `doing` or `done`. The next free iteration number is I262.
 
 | ID | Iteration | Depends on | Status |
 | --- | --- | --- | --- |
@@ -429,6 +429,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I261.
 | I254 | The Admin API's encrypted tunnel: `admin.tunnel`, a TLS listener forwarding to the loopback API and checking its token; the Admin API's, its own or a self-signed certificate, a client CA, `max_conns`; the API tokens page enables and changes it at once (store `admin_tunnel`), `GET /admin-api` and `PUT`/`DELETE /admin-api/tunnel` manage it, and the Listeners and Overview pages list both listeners; `admin_api`/`admin_tokens` tools and the `admin-api-access` skill | I251, I141 | done |
 | I259 | The certificates page redesigned: what the running config serves with each certificate's source, issuer, validity and a details dialog; the configured certificates grouped by who serves them, in order, with the files checked (names, expiry, key, chain, fingerprint), served state, add, edit (moving included), reorder, turn on or off, delete and check all, all in the draft; `GET`/`POST /tls/inspect` and `/status`'s certificate source, key type, chain and fingerprint | I257, I258 | done |
 | I260 | The assistant's write level: `config_write` (fit validate and the Admin API's dry run, then the one save path with `If-Match`, returning the version, warnings and diff), `proposal_apply` (the panel's own apply path: revision, ETag, media tag, purges and the media steps) and `page_save` (the page's own Save and apply and review); after the person confirms a write in the panel, or on the page for `page_save`, or at once when `users[].confirm_writes` is off; exactly-once with the write confirm and cancel endpoints (409 replay, 412 expiry), the pending write kept with its conversation, the `write` audit kind, the panel's confirmation card, the Functions page, the prompt and the `save-config` skill, the cluster's `write` cap, MCP at `propose`, and the console guide and decision 043 | I259 | done |
+| I261 | The assistant executes the Admin API: `admin_exec` (level `write`, group `admin`) with its method, path, query, body, `body_format`, `if_match` and, on a manager, `member`; refused for the paths that issue or revoke a token, change the Admin API's own listener or tunnel, import or export a config or change a manager's record of a node; a `GET` runs at once and any other method waits for the person's confirmation, exactly once (a replay `409`); the result redacted and cut (`hiddenMembers`, and a `GET /config/<pointer>`'s subtree); the `exec` audit kind with the method, path, query, member and status; on a manager, `member` through `MemberExec`, with the member's `viewer` or `admin` role, the manager's read-only and schema gates, and the cluster's `node.api` audit; the panel's request card and the Audit log's `exec` column, the `admin-ops` skill, the console and cluster guides, and decision 044 | I260 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11577,3 +11578,64 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   `TestAssistantConfigWriteFunctions` and `TestAssistantWriteWording`; the docs' link test.
 - **Benchmark**: not run (rule 26); the control plane and the workbench only.
 - **Next**: the milestone is M12 in wd2law.
+
+### I261 The assistant executes the Admin API — done
+
+- **Why**: on 2026-12-11 the person asked for the assistant to run operations on this fit and on a
+  manager's members through the Admin API, with the panel's confirmation by default and the paths
+  that issue tokens, change the API's own listener or tunnel, import or export a config or change a
+  manager's record of a node never called.
+- **Done**:
+  - **The tool and its arguments**: `admin_exec`, level `write`, group `admin`, kind `write`, with
+    `summary`, `method` (`GET`, `POST`, `PUT`, `PATCH` or `DELETE`), `path`, `query`, `body`,
+    `body_format` (`json` or `text`), `if_match` and, on a manager, `member`. It calls the Admin API
+    in process through the console's own handler, so the API's listener and token are not involved,
+    and its path is checked (from `/`, cleaned, escaped, without `?`, `#` or a control character).
+  - **A GET at once, every other method confirmed**: a `GET` has no body, changes nothing and runs
+    at once, to read a state no tool answers; any other method goes through the write tools' path —
+    the `confirm` event, the panel's card and `POST /api/m/ai/writes/{id}/confirm` and `/cancel`,
+    made exactly once (a replay `409`) — or runs at once when the person's `confirm_writes` is off.
+    An exec names no config ETag of its own: its request is no config change, and the API answers
+    `412` to the request's own `If-Match` as it does for a program.
+  - **The protected paths**: `/tokens`, `/api-tokens`, `/admin-api`, `/config/import`,
+    `/config/export` and `/node/managed` are refused whatever the method, with why; the console's
+    own API is never reached.
+  - **The result**: the status the API answered, the body redacted and cut to
+    `limits.max_tool_result_bytes`, the ETag it sent and the member it ran on: a JSON body redacted
+    as `config_get` redacts it, the members no tool hands a model left out of `/config` and
+    `/config/effective` and of a `GET /config/<pointer>`'s own subtree (a pointer that names one
+    showing none of it, a secret's value `[redacted]` and its selector — a `rate_limit`'s `key` —
+    kept as `config_get` keeps it); the arguments are bounded as a write's (256 KiB).
+  - **The audit**: kind `exec`, with the user, the conversation, the method, the path, the query, the
+    member, the status and the result, and the outcome `applied`, `cancelled` or `failed`; the Audit
+    log page filters it and shows the method, path, member and status, with Ask AI on a failure, and
+    the panel's card keeps the request, its status and its result across a refresh.
+  - **On a manager**: `member` runs the request through the manager on that member's Admin API
+    (`cluster.AssistantAPI.MemberExec`): a `GET` as a viewer of the member, any other method as its
+    admin, and a write only while the manager can write its members and the member runs the
+    manager's config schema — stricter than the pages' switcher, which passes the text conversions,
+    Check and a dry run without the admin role. The manager's cluster audit records the write as
+    `node.api` with the detail `admin_exec: METHOD path: status` (and the config version when the
+    answer names one), the member's version before and after and the body's digest, holding the
+    entry before the request is sent; a request waits 25 seconds at most.
+  - **The content**: the write prompt's admin_exec section (GET at once, the summary saying what
+    changes, read first, the protected paths, and 409, 412 or a failure meaning read again and try
+    once) and the manager note's `member` sentence; the Functions page's words in both languages;
+    the `admin-ops` skill (when to use it, the order read, run once, report, with its own tools and
+    inputs); the console guide's "Executing the Admin API" section and the cluster guide's
+    "Executing on a member", both languages; decision 044; and Ask AI on a failed card and a failed
+    audit entry.
+- **Tests**: `assistant`'s `TestAdminExecConfirmRunsOnce`, `TestAdminExecCancelChangesNothing`,
+  `TestAdminExecConcurrentConfirm`, `TestAdminExecWithoutConfirmation`,
+  `TestAdminExecGETRunsAtOnce`, `TestAdminExecRefusedPaths`, `TestAdminExecInvalidArgs`,
+  `TestAdminExecCutAndRedacts`, `TestAdminExecAPIErrorIsAudited`, `TestAdminExecConfirmAPIError`,
+  `TestAdminExecBelowLevel`, `TestAdminExecTool`, `TestAdminExecPathDecoded`,
+  `TestAdminExecRedactsJSON`, `TestWriteNoteBoundsExecResult`, `TestAdminExecConfigPointerHides`,
+  `TestAdminExecConfigPointerResult`, `TestAdminExecMember`, `TestAdminExecMemberGet`,
+  `TestAdminExecMemberErrors`, `TestAdminExecMemberOnlyOnManager`, `TestAdminExecMemberTimeout`,
+  `TestAdminExecPrompt`, `TestClusterPromptAdminExec` and `TestAdminOpsSkill`; `cluster`'s
+  `TestAssistantMemberExec`, `TestAssistantMemberExecBounds` and
+  `TestAssistantMemberExecAuditUnknown`; `app/workbench`'s `TestAssistantAdminExecPanel`,
+  `TestAssistantAdminExecFunctions` and `TestAssistantAdminExecAudit`; the docs' link test.
+- **Benchmark**: not run (rule 26); the control plane and the workbench only.
+- **Next**: the milestone is M13 in wd2law.

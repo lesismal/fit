@@ -67,8 +67,8 @@ func TestClusterPromptAdminExec(t *testing.T) {
 	sys := systemPrompt(promptParts{level: config.AssistantWrite, cluster: true})
 	for _, want := range []string{
 		"admin_exec, at the write level, also takes member",
-		"a GET as a viewer of the member and any other method as its admin",
-		"only while this manager can write its members and the member runs this manager's version",
+		"a GET on a member runs as its viewer, any other method as its admin",
+		"a write only while this manager can write its members and the member runs this manager's version",
 		"each such change is in the cluster audit log",
 	} {
 		if !strings.Contains(sys, want) {

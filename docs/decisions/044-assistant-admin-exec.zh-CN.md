@@ -1,4 +1,4 @@
-# 044: 助手执行管理 API 请求
+# 044：助手执行管理 API 请求
 
 [English](044-assistant-admin-exec.md) | [简体中文](044-assistant-admin-exec.zh-CN.md)
 
