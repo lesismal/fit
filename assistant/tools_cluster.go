@@ -44,6 +44,7 @@ type Cluster interface {
 	CheckOp(user string, req []byte) ([]byte, error)
 	FixDrift(ctx context.Context, user string, nodes []string) ([]byte, error)
 	MemberCall(ctx context.Context, user, member, method, path string, body []byte) (status int, header http.Header, data []byte, note string, err error)
+	MemberExec(ctx context.Context, user, member, method, path, ctype, ifMatch string, body []byte) (status int, header http.Header, data []byte, err error)
 }
 
 // GroupCluster is the cluster tools' group.
@@ -63,11 +64,13 @@ func clusterPropose(name string) bool {
 
 // The bounds of the cluster tools' waits, inside the chat's toolTimeout:
 // a read across members, a plan's members read and dry run, a member's
-// read.
+// read, and a member's request from admin_exec, which may change it and is
+// given longer.
 var (
 	clusterReadWait = 20 * time.Second
 	clusterPlanWait = 20 * time.Second
 	memberReadWait  = 20 * time.Second
+	memberExecWait  = 25 * time.Second
 )
 
 // memberTools are the read tools that take a member argument on a
@@ -411,7 +414,7 @@ type memberTarget struct {
 func withMember(t *Tool) *Tool {
 	c := *t
 	c.Description = t.Description + " On this manager, member reads it on that member instead, through the manager."
-	c.Parameters = withMemberParam(t.Parameters)
+	c.Parameters = withMemberParam(t.Parameters, "a member of this manager's, by name: read on it instead of here")
 	run := t.Run
 	c.Run = func(call *Call) (string, error) {
 		var a struct {
@@ -446,18 +449,28 @@ func withMember(t *Tool) *Tool {
 	return &c
 }
 
-// withMemberParam adds member to a tool's parameters.
-func withMemberParam(params json.RawMessage) json.RawMessage {
+// withMemberParam adds member to a tool's parameters, described by desc.
+func withMemberParam(params json.RawMessage, desc string) json.RawMessage {
 	var p map[string]any
 	_ = json.Unmarshal(params, &p) // checked by the registry
 	props, _ := p["properties"].(map[string]any)
 	if props == nil {
 		props = map[string]any{}
 	}
-	props["member"] = map[string]any{"type": "string", "description": "a member of this manager's, by name: read on it instead of here"}
+	props["member"] = map[string]any{"type": "string", "description": desc}
 	p["properties"] = props
 	b, _ := json.Marshal(p)
 	return b
+}
+
+// withMemberExec returns admin_exec taking a member argument on a manager: a
+// call that names one runs its request through the manager on that member's
+// Admin API, instead of this fit's.
+func withMemberExec(t *Tool) *Tool {
+	c := *t
+	c.Description = t.Description + " On this manager, member runs the request through the manager on that member's Admin API instead: a GET as a viewer of the member, any other method as its admin, and only while the manager can write its members and the member runs this manager's version."
+	c.Parameters = withMemberParam(t.Parameters, "a member of this manager's, by name: run the request on its Admin API instead of here")
+	return &c
 }
 
 // onMember returns the member a call reads, "" for this fit.

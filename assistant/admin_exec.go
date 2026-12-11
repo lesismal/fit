@@ -1,9 +1,11 @@
 package assistant
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"slices"
@@ -59,6 +61,9 @@ type adminExecArgs struct {
 	Body       string `json:"body,omitempty"`
 	BodyFormat string `json:"body_format,omitempty"`
 	IfMatch    string `json:"if_match,omitempty"`
+	// Member, when not "", is the member of this manager's the request runs
+	// on, through the manager: admin_exec takes it only there.
+	Member string `json:"member,omitempty"`
 }
 
 // adminExecTool returns admin_exec.
@@ -90,12 +95,19 @@ func prepareAdminExec(c *Call) (*Write, error) {
 	if err := c.Decode(&args); err != nil {
 		return nil, err
 	}
-	if c.a != nil && c.a.o.API == nil {
-		return nil, errNoAPI
-	}
 	w, err := adminExecWrite(&args)
 	if err != nil {
 		return nil, err
+	}
+	switch {
+	case w.Member != "":
+		// The request runs on the member, through the manager: this fit's
+		// own Admin API is not needed.
+		if c.a == nil || c.a.o.Cluster == nil {
+			return nil, fmt.Errorf("this fit manages no other fits (admin.cluster), so the member %q is not one admin_exec can run a request on", w.Member)
+		}
+	case c.a != nil && c.a.o.API == nil:
+		return nil, errNoAPI
 	}
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -144,8 +156,12 @@ func adminExecWrite(args *adminExecArgs) (*Write, error) {
 	if why := adminExecIfMatch(args.IfMatch); why != "" {
 		return nil, errors.New(why)
 	}
+	member := strings.TrimSpace(args.Member)
+	if hasControl(member) {
+		return nil, errors.New("member holds a control character")
+	}
 	return &Write{Tool: ToolAdminExec, Summary: summary, Method: method, Path: p, Query: q,
-		Body: args.Body, BodyFormat: format, IfMatch: args.IfMatch, Valid: true, Status: WritePending}, nil
+		Body: args.Body, BodyFormat: format, IfMatch: args.IfMatch, Member: member, Valid: true, Status: WritePending}, nil
 }
 
 // adminExecPath returns the path a request runs, cleaned and escaped, or why
@@ -271,16 +287,38 @@ func executeAdminExec(c *Call, w *Write) (*Written, error) {
 	if args.Body != "" {
 		body = []byte(args.Body)
 	}
-	ans, err := c.a.api(c.Context, method, full, ctype, args.IfMatch, body)
-	if err != nil {
-		return nil, err
+	member := strings.TrimSpace(args.Member)
+	var ans *apiAnswer
+	switch {
+	case member != "":
+		// The request runs on the member's own Admin API, through the
+		// manager: the one write channel the assistant has to a member.
+		if c.a.o.Cluster == nil {
+			return nil, fmt.Errorf("this fit manages no other fits (admin.cluster), so it cannot run a request on the member %q", member)
+		}
+		ctx, cancel := context.WithTimeout(c.Context, memberExecWait)
+		defer cancel()
+		status, header, data, err := c.a.o.Cluster.MemberExec(ctx, c.User, member, method, full, ctype, args.IfMatch, body)
+		if err != nil {
+			return nil, err
+		}
+		if header == nil {
+			header = http.Header{}
+		}
+		ans = &apiAnswer{status: status, header: header, body: data}
+	default:
+		var err error
+		ans, err = c.a.api(c.Context, method, full, ctype, args.IfMatch, body)
+		if err != nil {
+			return nil, err
+		}
 	}
 	limit := int64(config.DefaultAssistantMaxToolResultBytes)
 	if c.Settings != nil {
 		limit = c.Settings.Limits.ToolResultBytes()
 	}
 	red := c.a.redactor(c.Settings)
-	text, _ := cutText(execResultText(ans.status, execRedacted(red, method, p, ans.body), ans.header.Get("ETag")), int(limit))
+	text, _ := cutText(execResultText(ans.status, execRedacted(red, method, p, ans.body), ans.header.Get("ETag"), member), int(limit))
 	if ans.status/100 != 2 {
 		return nil, &execError{status: ans.status, result: text,
 			msg: fmt.Sprintf("the Admin API answered %d: %s", ans.status, text)}
@@ -386,12 +424,15 @@ func execConfigHide(ptr []string) (hide []string, whole bool) {
 }
 
 // execResultText is what the model is told an Admin API request answered: its
-// status, its body as JSON when it is JSON and as text otherwise, and its
-// ETag when it sent one.
-func execResultText(status int, body, etag string) string {
+// status, its body as JSON when it is JSON and as text otherwise, its ETag
+// when it sent one, and the member it ran on when it ran on one.
+func execResultText(status int, body, etag, member string) string {
 	out := map[string]any{"status": status, "body": execBody(body)}
 	if etag != "" {
 		out["etag"] = etag
+	}
+	if member != "" {
+		out["member"] = member
 	}
 	return jsonText(out)
 }

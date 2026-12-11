@@ -287,13 +287,16 @@ func writeNoteFor(w *Write) string {
 }
 
 // writeName names a write for the model: its tool and summary, or an exec's
-// method, path and query.
+// method, path, query and member.
 func writeName(w *Write) string {
 	var s string
 	if w.Tool == ToolAdminExec {
 		s = ToolAdminExec + " " + w.Method + " " + w.Path
 		if w.Query != "" {
 			s += "?" + w.Query
+		}
+		if w.Member != "" {
+			s += " on the member " + w.Member
 		}
 	} else {
 		s = w.Tool

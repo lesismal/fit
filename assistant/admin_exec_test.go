@@ -569,6 +569,9 @@ func TestAdminExecTool(t *testing.T) {
 	if !isObject(tool.Parameters) {
 		t.Error("admin_exec's parameters are not a JSON Schema object")
 	}
+	if bytes.Contains(tool.Parameters, []byte(`"member"`)) {
+		t.Error("admin_exec takes member without managing other fits")
+	}
 }
 
 // TestAdminExecPathDecoded: an allowed path with an escape is normalized to
@@ -871,5 +874,158 @@ func TestAdminExecConfigPointerResult(t *testing.T) {
 				t.Errorf("the audit entry carries %q: %+v", secret, e)
 			}
 		}
+	}
+}
+
+// TestAdminExecMember: on a manager, admin_exec's member runs the request on
+// that member through the manager, after the person confirms it; the card
+// names the member, and so do the result and the audit entry. The manager's
+// own Admin API is not called.
+func TestAdminExecMember(t *testing.T) {
+	f, fc := startCluster(t, `"default_level": "write"`, "", execTurn("e1", map[string]any{
+		"summary": "Purge the member's cache", "member": "m1", "method": "POST", "path": "/cache/purge",
+		"query": "zone=main", "body": `{"zone":"main"}`, "body_format": "json"}))
+	s := f.chat(`{"message": "purge m1's cache"}`)
+	conv, w := confirmEvent(t, s)
+	if w.Member != "m1" || w.Method != "POST" || w.Path != "/cache/purge" || w.Query != "zone=main" {
+		t.Fatalf("the write: %+v", w)
+	}
+	if strings.Contains(fc.called(), "exec ") {
+		t.Errorf("a write that waits for the person reached the member: %s", fc.called())
+	}
+	// The tool lists member on a manager.
+	_, body := f.do("GET", "/api/m/ai/tools", "")
+	var tl struct {
+		Tools []struct {
+			Name       string
+			Parameters json.RawMessage
+		}
+	}
+	_ = json.Unmarshal([]byte(body), &tl)
+	found := false
+	for _, x := range tl.Tools {
+		if x.Name == ToolAdminExec {
+			found = true
+			if !bytes.Contains(x.Parameters, []byte(`"member"`)) {
+				t.Errorf("admin_exec on a manager takes no member: %s", x.Parameters)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("admin_exec is not a tool of a manager")
+	}
+
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 200 || ans.Outcome != OutcomeApplied {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	if ans.Write == nil || ans.Write.Member != "m1" || ans.Write.StatusCode != 200 ||
+		!bytes.Contains([]byte(ans.Write.Result), []byte(`"member":"m1"`)) {
+		t.Errorf("the confirm's write: %+v", ans.Write)
+	}
+	if calls := fc.called(); !strings.Contains(calls, "exec ada m1 POST /cache/purge?zone=main application/json") ||
+		!strings.Contains(calls, `{"zone":"main"}`) {
+		t.Errorf("the member's request: %s", calls)
+	}
+	if changed := f.cfgs.changed(); len(changed) != 0 {
+		t.Errorf("the manager's own Admin API was called: %v", changed)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Member != "m1" || entries[0].Method != "POST" || entries[0].Query != "zone=main" ||
+		entries[0].Status != 200 || entries[0].Outcome != OutcomeApplied {
+		t.Errorf("the audit entry: %+v", entries)
+	}
+	// The model's next turn names the member.
+	f.sc.turns, f.sc.n = []fakeapi.Turn{{Text: "Done."}}, 0
+	if s := f.chat(`{"conversation": "` + conv + `", "message": "and now?"}`); s.end == nil {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	reqs := f.model.Requests()
+	if sys := fakeapi.System(reqs[len(reqs)-1]); !bytes.Contains([]byte(sys), []byte("on the member m1")) {
+		t.Errorf("the model was not told the member: %s", sys)
+	}
+}
+
+// TestAdminExecMemberGet: a GET with member changes nothing, runs at once,
+// and reads the member's Admin API.
+func TestAdminExecMemberGet(t *testing.T) {
+	f, fc := startCluster(t, `"default_level": "write"`, "",
+		execTurn("e1", map[string]any{"summary": "Read the member's status", "member": "m1", "method": "GET", "path": "/status"}),
+		fakeapi.Turn{Text: "It is up."})
+	s := f.chat(`{"message": "is m1 up?"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	if len(s.of(EventConfirm)) != 0 {
+		t.Error("a GET with member asked for a confirmation")
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`"member":"m1"`)) ||
+		!bytes.Contains([]byte(res[0].Content), []byte(`"status":200`)) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	if !strings.Contains(fc.called(), "exec ada m1 GET /status") {
+		t.Errorf("the member's request: %s", fc.called())
+	}
+}
+
+// TestAdminExecMemberErrors: a member that refuses the request, is
+// forbidden, or cannot be reached fails the write with its reason and the
+// member's name, and the audit log keeps it.
+func TestAdminExecMemberErrors(t *testing.T) {
+	f, fc := startCluster(t, `"default_level": "write"`, "",
+		execTurn("e1", map[string]any{"summary": "Purge the member's cache", "member": "forbidden", "method": "POST", "path": "/cache/purge"}))
+	s := f.chat(`{"message": "purge it"}`)
+	conv, w := confirmEvent(t, s)
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 422 || ans.Outcome != OutcomeFailed || !strings.Contains(ans.Error, "may not do this") {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeFailed || entries[0].Member != "forbidden" {
+		t.Errorf("the audit entry: %+v", entries)
+	}
+	if !strings.Contains(fc.called(), "exec ada forbidden POST /cache/purge") {
+		t.Errorf("the member's request: %s", fc.called())
+	}
+
+	// A member that cannot be reached: the call is an error, and the audit
+	// log has it as a failed exec of that member.
+	fc.mu.Lock()
+	fc.calls = nil
+	fc.mu.Unlock()
+	f.sc.turns, f.sc.n = []fakeapi.Turn{execTurn("e2", map[string]any{"summary": "Read the member's status", "member": "down", "method": "GET", "path": "/status"}),
+		fakeapi.Turn{Text: "It is down."}}, 0
+	s = f.chat(`{"message": "is it up?"}`)
+	res := s.of(EventToolResult)
+	if len(res) != 1 || !res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`the member "down"`)) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	entries = execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 2 || entries[0].Member != "down" || entries[0].Outcome != OutcomeFailed {
+		t.Errorf("the audit entries: %+v", entries)
+	}
+}
+
+// TestAdminExecMemberOnlyOnManager: a fit that manages no other fits refuses
+// a member, and its tool does not list one.
+func TestAdminExecMemberOnlyOnManager(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{}`, "")
+	f := startExec(t, `"default_level": "write"`, api,
+		execTurn("e1", map[string]any{"summary": "Purge the member's cache", "member": "m1", "method": "POST", "path": "/cache/purge"}),
+		fakeapi.Turn{Text: "I cannot."})
+	s := f.chat(`{"message": "purge m1's cache"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	if len(s.of(EventConfirm)) != 0 {
+		t.Error("a member on a fit that manages none asked for a confirmation")
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || !res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte("manages no other fits")) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	if calls := api.taken(); len(calls) != 0 {
+		t.Errorf("a member's request reached the local Admin API: %+v", calls)
 	}
 }
