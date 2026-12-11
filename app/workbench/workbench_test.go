@@ -261,7 +261,7 @@ func TestMenuOrder(t *testing.T) {
 	}
 	// The JSON, Consistency, Config history and Logs pages are links of General config, their modules hidden.
 	// JSON、一致性检查、配置历史与日志是通用配置的链接，其模块为 hidden。
-	for _, want := range []string{"if (m.def.under || m.def.hidden) return;", "function hitNodes(a)",
+	for _, want := range []string{"if (parentOf(m) || m.def.hidden) return;", "function hitNodes(a)",
 		"m.def.under === id", "nodes2[n.getAttribute('data-key')]"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("core/workbench.js does not hide a module whose pages another links: lacks %q", want)
@@ -276,9 +276,14 @@ func TestMenuOrder(t *testing.T) {
 			t.Errorf("%s registers no hidden module", file)
 		}
 	}
-	// A module with under is no menu entry of its own: it hangs under the feature config that runs it.
-	// 带 under 的模块不单独成为菜单项，挂在运行它的功能配置下。
-	for _, want := range []string{"if (m.def.under || m.def.hidden) return;", "function underOf(id)", "function underNode(c)"} {
+	// A module with under hangs under the feature config that runs it, but only where that config is served: a role's
+	// own console serves the role alone, and the role must then be an entry of its own, with its pages, or the pages
+	// have no way in at all.
+	// 带 under 的模块挂在运行它的功能配置下，但仅限本控制台提供该功能配置时：角色自己的控制台只提供该角色，此时角色必须
+	// 自身成为菜单项（页面在其下），否则那些页面完全无从进入。
+	for _, want := range []string{"if (parentOf(m) || m.def.hidden) return;", "function parentOf(m)",
+		"var p = m.def.under && byId[m.def.under]", "parentOf(m) ? underOf(m.id) : []",
+		"!parentOf(m) && !m.def.hidden", "function underOf(id)", "function underNode(c)"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("core/workbench.js does not nest a feature config's roles: lacks %q", want)
 		}
@@ -307,6 +312,37 @@ func TestMenuOrder(t *testing.T) {
 	}
 	if strings.Contains(s, "setOpen(mk, true") {
 		t.Error("core/workbench.js opens the module shown from its page")
+	}
+}
+
+// TestRoleConsoleMenu: a role's own console serves the role's module alone, without the feature config module the role
+// hangs under (under: 'gw.llm' or 'gw.tunnel'). The menu must then draw the role as an entry of its own; skipping every
+// module with under leaves the role console with no menu at all, which is how the LLM node's console lost its Models,
+// GPUs and Actions pages.
+// 角色自己的控制台只提供该角色模块，没有其 under 指向的功能配置模块；此时菜单必须把角色画成独立条目。跳过所有带 under
+// 的模块会让角色控制台完全没有菜单——LLM 节点控制台就是这样丢掉了模型、显卡与操作页面的入口。
+func TestRoleConsoleMenu(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "core/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	// parentOf names the module to hang under only when this console serves it; the tree, the menu list and a module's
+	// entry all consult it, so a role with no feature config module is an entry with its own pages.
+	for _, want := range []string{
+		"function parentOf(m)",
+		"var p = m.def.under && byId[m.def.under];",
+		"return p && !p.def.hidden ? p : null;",
+		"if (parentOf(m) || m.def.hidden) return;",
+		"parentOf(m) ? underOf(m.id) : []",
+		"!parentOf(m) && !m.def.hidden",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("core/workbench.js lacks %q: a role's own console would show no menu", want)
+		}
+	}
+	if strings.Contains(s, "if (m.def.under || m.def.hidden) return;") {
+		t.Error("core/workbench.js still skips every module with under, even where its feature config is not served")
 	}
 }
 
@@ -858,9 +894,10 @@ func TestAssistantWriteWording(t *testing.T) {
 	}
 }
 
-// TestACMEPageCA: the ACME page offers the CAs config names, writes the directory of the one picked (Let's Encrypt's
-// left out, as the default) and leaves it editable for a custom one, and sets ZeroSSL's external account binding with
-// where its values come from; a secret field is masked in the form.
+// TestACMEPageCA: the ACME page offers Let's Encrypt, ZeroSSL and Custom, and no second Let's Encrypt entry; choosing one
+// writes its directory (Let's Encrypt's left out, as the default), Custom clears a preset's URL so a new one is typed, and
+// the picker follows a directory typed below, and forgets a Custom pick once the config is read again. ZeroSSL sets
+// external_account_binding with where its values come from; a secret field is masked in the form.
 func TestACMEPageCA(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "gateway/modules.js")
 	if err != nil {
@@ -869,20 +906,33 @@ func TestACMEPageCA(t *testing.T) {
 	s := string(src)
 	for _, want := range []string{
 		"function caCard(C)", "var acmeCAs = [",
-		config.ACMEDirectoryLetsEncrypt, config.ACMEDirectoryLetsEncryptStaging, config.ACMEDirectoryZeroSSL,
+		config.ACMEDirectoryLetsEncrypt, config.ACMEDirectoryZeroSSL,
 		"['ca.title', 'Certificate authority', '证书颁发机构']",
 		"['ca.custom', 'Custom', '自定义']",
 		"['ca.zerossl.eab', 'ZeroSSL registers an account only with external account binding:",
 		"['ca.ask', 'Which certificate authority should this fit use, and how do I set up ZeroSSL\\'s external account binding?'",
 		"'https://app.zerossl.com/developer'",
 		"if (ca.def) delete draft.acme.directory",
-		"else if (ca.directory) draft.acme.directory = ca.directory",
+		"else draft.acme.directory = ca.directory",
+		"if (!now || acmePresetDirectory(now)) delete draft.acme.directory",
+		"var now = draft.acme.directory || ''",
 		"draft.acme.external_account_binding = { kid: '', hmac_key: '' }",
-		"C.reveal(ca.eab ? 'acme.external_account_binding' : 'acme.directory')",
+		"acmePick === 'custom' ? 'custom' : 'letsencrypt'",
+		"body.querySelector('[data-path=\"acme.directory\"] .cf-ctl input')",
+		"input.addEventListener('input'",
+		"sel.value = acmeCA(v).id",
+		"window.addEventListener('fit:config', function () { acmePick = ''; })",
+		"C.reveal(ca.id === 'custom' ? 'acme.directory' : 'acme.external_account_binding')",
 		"skill: 'tls-acme'",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("gateway/modules.js lacks %q", want)
+		}
+	}
+	// One Let's Encrypt is enough: its staging CA is a directory typed in acme.directory, not an entry of its own.
+	for _, unwanted := range []string{"{ id: 'staging'", config.ACMEDirectoryLetsEncryptStaging} {
+		if strings.Contains(s, unwanted) {
+			t.Errorf("gateway/modules.js still has %q", unwanted)
 		}
 	}
 	form, err := fs.ReadFile(Pages(), "gateway/config.js")

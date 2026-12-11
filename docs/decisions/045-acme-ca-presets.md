@@ -38,8 +38,8 @@ would have failed at the first certificate.
    without it (Pebble's `externalAccountRequired`), which the log and the assistant's answer name.
 
 4. **The page picks the CA.** The ACME page starts with the certificate authority: Let's Encrypt
-   (the default, its directory left out), its staging CA, ZeroSSL, or a custom directory typed in
-   `acme.directory`, which stays editable. ZeroSSL sets `external_account_binding` and points at the
+   (the default, its directory left out), ZeroSSL, or a custom directory typed in `acme.directory`,
+   which stays editable and is where another CA's URL, Let's Encrypt's staging CA's included, goes. ZeroSSL sets `external_account_binding` and points at the
    Developer section that generates its values; the rest of the page is the member's fields, and
    the page's Ask AI asks the `tls-acme` skill, which knows the presets and the binding.
 

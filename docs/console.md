@@ -431,8 +431,8 @@ features, and are removed in a later release.
   turned off keeps its files and settings and is not served. Every change is a change to the draft, and the save bar
   applies it. Each listener's other TLS settings are below; the certificates Automatic HTTPS obtains with ACME are
   managed on the Automatic HTTPS and ACME pages. The ACME page starts with the certificate authority — Let's Encrypt
-  (the default, whose directory is left out), Let's Encrypt's staging CA, ZeroSSL, or a custom directory URL — and
-  writes the choice into `acme.directory`, which stays editable; ZeroSSL also sets
+  (the default, whose directory is left out), ZeroSSL, or a custom directory URL typed in `acme.directory`, which
+  stays editable (Let's Encrypt's staging CA is one when trying a change) — and writes the choice into it; ZeroSSL also sets
   `acme.external_account_binding`, the key identifier and HMAC key generated in its dashboard's Developer section,
   which its registration requires. The rest of the page edits the `acme` member itself, each field described in
   place, and its Ask AI asks the assistant which CA to use, as the `tls-acme` skill knows.

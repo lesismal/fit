@@ -2160,7 +2160,8 @@ asks for a key identifier and HMAC key from its account page; Let's Encrypt does
 and certificates are kept (a directory, or Redis, etcd or Consul for instances on several hosts,
 `shared_storage`), the challenges answered (HTTP-01 and TLS-ALPN-01), and `on_demand`, which says
 whom to ask before a certificate is obtained during a handshake. Read when fit starts. The workbench's
-ACME page offers the three named directories as presets, and writes the binding for ZeroSSL.
+ACME page offers Let's Encrypt's directory (left out, the default) and ZeroSSL's as presets, and writes
+ZeroSSL's binding; another CA's URL, Let's Encrypt's staging CA's included, is typed in `acme.directory`.
 
 In a .conf file:
 

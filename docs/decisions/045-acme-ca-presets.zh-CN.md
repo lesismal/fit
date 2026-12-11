@@ -30,8 +30,8 @@ ZeroSSL，也会在申请第一张证书时失败。
    已注册的账户不会重复注册，其密钥与该绑定只在首次注册时使用。要求它的 CA 会拒绝没有它的注册（Pebble 的错误是
    `externalAccountRequired`），日志与助手的回答会说明这一点。
 
-4. **页面选择 CA。** ACME 页面以证书颁发机构开始：Let's Encrypt（默认，不写其 directory）、其 staging CA、ZeroSSL，
-   或在仍可编辑的 `acme.directory` 中手输的其他 directory。选 ZeroSSL 会设置 `external_account_binding` 并指向生成
+4. **页面选择 CA。** ACME 页面以证书颁发机构开始：Let's Encrypt（默认，不写其 directory）、ZeroSSL，或在仍可编辑的
+   `acme.directory` 中手输的其他 directory（包括 Let's Encrypt 的 staging CA）。选 ZeroSSL 会设置 `external_account_binding` 并指向生成
    其值的 Developer 区；页面其余部分是该成员的字段，页面的“问 AI”交给 `tls-acme` 技能，它知道这些预设与该绑定。
 
 ## 后果

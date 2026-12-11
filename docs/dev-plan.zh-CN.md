@@ -420,7 +420,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I259 | 证书页重设计：运行中所服务的证书及各自的来源、签发者、有效期与详情弹窗；已配置的证书按提供者分组、按顺序排列，显示检查到的名称、到期、密钥与证书链、是否在提供，可添加、编辑（含移动）、排序、启停、删除与全部检查，全部写入草稿；新增 `GET`/`POST /tls/inspect`，`/status` 的证书带来源、密钥类型、证书链与指纹 | I257, I258 | done |
 | I260 | 助手写级别：`config_write`（fit validate 与 Admin API 试运行后走唯一保存路径 `PUT /config/text` 并带 `If-Match`，返回版本、warnings 与差异）、`proposal_apply`（与人相同的 apply 路径：revision、ETag、media tag、purges 与媒体步骤）与 `page_save`（页面自己的保存并应用与审阅）；默认由用户在面板中确认、`page_save` 在页面上确认，`users[].confirm_writes` 关闭时直接保存；恰好一次与写入确认/取消接口（重放 409、过期 412），待确认写入随对话持久化，审计 `write` 类型，面板确认卡，Functions 页、prompt 与 `save-config` 技能，集群上限 `write`，MCP 仍止于 `propose`，以及中英 console 指南与决策 043 | I259 | done |
 | I261 | 助手执行管理 API：`admin_exec`（级别 `write`、组 `admin`），参数为方法、路径、查询、请求体、`body_format`、`if_match`，管理端上另有 `member`；签发或吊销令牌、修改管理 API 自身的监听或隧道、导入或导出配置、修改管理端对节点记录的路径被拒绝；`GET` 立即执行，其他方法等待用户确认且恰好一次（重放 `409`）；结果脱敏并截断（`hiddenMembers` 与 `GET /config/<指针>` 子树）；审计类型 `exec`，含方法、路径、查询、成员与状态码；管理端上 `member` 经 `MemberExec`，按成员上的 `viewer` 或 `admin` 角色、管理端只读与 schema 门，并记入集群的 `node.api` 审计；面板请求卡与审计页 `exec` 列、`admin-ops` 技能、中英 console 与 cluster 指南，以及决策 044 | I260 | done |
-| I262 | ACME 页面的证书颁发机构：`acme.external_account_binding`（`kid`、`hmac_key`，base64url，密钥）在要求它的 CA（如 ZeroSSL）注册账户时随注册发送；`config.ACMEDirectory*` 为 Let's Encrypt、其 staging CA 与 ZeroSSL；ACME 页的 CA 卡（默认 Let's Encrypt，不写其 directory；可选其 staging、ZeroSSL，或仍可编辑的自定义 directory），选 ZeroSSL 时设置并说明其 Developer 区的绑定，以及问 AI；`tls-acme` 技能、prompt、Functions 页、中英 console 指南与决策 045 | I261 | done |
+| I262 | ACME 页面的证书颁发机构：`acme.external_account_binding`（`kid`、`hmac_key`，base64url，密钥）在要求它的 CA（如 ZeroSSL）注册账户时随注册发送；`config.ACMEDirectory*` 为 Let's Encrypt、其 staging CA 与 ZeroSSL；ACME 页的 CA 卡（默认 Let's Encrypt，不写其 directory；可选 ZeroSSL，或仍可编辑、可填任意其他 CA directory 的自定义项），选 ZeroSSL 时设置并说明其 Developer 区的绑定，以及问 AI；`tls-acme` 技能、prompt、Functions 页、中英 console 指南与决策 045 | I261 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -8093,9 +8093,11 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
     密钥字段遮罩显示。
   - **注册**：`tlsmgr` 把 `acme.ExternalAccountBinding{KID, Key}` 放进 `x/crypto/acme` 签名的账户注册请求，别处不用；已注册的
     账户不会重复注册。要求绑定的 CA 会拒绝没有它的注册，日志会写明（Pebble 的错误是 `externalAccountRequired`）。
-  - **页面**：ACME 页面以证书颁发机构开始——Let's Encrypt（默认，不写其 directory）、其 staging CA、ZeroSSL，或在仍可编辑的
-    `acme.directory` 中手输的自定义 directory，且选择不会覆盖手输的值。选 ZeroSSL 会设置 `external_account_binding`、展开它并
-    指向生成其值的 Developer 区；页面的问 AI 交给 `tls-acme` 技能回答该用哪个 CA。
+  - **页面**：ACME 页面以证书颁发机构开始——Let's Encrypt（默认，不写其 directory）、ZeroSSL，或自定义——三项，而不是两个
+    Let's Encrypt：选自定义会清掉预设的 URL 供手输，在 `acme.directory` 中输入的 directory 会移动选择器（显示对应的预设，否则
+    显示自定义），保存并应用后重新读取的配置不再保留自定义的临时选择；Let's Encrypt 的 staging CA 属于自定义 directory。
+    选 ZeroSSL 会设置 `external_account_binding`、展开它并指向生成其值的 Developer 区；页面的问 AI 交给 `tls-acme` 技能
+    回答该用哪个 CA。
   - **内容**：`tls-acme` 技能的 CA 预设、绑定的来源以及被拒时的错误；prompt 的一句话（ZeroSSL 需要绑定，其余在技能里）；
     Functions 页的 `certs_list`；中英 console 指南的段落；决策 045；以及重新生成的 schema、参考文档与模板。
 - **测试**：`config` 的 `TestACMEExternalAccountBindingErrors`、`TestACMEExternalAccountBindingKey` 与

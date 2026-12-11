@@ -186,9 +186,6 @@
     ['ca.note', 'Pick the CA that obtains the certificates. acme.directory below stays editable, so another CA\'s directory URL works too.',
       '选择获取证书的 CA。下面的 acme.directory 仍可编辑，因此也可以填其他 CA 的 directory URL。'],
     ['ca.le', "Let's Encrypt", "Let's Encrypt"],
-    ['ca.staging', "Let's Encrypt (staging)", "Let's Encrypt（staging）"],
-    ['ca.staging.note', 'The staging CA issues test certificates that browsers do not trust: try a change with it, then pick the production CA.',
-      'staging CA 签发的是浏览器不信任的测试证书：可先用它试验改动，之后再选生产 CA。'],
     ['ca.zerossl', 'ZeroSSL', 'ZeroSSL'],
     ['ca.zerossl.eab', 'ZeroSSL registers an account only with external account binding: generate EAB credentials in its dashboard\'s Developer section, then fill kid and hmac_key below.',
       'ZeroSSL 只有在带 external account binding 时才注册账户：在其控制台的 Developer 区生成 EAB 凭据，然后填写下面的 kid 与 hmac_key。'],
@@ -197,7 +194,8 @@
     ['ca.zerossl.added', 'external_account_binding is set below: fill kid and hmac_key with the values ZeroSSL gives.',
       '下面已设置 external_account_binding：请填入 ZeroSSL 给出的 kid 与 hmac_key。'],
     ['ca.custom', 'Custom', '自定义'],
-    ['ca.custom.note', 'Type the CA\'s directory URL in acme.directory below.', '在下面的 acme.directory 中填入该 CA 的 directory URL。'],
+    ['ca.custom.note', 'Type the CA\'s directory URL in acme.directory below; Let\'s Encrypt\'s staging CA is one when trying a change.',
+      '在下面的 acme.directory 中填入该 CA 的 directory URL；试验改动时可用 Let\'s Encrypt 的 staging CA。'],
     ['ca.ask', 'Which certificate authority should this fit use, and how do I set up ZeroSSL\'s external account binding?',
       '这个 fit 应该用哪个证书颁发机构？ZeroSSL 的 external account binding 怎么配置？'],
     // cache / 缓存
@@ -1322,33 +1320,44 @@
           }
         }, members(['auto_https']));
       }
-      // acmeCAs are the CAs the ACME page offers: the directories config.ACMEDirectory* names, and a custom one whose
-      // directory is typed in acme.directory, which stays editable. Let's Encrypt is the default, its directory left out;
-      // ZeroSSL's registration needs external_account_binding, which choosing it sets and the page then fills.
-      // acmeCAs 是 ACME 页提供的 CA：目录与 config.ACMEDirectory* 相同，另有自定义项，其 directory 在仍可编辑的
-      // acme.directory 中手输。Let's Encrypt 是默认，其 directory 不写出；ZeroSSL 注册需要 external_account_binding，
-      // 选择它时会设置该成员，再由页面填写。
+      // acmeCAs are the CAs the ACME page offers: Let's Encrypt, the default, whose directory is left out; ZeroSSL, whose
+      // registration needs external_account_binding, which choosing it sets; and a custom one whose directory is typed in
+      // acme.directory, which stays editable, so a CA of one's own, Let's Encrypt's staging CA among them, is just a URL.
+      // acmeCAs 是 ACME 页提供的 CA：Let's Encrypt（默认，不写其 directory）、注册需要 external_account_binding 的
+      // ZeroSSL，以及自定义项，其 directory 在仍可编辑的 acme.directory 中手输，因此自己的 CA（包括 Let's Encrypt 的
+      // staging）都只是填一个 URL。
       var acmeCAs = [
         { id: 'letsencrypt', label: 'ca.le', directory: 'https://acme-v02.api.letsencrypt.org/directory', def: true },
-        { id: 'staging', label: 'ca.staging', directory: 'https://acme-staging-v02.api.letsencrypt.org/directory', note: 'ca.staging.note' },
         { id: 'zerossl', label: 'ca.zerossl', directory: 'https://acme.zerossl.com/v2/DV90', eab: true },
         { id: 'custom', label: 'ca.custom', note: 'ca.custom.note' }
       ];
-      // acmeCA is the entry acme.directory names: Let's Encrypt when it is left out or written, ZeroSSL or the staging CA
-      // when their directory is written, and custom for any other URL.
-      // acmeCA 返回 acme.directory 对应的项：未写或写成 Let's Encrypt 时为 Let's Encrypt，其 staging 与 ZeroSSL 按其
-      // directory 匹配，其他 URL 一律为自定义。
+      // acmePick is the page's own choice where the directory cannot tell: custom picked before a directory is typed, so
+      // that clearing a preset's URL does not make the picker fall back to Let's Encrypt, the empty directory's default.
+      // acmePick 是页面自己的选择，用于 directory 无法表达的情况：选了自定义但还没输入 directory 时，清掉预设的 URL 不会让
+      // 选择器退回“空 directory 即默认 Let's Encrypt”。
+      var acmePick = '';
+      // acmeCA is the entry acme.directory names: Let's Encrypt when it is left out, or custom when that was picked and no
+      // directory is typed yet; the preset whose directory is written; and custom for any other URL.
+      // acmeCA 返回 acme.directory 对应的项：未写时为 Let's Encrypt（已选自定义且尚未输入时则为自定义）；写了某个预设的
+      // directory 时为该预设；其他 URL 一律为自定义。
       function acmeCA(dir) {
         dir = dir || '';
-        if (!dir) return acmeCAs[0];
+        if (!dir) return acmeCAOf(acmePick === 'custom' ? 'custom' : 'letsencrypt');
         for (var i = 0; i < acmeCAs.length; i++) if (acmeCAs[i].directory === dir) return acmeCAs[i];
-        return acmeCAs[acmeCAs.length - 1];
+        return acmeCAOf('custom');
+      }
+      function acmeCAOf(id) {
+        return acmeCAs.filter(function (x) { return x.id === id; })[0];
+      }
+      function acmePresetDirectory(dir) {
+        return acmeCAs.some(function (x) { return x.directory && x.directory === dir; });
       }
       // caCard picks the CA: choosing one writes its directory (Let's Encrypt's left out, as the default) and scrolls to
-      // acme.directory for a custom one; choosing ZeroSSL sets external_account_binding and explains where its values come
-      // from. Ask AI asks the tls-acme skill which CA to use.
-      // caCard 选择 CA：选中一项会写入其 directory（Let's Encrypt 不写，即默认），自定义则滚动到 acme.directory；
-      // 选 ZeroSSL 会设置 external_account_binding 并说明其值的来源。问 AI 由 tls-acme 技能回答该用哪个 CA。
+      // acme.directory for a custom one, whose preset URL goes so that a new one is typed; choosing ZeroSSL sets
+      // external_account_binding and explains where its values come from. Ask AI asks the tls-acme skill which CA to use.
+      // caCard 选择 CA：选中一项会写入其 directory（Let's Encrypt 不写，即默认），自定义则清掉预设的 URL 并滚动到
+      // acme.directory 以便手输；选 ZeroSSL 会设置 external_account_binding 并说明其值的来源。问 AI 由 tls-acme 技能
+      // 回答该用哪个 CA。
       function caCard(C) {
         var draft = C.draft || {};
         var dir = (draft.acme && draft.acme.directory) || '';
@@ -1357,13 +1366,20 @@
           return h('option', { value: ca.id, selected: ca.id === cur.id }, t(ca.label));
         }));
         sel.addEventListener('change', function () {
-          var ca = acmeCAs.filter(function (x) { return x.id === sel.value; })[0];
+          var ca = acmeCAOf(sel.value);
           draft.acme = draft.acme || {};
-          if (ca.def) delete draft.acme.directory;
-          else if (ca.directory) draft.acme.directory = ca.directory;
+          var now = draft.acme.directory || '';
+          if (ca.id === 'custom') {
+            acmePick = 'custom';
+            if (!now || acmePresetDirectory(now)) delete draft.acme.directory;
+          } else {
+            acmePick = '';
+            if (ca.def) delete draft.acme.directory;
+            else draft.acme.directory = ca.directory;
+          }
           if (ca.eab && !draft.acme.external_account_binding) draft.acme.external_account_binding = { kid: '', hmac_key: '' };
           C.changed();
-          C.reveal(ca.eab ? 'acme.external_account_binding' : 'acme.directory');
+          C.reveal(ca.id === 'custom' ? 'acme.directory' : 'acme.external_account_binding');
         });
         var notes = [h('div.muted.small', t('ca.note'))];
         if (cur.note) notes.push(h('div.callout', UI.icon('info'), ' ', t(cur.note)));
@@ -1384,14 +1400,40 @@
         });
         return UI.card(t('ca.title'), h('div.form', UI.field(t('ca.pick'), sel), h('div.stack', notes)), ask ? h('div.btn-row', ask) : null);
       }
+      // acmeWatched keeps the picker in step with the person's own choice: a directory typed in acme.directory selects
+      // Custom (or the preset it names), and a config read again, after Save and apply or a reload, forgets acmePick.
+      // acmeWatched 让选择器跟随用户自己的选择：在 acme.directory 中输入的 directory 选中“自定义”（或它对应的预设），
+      // 保存并应用或重新读取配置后则忘掉 acmePick。
+      var acmeWatched = false;
+      function watchCA() {
+        if (acmeWatched) return;
+        acmeWatched = true;
+        window.addEventListener('fit:config', function () { acmePick = ''; });
+      }
+      // caSync makes a directory typed in the page move the picker with it, without a redraw per keystroke.
+      // caSync 让页面中手输的 directory 同步移动选择器，而不必每敲一个键就重绘。
+      function caSync(body, card) {
+        var input = body.querySelector('[data-path="acme.directory"] .cf-ctl input');
+        var sel = card.querySelector('select');
+        if (!input || !sel) return;
+        input.addEventListener('input', function () {
+          var v = input.value.trim();
+          acmePick = '';
+          sel.value = acmeCA(v).id;
+        });
+      }
       function acme() {
         var port = FitConfig.with(UI).pagePort();
+        watchCA();
+        acmePick = '';
         edit(UI, sh, 'acme', t('s.acme') + (port ? ' · ' + port : ''), function (body) {
           var C = FitConfig.with(UI);
           if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.acme.port', { port: port }), ' ',
             h('a', { href: '#/gw.tls/acme' }, t('r.all'))));
-          body.appendChild(caCard(C));
+          var card = caCard(C);
+          body.appendChild(card);
           body.appendChild(C.section('acme'));
+          caSync(body, card);
         }, members(['acme']));
       }
       return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.tls'); },
