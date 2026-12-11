@@ -1,10 +1,8 @@
 ---
-created_at: "2026-12-11T15:49:38+08:00"
+created_at: "2026-12-11T15:59:23+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: 06cd4fe8
-note: M14-T03 完成：tls-acme 技能补 CA 预设（LE/LE staging/ZeroSSL/自定义 URL）与 ZeroSSL 的 EAB（kid/hmac_key 来源、密钥处理、注册被拒的 externalAccountRequired、如何用 certs_list/status_get 验证），新增 ca 输入与两条示例；prompt 一句说明 ZeroSSL 需要 EAB（为守住对话窗口只留简短一句）；Functions 的 certs_list 说明 ACME 设置；console 指南中英补 ACME 页 CA 卡与 EAB；决策 045 中英；assistant/workbench/docs 测试（含 -race）通过。
+commit: 4c192f65
+note: M14-T04 完成：dev-plan 中英新增 I262 与索引行（在 I261 之后），progress 中英更新里程碑/下一步/可用功能（下一个迭代号 I263）；全量 go build ./... 与 go test -race -count=1 -p 4 ./... 通过（178 包 ok、0 失败，含 test/e2e 32s；pebble 相关测试本地按设计 skip，EAB 的 Pebble 端到端已单独用安装的 pebble 验过）；make test-changed 通过；清理临时文件，工作树干净。
 ---
-
-Next todo: M14-T04 迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交

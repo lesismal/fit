@@ -1,12 +1,13 @@
 ---
 id: M14
 title: ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-11T15:31:49+08:00"
+finished_at: "2026-12-11T15:59:23+08:00"
 created_at: "2026-12-11T15:31:35+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T15:31:49+08:00"
+updated_at: "2026-12-11T15:59:23+08:00"
 updated_by: lesismal
 order: 14
 ---
