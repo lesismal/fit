@@ -46,7 +46,7 @@ Read the status and say whether the listeners are bound.
 // TestUserSkills: a skill added on the Skills page is listed, read whole,
 // changed, enabled and disabled; runs by /name; holds across a restart with
 // the built-ins disabled; and is refused, with its line, when its front
-// matter is wrong. Only a user whose level is apply changes skills.
+// matter is wrong. Only a user whose level is apply or write changes skills.
 func TestUserSkills(t *testing.T) {
 	sc := &script{turns: []fakeapi.Turn{{Text: "All bound."}}}
 	f := startChat(t, `"default_level": "apply", "users": [{"username": "bob", "level": "propose"}]`, sc.next)

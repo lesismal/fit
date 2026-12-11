@@ -15,8 +15,9 @@ import (
 )
 
 // The propose tools. Each adds a step to the conversation's one pending
-// proposal; none changes anything. A person with the level apply applies
-// the proposal from the panel, with a second confirm (apply.go).
+// proposal; none changes anything. A person with the level apply or write
+// applies the proposal from the panel, with a second confirm (apply.go), or
+// with the write tool proposal_apply (write_proposal.go).
 const (
 	ToolConfigPropose    = "config_propose"
 	ToolReconcilePropose = "reconcile_propose"

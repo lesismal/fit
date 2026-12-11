@@ -6,7 +6,8 @@
 // page. A token has its user's level, at most propose: a propose tool adds
 // a step to the token's one pending proposal, kept in a conversation of the
 // user's, and the proposal is applied only in the workbench, by a person
-// whose level is apply, after the Apply click and a second confirm. There
+// whose level is apply or write, after the Apply click and a second confirm.
+// There
 // is no apply tool. fit's own assistant calls no outside MCP server.
 //
 // The transport is Streamable HTTP, served for both of the protocol's eras:
@@ -709,7 +710,7 @@ func (x *exchange) callTool() {
 		content := []map[string]any{{"type": "text", "text": res.Text}}
 		if res.Proposal != "" {
 			content = append(content, map[string]any{"type": "text", "text": fmt.Sprintf(
-				"The proposal %s (revision %d) waits in fit's workbench: %s. No tool applies it: a person whose level is apply applies it there, after a second confirm.",
+				"The proposal %s (revision %d) waits in fit's workbench: %s. No tool applies it: a person whose level is apply or write applies it there, after a second confirm.",
 				res.Proposal, res.Revision, x.s.proposalsURL())})
 		}
 		if res.Link != "" && !res.Error {
