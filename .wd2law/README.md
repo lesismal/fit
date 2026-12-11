@@ -3,7 +3,7 @@
 
 > 生成于 / Generated 2026-12-11T15:41 · 生成人 / by lesismal
 
-**完成率 / complete 93.2%** (55/59) · 进行中 / doing 1 · 未开始 / todo 3 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 55
+**完成率 / complete 94.9%** (56/59) · 进行中 / doing 0 · 未开始 / todo 3 · 阻塞 / blocked 0 · 已延期 / overdue 0 · 本期完成 / done in period 56
 
 ## 里程碑流程 / Milestone flow
 
@@ -36,7 +36,7 @@ flowchart LR
   M11 --> M12
   M13["M13 AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外）<br/>100%"]:::done
   M12 --> M13
-  M14["M14 ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录<br/>0%"]:::active
+  M14["M14 ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录<br/>25%"]:::active
   M13 --> M14
   classDef done fill:#16a34a,color:#fff,stroke:#15803d
   classDef active fill:#2563eb,color:#fff,stroke:#1d4ed8
@@ -61,7 +61,7 @@ flowchart LR
 | M11 | 证书菜单重设计：完整清晰的展示与明确完善的管理交互 | 已完成 / done | ██████████ 100% (3/3) | lesismal |  |  |
 | M12 | AI 助手写权限：助手可直接编辑并保存配置、应用提案与页面草稿（面板确认，可按用户关闭） | 已完成 / done | ██████████ 100% (6/6) | lesismal |  |  |
 | M13 | AI 助手执行能力：经 Admin API 在本地与集群成员上执行操作（默认面板确认，受保护路径除外） | 已完成 / done | ██████████ 100% (6/6) | lesismal |  |  |
-| M14 | ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录 | 进行中 / active | ░░░░░░░░░░ 0% (0/4) | lesismal |  |  |
+| M14 | ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录 | 进行中 / active | ███░░░░░░░ 25% (1/4) | lesismal |  |  |
 
 ## 排期：计划 vs 实际 / Schedule: plan vs actual
 
@@ -138,6 +138,8 @@ gantt
   M13-T04 助手内容与文档：admin-ops 技能、console/… :done, m13t04, 2026-12-11, 2026-12-11
   M13-T05 迭代收尾：dev-plan 与 progress 中英、全… :done, m13t05, 2026-12-11, 2026-12-11
   M13-T06 admin_exec 的配置指针读取与 config_ge… :done, m13t06, 2026-12-11, 2026-12-11
+  section M14
+  M14-T01 后端：acme.external_account_bind… :done, m14t01, 2026-12-11, 2026-12-11
 ```
 
 ## 任务 / Tasks
@@ -199,7 +201,7 @@ gantt
 | M13-T04 | 助手内容与文档：admin-ops 技能、console/cluster 指南中英、决策 044、Ask AI | 已完成 / done | lesismal | 2026-12-11 |  | 2026-12-11 |  |
 | M13-T05 | 迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交 | 已完成 / done | lesismal | 2026-12-11 |  | 2026-12-11 |  |
 | M13-T06 | admin_exec 的配置指针读取与 config_get 的隐藏一致：/config/<pointer> 不得绕过 hiddenMembers | 已完成 / done | lesismal | 2026-12-11 |  | 2026-12-11 |  |
-| M14-T01 | 后端：acme.external_account_binding（kid/hmac_key）与注册时 EAB，CA 预设常量与 schema/参考文档 | 待审核 / review | lesismal | 2026-12-11 |  |  |  |
+| M14-T01 | 后端：acme.external_account_binding（kid/hmac_key）与注册时 EAB，CA 预设常量与 schema/参考文档 | 已完成 / done | lesismal | 2026-12-11 |  | 2026-12-11 |  |
 | M14-T02 | 工作台 ACME 页：CA 下拉（Let's Encrypt / staging / ZeroSSL / 自定义）、预设填充、自定义输入与 EAB 字段 | 未开始 / todo |  |  |  |  |  |
 | M14-T03 | 助手内容与文档：CA 预设/EAB 的提示词与技能、Functions 与 Ask AI、console/配置参考中英、决策 045 | 未开始 / todo |  |  |  |  |  |
 | M14-T04 | 迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交 | 未开始 / todo |  |  |  |  |  |
@@ -208,12 +210,12 @@ gantt
 
 | 负责人 / Owner | | 完成任务 / tasks done | 小时 / hours |
 |---|---|---|---|
-| lesismal | 人员 / People | 55 | 19.4 |
-| dsh | Agent / Agents | 54 | 19.4 |
+| lesismal | 人员 / People | 56 | 19.4 |
+| dsh | Agent / Agents | 55 | 19.4 |
 
 ## Token 用量 / Token usage
 
-**2.2B** · 输入 / input 7.8M · 输出 / output 4.8M · 缓存 / cache 2.1B/0 · 7168 次模型调用 / model calls
+**2.2B** · 输入 / input 7.8M · 输出 / output 4.8M · 缓存 / cache 2.1B/0 · 7169 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
@@ -230,14 +232,14 @@ gantt
 | 按功能模块 / By module | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
 | (未归属 / unattributed) | 1.3B | 61% | 5.1M | 3M | 1.3B |
-| docs | 134M | 6% | 248K | 241K | 133M |
+| docs | 134M | 6% | 249K | 241K | 133M |
 | .claude | 130M | 6% | 857K | 238K | 129M |
 | assistant | 117M | 5% | 251K | 213K | 117M |
 | .team-worktrees | 100M | 5% | 385K | 293K | 99.3M |
-| config | 81.9M | 4% | 159K | 169K | 81.6M |
+| config | 82M | 4% | 159K | 169K | 81.7M |
 | app/workbench | 76.3M | 4% | 181K | 186K | 75.9M |
 | admin | 74.7M | 3% | 223K | 188K | 74.3M |
-| tlsmgr | 29.8M | 1% | 98.9K | 79.8K | 29.7M |
+| tlsmgr | 29.9M | 1% | 99K | 79.9K | 29.7M |
 | tunnel | 24M | 1% | 56.8K | 49.1K | 23.9M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
@@ -251,7 +253,7 @@ gantt
 | M10 | 52.4M | 2% | 40.1K | 53.3K | 52.3M |
 | M1 | 46M | 2% | 110K | 103K | 45.8M |
 | M9 | 29.9M | 1% | 30.4K | 43.8K | 29.8M |
-| M14 | 29.5M | 1% | 63.4K | 46.1K | 29.4M |
+| M14 | 29.7M | 1% | 63.9K | 46.3K | 29.6M |
 
 ## 团队 / Teams
 
@@ -295,6 +297,5 @@ gantt
 
 ## 风险与阻塞 / Risks & blockers
 
-- **M14-T02** 工作台 ACME 页：CA 下拉（Let's Encrypt / staging / ZeroSSL / 自定义）、预设填充、自定义输入与 EAB 字段 — 未开始 / todo, 等待 / Waiting on M14-T01
 - **M14-T03** 助手内容与文档：CA 预设/EAB 的提示词与技能、Functions 与 Ask AI、console/配置参考中英、决策 045 — 未开始 / todo, 等待 / Waiting on M14-T02
 - **M14-T04** 迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交 — 未开始 / todo, 等待 / Waiting on M14-T02, M14-T03
