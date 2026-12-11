@@ -75,7 +75,7 @@ type Assistant struct {
 	Limits       *AssistantLimits    `json:"limits,omitempty" doc:"Bounds on the assistant's conversations, tool calls and model answers; the defaults when left out."`
 	Data         *AssistantData      `json:"data,omitempty" doc:"What of fit's logs may be sent to a model, and more of what is redacted before anything is."`
 	Users        []AssistantUser     `json:"users,omitempty" doc:"What each console user may have the assistant do, by user name; a user not listed has default_level."`
-	DefaultLevel string              `json:"default_level,omitempty" enum:"off,read,edit,propose,apply,write" default:"\"edit\"" doc:"The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals), apply (also applies them) or write (also saves changes: after the person confirms them in the panel, or, when the user's confirm_writes is off, without asking). edit when left out."`
+	DefaultLevel string              `json:"default_level,omitempty" enum:"off,read,edit,propose,apply,write" default:"\"edit\"" doc:"The level of a console user that users does not list: off, read (the read tools only), edit (also drafts changes on the open page, which the person saves: nothing is submitted by the assistant), propose (also proposals), apply (also applies them) or write (also saves changes: after the person confirms them, in the panel for config_write and proposal_apply and in the page's own review for page_save, or, when the user's confirm_writes is off, without asking). edit when left out."`
 	MCP          *AssistantMCP       `json:"mcp,omitempty" doc:"An MCP server at /mcp on the console's address, for outside agents (Claude Code, Cursor, an SDK's client) to call the assistant's tools, read the config, the schema and the docs, and use the skills as prompts, with the MCP tokens users make on the workbench's MCP page. A token has its user's level, at most propose: what it proposes is applied only in the workbench. Off when left out."`
 
 	At Value `json:"-" fit:"self"`
@@ -267,7 +267,7 @@ type AssistantUser struct {
 	Level    string `json:"level" fit:"required" enum:"off,read,edit,propose,apply,write" doc:"What the user may have the assistant do: off, read, edit, propose, apply or write, each including the ones before it."`
 	// ConfirmWrites says whether a change written at the write level waits
 	// for the person; nil means it does.
-	ConfirmWrites *bool `json:"confirm_writes,omitempty" default:"true" doc:"Whether a change the assistant saves at the write level waits for the person to confirm it in the panel: on when left out, and off the assistant saves it without asking. It changes nothing below the write level."`
+	ConfirmWrites *bool `json:"confirm_writes,omitempty" default:"true" doc:"Whether a change the assistant saves at the write level waits for the person to confirm it: in the panel for config_write and proposal_apply, in the page's own Save and apply review for page_save; on when left out, and off the assistant saves it without asking. It changes nothing below the write level."`
 
 	At Value `json:"-" fit:"self"`
 }
