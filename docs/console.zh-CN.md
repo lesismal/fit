@@ -555,7 +555,8 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 
 **级别。** `admin.assistant.users` 为每个控制台用户设定级别，`default_level` 为其余用户的级别：`off`（没有面板）、`read`
 （只读工具）、`edit`（另可起草打开页面上的草稿，I154）、`propose`（另可使用提案工具）、`apply`（另可应用提案）与
-`write`（另可保存变更：`config_write`、`proposal_apply` 与 `page_save`，除非用户的 `confirm_writes` 为关闭，否则先在面板中由用户确认），
+`write`（另可保存变更：`config_write`、`proposal_apply` 与 `page_save`，除非用户的 `confirm_writes` 为关闭，否则由用户确认：
+`config_write` 与 `proposal_apply` 在面板中，`page_save` 在页面自己的审阅对话框中），
 每一级都包含之前的各级；**不设置时为 `edit`**，即助手起草修改、由用户保存。只有用户级别达到工具所需级别时，该工具才提供给模型；每次调用在运行时
 还会按当时使用的设置再检查一次，因此在设置页降低某用户的级别后，正在进行的对话的下一次调用就会被拒绝。
 
@@ -585,15 +586,16 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 | `proposal_apply` | `write` | 对话中的待定提案，经面板自己的“应用”路径：配置变更作为一个新版本，随后是其缓存清除以及媒体、BitTorrent 与 WebDAV 步骤 |
 | `page_save` | `write` | 当前页面的草稿，经页面自己的“保存并应用”（见[页面上的草稿](#页面上的草稿)），除非确认关闭，否则由页面先显示审阅 |
 
-准备 `config_write` 或 `proposal_apply` 时不保存任何内容：回答以输入框上方的**确认卡**结束，
-卡片显示改动的成员、检查结果、`.conf`、`.yaml` 与 `.json` 三种格式的差异，以及 **应用** 与 **取消**。只有“应用”才会以该用户的
-身份发送写入，带上卡片所示的写入修订号与配置 ETag，确保保存的正是所见内容。它恰好保存一次：再次应用、取消之后再确认，或两者并发，
-都会得到 `409` 且不改变任何内容，取消同样不改变任何内容。若检查之后配置已变，确认得到 `412`，写入过期，并告知模型重新读取配置、
-重新做这次修改；`proposal_apply` 会像面板的应用一样重新提供提案。每个用户的 `confirm_writes`（默认开启，可在设置页以**写入无需确认**
-切换）决定写入是否等待确认卡：关闭时调用立即保存，没有确认卡。写入与提案一样，绝不改动 `admin`，也绝不写入密钥。
+每个用户的 `confirm_writes`（默认开启，可在设置页以**写入无需确认**切换）决定写入是否等待确认。准备 `config_write` 或
+`proposal_apply` 时不保存任何内容：回答以输入框上方的**确认卡**结束，卡片显示改动的成员、检查结果、`.conf`、`.yaml` 与 `.json`
+三种格式的差异，以及 **应用** 与 **取消**。只有卡片上的“应用”才会以该用户的身份发送写入，带上卡片所示的写入修订号与配置 ETag，
+确保保存的正是所见内容。`config_write` 与 `proposal_apply` 恰好保存一次：再次应用、取消之后再确认，或两者并发，都会得到 `409` 且不改变任何内容，取消同样不改变任何内容。
+若检查之后配置已变，确认得到 `412`，写入过期，并告知模型重新读取配置、重新做这次修改；`proposal_apply` 会像面板的应用一样重新提供
+提案。`page_save` 则由页面自己的审阅对话框确认：其中的**确认并保存**发送页面的“保存并应用”，**返回编辑**不保存任何内容。确认关闭时，
+调用立即保存，既没有确认卡也没有审阅。这些工具与提案一样，绝不改动 `admin`，也绝不写入密钥。
 
 **审计日志** 记录助手做过的事：每次调用了工具的回答（其调用，已脱敏并截断；留下的提案；结果），每次应用、拒绝、重新提供
-与丢弃，以及每次写入的确认、取消或过期，含用户、时间、对话、技能、工具、写入的成员、提案的步骤与生成的版本。最多保留
+与丢弃，以及每次待确认写入的确认、取消或过期，含用户、时间、对话、技能、工具、写入的成员、提案的步骤与生成的版本。最多保留
 `limits.max_audit_entries`（1000）条，保存在 store 的 `assistant.audit` 段中，重启后仍在，在 **审计日志** 页查看。
 
 端点为 `GET /api/m/ai/proposals`（待处理的提案：用户自己的；级别为 `apply` 或 `write` 时为所有用户的）、
@@ -702,13 +704,13 @@ Read the status and each upstream's health, and say what is down and why.
 最多 32 KiB。不符合上述格式的 front matter（未列出的键、类型不对的值、已被占用的名称、无法解析的 YAML）会被拒绝，并给出出错
 的行号。
 
-fit 内置 31 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
+fit 内置 32 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
 `cache-tuning`、`diagnose`、`drift-explain`、`log-analysis`、`security-review`、`migrate`、`media-setup`、
 `llm-mesh-setup`、`tunnel-setup`，媒体库的 `vod-setup`、`channel-scheduler`、`library-health` 与
 `playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`
 （见[下文](#跨集群)），数据同步的 `sync-pipeline`（见[下文](#数据同步)），BitTorrent 的 `bittorrent-setup` 与
-`torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)），以及 `l4-proxy`、
-`forward-proxy`、`access-lists`、`service-discovery`、`change-review`（保存前的审核对话框中的 **让 AI 审核** 运行它），以及
+`torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)）、`l4-proxy`、
+`forward-proxy`、`access-lists`、`service-discovery`、`admin-api-access`、`change-review`（保存前的审核对话框中的 **让 AI 审核** 运行它），以及
 `save-config`——把要求的配置变更做好、检查并保存为一个新版本，报告版本与警告，并修正检查不过的地方。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
 调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 或 `write` 的用户可以添加技能
 （从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任意技能；内置技能不能修改或删除，但可以导出、改名后作为自己的

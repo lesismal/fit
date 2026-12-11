@@ -761,9 +761,10 @@ too, at level `write`, and offered only to a user whose level reaches it).
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
 (also the propose tools), `apply` (also applies proposals) and `write` (also saves changes:
-`config_write`, `proposal_apply` and `page_save`, after the person confirms them in the panel unless
-their `confirm_writes` is off), each including the ones before it; `edit` when left out, so the
-assistant drafts changes and the person saves them.
+`config_write`, `proposal_apply` and `page_save`, after the person confirms them — in the panel for
+`config_write` and `proposal_apply`, in the page's own review for `page_save` — unless their
+`confirm_writes` is off), each including the ones before it; `edit` when left out, so the assistant
+drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.
@@ -807,22 +808,25 @@ them as that user:
 | `proposal_apply` | `write` | the conversation's pending proposal, through the panel's own Apply path: its config change as one version, then its cache purges and its media, BitTorrent and WebDAV steps |
 | `page_save` | `write` | the open page's draft, through the page's own Save and apply ([drafts on the page](#drafts-on-the-page)), with the page's review for the person unless their confirmations are off |
 
-Preparing a `config_write` or `proposal_apply` saves nothing: it ends the answer with a
-**confirmation card** above the composer, with the change's members, its check, its diff in `.conf`,
-`.yaml` and `.json`, and **Apply** and **Cancel**. Only Apply sends the write, as the person, with
-the write's revision and the config's ETag the card showed, so that what is saved is what was seen.
-It saves exactly once: a second Apply, a confirm after a Cancel, or one racing another is refused
-`409` and changes nothing, and Cancel changes nothing. When the config changed since the write was
-checked, the confirm is refused `412`, the write expires, and the model is told to read the config
-again and make the change again; `proposal_apply` offers the proposal again, as the panel's apply
-does. `confirm_writes`, per user, on unless set false and toggled on the Settings page as **Write
-without confirmation**, decides whether a write waits for the card: off, the call saves at once,
-with no card. A write never changes `admin` and never writes a secret, as no proposal does.
+`confirm_writes`, per user, on unless set false and toggled on the Settings page as **Write without
+confirmation**, decides whether a write waits for its confirmation. Preparing a `config_write` or
+`proposal_apply` saves nothing: it ends the answer with a **confirmation card** above the composer,
+with the change's members, its check, its diff in `.conf`, `.yaml` and `.json`, and **Apply** and
+**Cancel**. Only the card's Apply sends the write, as the person, with the write's revision and the
+config's ETag the card showed, so that what is saved is what was seen. A `config_write` or
+`proposal_apply` saves exactly once: a second Apply, a confirm after a Cancel, or one racing another
+is refused `409` and changes nothing, and Cancel changes nothing. When the config changed
+since the write was checked, the confirm is refused `412`, the write expires, and the model is told
+to read the config again and make the change again; `proposal_apply` offers the proposal again, as
+the panel's apply does. `page_save` is instead confirmed by the page's own review dialog: its
+**Confirm and save** sends the page's Save and apply, and **Back to editing** saves nothing. With
+confirmations off, the call saves at once, with no card and no review. None of the tools changes
+`admin` or writes a secret, as no proposal does.
 
 **The audit log** keeps what the assistant did: each answer that called tools (its calls, redacted
 and cut, the proposal it left and how it ended), each apply, refusal, offer again and discard, and
-each write's confirmation, cancel or expiry, with the user, the time, the conversation, the skill,
-the tool, the members a write wrote, the proposal's steps and the version made.
+each pending write's confirmation, cancel or expiry, with the user, the time, the conversation, the
+skill, the tool, the members a write wrote, the proposal's steps and the version made.
 It holds `limits.max_audit_entries` (1000) entries, kept in the store's section `assistant.audit`
 across restarts, and is read on the **Audit log** page.
 
@@ -974,14 +978,15 @@ may call, and is narrowed again by the user's level and the settings (`ask_user`
 skill is at most 32 KiB. Front matter that is not this — a key not listed, a value of the wrong
 kind, a name taken, YAML that does not parse — is refused with the line it is about.
 
-fit has thirty-one built-in skills, embedded in the binary: `explain`, `route-builder`,
+fit has thirty-two built-in skills, embedded in the binary: `explain`, `route-builder`,
 `reverse-proxy`, `tls-acme`, `rate-limit-auth`, `cache-tuning`, `diagnose`, `drift-explain`,
 `log-analysis`, `security-review`, `migrate`, `media-setup`, `llm-mesh-setup`, `tunnel-setup`, the
 media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback-troubleshoot`
 ([below](#the-media-library)), the cluster's `fleet-health`, `rollout-planner` and `cluster-drift`
 ([below](#across-a-cluster)), the sync role's `sync-pipeline` ([below](#sync)), `bittorrent-setup`
 and `torrent-troubleshoot` ([below](#bittorrent)), `webdav-setup` ([below](#webdav)), `l4-proxy`,
-`forward-proxy`, `access-lists` and `service-discovery`, `change-review`, which the review dialog's
+`forward-proxy`, `access-lists` and `service-discovery`, `admin-api-access`, `change-review`, which
+the review dialog's
 **Ask AI** runs on the changes a page is about to save, and `save-config`, which makes the config
 change asked for, checks it and saves it as one new version, reporting the version and warnings and
 fixing what does not check.

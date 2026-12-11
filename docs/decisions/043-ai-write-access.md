@@ -27,8 +27,9 @@ a general file or store writer.
    left out (old settings read it as on), says whether a change the assistant saves at the write
    level waits for the person. The Settings page shows it as **Write without confirmation**, off by
    default, and only for a user whose level is `write`; it changes nothing below `write`. With it on,
-   the call saves nothing as it runs: it ends the answer with a **confirmation card**, and the person
-   applies or cancels the change there. With it off, the call saves at once, and the audit log says so.
+   a `config_write` or `proposal_apply` saves nothing as it runs: it ends the answer with a
+   **confirmation card**, and the person applies or cancels the change there; `page_save` is
+   confirmed by the page's own Save and apply review instead. With it off, the call saves at once.
 
 3. **Three write tools, each the one way to its change.** All are level `write` and grouped under
    `change`:
@@ -48,21 +49,24 @@ a general file or store writer.
      long as they take, past the page tools' 30-second bound; ending or stopping the chat still ends
      the wait.
 
-4. **A write is a first-class, decided change.** A pending write is kept with its conversation, so it
-   survives a refresh and a restart: its ID, tool, arguments, the config's members it writes, its
-   check, its diff in `.conf`, `.yaml` and `.json`, the revision, and the config version and ETag it
-   was checked on. The confirm and cancel endpoints name the revision and, to confirm, the ETag the
-   card showed. A confirm saves exactly once: one apply at a time, a replay or a concurrent confirm is
+4. **A pending write is a first-class, decided change.** A `config_write` or `proposal_apply` that
+   waits for the person is kept with its conversation, so it survives a refresh and a restart: its
+   ID, tool, arguments, the config's members it writes, its check, its diff in `.conf`, `.yaml` and
+   `.json`, the revision, and the config version and ETag it was checked on. The confirm and cancel
+   endpoints name the revision and, to confirm, the ETag the card showed. A confirm saves exactly
+   once: one apply at a time, a replay or a concurrent confirm is
    refused `409`, a cancel changes nothing, and a config that moved on is refused `412`; the write
    then expires and the model is told to read the config again and make the change again. The
    conversation's stored write is replaced, never changed in place, so the store's saver and the
    conversation's reader never race it.
 
-5. **Audit and safety.** Every write is audited with kind `write`, the user, the conversation, the
-   tool, the members it wrote, the version and the outcome (`applied`, `failed`, `cancelled`,
-   `expired`). A write may not change `admin` and may not write a secret: a `[redacted]` value goes
-   back only where the config had it, as in a proposal. The arguments are bounded, and the write is
-   made as the person whose level is `write`, not as the assistant.
+5. **Audit and safety.** Every `config_write` and `proposal_apply` is audited with kind `write`, the
+   user, the conversation, the tool, the members it wrote, the version and the outcome (`applied`,
+   `failed`, `cancelled`, `expired`); `page_save` is a page tool, and its call is recorded as the
+   chat's tool call, not as a write entry, because the page makes that save itself. No write tool may
+   change `admin` or write a secret: a `[redacted]` value goes back only where the config had it, as
+   in a proposal. The arguments are bounded, and the write is made as the person whose level is
+   `write`, not as the assistant.
 
 6. **The content ships with it.** The Functions page lists the tools with their words in both
    languages; the system prompt says what each write tool is for, the order to use them in (read,
