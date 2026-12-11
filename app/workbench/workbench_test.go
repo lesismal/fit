@@ -748,12 +748,55 @@ func TestAssistantWriteConfirmPanel(t *testing.T) {
 		"'p.writeSaved': 'Saved as config version {n}.'",
 		"'p.writeApplied': '已保存为配置版本 {n}：{summary}'",
 		"'tool.config_write': '配置写入'",
-		"name === 'config_write' && !isErr",
-		"t('p.writeSaved', { n: saved.version })",
+		"(name === 'config_write' || name === 'page_save') && !isErr",
+		"t(name === 'page_save' ? 'p.pageSaved' : 'p.writeSaved', { n: saved.version })",
 		"UI.tabs(formats.map(function (f) { return [f, '.' + f]; })",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/panel.js lacks %q", want)
+		}
+	}
+}
+
+// TestAssistantProposalApplyAndPageSave: the panel notes a page saved as a
+// version, and the config page's own Save and apply backs page_save: with the
+// person's confirmation through its review dialog, or without it when
+// confirmations are off; it answers the version and warnings, or the page's
+// errors.
+func TestAssistantProposalApplyAndPageSave(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "ai/panel.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"'p.pageSaved': 'Saved the page as config version {n}.'",
+		"'p.pageSaved': '已把页面保存为配置版本 {n}。'",
+		"name === 'page_save'",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("ai/panel.js lacks %q", want)
+		}
+	}
+	src, err = fs.ReadFile(Pages(), "gateway/config.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = string(src)
+	for _, want := range []string{
+		"function submit(dry, review) {",
+		"if (review === false) return apply();",
+		"return UI.reviewed({ what: t('cf.review.what'",
+		"function aiSave(args) {",
+		"submit(false, args.confirm !== false)",
+		"return { version: res.version, warnings: w };",
+		"return { error: res.error || (r.status === 412 ? t('cf.changed')",
+		"the person cancelled the save: nothing was saved",
+		"the page has no unsaved changes to save",
+		"case 'page_save': return aiSave(args || {});",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("gateway/config.js lacks %q", want)
 		}
 	}
 }
@@ -769,6 +812,10 @@ func TestAssistantConfigWriteFunctions(t *testing.T) {
 	for _, want := range []string{
 		"['t.config_write', 'Saves a change to the config as one new version",
 		"'把配置变更保存为一个新版本",
+		"['t.proposal_apply', 'Applies the conversation",
+		"'像面板的“应用”一样应用对话中待定的提案",
+		"['t.page_save', 'Saves the draft the open page holds",
+		"'通过页面自己的“保存并应用”保存当前页面的草稿",
 		"['why.needs the level write', 'needs the level write', '需要 write 级别']",
 		"config_write saves a checked change",
 		"confirmations off",
