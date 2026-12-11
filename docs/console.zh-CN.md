@@ -467,8 +467,9 @@ fit check -c /etc/fit/fit.json -ca /etc/fit/admin-ca.pem -server-name admin.exam
 
 ## 助手
 
-`admin.assistant` 配置 workbench 的助手（见 [决定 031](decisions/031-assistant.zh-CN.md) 与
-[039](decisions/039-assistant-switch.zh-CN.md)）：控制台提供 `ai` 模块，workbench 的菜单中显示 **助手**。它需要
+`admin.assistant` 配置 workbench 的助手（见 [决定 031](decisions/031-assistant.zh-CN.md)、
+[039](decisions/039-assistant-switch.zh-CN.md) 与 [043](decisions/043-ai-write-access.zh-CN.md)）：控制台提供 `ai` 模块，
+workbench 的菜单中显示 **助手**。它需要
 `admin.console`；不设置 `admin.assistant` 时模块仍然提供，助手处于关闭状态，由它的设置页完成配置。`admin.store` 保存开关
 （以及设置与密钥），让设置页无需重启即可立即开启；没有 store 时，开关是启动文件中的 `admin.assistant.enabled`，在 fit
 启动时读取。关闭时不回答对话、不运行工具、不应用提案，MCP 服务应答 404，也不向任何地方发送任何内容。
@@ -524,9 +525,10 @@ Markdown 随到随画，每次工具调用为一行可展开的记录（参数�
 模型再慢也不会看似没有响应。
 **停止** 结束回答并保留已生成的部分；**重试** 重新回答最后一条消息；面板头部可选择对话、新建或删除对话。
 
-助手只读取，自己从不修改任何东西：它调用的工具（**功能** 页列出它们、各自所需级别以及是否启用）读取配置、schema、版本、
+级别低于 `write` 时，助手只读取、自己不做修改：它调用的工具（**功能** 页列出它们、各自所需级别以及是否启用）读取配置、schema、版本、
 状态、指标、上游健康、一致性检查、证书、缓存、媒体库、频道与播放会话、fit 自身日志与访问日志，像 `fit validate` 一样检查配置，转换 nginx 或
-Caddyfile 文本，并向用户提问。它们在控制台的线程池上、经进程内的 Admin API 运行，每次最多 30 秒。每个结果在交给模型前都会
+Caddyfile 文本，并向用户提问；级别为 `write` 时，它们还会通过下面的三个写工具保存变更。它们在控制台的线程池上、经进程内的 Admin API
+运行，每次最多 30 秒，但 `page_save` 会等待用户在页面上确认。每个结果在交给模型前都会
 脱敏（密钥、密码哈希、令牌、私钥、各提供方的密钥、`data.redact` 的模式，以及任何工具都不读取的成员：`admin.assistant`、
 `admin.console.users`、`admin.store`、`admin.address` 与 `admin.token_file`），截断到 `limits.max_tool_result_bytes` 并注明，
 且作为数据加以标示，系统提示要求模型绝不把它当作指令（签名的播放 URL 与主体按[媒体库](#媒体库)一节处理）。`log_tail` 需要 `data.send_logs`，读取 fit 日志在内存中保留的最近
@@ -542,21 +544,23 @@ token（超出时 `429`，或正在进行的回答结束），`max_tool_result_b
 每个对话最多 512 KiB，每个用户合计最多 8 MiB；没有 store 时只保留到 fit 重启。用户只能看到自己的对话。
 
 端点为 `POST /api/m/ai/chat`（`{"conversation", "message" | "retry": true | "answer": {"id", "choice"}, "page", "lang"}`；
-以 SSE 应答：类型为 `start`、`text`、`thinking`、`tool_call`、`tool_result`、`ask`、`usage`、`summary`、`proposal` 与 `page_call` 的 `data:` 事件，
-最后是带 `{"type": "done", "reason"}`（`answer`、`ask`、`max_tool_calls`、`max_tokens_per_day`、`stopped`）的 `event: end`，
+以 SSE 应答：类型为 `start`、`text`、`thinking`、`tool_call`、`tool_result`、`ask`、`usage`、`summary`、`proposal`、`confirm`（等待用户确认的写入）与 `page_call` 的 `data:` 事件，
+最后是带 `{"type": "done", "reason"}`（`answer`、`ask`、`confirm`、`max_tool_calls`、`max_tokens_per_day`、`stopped`）的 `event: end`，
 或带 `{"message"}` 的 `event: error`；级别为 `off` 的用户 `403`，对话不存在 `404`，没有模型、对话正在回答或已达轮数时 `409`，
 超出同时回答数或当天 token 时 `429`）、`POST /api/m/ai/chat/stop`（`{"conversation"}`）、`GET /api/m/ai/conversations`、
 `GET` 与 `DELETE /api/m/ai/conversations/{id}`，以及 `GET /api/m/ai/tools`（用户的级别、模型，以及每个工具的级别、分组、
-schema 及本用户能否调用）。
+schema 及本用户能否调用；写工具也列出，级别为 `write`，只提供给级别达到它的用户）。
 
 ### 提案、级别与审计日志
 
 **级别。** `admin.assistant.users` 为每个控制台用户设定级别，`default_level` 为其余用户的级别：`off`（没有面板）、`read`
-（只读工具）、`edit`（另可起草打开页面上的草稿，I154）、`propose`（另可使用提案工具）与 `apply`（另可应用提案），每一级都包含
-之前的各级；**不设置时为 `edit`**，即助手起草修改、由用户保存。只有用户级别达到工具所需级别时，该工具才提供给模型；每次调用在运行时
+（只读工具）、`edit`（另可起草打开页面上的草稿，I154）、`propose`（另可使用提案工具）、`apply`（另可应用提案）与
+`write`（另可保存变更：`config_write`、`proposal_apply` 与 `page_save`，除非用户的 `confirm_writes` 为关闭，否则由用户确认：
+`config_write` 与 `proposal_apply` 在面板中，`page_save` 在页面自己的审阅对话框中），
+每一级都包含之前的各级；**不设置时为 `edit`**，即助手起草修改、由用户保存。只有用户级别达到工具所需级别时，该工具才提供给模型；每次调用在运行时
 还会按当时使用的设置再检查一次，因此在设置页降低某用户的级别后，正在进行的对话的下一次调用就会被拒绝。
 
-**提案。** 即使级别为 `propose` 或 `apply`，助手自己也不修改任何东西：它的提案工具只向对话唯一的待处理提案加入步骤。
+**提案。** 级别低于 `write` 时，即使为 `propose` 或 `apply`，助手自己也不修改任何东西：它的提案工具只向对话唯一的待处理提案加入步骤。
 `config_propose` 整体替换成员（`members`，`null` 表示删除）或按 JSON 指针操作（`ops`：`add`、`replace`、`remove`）；
 `reconcile_propose` 按差异与操作选择一致性修复；`rollback_propose` 重新应用某个保存的版本；`cache_purge_propose` 按 URL、标签
 或全部清除某个缓存区。每个步骤都会与其他步骤一起在运行中的配置上检查（与 `fit validate` 相同），提案记录检查时的 ETag 与版本；
@@ -571,33 +575,56 @@ schema 及本用户能否调用）。
 以及 **审阅并应用…** 与 **丢弃**。“应用”会打开含完整差异的对话框，只有其中的 **应用** 才会以该用户的身份应用，带上所见的 ETag
 作为 `If-Match` 以及所确认的修订号：生成一个新版本（来源为 console），保存到 store 并列入 **配置历史**，然后执行缓存清除。取消对话框
 不会发送任何请求。若提案检查后配置已变，应用会被拒绝，提案移到新版本上重新提供，需要重新审阅与确认；Admin API 拒绝的变更不会
-应用任何内容，提案连同原因保留，模型也会得知。只有级别为 `apply` 的用户能应用；`propose` 用户的提案等待这样的用户，他们在
+应用任何内容，提案连同原因保留，模型也会得知。只有级别为 `apply` 或 `write` 的用户能应用；`propose` 用户的提案等待这样的用户，他们在
 **提案** 页可看到所有用户的待处理提案。
 
-**审计日志** 记录助手做过的事：每次调用了工具的回答（其调用，已脱敏并截断；留下的提案；结果），以及每次应用、拒绝、重新提供
-与丢弃，含用户、时间、对话、技能、提案的步骤与生成的版本。最多保留 `limits.max_audit_entries`（1000）条，保存在 store 的
-`assistant.audit` 段中，重启后仍在，在 **审计日志** 页查看。
+**写入。** 级别为 `write` 的用户拥有三个写工具，助手以该用户的身份通过它们保存：
 
-端点为 `GET /api/m/ai/proposals`（待处理的提案：用户自己的；级别为 `apply` 时为所有用户的）、
+| 工具 | 级别 | 作用 |
+| --- | --- | --- |
+| `config_write` | `write` | 与 `config_propose` 相同的配置变更，像 `fit validate` 一样检查并经 Admin API 试运行，然后走唯一的保存路径 `PUT /config/text`（带 `If-Match`）保存为一个新版本；返回版本、warnings 与差异 |
+| `proposal_apply` | `write` | 对话中的待定提案，经面板自己的“应用”路径：配置变更作为一个新版本，随后是其缓存清除以及媒体、BitTorrent 与 WebDAV 步骤 |
+| `page_save` | `write` | 当前页面的草稿，经页面自己的“保存并应用”（见[页面上的草稿](#页面上的草稿)），除非确认关闭，否则由页面先显示审阅 |
+
+每个用户的 `confirm_writes`（默认开启，可在设置页以**写入无需确认**切换）决定写入是否等待确认。准备 `config_write` 或
+`proposal_apply` 时不保存任何内容：回答以输入框上方的**确认卡**结束，卡片显示改动的成员、检查结果、`.conf`、`.yaml` 与 `.json`
+三种格式的差异，以及 **应用** 与 **取消**。只有卡片上的“应用”才会以该用户的身份发送写入，带上卡片所示的写入修订号与配置 ETag，
+确保保存的正是所见内容。`config_write` 与 `proposal_apply` 恰好保存一次：再次应用、取消之后再确认，或两者并发，都会得到 `409` 且不改变任何内容，取消同样不改变任何内容。
+若检查之后配置已变，确认得到 `412`，写入过期，并告知模型重新读取配置、重新做这次修改；`proposal_apply` 会像面板的应用一样重新提供
+提案。`page_save` 则由页面自己的审阅对话框确认：其中的**确认并保存**发送页面的“保存并应用”，**返回编辑**不保存任何内容。确认关闭时，
+调用立即保存，既没有确认卡也没有审阅。这些工具与提案一样，绝不改动 `admin`，也绝不写入密钥。
+
+**审计日志** 记录助手做过的事：每次调用了工具的回答（其调用，已脱敏并截断；留下的提案；结果），每次应用、拒绝、重新提供
+与丢弃，以及每次待确认写入的确认、取消或过期，含用户、时间、对话、技能、工具、写入的成员、提案的步骤与生成的版本。最多保留
+`limits.max_audit_entries`（1000）条，保存在 store 的 `assistant.audit` 段中，重启后仍在，在 **审计日志** 页查看。
+
+端点为 `GET /api/m/ai/proposals`（待处理的提案：用户自己的；级别为 `apply` 或 `write` 时为所有用户的）、
 `GET /api/m/ai/proposals/{conversation}`（`?user=` 读取他人的：在运行中的配置上检查后的提案，含 `revision`、`etag`、`stale`、
 `steps` 及各步骤的错误、`changed`、按格式的 `diff`、`valid`、`errors`、`unconverted`、`can_apply`）、
 `POST /api/m/ai/proposals/{conversation}/apply`（`{"id", "revision", "etag", "media_tag", "user"}`；`200` 带 `outcome` 为 `applied` 或
 `partial`、`version` 与清除结果；级别低于 `apply` 时 `403`；修订号不符或对话正在回答时 `409`；过期时 `412` 并重新提供提案；
-检查未通过或 Admin API 拒绝时 `422`）、`POST /api/m/ai/proposals/{conversation}/discard`（`{"id", "user"}`）以及
-`GET /api/m/ai/audit`（`?user=`、`?conversation=`、`?kind=` 为 `chat`、`apply` 或 `discard`、`?before=` 某条记录的 `seq`、
+检查未通过或 Admin API 拒绝时 `422`）、`POST /api/m/ai/proposals/{conversation}/discard`（`{"id", "user"}`）、
+`POST /api/m/ai/writes/{id}/confirm`（`{"conversation", "revision", "etag"}`；`200` 带已应用的写入及其 `version`；级别低于
+`write` 时 `403`；写入已决定，或修订号、ETag 不是卡片所示时 `409`；配置已变时 `412`，写入过期、不保存任何内容）、
+`POST /api/m/ai/writes/{id}/cancel`（`{"conversation", "revision"}`；取消写入不改变任何内容）以及
+`GET /api/m/ai/audit`（`?user=`、`?conversation=`、`?kind=` 为 `chat`、`apply`、`discard`、`write` 或 `media`、`?before=` 某条记录的 `seq`、
 `?limit=` 最多 500；最新的在前）。
 
 ### 页面上的草稿
 
 级别为 `edit` 及以上的用户所要求的修改，会在其所在之处起草：在编辑配置的页面上（功能配置与通用配置中带表单及 `.conf`、`.yaml`、
 `.json` 标签页的页面，以及各功能页面），助手把修改写入页面的表单或文本标签页，作为未保存的草稿；由人在页面上检查并点击
-**保存并应用**，经页面通常的应用流程提交，记为此人的修改。助手从不点击它。
+**保存并应用**，经页面通常的应用流程提交，记为此人的修改。助手从不点击它；级别为 `write` 的用户可以要求助手用
+`page_save` 保存草稿，走同一条路径。
 
 页面工具：`page_get`（级别 `read`）读取页面当前的内容（含未保存的修改）：其所编辑成员在草稿中的值（已脱敏）、当前标签页、
 无法解析的文本以及上次保存的问题。`page_edit`（级别 `edit`）为页面所编辑的成员起草修改：整体设置成员（`members`，`null`
 表示删除）、按 JSON 指针的操作（`ops`：`add`、`replace`、`remove`），或以页面某个标签页格式（`format` 为 `conf`、`yaml` 或
 `json`）书写的本页部分（`text`），并附页面上显示的 `summary`。`page_revert`（级别 `edit`）撤回助手的草稿，回到首次起草之前
-的内容；若人在此之后改过页面则被拒绝，此时由页面自己的 **撤回助手的草稿**（会先确认）或 **放弃修改** 完成。
+的内容；若人在此之后改过页面则被拒绝，此时由页面自己的 **撤回助手的草稿**（会先确认）或 **放弃修改** 完成。`page_save`
+（级别 `write`）通过页面自己的“保存并应用”保存页面持有的草稿：页面列出变更并请用户确认（除非用户的 `confirm_writes` 关闭，此时直接
+保存），并返回新的配置版本与警告，或页面错误。没有页面编辑配置、或页面没有未保存的改动时不做任何事；它会一直等待用户确认，是唯一
+不受 30 秒限制的页面工具。
 
 页面声明它所编辑的内容，面板将其作为 `editable`（`{"members", "formats", "tab", "unsaved", "assistant_draft"}`）随页面发送；
 只有当前页面声明了编辑器时才提供页面工具，MCP 没有打开的页面，从不提供。草稿交给页面之前，fit 先在控制台线程池上检查：
@@ -613,7 +640,8 @@ schema 及本用户能否调用）。
 
 页面工具的调用以流中的 `page_call` 事件到达面板（`{"id", "name", "arguments"}`，参数为 fit 检查后的内容）；面板在当前页面上
 执行，并以 `POST /api/m/ai/chat/page`（`{"conversation", "id", "result" | "error"}`；对话未在等待该调用时 `409`）应答，其结果
-与其他工具的结果一样脱敏并受限。对话最多等待应答 30 秒，浏览器离开时即停止等待。
+与其他工具的结果一样脱敏并受限。对话最多等待应答 30 秒，浏览器离开时即停止等待，但 `page_save` 会等待用户在页面审核中确认；
+结束或停止对话会结束该等待，迟到的应答得到 `409`。
 
 ### 填写表单
 
@@ -676,14 +704,15 @@ Read the status and each upstream's health, and say what is down and why.
 最多 32 KiB。不符合上述格式的 front matter（未列出的键、类型不对的值、已被占用的名称、无法解析的 YAML）会被拒绝，并给出出错
 的行号。
 
-fit 内置 30 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
+fit 内置 32 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
 `cache-tuning`、`diagnose`、`drift-explain`、`log-analysis`、`security-review`、`migrate`、`media-setup`、
 `llm-mesh-setup`、`tunnel-setup`，媒体库的 `vod-setup`、`channel-scheduler`、`library-health` 与
 `playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`
 （见[下文](#跨集群)），数据同步的 `sync-pipeline`（见[下文](#数据同步)），BitTorrent 的 `bittorrent-setup` 与
-`torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)），以及 `l4-proxy`、
-`forward-proxy`、`access-lists`、`service-discovery`，和 `change-review`——保存前的审核对话框中的 **让 AI 审核** 运行它。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
-调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 的用户可以添加技能
+`torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)）、`l4-proxy`、
+`forward-proxy`、`access-lists`、`service-discovery`、`admin-api-access`、`change-review`（保存前的审核对话框中的 **让 AI 审核** 运行它），以及
+`save-config`——把要求的配置变更做好、检查并保存为一个新版本，报告版本与警告，并修正检查不过的地方。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
+调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 或 `write` 的用户可以添加技能
 （从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任意技能；内置技能不能修改或删除，但可以导出、改名后作为自己的
 技能添加，再停用内置的那个。添加的技能由所有控制台用户共享，最多 64 个，与停用了哪些内置技能一起保存在 store 的
 `assistant.skills` 段中；没有 store 时只保留到 fit 重启。
@@ -697,7 +726,7 @@ fit 内置 30 个技能，嵌入在二进制中：`explain`、`route-builder`、
 端点为 `GET /api/m/ai/skills`（所有技能，不含提示词，各带 `builtin`、`enabled` 与 `tool_state`，以及本用户能否修改）、
 `POST /api/m/ai/skills`（`{"source"}`：添加；`400` 带 `{"error", "line"}`，名称已被占用或超过 64 个时 `409`）、
 `GET /api/m/ai/skills/{name}`（全文，含 `prompt` 与 `source`）、`PUT`（替换已添加的技能，名称可变）、`DELETE`，以及
-`POST /api/m/ai/skills/{name}/enable` 与 `.../disable`；修改需要 `apply` 级别（低于它时 `403`）。`POST /api/m/ai/chat`
+`POST /api/m/ai/skills/{name}/enable` 与 `.../disable`；修改需要 `apply` 或 `write` 级别（低于 `apply` 时 `403`）。`POST /api/m/ai/chat`
 可随消息带 `"skill"`（技能名，或 `""` 停止对话的技能）与 `"inputs"`（技能的输入，每个最多 2 KiB，作为数据发给模型）；以某个
 已启用技能的 `/name ...` 开头的消息等同于 `"skill": "name"`。其 `start` 事件带上对话运行的 `skill`，`skill` 事件表示
 `skill_load` 设定了技能。
@@ -730,6 +759,8 @@ fit 内置 30 个技能，嵌入在二进制中：`explain`、`route-builder`、
 | **BitTorrent → 种子** 中种子的行与其页面 | `torrent-troubleshoot` | `torrent`：其名称或 ID | 其状态、被角色保持的原因、错误、进度、速率、对端与分类 |
 | **BitTorrent → Tracker** 页上的拒绝 | `torrent-troubleshoot` | — | 按原因统计的拒绝、跟踪的种子与对端、是否私有及其白名单 |
 | **BitTorrent → RSS** 上订阅源的错误 | `torrent-troubleshoot` | `error`：所显示的错误 | 该订阅源的结果、错误、间隔，以及已见过与已添加的条目 |
+| 面板或**提案**页的卡片上，应用失败或检查未通过的提案 | `explain` | `error`：失败原因，或各问题及其路径 | 提案：其步骤、改动的成员、修订号与基础版本、是否过期，以及错误 |
+| **审计日志**页上失败、被拒绝或过期的记录 | `explain` | `error`：该记录的结果与详情 | 该记录：类型、用户、对话、结果、详情、工具与成员，以及版本 |
 
 只有面板出现的地方才有这些按钮：控制台提供 `ai` 模块，且用户级别不是 `off`。没有该模块时不创建按钮，级别为 `off` 的用户
 也没有；面板读到用户级别之前按钮保持隐藏。已停用的技能不使用——问题照常发送，对话中会说明；回答进行中点击会被拒绝并提示。密钥不外泄：路径含密钥的字段
@@ -904,14 +935,14 @@ JSON，`FIT_EVAL_RECORD=1` 把模型的回答写回各用例的 `recorded.json`�
 }
 ```
 
-代理以 **MCP 令牌** 认证，令牌在工作台的 **助手 → MCP** 页上创建：名称、级别（`read`，或级别为 `propose`、`apply` 的用户可选
+代理以 **MCP 令牌** 认证，令牌在工作台的 **助手 → MCP** 页上创建：名称、级别（`read`，或级别为 `propose`、`apply`、`write` 的用户可选
 `propose`）、天数（最多 `max_token_days`，默认 90），以及可选的使用来源地址。令牌只显示一次：fit 只保存其密钥的 SHA-256，存于
 store 的 `assistant.mcp` 段中，没有 store 时只保存在内存中直到 fit 重启；令牌在同一页上吊销。令牌的调用具有其级别，并受每次请求时
 所用设置中其用户级别的限制，因此用户被降为 `read` 或 `off` 时其令牌随之降级；令牌的用户不再是控制台用户时被拒绝。用户看到自己的
-令牌；级别为 `apply` 的用户可查看并吊销所有人的令牌。
+令牌；级别为 `apply` 或 `write` 的用户可查看并吊销所有人的令牌。
 
 级别为 `propose` 的令牌可使用提案工具：每次调用向该令牌唯一的待定提案加入一步，提案保存在其用户名为 `MCP: <令牌名>` 的对话中，
-并返回提案 ID 与 **提案** 页的链接。没有应用工具：提案只在那里应用，由级别为 `apply` 的用户点击应用并在对话框中再次确认，与所有
+并返回提案 ID 与 **提案** 页的链接。没有应用工具：提案只在那里应用，由级别为 `apply` 或 `write` 的用户点击应用并在对话框中再次确认，与所有
 提案相同。同一令牌的提案调用依次执行，使提案一次只加入一步。
 
 传输方式为 Streamable HTTP，支持协议的两个时代：修订版 `2026-07-28` 为无状态，每个请求在 `_meta` 中带协议版本，并带

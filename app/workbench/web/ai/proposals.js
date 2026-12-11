@@ -4,7 +4,7 @@
 // POST /api/proposals/{conversation}/apply with the proposal's revision and the config's ETag shown, so that what is
 // applied is what was seen; a proposal whose config changed meanwhile comes back 412 and is offered again. Discard
 // (POST .../discard) drops it. The Proposals page lists the pending ones (GET /api/proposals): the user's own, and, for a
-// user whose level is apply, every user's, to review and apply. Nothing a model wrote is inserted as HTML. A proposal's
+// user whose level is apply or write, every user's, to review and apply. Nothing a model wrote is inserted as HTML. A proposal's
 // media steps (I152) are drawn with what uses the items they change, the channels and the viewers, which the dialog
 // shows again; the apply names the media tag shown, so that a change of what uses them offers the proposal again.
 //
@@ -12,7 +12,7 @@
 // 它改动的成员、错误，以及 .conf、.yaml、.json 三种格式的差异；“应用”先打开含完整差异的对话框，只有其中的确认才会发送
 // POST /api/proposals/{conversation}/apply，并带上提案的修订号与所见配置的 ETag，确保应用的正是所见内容；期间配置已变的提案
 // 返回 412，并在新版本上重新提供。“丢弃”（POST .../discard）将其删除。提案页列出待处理的提案（GET /api/proposals）：用户自己的；
-// 级别为 apply 的用户还能看到所有用户的，以便审阅与应用。模型写的任何内容都不会作为 HTML 插入。提案的媒体步骤（I152）会显示
+// 级别为 apply 或 write 的用户还能看到所有用户的，以便审阅与应用。模型写的任何内容都不会作为 HTML 插入。提案的媒体步骤（I152）会显示
 // 其所改条目的使用情况（频道与观众），确认对话框中再次显示；应用时带上所见的 media tag，使用情况变化时提案会重新提供。
 (function () {
   'use strict';
@@ -29,7 +29,7 @@
     ['pr.rollback', 'Rolls back to version {n}, as a new version.', '回滚到版本 {n}（作为新版本）。'],
     ['pr.fixes', 'Consistency fixes: {fixes}', '一致性修复：{fixes}'],
     ['pr.unconverted', 'Not carried over from the config moved here ({n}):', '未从迁入的配置中带过来的项（{n}）：'],
-    ['pr.level', 'Your level is {level}: a user whose level is apply applies proposals.', '你的级别为 {level}：只有级别为 apply 的用户才能应用提案。'],
+    ['pr.level', 'Your level is {level}: a user whose level is apply or write applies proposals.', '你的级别为 {level}：只有级别为 apply 或 write 的用户才能应用提案。'],
     ['pr.lastError', 'The last apply failed: {error}', '上次应用失败：{error}'],
     ['pr.confirmTitle', 'Apply this proposal?', '应用此提案？'],
     ['pr.confirmIntro', 'This changes the running config: the steps below are applied together as one new version after version {version}, as your change, saved and listed in Versions; if one fails, none is applied.',
@@ -42,8 +42,8 @@
     ['pr.failed', 'Not applied: {error}', '未应用：{error}'], ['pr.discarded', 'The proposal was discarded.', '提案已丢弃。'],
     ['pr.none', 'No proposals wait to be applied.', '没有待应用的提案。'], ['pr.user', 'User', '用户'], ['pr.conv', 'Conversation', '对话'],
     ['pr.updated', 'Updated', '更新时间'], ['pr.state', 'State', '状态'], ['pr.open', 'Review', '审阅'],
-    ['pr.pageNote', 'Proposals the assistant made in conversations, waiting for a person to apply or discard them. A user whose level is apply sees every user\'s here; others see their own.',
-      '助手在对话中生成、等待有人应用或丢弃的提案。级别为 apply 的用户在此可看到所有用户的提案；其他用户只能看到自己的。'],
+    ['pr.pageNote', 'Proposals the assistant made in conversations, waiting for a person to apply or discard them. A user whose level is apply or write sees every user\'s here; others see their own.',
+      '助手在对话中生成、等待有人应用或丢弃的提案。级别为 apply 或 write 的用户在此可看到所有用户的提案；其他用户只能看到自己的。'],
     ['n.proposals', 'Proposals', '提案'],
     ['tool.config_propose', 'Config change', '配置变更'], ['tool.reconcile_propose', 'Consistency fixes', '一致性修复'],
     ['tool.rollback_propose', 'Rollback', '回滚'], ['tool.cache_purge_propose', 'Cache purge', '缓存清除'],
@@ -73,6 +73,7 @@
     ['pr.m.why.move', 'Moving it changes its ID, which a channel names it by and viewers\' URLs carry.', '移动会改变其 ID，而频道按 ID 引用它，观众的 URL 也带有它。'],
     ['pr.m.why.sidecar', 'A sidecar that changes its ID loses it to what names it by the old one.', '若 sidecar 改变其 ID，按旧 ID 引用它的地方将找不到它。'],
     ['pr.m.sidecarDiff', 'Sidecar', 'Sidecar'],
+    ['pr.ask.msg', 'Explain why this proposal was not applied or does not check, and what to change before trying again.', '解释这个提案为什么没有被应用或检查未通过，以及再次尝试前应修改什么。'],
     ['pr.confirmActions', 'The steps below run in order, as you, through the Admin API: one that fails leaves the others done, and says why.', '以下步骤以你的身份经 Admin API 依次执行：某一步失败时其余步骤仍会完成，并说明原因。'],
     ['pr.confirmMedia', 'The media, BitTorrent and WebDAV steps run after the config, in order, as you; one that fails leaves the others done.', '媒体、BitTorrent 与 WebDAV 步骤在配置之后以你的身份依次执行；某一步失败时其余步骤仍会完成。'],
     ['pr.appliedMedia', 'Applied: the media, BitTorrent and WebDAV steps ran.', '已应用：媒体、BitTorrent 与 WebDAV 步骤已执行。'],
@@ -234,10 +235,23 @@
       });
     } }, UI.icon('trash'), t('pr.discard'));
     var fold = v.kind ? h('details.ai-fold', h('summary', UI.icon('code'), ' ', t('pr.diff')), h('div', diffTabs(UI, v))) : null;
+    // A failed or invalid proposal has Ask AI to explain why and what to change. / 应用失败或检查未通过的提案有“问 AI”解释原因与应改之处。
+    var ask = null;
+    if ((v.error || !v.valid) && window.FitAI && FitAI.askButton) {
+      ask = FitAI.askButton(function () {
+        var errs = (v.errors || []).map(function (e) { return (e.path ? e.path + ': ' : '') + e.msg; });
+        return { skill: 'explain', message: t('pr.ask.msg'),
+          inputs: { error: [v.error || '', errs.join('\n')].filter(Boolean).join('\n') },
+          selection: { revision: v.revision, base_version: v.base_version, version: v.version, stale: v.stale, changed: v.changed,
+            steps: (v.steps || []).slice(0, 10).map(function (s) { return { tool: s.tool, summary: s.summary, error: s.error }; }) } };
+      }, { cls: 'btn--sm' });
+    }
     return h('div.ai-prop',
       h('div.ai-prop__head', UI.icon('layers'), h('b', t('pr.title')), h('span.small.muted', t('pr.rev', { n: v.revision })), badges),
       v.error ? h('div.callout.callout--danger.small', t('pr.lastError', { error: v.error })) : null,
-      summary(UI, v), fold,
+      summary(UI, v),
+      ask ? h('div.btn-row', ask) : null,
+      fold,
       !v.can_apply ? h('div.small.muted', t('pr.level', { level: t('lv.' + v.level) })) : null,
       h('div.btn-row', apply, discard));
   }

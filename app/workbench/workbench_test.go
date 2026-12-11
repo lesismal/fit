@@ -829,3 +829,29 @@ func TestAssistantConfigWriteFunctions(t *testing.T) {
 		}
 	}
 }
+
+// TestAssistantWriteWording: the pages say who applies and writes — a user
+// whose level is apply or write, not apply alone — and a failed or invalid
+// proposal and a failed audit entry have Ask AI.
+func TestAssistantWriteWording(t *testing.T) {
+	files := map[string][]string{
+		"ai/functions.js": {"a person whose level is apply or write applies after a second confirm", "级别为 apply 或 write 的人再次确认后应用"},
+		"ai/proposals.js": {"level is apply or write applies proposals", "级别为 apply 或 write 的用户才能应用提案",
+			"level is apply or write sees every user", "级别为 apply 或 write 的用户在此可看到所有用户的提案",
+			"['pr.ask.msg'", "FitAI.askButton(function () {", "(v.error || !v.valid)"},
+		"ai/mcp.js":    {"a person whose level is apply or write applies them there", "级别为 apply 或 write 的人才能在那里应用"},
+		"ai/skills.js": {"level is apply or write changes skills", "级别为 apply 或 write 的用户可以修改技能"},
+		"ai/audit.js":  {"['au.ask'", "function failureAsk(e)", "['failed', 'refused', 'expired', 'error'].indexOf(e.outcome)", "label: false"},
+	}
+	for file, wants := range files {
+		b, err := fs.ReadFile(Pages(), file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(b), want) {
+				t.Errorf("%s lacks %q", file, want)
+			}
+		}
+	}
+}

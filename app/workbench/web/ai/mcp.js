@@ -1,11 +1,11 @@
 // The assistant's MCP page (GET /api/mcp): the MCP server at /mcp on the console's address, on or off, its settings
 // (admin.assistant.mcp, saved with the assistant's settings through PUT /api/settings), how to connect a client, and
-// the user's MCP tokens (everyone's for a user whose level is apply): made with POST /api/mcp/tokens and shown once,
+// the user's MCP tokens (everyone's for a user whose level is apply or write): made with POST /api/mcp/tokens and shown once,
 // revoked with DELETE /api/mcp/tokens/{id}. A token has its user's level, at most propose; what it proposes waits on
 // the Proposals page, applied only there.
 //
 // 助手的 MCP 页（GET /api/mcp）：控制台地址上 /mcp 处的 MCP 服务器是否开启、其设置（admin.assistant.mcp，经 PUT
-// /api/settings 与助手设置一起保存）、如何连接客户端，以及用户的 MCP 令牌（级别为 apply 的用户可见所有人的）：经 POST
+// /api/settings 与助手设置一起保存）、如何连接客户端，以及用户的 MCP 令牌（级别为 apply 或 write 的用户可见所有人的）：经 POST
 // /api/mcp/tokens 创建并只显示一次，经 DELETE /api/mcp/tokens/{id} 吊销。令牌具有其用户的级别，最高为 propose；其提出的
 // 提案在提案页等待，只在那里应用。
 (function () {
@@ -13,8 +13,8 @@
 
   var WORDS = [
     ['n.mcp', 'MCP', 'MCP'],
-    ['mc.note', 'Outside agents (Claude Code, Cursor, an SDK\'s client) reach this fit\'s assistant over MCP: they call the tools the panel calls, read the config, the schema, the versions and the reference as resources, and use the enabled skills as prompts. Each needs a token of yours, which has your level, at most propose: its proposals wait on the Proposals page, and only a person whose level is apply applies them there. The page tools and ask_user are not served.',
-      '外部代理（Claude Code、Cursor、SDK 的客户端）可通过 MCP 使用本 fit 的助手：调用面板所用的工具，以资源形式读取配置、schema、版本与参考文档，并把已启用的技能用作提示词。每个代理都需要你的一个令牌，令牌具有你的级别，最高为 propose：其提案在提案页等待，只有级别为 apply 的人才能在那里应用。页面工具与 ask_user 不对外提供。'],
+    ['mc.note', 'Outside agents (Claude Code, Cursor, an SDK\'s client) reach this fit\'s assistant over MCP: they call the tools the panel calls, read the config, the schema, the versions and the reference as resources, and use the enabled skills as prompts. Each needs a token of yours, which has your level, at most propose: its proposals wait on the Proposals page, and only a person whose level is apply or write applies them there. The page tools and ask_user are not served.',
+      '外部代理（Claude Code、Cursor、SDK 的客户端）可通过 MCP 使用本 fit 的助手：调用面板所用的工具，以资源形式读取配置、schema、版本与参考文档，并把已启用的技能用作提示词。每个代理都需要你的一个令牌，令牌具有你的级别，最高为 propose：其提案在提案页等待，只有级别为 apply 或 write 的人才能在那里应用。页面工具与 ask_user 不对外提供。'],
     ['mc.on', 'on', '已开启'], ['mc.off', 'off', '已关闭'],
     ['mc.server', 'Server', '服务器'], ['mc.endpoint', 'Endpoint', '端点'], ['mc.versions', 'Protocol versions', '协议版本'],
     ['mc.offNote', 'The MCP server is off: turn it on below, or set admin.assistant.mcp in the config.', 'MCP 服务器已关闭：可在下方开启，或在配置中设置 admin.assistant.mcp。'],
