@@ -23,16 +23,21 @@ a key kept in the store comes first. A key is sent only over https, or to a loop
 
 Below the level `write` the assistant only reads: its tools read what this fit runs, on the console's pool,
 through the Admin API in process, and every result is redacted and cut. A user whose level is `write` also
-has the three write tools — `config_write`, `proposal_apply` and `page_save` — which save a change after the
-person confirms it: in the panel for the first two, and in the page's own review for `page_save` (and at
-once, with no confirmation, when the user's `confirm_writes` is off). The propose tools only add steps to a
-proposal, which a user whose level is `apply` or `write` applies on the **Proposals** page.
+has the four write tools: `config_write`, `proposal_apply` and `page_save` save a change after the person
+confirms it — in the panel for the first two, in the page's own review for `page_save`, and at once when
+the user's `confirm_writes` is off — and `admin_exec` runs one Admin API request in process, at once for a
+`GET` and after the person's confirmation for any other method, for an operation no other tool covers: a
+reload, a rollback, a reconcile, a cache purge, a log rotation or cleanup, a media, torrent, streaming or
+sync action. On a manager, `admin_exec`'s `member` runs the request on that member's Admin API through the
+manager, under the manager's roles and audit. The propose tools only add steps to a proposal, which a user
+whose level is `apply` or `write` applies on the **Proposals** page.
 
 Every console user has a **level**: `off` (no panel), `read` (the read tools), `edit` (also drafts on the
 open page, never submitted), `propose` (also proposals), `apply` (also applies them) and `write` (also saves
-changes, with the person's confirmation unless their `confirm_writes` is off), each level including the ones
-before it. A level bounds what the assistant does for a user, not the user: every console
-user is an administrator, who can change the config on the pages and save the Settings page, levels included.
+changes and runs Admin API requests, with the person's confirmation unless their `confirm_writes` is off),
+each level including the ones before it. A level bounds what the assistant does for a user, not the user:
+every console user is an administrator, who can change the config on the pages and save the Settings page,
+levels included.
 
 ## First steps
 
@@ -54,9 +59,11 @@ The menu's pages, in order: **Functions**, **Skills**, **Proposals**, **Audit lo
 Every tool of the registry, by group (Config, Runtime, Roles, Media, Sync, BitTorrent, WebDAV, Cluster, Logs,
 Page, Change, Convert, Agent): the level it needs, whether this user may call it under the settings in use and why
 not, what it does, and the JSON Schema of its arguments. The top of the page shows the user's level and the
-model in use (whether it calls tools). No tool writes the config, a version or the store: the page tools only
-draft into the open page, and the propose tools only add steps to a proposal. The groups the newer modules
-added are in [Tools by group](#tools-by-group) below.
+model in use (whether it calls tools). No read or page tool writes the config, a version or the store: the
+page tools only draft into the open page, and the propose tools only add steps to a proposal; at the write
+level `config_write`, `page_save` and `admin_exec` do, after the person's confirmation unless their
+`confirm_writes` is off. The groups the newer modules added are in [Tools by group](#tools-by-group)
+below.
 
 The Config group has `config_sources` beside the config tools: it says where the effective config's
 members and elements came from — the base as written (file, store, admin, console or cluster), or a
@@ -67,13 +74,14 @@ and finds why a provider's route is not served.
 
 ### Skills
 
-Every skill: the 32 built-in ones and those users added. The cluster's three (`fleet-health`,
-`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 29;
+Every skill: the 33 built-in ones and those users added. The cluster's three (`fleet-health`,
+`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 30;
 among them are the sync role's `sync-pipeline`, `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`,
 `l4-proxy`, `forward-proxy`, `access-lists` and `service-discovery`, `change-review`, which the save review's
-**Ask AI** runs, and `save-config`, the last, which makes a config change and saves it. Each shows its
-title and what it is for in the workbench's language, the tools it names (those this user may not call
-marked, with why) and whether it is enabled. **View** shows a skill whole, **Export** saves its `.md`,
+**Ask AI** runs, `save-config`, which makes a config change and saves it, and `admin-ops`, which runs the
+operational Admin API requests no other tool covers. Each shows its title and what it is for in the
+workbench's language, the tools it names (those this user may not call marked, with why) and whether it is
+enabled. **View** shows a skill whole, **Export** saves its `.md`,
 **Try** runs one of its examples, and **Use in chat** picks it in the panel. Only a user whose level is
 `apply` or `write` adds (from the template or by importing `.md` files), edits and deletes the skills
 users added, and enables or disables any skill; the built-in ones cannot be changed or deleted, but can
@@ -98,7 +106,8 @@ and confirmed again. **Discard** drops the proposal; the config does not change.
 
 What the assistant did for each user, the latest first: the tools an answer called (arguments redacted and
 cut), each proposal applied, refused, offered again or discarded, each pending write confirmed, cancelled or
-expired, the media library files each user changed on the workbench's pages, and every call an MCP token made,
+expired, each Admin API request made, confirmed, cancelled or failed (kind `exec`), the media library files
+each user changed on the workbench's pages, and every call an MCP token made,
 with the conversation, the skill and how it ended. Filter by user, kind
 and conversation, a page at a time; kept in the store within `limits.max_audit_entries` (1000), or until fit
 restarts without one.
