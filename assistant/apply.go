@@ -571,12 +571,33 @@ type applied struct {
 // applyConfig applies b's config steps as one change, through the
 // endpoint of their kind, with If-Match the ETag they were checked on.
 func (a *Assistant) applyConfig(ctx context.Context, b *built) (*applied, error) {
+	return a.saveConfig(ctx, b, "")
+}
+
+// dryRunConfig checks b through the same save applyConfig takes, with
+// dry_run=1: the Admin API checks the change through its whole path and
+// saves nothing. It is config_write's second check, past fit validate.
+func (a *Assistant) dryRunConfig(ctx context.Context, b *built) error {
+	_, err := a.saveConfig(ctx, b, "&dry_run=1")
+	return err
+}
+
+// configPatchPath is the one save a config patch takes: the Admin API's
+// PUT /config/text with the members it changes named.
+func configPatchPath(b *built) string {
+	return "/config/text?format=json&members=" + url.QueryEscape(strings.Join(b.changed, ","))
+}
+
+// saveConfig applies b's config steps as one change, through the
+// endpoint of their kind, with If-Match the ETag they were checked on;
+// extra, when not "", is added to a patch's query (a dry run).
+func (a *Assistant) saveConfig(ctx context.Context, b *built, extra string) (*applied, error) {
 	var method, path string
 	var body []byte
 	switch b.kind {
 	case KindPatch:
 		// The members changed, set or removed, the rest left as written.
-		method, path = "PUT", "/config/text?format=json&members="+url.QueryEscape(strings.Join(b.changed, ","))
+		method, path = "PUT", configPatchPath(b)+extra
 		body = encodeTree(subset(b.after, b.changed))
 	case KindReconcile:
 		method, path = "POST", "/config/reconcile"

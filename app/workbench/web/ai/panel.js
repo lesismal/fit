@@ -48,11 +48,17 @@
       'p.limit.max_tokens_per_day': 'Today\'s tokens are spent.', 'p.kept': 'Conversations are kept in the store, encrypted.',
       'p.notKept': 'Without admin.store, conversations last until fit restarts.', 'p.copy': 'Copy', 'p.you': 'You',
       'p.step': 'Added to the proposal — {tool}: {summary}',
-      'p.writeWait': 'Waiting for you to confirm the write {summary} ({tool}): nothing has changed yet.',
+      'p.writeTitle': 'Write', 'p.writeRev': 'revision {n}',
+      'p.writeChecks': 'checks', 'p.writeProblems': 'does not check',
+      'p.writeMembers': 'Changes: {members}', 'p.writeDiff': 'Diff',
+      'p.writeApply': 'Apply', 'p.writeCancel': 'Cancel',
+      'p.writeWait': 'Nothing has changed yet: Apply saves it as a new config version; Cancel leaves the config as it is.',
+      'p.writeSaved': 'Saved as config version {n}.',
       'p.writeApplied': 'Saved as config version {n}: {summary}',
       'p.writeCancelled': 'Cancelled, nothing changed: {summary}',
       'p.writeExpired': 'Not saved, the config changed since it was checked: {summary}',
       'p.writeFailed': 'Not saved: {summary} ({error})',
+      'tool.config_write': 'Config write',
       'p.st.wait': 'Thinking…', 'p.st.think': 'Thinking…', 'p.st.write': 'Writing the answer…', 'p.st.tool': 'Running {tool}…',
       'p.st.page': 'Working on the page…', 'p.filled': 'Filled {n} field(s) on the page, marked and not saved: check them, then Save, review and confirm.', 'p.st.read': 'Reading the results…', 'p.st.time': '{n}s',
       'p.skills': 'Skills', 'p.skillsHint': 'Pick a skill, or type /name at the start of a message', 'p.noSkill': 'No skill: the assistant picks one when it fits',
@@ -106,11 +112,17 @@
       'p.limit.max_tokens_per_day': '今日的 token 已用完。', 'p.kept': '对话加密保存在 store 中。',
       'p.notKept': '未配置 admin.store：对话只保留到 fit 重启。', 'p.copy': '复制', 'p.you': '你',
       'p.step': '已加入提案 — {tool}：{summary}',
-      'p.writeWait': '等待你确认写入 {summary}（{tool}）：尚未做任何改动。',
+      'p.writeTitle': '写入', 'p.writeRev': '修订 {n}',
+      'p.writeChecks': '检查通过', 'p.writeProblems': '检查未通过',
+      'p.writeMembers': '改动：{members}', 'p.writeDiff': '差异',
+      'p.writeApply': '应用', 'p.writeCancel': '取消',
+      'p.writeWait': '尚未做任何改动：应用会保存为新的配置版本；取消则保持配置不变。',
+      'p.writeSaved': '已保存为配置版本 {n}。',
       'p.writeApplied': '已保存为配置版本 {n}：{summary}',
       'p.writeCancelled': '已取消，未做改动：{summary}',
       'p.writeExpired': '未保存，配置已在其校验之后发生变化：{summary}',
       'p.writeFailed': '未保存：{summary}（{error}）',
+      'tool.config_write': '配置写入',
       'p.st.wait': '思考中…', 'p.st.think': '思考中…', 'p.st.write': '正在回答…', 'p.st.tool': '正在调用 {tool}…',
       'p.st.page': '正在页面上操作…', 'p.filled': '已在页面上填写 {n} 个字段（已标出，未保存）：请核对后点“保存”，审核并确认。', 'p.st.read': '正在分析结果…', 'p.st.time': '{n} 秒',
       'p.skills': '技能', 'p.skillsHint': '选择一个技能，或在消息开头输入 /name', 'p.noSkill': '未选技能：合适时助手会自行选择',
@@ -639,6 +651,11 @@
           // 集群提案工具生成的发布规划或操作，链接到启动之处（ai/plans.js，I153）。
           var card = window.FitAI && FitAI.resultCard ? FitAI.resultCard(UI, name, content, isErr) : null;
           if (card) x.d.parentNode.insertBefore(card, x.d.nextSibling);
+          // A config_write saved at once (confirmations off): its result has the new version, which the chat records.
+          // 无需确认、直接保存的 config_write：其结果含新版本，在聊天记录中显示。
+          if (name === 'config_write' && !isErr) {
+            try { var saved = JSON.parse(content); if (saved && saved.version) T.note(t('p.writeSaved', { n: saved.version }), 'ok'); } catch (e) { /* not JSON / 非 JSON */ }
+          }
         },
         ask: function (ev, live) {
           T.idle();
@@ -656,20 +673,25 @@
           scrollDown(true);
         },
         note: function (msg, kind) { T.flush(); text = null; add(h('div.callout.small' + (kind ? '.callout--' + kind : ''), msg)); scrollDown(); },
-        // write draws the state of a write the assistant prepared: waiting for the person (M12-T03 adds its card), or
-        // what became of it. / write 绘制助手准备好的写入的状态：等待用户确认（确认卡由 M12-T03 加入），或它的结果。
+        // write draws a write the assistant prepared: the card while it waits for the person, or what became of it.
+        // write 绘制助手准备好的写入：等待确认时显示确认卡，否则显示其结果。
         write: function (w) {
           if (!w) return;
           T.idle();
           T.flush();
           text = null;
           var s = w.summary || w.tool || '';
+          if (w.status === 'pending') {
+            add(writeCard(w));
+            scrollDown(true);
+            return;
+          }
           switch (w.status) {
             case 'applied': add(h('div.callout.small.callout--ok', t('p.writeApplied', { n: w.version || 0, summary: s }))); break;
             case 'cancelled': add(h('div.callout.small', t('p.writeCancelled', { summary: s }))); break;
             case 'expired': add(h('div.callout.small.callout--warn', t('p.writeExpired', { summary: s }))); break;
             case 'failed': add(h('div.callout.small.callout--danger', t('p.writeFailed', { summary: s, error: w.error || '' }))); break;
-            default: add(h('div.callout.small.callout--warn', t('p.writeWait', { summary: s, tool: toolName(w.tool) })));
+            default: add(h('div.callout.small.callout--warn', t('p.writeWait')));
           }
           scrollDown(true);
         },
@@ -682,6 +704,79 @@
     }
     // toolName is a tool's name in words when the pages have one, else its own. / 工具的显示名，没有则用其本名。
     function toolName(name) { var k = 'tool.' + name, w = t(k); return w === k ? name : w; }
+
+    // ---- Writes / 写入 ----
+    // decideWrite confirms or cancels a write: POST /api/writes/{id}/confirm with the revision and ETag shown, or
+    // /cancel with the revision, and hears the answer's status and body. A confirm of a write whose config changed
+    // since it was checked comes back 412, and one already decided 409. / decideWrite 确认或取消写入：确认带所见的修订
+    // 号与 ETag，取消带修订号；返回应答状态与内容。配置已变的确认返回 412，已决定的写入返回 409。
+    function decideWrite(w, action) {
+      var body = { conversation: st.conv, revision: w.revision };
+      if (action === 'confirm') body.etag = w.base_etag || '';
+      return UI.raw('POST', '/api/writes/' + encodeURIComponent(w.id) + '/' + action, body).then(function (r) {
+        return r.text().then(function (txt) {
+          var b = {};
+          try { b = JSON.parse(txt) || {}; } catch (e) { /* not JSON / 非 JSON */ }
+          return { status: r.status, body: b };
+        });
+      });
+    }
+    // writeDiff draws a write's diff with a tab per format it has. / 为写入的每种差异格式绘制一个标签页。
+    function writeDiff(diff) {
+      var formats = ['conf', 'yaml', 'json'].filter(function (f) { return diff[f]; });
+      if (!formats.length) return null;
+      var fmt = formats.indexOf('conf') >= 0 ? 'conf' : formats[0], body = h('div'), bar = h('div');
+      function draw() {
+        UI.mount(bar, formats.length > 1 ? UI.tabs(formats.map(function (f) { return [f, '.' + f]; }), fmt, function (f) { fmt = f; draw(); }) : null);
+        UI.mount(body, window.FitAI && FitAI.proposal ? FitAI.proposal.diff(UI, diff[fmt]) : h('pre.ai-pre', diff[fmt] || ''));
+      }
+      draw();
+      return h('div.ai-difftabs', bar, body);
+    }
+    // writeCard draws the write a confirm event carries, or one the conversation keeps: its tool and summary, the
+    // members it changes, its check, its diff in each format, and Apply or Cancel; a decision redraws the conversation
+    // from the server, which shows the version it made or what became of it.
+    // writeCard 绘制 confirm 事件携带的写入（或对话保存的写入）：工具与摘要、改动的成员、检查结果、各格式差异，以及“应用/取消”；
+    // 决定后从服务器重绘对话，显示生成的版本或结果。
+    function writeCard(w) {
+      var s = w.summary || '';
+      var done = function (res) {
+        var b = res.body || {};
+        if (res.status !== 200) UI.toast(b.error || String(res.status), res.status === 412 ? '' : 'error');
+        reloadConversation();
+      };
+      var apply = h('button.btn.btn--primary.btn--sm', { type: 'button', disabled: !w.valid, onclick: function () {
+        apply.disabled = cancel.disabled = true;
+        decideWrite(w, 'confirm').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
+      } }, UI.icon('check'), t('p.writeApply'));
+      var cancel = h('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: function () {
+        apply.disabled = cancel.disabled = true;
+        decideWrite(w, 'cancel').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
+      } }, t('p.writeCancel'));
+      var problems = w.problems && w.problems.length ? h('ul.small.ai-err', w.problems.map(function (x) {
+        return h('li', x.path ? h('code', x.path) : null, x.path ? ' ' : '', x.msg);
+      })) : null;
+      var fold = w.diff && Object.keys(w.diff).length ? h('details.ai-fold', h('summary', UI.icon('code'), ' ', t('p.writeDiff')), writeDiff(w.diff)) : null;
+      return h('div.ai-prop.ai-write',
+        h('div.ai-prop__head', UI.icon('save'), h('b', t('p.writeTitle')), h('span.small.muted', t('p.writeRev', { n: w.revision || 1 })),
+          w.valid ? UI.badge(t('p.writeChecks'), 'ok', true) : UI.badge(t('p.writeProblems'), 'danger', true)),
+        h('div.stack.ai-prop__body',
+          h('div', h('b', toolName(w.tool)), ' ', h('span', s)),
+          w.members && w.members.length ? h('div.small', t('p.writeMembers', { members: w.members.join(', ') })) : null,
+          problems,
+          fold,
+          h('div.small.muted', t('p.writeWait'))),
+        h('div.btn-row', apply, cancel));
+    }
+    // reloadConversation redraws the conversation from the server, as after a write is decided. / 写入决定后从服务器重绘对话。
+    function reloadConversation() {
+      if (!st.conv) return;
+      if (st.streaming) { setTimeout(reloadConversation, 300); return; }
+      UI.api('GET', '/api/conversations/' + encodeURIComponent(st.conv)).then(function (c) {
+        drawConversation(c);
+        if (c.proposal) refreshProposal();
+      }, UI.fail);
+    }
     function drawConversation(c) {
       UI.clear(log);
       st.convSkill = c.skill || '';

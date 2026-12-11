@@ -287,7 +287,7 @@ func TestChatSummarizes(t *testing.T) {
 	// The window holds the system prompt, which names every feature, and
 	// the read tools, WebDAV's and the Admin API's among them, with some
 	// room.
-	const window = 9500
+	const window = 9600
 	long := strings.Repeat("The upstream api has backends in three zones. ", 60)
 	var summaries int
 	var mu sync.Mutex
@@ -561,7 +561,7 @@ func TestToolsEndpoint(t *testing.T) {
 	if status != 200 || json.Unmarshal([]byte(body), &b) != nil {
 		t.Fatalf("%d %s", status, body)
 	}
-	if b.Level != "edit" || b.Model != "gpt-test" || !b.UseTools || len(b.Tools) != len(readTools())+len(proposeTools())+len(mediaTools())+len(syncTools())+len(btTools())+len(webdavTools())+len(adminTools())+len(providerTools())+len(pageTools())+1 || b.Tools[0].Group != GroupConfig {
+	if b.Level != "edit" || b.Model != "gpt-test" || !b.UseTools || len(b.Tools) != len(readTools())+len(writeTools())+len(proposeTools())+len(mediaTools())+len(syncTools())+len(btTools())+len(webdavTools())+len(adminTools())+len(providerTools())+len(pageTools())+1 || b.Tools[0].Group != GroupConfig {
 		t.Fatalf("%+v", b)
 	}
 	byName := map[string]toolView{}
