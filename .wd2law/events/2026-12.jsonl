@@ -472,3 +472,4 @@
 {"ts":"2026-12-11T09:36:34+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M12"}
 {"ts":"2026-12-11T09:36:37+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.done","id":"R2","from":"planned","to":"done","note":"web 管理页面的 AI 助手增加写权限：允许 AI 助手直接编辑修改并保存配置，更全面地完成配置变更（默认面板确认后生效，设置可为用户关闭确认；范围：配置保存、提案应用、页面草稿保存）","meta":{"tasks":"M12-T01,M12-T02,M12-T03,M12-T04,M12-T05,M12-T06"}}
 {"ts":"2026-12-11T09:36:39+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M12 完成，里程碑置为 done"}
+{"ts":"2026-12-11T12:08:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M12 已推送 origin/main（ccb1081a）"}

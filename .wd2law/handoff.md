@@ -1,8 +1,8 @@
 ---
-created_at: "2026-12-11T09:36:39+08:00"
+created_at: "2026-12-11T12:08:16+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: f80a9611
-note: M12 完成，里程碑置为 done
+commit: ccb1081a
+note: M12 已推送 origin/main（ccb1081a）
 ---
