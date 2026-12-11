@@ -8,6 +8,8 @@
 package config
 
 import (
+	"encoding/base64"
+	"fmt"
 	"os"
 	"reflect"
 	"slices"
@@ -68,9 +70,18 @@ type Metrics struct {
 	At Value `json:"-" fit:"self"`
 }
 
+// The ACME directories of the CAs fit names, whose presets the workbench
+// offers: Let's Encrypt's, its staging CA's for tests, and ZeroSSL's, which
+// requires external account binding.
+const (
+	ACMEDirectoryLetsEncrypt        = "https://acme-v02.api.letsencrypt.org/directory"
+	ACMEDirectoryLetsEncryptStaging = "https://acme-staging-v02.api.letsencrypt.org/directory"
+	ACMEDirectoryZeroSSL            = "https://acme.zerossl.com/v2/DV90"
+)
+
 // The defaults of ACME.
 const (
-	DefaultACMEDirectory     = "https://acme-v02.api.letsencrypt.org/directory"
+	DefaultACMEDirectory     = ACMEDirectoryLetsEncrypt
 	DefaultACMEMaxConcurrent = 2
 )
 
@@ -86,18 +97,44 @@ var (
 // renew at once; a failure is tried again later and later, up to an hour
 // apart.
 type ACME struct {
-	Directory      string         `json:"directory,omitempty" fit:"common" default:"\"https://acme-v02.api.letsencrypt.org/directory\"" doc:"The URL of the CA's ACME directory. Let's Encrypt's when left out; https://acme-staging-v02.api.letsencrypt.org/directory is its staging CA, for tests."`
-	Email          string         `json:"email,omitempty" fit:"common" doc:"The address the CA may write to about the account's certificates; none when left out."`
-	CAFile         string         `json:"ca_file,omitempty" doc:"A PEM file of the certificates the directory's is checked against, in place of the system's roots, for a CA of one's own."`
-	Storage        string         `json:"storage,omitempty" fit:"common" doc:"The directory accounts, keys and certificates are kept in, which instances of fit may share. $XDG_DATA_HOME/fit, or ~/.local/share/fit, when left out."`
-	SharedStorage  *SharedStorage `json:"shared_storage,omitempty" doc:"Keep accounts, keys and certificates in Redis, etcd or Consul instead of a directory, for instances of fit on several hosts: one instance obtains a certificate, holding a lock there, and the others take it from there; each challenge's answer is kept there too, so that whichever instance the CA reaches answers it. Not with storage."`
-	MaxConcurrent  int            `json:"max_concurrent,omitempty" min:"0" default:"2" doc:"How many certificates are obtained at once; the rest wait their turn. 2 when left out or 0."`
-	Timeout        Duration       `json:"timeout,omitempty" default:"\"10m\"" doc:"How long obtaining one certificate may take, challenges included, before it is given up and tried again later. 10m when left out."`
-	RequestTimeout Duration       `json:"request_timeout,omitempty" default:"\"30s\"" doc:"How long each request to the CA may take. 30s when left out."`
-	OnDemand       *OnDemand      `json:"on_demand,omitempty" doc:"How certificates are obtained during handshakes, for listeners whose tls sets on_demand: whom to ask whether a name may have one, and how fast and how many."`
-	Challenges     []string       `json:"challenges,omitempty" enum:"http-01,tls-alpn-01" default:"[\"http-01\",\"tls-alpn-01\"]" doc:"The challenges answered, in the order tried: http-01, which the CA checks on port 80 at the name, answered by any listener of fit's in the clear, and tls-alpn-01, which it checks on port 443, answered by the TLS listener that lists the name. A failed attempt is tried again with the next. Both, http-01 first, when left out."`
+	Directory              string                  `json:"directory,omitempty" fit:"common" default:"\"https://acme-v02.api.letsencrypt.org/directory\"" doc:"The URL of the CA's ACME directory: Let's Encrypt's when left out, or its staging CA, https://acme-staging-v02.api.letsencrypt.org/directory, for tests, or ZeroSSL's, https://acme.zerossl.com/v2/DV90, which needs external_account_binding. Another CA of one's own is any directory URL."`
+	Email                  string                  `json:"email,omitempty" fit:"common" doc:"The address the CA may write to about the account's certificates; none when left out."`
+	ExternalAccountBinding *ExternalAccountBinding `json:"external_account_binding,omitempty" doc:"How the CA knows the account is the person's own, for a CA that asks for it at registration, as ZeroSSL does: the key identifier and HMAC key its account page gives. Both, or neither; Let's Encrypt needs none."`
+	CAFile                 string                  `json:"ca_file,omitempty" doc:"A PEM file of the certificates the directory's is checked against, in place of the system's roots, for a CA of one's own."`
+	Storage                string                  `json:"storage,omitempty" fit:"common" doc:"The directory accounts, keys and certificates are kept in, which instances of fit may share. $XDG_DATA_HOME/fit, or ~/.local/share/fit, when left out."`
+	SharedStorage          *SharedStorage          `json:"shared_storage,omitempty" doc:"Keep accounts, keys and certificates in Redis, etcd or Consul instead of a directory, for instances of fit on several hosts: one instance obtains a certificate, holding a lock there, and the others take it from there; each challenge's answer is kept there too, so that whichever instance the CA reaches answers it. Not with storage."`
+	MaxConcurrent          int                     `json:"max_concurrent,omitempty" min:"0" default:"2" doc:"How many certificates are obtained at once; the rest wait their turn. 2 when left out or 0."`
+	Timeout                Duration                `json:"timeout,omitempty" default:"\"10m\"" doc:"How long obtaining one certificate may take, challenges included, before it is given up and tried again later. 10m when left out."`
+	RequestTimeout         Duration                `json:"request_timeout,omitempty" default:"\"30s\"" doc:"How long each request to the CA may take. 30s when left out."`
+	OnDemand               *OnDemand               `json:"on_demand,omitempty" doc:"How certificates are obtained during handshakes, for listeners whose tls sets on_demand: whom to ask whether a name may have one, and how fast and how many."`
+	Challenges             []string                `json:"challenges,omitempty" enum:"http-01,tls-alpn-01" default:"[\"http-01\",\"tls-alpn-01\"]" doc:"The challenges answered, in the order tried: http-01, which the CA checks on port 80 at the name, answered by any listener of fit's in the clear, and tls-alpn-01, which it checks on port 443, answered by the TLS listener that lists the name. A failed attempt is tried again with the next. Both, http-01 first, when left out."`
 
 	At Value `json:"-" fit:"self"`
+}
+
+// ExternalAccountBinding is what a CA that requires one asks for when an
+// account is registered, so that the account is the person's own and not
+// one made in their name: the key identifier and HMAC key its account page
+// gives, which fit signs the registration with. ZeroSSL requires one;
+// Let's Encrypt does not.
+type ExternalAccountBinding struct {
+	KID     string `json:"kid" fit:"required" doc:"The key identifier the CA gives, as ZeroSSL's EAB KID."`
+	HMACKey string `json:"hmac_key" fit:"required" doc:"The HMAC key the CA gives for kid, as ZeroSSL's EAB HMAC key, base64url as it is written; a secret, which fit decodes and signs the account's registration with."`
+
+	At Value `json:"-" fit:"self"`
+}
+
+// Key returns the HMAC key decoded: base64url as the CAs write it, its
+// padding left out or kept, and a standard base64 one accepted too, its
+// whitespace ignored.
+func (b *ExternalAccountBinding) Key() ([]byte, error) {
+	s := strings.NewReplacer(" ", "", "\n", "", "\r", "", "\t", "").Replace(b.HMACKey)
+	for _, enc := range []*base64.Encoding{base64.RawURLEncoding, base64.URLEncoding, base64.RawStdEncoding, base64.StdEncoding} {
+		if key, err := enc.DecodeString(s); err == nil && len(key) > 0 {
+			return key, nil
+		}
+	}
+	return nil, fmt.Errorf("hmac_key is not base64url: %q", b.HMACKey)
 }
 
 // The defaults of OnDemand.

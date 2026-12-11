@@ -40,7 +40,7 @@ a config against it and more.
 - [Cache](#cache): [`cache`](#config-cache)
 - [Metrics](#metrics): [`metrics`](#config-metrics)
 - [Profiling](#pprof): [`pprof`](#config-pprof)
-- [ACME](#acme): [`acme`](#config-acme), [`acme.shared_storage`](#config-sharedstorage), [`acme.shared_storage.redis`](#config-redisstorage), [`acme.shared_storage.etcd`](#config-etcdstorage), [`acme.shared_storage.consul`](#config-consulstorage), [`acme.on_demand`](#config-ondemand)
+- [ACME](#acme): [`acme`](#config-acme), [`acme.external_account_binding`](#config-externalaccountbinding), [`acme.shared_storage`](#config-sharedstorage), [`acme.shared_storage.redis`](#config-redisstorage), [`acme.shared_storage.etcd`](#config-etcdstorage), [`acme.shared_storage.consul`](#config-consulstorage), [`acme.on_demand`](#config-ondemand)
 - [LLM](#llm): [`llm`](#config-llm), [`llm.hub`](#config-llmhub), [`llm.hub.console`](#config-roleconsole), [`llm.hub.listen`](#config-llmlisten), [`llm.hub.tokens[]`](#config-linktoken), [`llm.hub.peers[]`](#config-llmpeer), [`llm.hub.limits`](#config-llmlimits), [`llm.node`](#config-llmnode), [`llm.node.models[]`](#config-llmmodel), [`llm.node.settings`](#config-llmnodesettings), [`llm.node.proxy`](#config-llmnodeproxy), [`llm.proxy`](#config-llmproxy), [`llm.proxy.api`](#config-llmproxyapi), [`llm.proxy.api_keys[]`](#config-llmproxykey)
 - [Tunnel](#tunnel): [`tunnel`](#config-tunnel), [`tunnel.hub`](#config-tunnelhub), [`tunnel.hub.listeners[]`](#config-tunnellistener), [`tunnel.hub.console_socket`](#config-tunnelconsolesocket), [`tunnel.hub.quic`](#config-tunnelhubquic), [`tunnel.node`](#config-tunnelnode), [`tunnel.node.hubs[]`](#config-tunneluplink), [`tunnel.node.hubs[].endpoints[]`](#config-tunnelendpoint), [`tunnel.node.services[]`](#config-tunnelservice), [`tunnel.proxy`](#config-tunnelproxy), [`tunnel.proxy.forwards[]`](#config-tunnelforward), [`tunnel.proxy.web_proxies[]`](#config-tunnelwebproxy)
 - [WebRTC](#webrtc): [`webrtc`](#config-webrtc), [`webrtc.turn`](#config-turnserver), [`webrtc.turn.tls`](#config-turntls), [`webrtc.turn.users[]`](#config-turnuser), [`webrtc.media`](#config-webrtcmedia), [`webrtc.media.ice_servers[]`](#config-iceserver), [`webrtc.proxy`](#config-webrtcproxy)
@@ -2153,11 +2153,14 @@ In JSON:
 ## ACME
 
 How certificates are obtained and renewed with ACME, for HTTPS by default and for the names a
-listener's `tls.acme` lists: the CA's directory (Let's Encrypt's by default), the account's
-email, where accounts and certificates are kept (a directory, or Redis, etcd or Consul for
-instances on several hosts, `shared_storage`), the challenges answered (HTTP-01 and TLS-ALPN-01),
-and `on_demand`, which says whom to ask before a certificate is obtained during a handshake. Read
-when fit starts.
+listener's `tls.acme` lists: the CA's directory — Let's Encrypt's by default, or its staging CA, or
+ZeroSSL's `https://acme.zerossl.com/v2/DV90`, or any other CA's — the account's email, the external
+account binding a CA that asks for one wants at registration (`external_account_binding`: ZeroSSL
+asks for a key identifier and HMAC key from its account page; Let's Encrypt does not), where accounts
+and certificates are kept (a directory, or Redis, etcd or Consul for instances on several hosts,
+`shared_storage`), the challenges answered (HTTP-01 and TLS-ALPN-01), and `on_demand`, which says
+whom to ask before a certificate is obtained during a handshake. Read when fit starts. The workbench's
+ACME page offers the three named directories as presets, and writes the binding for ZeroSSL.
 
 In a .conf file:
 
@@ -2216,8 +2219,9 @@ In JSON:
 
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
-| `directory` | string | `"https://acme-v02.api.letsencrypt.org/directory"` | The URL of the CA's ACME directory. Let's Encrypt's when left out; https://acme-staging-v02.api.letsencrypt.org/directory is its staging CA, for tests. |
+| `directory` | string | `"https://acme-v02.api.letsencrypt.org/directory"` | The URL of the CA's ACME directory: Let's Encrypt's when left out, or its staging CA, https://acme-staging-v02.api.letsencrypt.org/directory, for tests, or ZeroSSL's, https://acme.zerossl.com/v2/DV90, which needs external_account_binding. Another CA of one's own is any directory URL. |
 | `email` | string |  | The address the CA may write to about the account's certificates; none when left out. |
+| `external_account_binding` | [object](#config-externalaccountbinding) |  | How the CA knows the account is the person's own, for a CA that asks for it at registration, as ZeroSSL does: the key identifier and HMAC key its account page gives. Both, or neither; Let's Encrypt needs none. |
 | `ca_file` | string |  | A PEM file of the certificates the directory's is checked against, in place of the system's roots, for a CA of one's own. |
 | `storage` | string |  | The directory accounts, keys and certificates are kept in, which instances of fit may share. $XDG_DATA_HOME/fit, or ~/.local/share/fit, when left out. |
 | `shared_storage` | [object](#config-sharedstorage) |  | Keep accounts, keys and certificates in Redis, etcd or Consul instead of a directory, for instances of fit on several hosts: one instance obtains a certificate, holding a lock there, and the others take it from there; each challenge's answer is kept there too, so that whichever instance the CA reaches answers it. Not with storage. |
@@ -2226,6 +2230,15 @@ In JSON:
 | `request_timeout` | duration | `"30s"` | How long each request to the CA may take. 30s when left out. |
 | `on_demand` | [object](#config-ondemand) |  | How certificates are obtained during handshakes, for listeners whose tls sets on_demand: whom to ask whether a name may have one, and how fast and how many. |
 | `challenges` | list of string: `http-01`, `tls-alpn-01` | `["http-01","tls-alpn-01"]` | The challenges answered, in the order tried: http-01, which the CA checks on port 80 at the name, answered by any listener of fit's in the clear, and tls-alpn-01, which it checks on port 443, answered by the TLS listener that lists the name. A failed attempt is tried again with the next. Both, http-01 first, when left out. |
+
+<a id="config-externalaccountbinding"></a>
+
+### `acme.external_account_binding`
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `kid` | string |  | Required. The key identifier the CA gives, as ZeroSSL's EAB KID. |
+| `hmac_key` | string |  | Required. The HMAC key the CA gives for kid, as ZeroSSL's EAB HMAC key, base64url as it is written; a secret, which fit decodes and signs the account's registration with. |
 
 <a id="config-sharedstorage"></a>
 

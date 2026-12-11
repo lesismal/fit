@@ -1,9 +1,12 @@
 How certificates are obtained and renewed with ACME, for HTTPS by default and for the names a
-listener's `tls.acme` lists: the CA's directory (Let's Encrypt's by default), the account's
-email, where accounts and certificates are kept (a directory, or Redis, etcd or Consul for
-instances on several hosts, `shared_storage`), the challenges answered (HTTP-01 and TLS-ALPN-01),
-and `on_demand`, which says whom to ask before a certificate is obtained during a handshake. Read
-when fit starts.
+listener's `tls.acme` lists: the CA's directory — Let's Encrypt's by default, or its staging CA, or
+ZeroSSL's `https://acme.zerossl.com/v2/DV90`, or any other CA's — the account's email, the external
+account binding a CA that asks for one wants at registration (`external_account_binding`: ZeroSSL
+asks for a key identifier and HMAC key from its account page; Let's Encrypt does not), where accounts
+and certificates are kept (a directory, or Redis, etcd or Consul for instances on several hosts,
+`shared_storage`), the challenges answered (HTTP-01 and TLS-ALPN-01), and `on_demand`, which says
+whom to ask before a certificate is obtained during a handshake. Read when fit starts. The workbench's
+ACME page offers the three named directories as presets, and writes the binding for ZeroSSL.
 
 ```json
 {

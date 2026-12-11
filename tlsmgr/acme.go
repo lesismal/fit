@@ -70,11 +70,14 @@ type ACME struct {
 	gate      sharedGate    // the challenges in progress, with a shared storage
 	directory string
 	email     string
-	caKey     string // the CA's part of the storage's keys
-	http      *http.Client
-	timeout   time.Duration
-	workers   int
-	log       *logs.Logger
+	// eab is the external account binding the registration carries, when
+	// the config sets one, as ZeroSSL requires; nil otherwise.
+	eab     *acme.ExternalAccountBinding
+	caKey   string // the CA's part of the storage's keys
+	http    *http.Client
+	timeout time.Duration
+	workers int
+	log     *logs.Logger
 	// onDemand, when the config has acme.on_demand, takes on names during
 	// handshakes; see OnDemand.
 	onDemand *onDemand
@@ -207,6 +210,14 @@ func newACME(c *config.ACME, storage Storage, log *logs.Logger) (*ACME, error) {
 	}
 	if c != nil {
 		a.email = c.Email
+	}
+	if c != nil && c.ExternalAccountBinding != nil {
+		b := c.ExternalAccountBinding
+		key, err := b.Key()
+		if err != nil {
+			return nil, b.At.Field("hmac_key").Errorf("%v", err)
+		}
+		a.eab = &acme.ExternalAccountBinding{KID: strings.TrimSpace(b.KID), Key: key}
 	}
 	a.renewAt = a.defaultRenewAt
 	a.caKey = caKey(a.directory)
@@ -703,6 +714,9 @@ func (a *ACME) account(ctx context.Context) (*acme.Client, error) {
 	acct := &acme.Account{}
 	if a.email != "" {
 		acct.Contact = []string{"mailto:" + a.email}
+	}
+	if a.eab != nil {
+		acct.ExternalAccountBinding = a.eab
 	}
 	if _, err := client.Register(ctx, acct, acme.AcceptTOS); err != nil && !errors.Is(err, acme.ErrAccountAlreadyExists) {
 		return nil, fmt.Errorf("registering the account: %w", err)

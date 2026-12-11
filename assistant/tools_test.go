@@ -474,7 +474,7 @@ func TestRedact(t *testing.T) {
 	}
 	for name, want := range map[string]bool{"password": true, "password_hash": true, "client_secret": true, "api_key": true, "token": true,
 		"nonce_secret": true, "token_sha256": true, "keys": true, "key_file": false, "api_key_env": false, "max_keys": false, "token_ttl": false,
-		"name": false, "hash_key": true, "psk": true, "key_frame_interval": false} {
+		"name": false, "hash_key": true, "psk": true, "key_frame_interval": false, "hmac_key": true, "kid": false} {
 		if secretName(name) != want {
 			t.Errorf("secretName(%q) = %v", name, !want)
 		}

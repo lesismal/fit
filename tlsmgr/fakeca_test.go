@@ -50,6 +50,9 @@ type fakeCA struct {
 
 	orders   []*fakeOrder
 	accepted []string // the challenge types accepted
+	// accounts are the payloads of the newAccount requests, in order, as
+	// they name the contact and the external account binding.
+	accounts []map[string]any
 	issued   atomic.Int32
 	nonce    atomic.Int64
 }
@@ -87,6 +90,13 @@ func (f *fakeCA) acceptedTypes() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]string(nil), f.accepted...)
+}
+
+// accountPayloads returns the newAccount requests' payloads so far.
+func (f *fakeCA) accountPayloads() []map[string]any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]map[string]any(nil), f.accounts...)
 }
 
 // problem answers with an ACME error that the client does not retry.
@@ -147,6 +157,9 @@ func (f *fakeCA) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch parts[0] {
 	case "account":
+		var acct map[string]any
+		_ = json.Unmarshal(payload, &acct)
+		f.accounts = append(f.accounts, acct)
 		if f.fail["account"] {
 			problem(w, "no account for you")
 			return

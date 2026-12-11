@@ -3601,14 +3601,31 @@
   // when fit restarts. The names follow every reload.
   // object.
   // "acme": {
-    // // The URL of the CA's ACME directory. Let's Encrypt's when left out;
-    // // https://acme-staging-v02.api.letsencrypt.org/directory is its staging CA, for tests.
+    // // The URL of the CA's ACME directory: Let's Encrypt's when left out, or its staging CA,
+    // // https://acme-staging-v02.api.letsencrypt.org/directory, for tests, or ZeroSSL's,
+    // // https://acme.zerossl.com/v2/DV90, which needs external_account_binding. Another CA of one's
+    // // own is any directory URL.
     // // string; default "https://acme-v02.api.letsencrypt.org/directory".
     // "directory": "https://acme-v02.api.letsencrypt.org/directory",
 
     // // The address the CA may write to about the account's certificates; none when left out.
     // // string.
     // "email": "ops@example.com",
+
+    // // How the CA knows the account is the person's own, for a CA that asks for it at registration,
+    // // as ZeroSSL does: the key identifier and HMAC key its account page gives. Both, or neither;
+    // // Let's Encrypt needs none.
+    // // object.
+    // "external_account_binding": {
+      // // The key identifier the CA gives, as ZeroSSL's EAB KID.
+      // // string; required.
+      // "kid": "",
+
+      // // The HMAC key the CA gives for kid, as ZeroSSL's EAB HMAC key, base64url as it is written; a
+      // // secret, which fit decodes and signs the account's registration with.
+      // // string; required.
+      // "hmac_key": "",
+    // },
 
     // // A PEM file of the certificates the directory's is checked against, in place of the system's
     // // roots, for a CA of one's own.

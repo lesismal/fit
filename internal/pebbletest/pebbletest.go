@@ -56,6 +56,11 @@ type Options struct {
 	// Validity is how long the certificates it issues are valid; 90 days
 	// when zero.
 	Validity time.Duration
+	// EABKID, when set, is the key identifier new accounts must present an
+	// external account binding with, and EABKey its HMAC key, base64url as
+	// Pebble takes it: a registration without the binding, or with another
+	// key, is refused.
+	EABKID, EABKey string
 }
 
 // handed holds the ports FreePort has returned.
@@ -145,6 +150,11 @@ func Start(t testing.TB, o Options) *Pebble {
 		"keyAlgorithm":            "ecdsa",
 		"profiles":                map[string]any{"default": map[string]any{"description": "fit's tests", "validityPeriod": validity}},
 	}}
+	if o.EABKID != "" {
+		p := cfg["pebble"].(map[string]any)
+		p["externalAccountBindingRequired"] = true
+		p["externalAccountMACKeys"] = map[string]string{o.EABKID: o.EABKey}
+	}
 	data, _ := json.Marshal(cfg)
 	cfgFile := filepath.Join(dir, "pebble.json")
 	if err := os.WriteFile(cfgFile, data, 0o600); err != nil {

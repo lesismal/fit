@@ -303,6 +303,18 @@ func (c *Config) Validate() Errors {
 				add(a.At.Field("directory"), "%q is not an http or https URL", a.Directory)
 			}
 		}
+		if b := a.ExternalAccountBinding; b != nil {
+			switch {
+			case strings.TrimSpace(b.KID) == "":
+				add(b.At.Field("kid"), "external_account_binding needs kid, the key identifier the CA gives")
+			case strings.TrimSpace(b.HMACKey) == "":
+				add(b.At.Field("hmac_key"), "external_account_binding needs hmac_key, the HMAC key the CA gives")
+			default:
+				if _, err := b.Key(); err != nil {
+					add(b.At.Field("hmac_key"), "%s", err)
+				}
+			}
+		}
 		if o := a.OnDemand; o != nil {
 			if u, err := url.Parse(o.Ask); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
 				add(o.At.Field("ask"), "%q is not an http or https URL", o.Ask)
