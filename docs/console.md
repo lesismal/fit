@@ -430,7 +430,12 @@ features, and are removed in a later release.
   same files may not be added twice to one list; **↑** and **↓** reorder, **Delete** asks first, and a certificate
   turned off keeps its files and settings and is not served. Every change is a change to the draft, and the save bar
   applies it. Each listener's other TLS settings are below; the certificates Automatic HTTPS obtains with ACME are
-  managed on the Automatic HTTPS and ACME pages.
+  managed on the Automatic HTTPS and ACME pages. The ACME page starts with the certificate authority — Let's Encrypt
+  (the default, whose directory is left out), Let's Encrypt's staging CA, ZeroSSL, or a custom directory URL — and
+  writes the choice into `acme.directory`, which stays editable; ZeroSSL also sets
+  `acme.external_account_binding`, the key identifier and HMAC key generated in its dashboard's Developer section,
+  which its registration requires. The rest of the page edits the `acme` member itself, each field described in
+  place, and its Ask AI asks the assistant which CA to use, as the `tls-acme` skill knows.
 - **Streaming**, **Media auth**, **WebRTC**, **Tunnel roles**, **LLM roles**: the config's `streaming`,
   `media_auth`, `webrtc`, `tunnel` and `llm` members, each on a page of its own instead of under Global,
   with a tag naming what it is; the tunnel and LLM pages say their roles start when the config applies.
