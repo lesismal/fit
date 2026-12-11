@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,9 @@ type execAPI struct {
 	ctype  string
 	body   string
 	etag   string
+	// bodies answer a request URI of their own, as GET /config/<pointer>
+	// answers the subtree it names.
+	bodies map[string]string
 }
 
 // execCall is a request execAPI took.
@@ -42,6 +46,9 @@ func (e *execAPI) handler() http.Handler {
 		e.calls = append(e.calls, execCall{Method: r.Method, URI: r.URL.RequestURI(), CType: r.Header.Get("Content-Type"),
 			IfMatch: r.Header.Get("If-Match"), Body: string(b)})
 		status, ctype, body, etag := e.status, e.ctype, e.body, e.etag
+		if b, ok := e.bodies[r.URL.RequestURI()]; ok {
+			body = b
+		}
 		e.mu.Unlock()
 		if status == 0 {
 			status = 200
@@ -591,7 +598,7 @@ func TestAdminExecPathDecoded(t *testing.T) {
 var execConfig = `{"admin":{"console":{"users":[{"username":"cfguser","password":"hunter2","password_hash":"` + secretHash + `"}]},` +
 	`"assistant":{"providers":[{"name":"p","api_key":"sk-aaaaaaaaaaaaaaaaaaaa"}]},"address":"127.0.0.1:2019"},` +
 	`"routes":[{"name":"api","middleware":[{"module":"jwt","params":{"secret":"jwt-hmac-key-1234"}},` +
-	`{"module":"basic_auth","params":{"users":[{"username":"bob","password":"letmein"}]}}]}]}`
+	`{"module":"basic_auth","params":{"users":[{"username":"bob","password":"letmein"}]}}]}],"tls":{"inline_key":"inline-secret-0123456789"}}`
 
 // execEffective is GET /config/effective's answer: the config under config,
 // as the API wraps it.
@@ -707,5 +714,162 @@ func TestWriteNoteBoundsExecResult(t *testing.T) {
 	w.Status, w.Result, w.Error = WriteFailed, "", long
 	if note := writeNoteFor(w); len(note) > 2048 || !strings.Contains(note, "…") {
 		t.Errorf("the failed note is %d bytes and not cut: %.200s", len(note), note)
+	}
+}
+
+// execPointerConfig is the running config the pointer tests read: the
+// members no tool hands a model, with a console user, the assistant's
+// settings, the store, the API's address and token file, and a route with a
+// JWT secret and a basic_auth password.
+const execPointerConfig = `{"admin":{"console":{"users":[{"username":"cfguser","password":"hunter2","password_hash":"` + secretHash + `"}]},` +
+	`"assistant":{"providers":[{"name":"p","api_key_env":"FIT_KEY"}]},"store":{"path":"/var/lib/fit/store.db"},` +
+	`"address":"127.0.0.1:2019","token_file":"/etc/fit.token","max_conns":8},` +
+	`"llm":{"proxy":{"api":{"address":"127.0.0.1:7000","api_keys":["sk-aaaaaaaaaaaaaaaaaaaa"]}}},` +
+	`"routes":[{"name":"api","middleware":[{"module":"jwt","params":{"secret":"jwt-hmac-key-1234"}},` +
+	`{"module":"basic_auth","params":{"users":[{"username":"bob","password":"letmein","password_hash":"` + secretHash + `"}]}}]}],` +
+	`"tls":{"inline_key":"inline-secret-0123456789"}}`
+
+// execPointerAt returns the JSON the Admin API answers for a config pointer,
+// as the value at those tokens.
+func execPointerAt(t *testing.T, path string) []byte {
+	t.Helper()
+	tokens := strings.Split(strings.TrimPrefix(path, "/config/"), "/")
+	var v any
+	if err := json.Unmarshal([]byte(execPointerConfig), &v); err != nil {
+		t.Fatal(err)
+	}
+	for _, tok := range tokens {
+		switch c := v.(type) {
+		case map[string]any:
+			v = c[tok]
+		case []any:
+			i, err := strconv.Atoi(tok)
+			if err != nil || i < 0 || i >= len(c) {
+				t.Fatalf("the pointer %s: %q is no index", path, tok)
+			}
+			v = c[i]
+		default:
+			t.Fatalf("the pointer %s: %q is not in the config", path, tok)
+		}
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestAdminExecConfigPointerHides: a GET of /config/<pointer> answers a
+// subtree, and it is hidden as config_get hides the whole config: the members
+// no tool hands a model are left out from the subtree's own root, a pointer
+// at one of them, or at a secret, shows none of it, and a pointer elsewhere
+// masks the secrets it holds.
+func TestAdminExecConfigPointerHides(t *testing.T) {
+	red := newRedactor(nil, nil)
+	cases := []struct {
+		path string
+		not  []string
+		has  string
+	}{
+		// A parent of the hidden members: they are left out of its answer.
+		{"/config/admin", []string{"cfguser", "hunter2", secretHash, "assistant", "api_key_env", "store.db", "127.0.0.1:2019", "fit.token"}, "max_conns"},
+		// A parent of admin.console.users: its members go.
+		{"/config/admin/console", []string{"cfguser", "hunter2", secretHash}, ""},
+		// The hidden members themselves, and parts of them: none is shown.
+		{"/config/admin/store", []string{"store.db"}, execHiddenResult},
+		{"/config/admin/assistant", []string{"providers", "api_key_env"}, execHiddenResult},
+		{"/config/admin/address", []string{"127.0.0.1:2019"}, execHiddenResult},
+		{"/config/admin/token_file", []string{"fit.token"}, execHiddenResult},
+		{"/config/admin/console/users", []string{"cfguser", secretHash}, execHiddenResult},
+		{"/config/admin/console/users/0", []string{"cfguser", secretHash}, execHiddenResult},
+		{"/config/admin/console/users/0/password_hash", []string{secretHash}, execHiddenResult},
+		// A secret's own value, outside the hidden members.
+		{"/config/routes/0/middleware/0/params/secret", []string{"jwt-hmac-key-1234"}, Redacted},
+		{"/config/routes/0/middleware/1/params/users/0/password", []string{"letmein"}, Redacted},
+		{"/config/routes/0/middleware/1/params/users/0/password_hash", []string{secretHash}, Redacted},
+		{"/config/llm/proxy/api/api_keys", []string{"sk-aaaaaaaaaaaaaaaaaaaa"}, Redacted},
+		{"/config/tls/inline_key", []string{"inline-secret-0123456789"}, Redacted},
+		// A subtree with a secret in it: its value goes, its shape stays.
+		{"/config/routes", []string{"jwt-hmac-key-1234", "letmein"}, "bob"},
+		{"/config/routes/0/middleware/0/params", []string{"jwt-hmac-key-1234"}, Redacted},
+	}
+	for _, c := range cases {
+		out := execRedacted(red, "GET", c.path, execPointerAt(t, c.path))
+		for _, s := range c.not {
+			if strings.Contains(out, s) {
+				t.Errorf("%s carries %q: %s", c.path, s, out)
+			}
+		}
+		if c.has != "" && !strings.Contains(out, c.has) {
+			t.Errorf("%s does not say %q: %s", c.path, c.has, out)
+		}
+	}
+	// A secret's value that is a selector, as rate_limit's key, is read.
+	if out := execRedacted(red, "GET", "/config/routes/0/middleware/0/params/key", []byte(`"ip"`)); out != "ip" {
+		t.Errorf("a selector value: %q", out)
+	}
+	// The whole config, the effective one and a version are redacted as
+	// before: at their root and under the effective config's wrapper.
+	full := []byte(execPointerConfig)
+	if out := execRedacted(red, "GET", "/config", full); strings.Contains(out, "cfguser") || strings.Contains(out, "hunter2") {
+		t.Errorf("/config: %s", out)
+	}
+	effective := []byte(`{"version":3,"config":` + execPointerConfig + `,"sources":[]}`)
+	out := execRedacted(red, "GET", "/config/effective", effective)
+	if strings.Contains(out, "cfguser") || strings.Contains(out, "hunter2") || !strings.Contains(out, `"version":3`) {
+		t.Errorf("/config/effective: %s", out)
+	}
+	if out := execRedacted(red, "GET", "/versions/3", full); strings.Contains(out, "cfguser") || strings.Contains(out, "hunter2") {
+		t.Errorf("/versions/3: %s", out)
+	}
+	// A POST that answers a config fragment is not a pointer.
+	if out := execRedacted(red, "POST", "/config/render", full); strings.Contains(out, "cfguser") {
+		t.Errorf("/config/render: %s", out)
+	}
+}
+
+// TestAdminExecConfigPointerResult: the model and the audit log read a
+// pointer's answer redacted: an object with the hidden members left out, and
+// a hidden member hidden whole.
+func TestAdminExecConfigPointerResult(t *testing.T) {
+	api := newExecAPI(200, "application/json", "", "")
+	api.bodies = map[string]string{
+		"/config/admin/console": string(execPointerAt(t, "/config/admin/console")),
+		"/config/admin/store":   string(execPointerAt(t, "/config/admin/store")),
+	}
+	f := startExec(t, `"default_level": "write"`, api,
+		fakeapi.Turn{Calls: []fakeapi.Call{
+			call("e1", ToolAdminExec, `{"summary": "Read the console users", "method": "GET", "path": "/config/admin/console"}`),
+			call("e2", ToolAdminExec, `{"summary": "Read the store", "method": "GET", "path": "/config/admin/store"}`),
+		}},
+		fakeapi.Turn{Text: "Read."})
+	s := f.chat(`{"message": "read the admin's console and store"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 2 || res[0].Error || res[1].Error {
+		t.Fatalf("the calls' results: %+v", res)
+	}
+	for i, content := range []string{res[0].Content, res[1].Content} {
+		for _, secret := range []string{"cfguser", "hunter2", secretHash, "store.db"} {
+			if strings.Contains(content, secret) {
+				t.Errorf("result %d carries %q: %s", i, secret, content)
+			}
+		}
+	}
+	if !strings.Contains(res[0].Content, `"status":200`) || !strings.Contains(res[1].Content, execHiddenResult) {
+		t.Errorf("the results: %+v", res)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 2 {
+		t.Fatalf("the audit log's execs: %+v", entries)
+	}
+	for _, e := range entries {
+		for _, secret := range []string{"cfguser", "hunter2", secretHash, "store.db"} {
+			if strings.Contains(e.Result, secret) {
+				t.Errorf("the audit entry carries %q: %+v", secret, e)
+			}
+		}
 	}
 }
