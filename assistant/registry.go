@@ -104,6 +104,10 @@ type Call struct {
 	Settings *config.Assistant
 	// Conversation is the ID of the chat's conversation.
 	Conversation string
+	// inChat says the call runs in the chat that holds the conversation, not
+	// from the panel after it: a proposal_apply may apply the proposal the
+	// chat itself holds, though the conversation is busy with it.
+	inChat bool
 	// Emit sends an event of the chat's stream to the panel, as a proposal
 	// would that a tool adds to.
 	Emit func(Event)

@@ -139,12 +139,12 @@ func (a *Assistant) viewWrite(red *redactor, w *Write) *Write {
 // executeWrite makes w with t, on the console's pool, once it is decided: at
 // once when the user's confirm_writes is off, or after the person confirms
 // it. It runs to its end once begun, whatever the browser does.
-func (a *Assistant) executeWrite(t *Tool, call *Call, w *Write) (*Written, error) {
+func (a *Assistant) executeWrite(t *Tool, call *Call, w *Write, inChat bool) (*Written, error) {
 	if t == nil || t.Execute == nil {
 		return nil, fmt.Errorf("the tool %s is not here any more, so the write was not made", w.Tool)
 	}
 	exec := &Call{Context: context.Background(), Args: w.Args, User: call.User, Level: call.Level, Settings: call.Settings,
-		Conversation: call.Conversation, a: a}
+		Conversation: call.Conversation, inChat: inChat, a: a}
 	out, err := t.Execute(exec, w)
 	if err != nil {
 		return nil, err
@@ -193,7 +193,7 @@ func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 	case call.expired != nil && call.expired.Load():
 		return "", errors.New("the write took too long, and was not made")
 	case !c.a.Settings().ConfirmWrites(c.user):
-		out, err := c.a.executeWrite(t, call, w)
+		out, err := c.a.executeWrite(t, call, w, true)
 		if err != nil {
 			c.a.auditWrite(c.user, c.conv.ID, w, OutcomeFailed, 0, err.Error())
 			return "", err
@@ -375,8 +375,11 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 			Error: "the ETag is not the one this write was checked on: review it again"})
 		return
 	}
-	// The config it was checked on, which a change elsewhere made stale.
-	if w.BaseETag != "" {
+	// The config it was checked on, which a change elsewhere made stale. A
+	// proposal_apply is the panel's apply, which offers a stale proposal again
+	// itself, with its own reason, so its Execute makes that check: this one
+	// would expire the write before it could.
+	if w.BaseETag != "" && w.Tool != ToolProposalApply {
 		cur, err := a.currentConfig(context.Background())
 		if err != nil {
 			_ = r.JSON(502, writeAnswer{Outcome: OutcomeFailed, Error: err.Error()})
@@ -390,7 +393,7 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 	}
 	t := a.registry.Tool(w.Tool)
 	call := &Call{Context: context.Background(), Args: w.Args, User: user, Level: a.Level(s, user), Settings: s, Conversation: conv.ID, a: a}
-	out, err := a.executeWrite(t, call, w)
+	out, err := a.executeWrite(t, call, w, false)
 	if err != nil {
 		var se *staleError
 		if errors.As(err, &se) {
