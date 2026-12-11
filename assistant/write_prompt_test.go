@@ -14,7 +14,7 @@ import (
 // section shows only while page_save is offered.
 func TestWritePrompt(t *testing.T) {
 	sys := systemPrompt(promptParts{level: config.AssistantWrite})
-	for _, want := range []string{"Writes: at the write level", "config_write", "proposal_apply", "page_save",
+	for _, want := range []string{"Writes: at the write level", "config_write", "proposal_apply", "page_save", "admin_exec",
 		"confirmations are on", "confirmations are off", "config_validate", "[redacted]", "report the new config version"} {
 		if !strings.Contains(sys, want) {
 			t.Errorf("the write prompt lacks %q: %s", want, sys)
