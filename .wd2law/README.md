@@ -206,7 +206,7 @@ gantt
 
 ## Token 用量 / Token usage
 
-**2.1B** · 输入 / input 7.7M · 输出 / output 4.8M · 缓存 / cache 2.1B/0 · 7026 次模型调用 / model calls
+**2.1B** · 输入 / input 7.7M · 输出 / output 4.8M · 缓存 / cache 2.1B/0 · 7028 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
