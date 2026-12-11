@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lesismal/fit/assistant/internal/fakeapi"
 	"github.com/lesismal/fit/config"
@@ -43,6 +44,33 @@ func TestPageSaveTool(t *testing.T) {
 	}
 	if !fakeapi.HasTool(f.model.Requests()[0], ToolPageSave) {
 		t.Error("a write user on a page that edits the config is not offered page_save")
+	}
+	if sys := fakeapi.System(f.model.Requests()[0]); !strings.Contains(sys, "Saving the page:") || !strings.Contains(sys, "page_save") {
+		t.Errorf("the prompt does not say how to save the page: %s", sys)
+	}
+}
+
+// TestPageSaveWaitsForThePerson: page_save is not cut off by the page tools'
+// timeout while the person takes their time to confirm the page's review: the
+// chat waits, and the answer's version and warnings still reach the model.
+func TestPageSaveWaitsForThePerson(t *testing.T) {
+	old := pageTimeout
+	pageTimeout = 150 * time.Millisecond
+	defer func() { pageTimeout = old }()
+	f := startProposals(t, `"default_level": "write"`,
+		fakeapi.Turn{Calls: []fakeapi.Call{call("s1", ToolPageSave, `{}`)}}, fakeapi.Turn{Text: "Saved."})
+	p := &pageAnswers{f: f.fixture, answer: func(Event) string {
+		time.Sleep(400 * time.Millisecond) // the person confirms the page's review, slower than the page tools' timeout
+		return `"result": {"version": 2, "warnings": ["a warning"]}`
+	}}
+	conv := ""
+	s := f.chatCtx(context.Background(), `{"message": "save it", "page": `+pageSavePage+`}`, p.on(&conv))
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || res[0].Error || !strings.Contains(res[0].Content, `"version":2`) || !strings.Contains(res[0].Content, "a warning") {
+		t.Fatalf("a page that answered after the page tools' timeout: %+v", res)
 	}
 }
 

@@ -544,15 +544,22 @@ func (a *Assistant) applyProposal(viewer, user, conv string, body proposalBody, 
 	for _, mr := range res.Media {
 		if mr.Error != "" {
 			note += fmt.Sprintf("; its step %d (%s) failed: %s", mr.Step, mr.Op, mr.Error)
+			continue
 		}
+		note += fmt.Sprintf("; its media step %d (%s) is done", mr.Step, mr.Op)
 	}
 	for _, pr := range res.Purged {
 		if pr.Error != "" {
 			note += "; a cache purge failed"
-			break
+			continue
+		}
+		if pr.Zone != "" {
+			note += fmt.Sprintf("; purged %d response(s) in %s", pr.Purged, pr.Zone)
+		} else {
+			note += fmt.Sprintf("; purged %d response(s) in every zone", pr.Purged)
 		}
 	}
-	a.setProposal(user, conv, p.ID, p.Revision, nil, note+".")
+	a.setProposal(user, conv, p.ID, p.Revision, nil, clip(note+".", 1024))
 	entry.Outcome, entry.Version = res.Outcome, res.Version
 	for _, mr := range res.Media {
 		if mr.Error != "" && entry.Detail == "" {

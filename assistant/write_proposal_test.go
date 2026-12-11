@@ -26,8 +26,9 @@ func proposalTurn(tool, args string) fakeapi.Turn {
 // write.
 func TestProposalApplySavesAfterConfirm(t *testing.T) {
 	f := startProposals(t, `"default_level": "write"`)
-	conv, v := f.proposeIn(t, call("p", ToolConfigPropose, proposalAddRoute), call("q", ToolPurgePropose, `{"summary": "Purge the cached health page", "all": true}`))
-	if !v.Valid || len(v.Steps) != 2 {
+	conv, v := f.proposeIn(t, call("p", ToolConfigPropose, proposalAddRoute), call("q", ToolPurgePropose, `{"summary": "Purge the cached health page", "all": true}`),
+		call("m", ToolMediaScanPropose, `{"summary": "Scan the films", "library": "films"}`))
+	if !v.Valid || len(v.Steps) != 3 || len(v.Media) != 1 {
 		t.Fatalf("%+v", v)
 	}
 	f.sc.turns, f.sc.n = []fakeapi.Turn{proposalTurn(ToolProposalApply, `{}`), {Text: "Applied."}}, 0
@@ -93,8 +94,11 @@ func TestProposalApplySavesAfterConfirm(t *testing.T) {
 	if !fakeapi.HasTool(reqs[0], ToolProposalApply) {
 		t.Error("a write user is not offered proposal_apply")
 	}
-	if sys := fakeapi.System(reqs[len(reqs)-1]); !strings.Contains(sys, "applied the proposal") || !strings.Contains(sys, "as config version 2") {
-		t.Errorf("the model was not told the version: %s", sys)
+	// The model hears the version, the purge's result and the media step's, the
+	// confirmed path's results included, so it can report them.
+	if sys := fakeapi.System(reqs[len(reqs)-1]); !strings.Contains(sys, "applied the proposal") || !strings.Contains(sys, "as config version 2") ||
+		!strings.Contains(sys, "purged 2 response(s)") || !strings.Contains(sys, "media step 3 (scan) is done") {
+		t.Errorf("the model was not told the results: %s", sys)
 	}
 }
 

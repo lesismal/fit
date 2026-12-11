@@ -50,7 +50,10 @@ const (
 	maxFillValue  = 64 << 10
 )
 
-// pageTimeout bounds the wait for the page's answer to a page tool's call.
+// pageTimeout bounds the wait for the page's answer to a page tool's call,
+// but page_save's: it may wait for the person to confirm the save in the
+// page's review, which is theirs to take as long as they need; the chat's end
+// and its stop still end the wait.
 var pageTimeout = 30 * time.Second
 
 // EventPageCall is a page tool's call the panel hands the open page: ID,
@@ -411,8 +414,9 @@ type pageWait struct {
 }
 
 // runPage runs a call of t, a page tool: checked in fit by its Run, on the
-// console's pool, then sent to the page, whose answer is its result, all
-// within pageTimeout; and then next.
+// console's pool, then sent to the page, whose answer is its result, within
+// pageTimeout (but page_save waits as long as the person takes to confirm the
+// save); and then next.
 func (c *chat) runPage(t *Tool, tc model.ToolCall, next func()) {
 	if n := len(tc.Arguments); t.Name == ToolPageEdit && n > MaxDraftBytes {
 		c.result(t, tc, fmt.Sprintf("error: not drafted: the draft is %d bytes, over the page's bound of %d; draft a smaller change, or a part of it at a time", n, MaxDraftBytes), true)
@@ -441,9 +445,11 @@ func (c *chat) runPage(t *Tool, tc model.ToolCall, next func()) {
 		next()
 	}
 	c.mu.Lock()
-	timer = time.AfterFunc(pageTimeout, func() {
-		deliver("", fmt.Errorf("the page did not answer within %s: it may have been left or closed; read it with page_get before you draft again", pageTimeout))
-	})
+	if t.Name != ToolPageSave {
+		timer = time.AfterFunc(pageTimeout, func() {
+			deliver("", fmt.Errorf("the page did not answer within %s: it may have been left or closed; read it with page_get before you draft again", pageTimeout))
+		})
+	}
 	c.mu.Unlock()
 	send := func(args json.RawMessage) {
 		c.mu.Lock()
@@ -566,7 +572,7 @@ func (a *Assistant) pageHandler(r *console.Request) {
 // page_edit is offered; pageGetPrompt while only page_get is.
 const pagePrompt = `
 
-Page drafts: the page the person is on edits the members of the config that page_context's editable.members lists, in its form and in its .conf, .yaml and .json tabs. When the person asks for a change those members hold, draft it there with page_edit: members set whole, ops at JSON pointers, or the page's part as text in one tab. The page writes it into its form or editor as an unsaved draft marked as yours; you never submit or save it, and nothing changes in fit until the person reviews it and clicks Save and apply on the page, which lists every change for them to review and confirm before it saves. Read the page first with page_get, change only what was asked, copy [redacted] values back where they were, and then say in a few words what you drafted and that it waits for the person's Save and apply. page_revert removes your drafts when the person asks. A change the page cannot hold (another member, a secret, admin, or a role's own settings) is not drafted: `
+Page drafts: the page the person is on edits the members of the config that page_context's editable.members lists, in its form and in its .conf, .yaml and .json tabs. When the person asks for a change those members hold, draft it there with page_edit: members set whole, ops at JSON pointers, or the page's part as text in one tab. The page writes it into its form or editor as an unsaved draft marked as yours; you never submit or save it by drafting, and nothing changes in fit until the person reviews it and clicks Save and apply on the page, which lists every change for them to review and confirm before it saves. When the person asks you to save the page's draft, use page_save, which takes that same Save and apply path. Read the page first with page_get, change only what was asked, copy [redacted] values back where they were, and then say in a few words what you drafted and that it waits for the person's Save and apply. page_revert removes your drafts when the person asks. A change the page cannot hold (another member, a secret, admin, or a role's own settings) is not drafted: `
 
 const pageFillPrompt = `
 
@@ -575,6 +581,12 @@ Page forms: the page the person is on shows a form (its open dialog when there i
 const pageGetPrompt = `
 
 page_get reads what the open page holds now, the person's unsaved edits included. You cannot draft on the page: describe a change, or show its config text, for the person to make there.`
+
+// pageSavePrompt is what the system prompt says of page_save while the open
+// page edits the config and the person's level has the write tools.
+const pageSavePrompt = `
+
+Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. With the person's confirmations on (the default) the page lists the changes and asks them to confirm before it saves; with them off it saves at once. It answers the new config version and warnings, or the page's errors, and nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
 
 // writePage writes what the system prompt says of the page tools offered.
 func writePage(b *strings.Builder, p promptParts) {
@@ -591,6 +603,9 @@ func writePage(b *strings.Builder, p promptParts) {
 		}
 	case p.pageGet && !p.pageFill:
 		b.WriteString(pageGetPrompt)
+	}
+	if p.pageSave {
+		b.WriteString(pageSavePrompt)
 	}
 }
 
