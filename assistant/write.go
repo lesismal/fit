@@ -53,6 +53,18 @@ type Write struct {
 	// Args are the call's arguments, kept to make the write after a
 	// restart; the panel is shown them redacted.
 	Args json.RawMessage `json:"args,omitempty"`
+	// Method, Path, Query, Body, BodyFormat and IfMatch are the Admin API
+	// request an admin_exec write makes, for the panel's card (admin_exec.go);
+	// the panel is shown them redacted.
+	Method     string `json:"method,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Query      string `json:"query,omitempty"`
+	Body       string `json:"body,omitempty"`
+	BodyFormat string `json:"body_format,omitempty"`
+	IfMatch    string `json:"if_match,omitempty"`
+	// Member, when not "", is the cluster member the request runs on, when
+	// this fit manages others.
+	Member string `json:"member,omitempty"`
 	// Members are the config's top-level members it writes, and Diff the
 	// change in each of diffFormats.
 	Members []string          `json:"members,omitempty"`
@@ -62,15 +74,18 @@ type Write struct {
 	Problems []validationError `json:"problems,omitempty"`
 	// BaseVersion and BaseETag are the config the change was checked on: a
 	// confirm whose config moved on is answered 412, and nothing is saved.
+	// An admin_exec write names neither: its request is no config change.
 	BaseVersion uint64 `json:"base_version,omitempty"`
 	BaseETag    string `json:"base_etag,omitempty"`
 	// Status is pending until the person decides; then applied, cancelled,
 	// expired or failed. Version is the config version an applied write
-	// made, Result what the model was told it did, and Error why it did not.
-	Status  string `json:"status"`
-	Version uint64 `json:"version,omitempty"`
-	Result  string `json:"result,omitempty"`
-	Error   string `json:"error,omitempty"`
+	// made, StatusCode the status the Admin API answered an admin_exec one,
+	// Result what the model was told it did, and Error why it did not.
+	Status     string `json:"status"`
+	Version    uint64 `json:"version,omitempty"`
+	StatusCode int    `json:"status_code,omitempty"`
+	Result     string `json:"result,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // clone returns a copy of w, so that what is kept cannot be changed by a
@@ -94,7 +109,8 @@ func (w *Write) clone() *Write {
 
 // bytes is about the size of w as the conversation keeps it.
 func (w *Write) bytes() int {
-	n := 128 + len(w.ID) + len(w.Tool) + len(w.Summary) + len(w.Args) + len(w.Result) + len(w.Error) + len(w.BaseETag)
+	n := 160 + len(w.ID) + len(w.Tool) + len(w.Summary) + len(w.Args) + len(w.Method) + len(w.Path) + len(w.Query) +
+		len(w.Body) + len(w.BodyFormat) + len(w.IfMatch) + len(w.Result) + len(w.Error) + len(w.BaseETag)
 	for _, m := range w.Members {
 		n += len(m) + 4
 	}
@@ -108,10 +124,12 @@ func (w *Write) bytes() int {
 }
 
 // Written is what a write made: the model's result, and the config version
-// it made, when it made one.
+// it made, when it made one, or the status the Admin API answered an
+// admin_exec write.
 type Written struct {
 	Version uint64
 	Text    string
+	Status  int
 }
 
 // staleError says a write was not made because the config changed since
@@ -125,14 +143,15 @@ func (e *staleError) Error() string { return e.msg }
 // is told to read the config again.
 func errWriteStale(msg string) error { return &staleError{msg: msg} }
 
-// viewWrite returns w as the panel sees it: arguments redacted, and nothing
-// else changed.
+// viewWrite returns w as the panel sees it: arguments and an exec's request
+// and result redacted, and nothing else changed.
 func (a *Assistant) viewWrite(red *redactor, w *Write) *Write {
 	if w == nil {
 		return nil
 	}
 	v := w.clone()
 	v.Args = json.RawMessage(red.text(string(w.Args)))
+	v.Path, v.Query, v.Body, v.Result = red.text(w.Path), red.text(w.Query), red.text(w.Body), red.text(w.Result)
 	return v
 }
 
@@ -182,8 +201,9 @@ func (a *Assistant) stageWrite(c *chat, w *Write) error {
 }
 
 // writeCall makes the write a write tool prepared: at once when the user's
-// confirm_writes is off, else kept with the conversation and ended with a
-// confirm event, and says what the model is told.
+// confirm_writes is off, or when it changes nothing (an admin_exec GET), else
+// kept with the conversation and ended with a confirm event, and says what
+// the model is told.
 func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 	switch {
 	case len(w.Args) > MaxWriteBytes:
@@ -192,13 +212,13 @@ func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 		return "", errors.New("the chat was stopped, and the write was not made")
 	case call.expired != nil && call.expired.Load():
 		return "", errors.New("the write took too long, and was not made")
-	case !c.a.Settings().ConfirmWrites(c.user):
+	case !c.a.Settings().ConfirmWrites(c.user) || adminExecRead(w):
 		out, err := c.a.executeWrite(t, call, w, true)
 		if err != nil {
-			c.a.auditWrite(c.user, c.conv.ID, w, OutcomeFailed, 0, err.Error())
+			c.a.auditWrite(c.user, c.conv.ID, w, OutcomeFailed, execFailure(err), err.Error())
 			return "", err
 		}
-		c.a.auditWrite(c.user, c.conv.ID, w, OutcomeApplied, out.Version, "")
+		c.a.auditWrite(c.user, c.conv.ID, w, OutcomeApplied, out, "")
 		return out.Text, nil
 	}
 	if err := c.a.stageWrite(c, w); err != nil {
@@ -223,7 +243,7 @@ func (a *Assistant) settleWrite(user, convID string, w *Write, status string, ou
 		v = conv.Write.clone()
 		v.Status, v.Error = status, detail
 		if out != nil {
-			v.Version, v.Result = out.Version, out.Text
+			v.Version, v.Result, v.StatusCode = out.Version, out.Text, out.Status
 		}
 		conv.Write = v
 		conv.WriteNote = writeNoteFor(v)
@@ -238,14 +258,17 @@ func (a *Assistant) settleWrite(user, convID string, w *Write, status string, ou
 
 // writeNoteFor says what the model is told of a write once it is decided.
 func writeNoteFor(w *Write) string {
-	who := w.Tool
-	if w.Summary != "" {
-		who += " (" + clip(w.Summary, maxSummaryBytes) + ")"
-	}
+	who := writeName(w)
 	switch w.Status {
 	case WriteApplied:
+		if w.Tool == ToolAdminExec {
+			return fmt.Sprintf("The %s was confirmed and made: the Admin API answered %d. Its result: %s", who, w.StatusCode, w.Result)
+		}
 		return fmt.Sprintf("The write %s was confirmed and saved as config version %d.", who, w.Version)
 	case WriteCancelled:
+		if w.Tool == ToolAdminExec {
+			return fmt.Sprintf("The %s was cancelled: nothing was sent.", who)
+		}
 		return fmt.Sprintf("The write %s was cancelled: nothing changed.", who)
 	case WriteExpired:
 		return fmt.Sprintf("The write %s was not saved: %s", who, w.Error)
@@ -255,11 +278,40 @@ func writeNoteFor(w *Write) string {
 	return ""
 }
 
+// writeName names a write for the model: its tool and summary, or an exec's
+// method, path and query.
+func writeName(w *Write) string {
+	var s string
+	if w.Tool == ToolAdminExec {
+		s = ToolAdminExec + " " + w.Method + " " + w.Path
+		if w.Query != "" {
+			s += "?" + w.Query
+		}
+	} else {
+		s = w.Tool
+	}
+	if w.Summary != "" {
+		s += " (" + clip(w.Summary, maxSummaryBytes) + ")"
+	}
+	return s
+}
+
 // auditWrite adds the audit entry of a write that was made, or tried to be:
-// its user, conversation, tool, members, version and result.
-func (a *Assistant) auditWrite(user, conv string, w *Write, outcome string, version uint64, detail string) {
-	a.Audit(AuditEntry{User: user, Kind: AuditWrite, Conversation: conv, Tool: w.Tool, Members: slices.Clone(w.Members),
-		Outcome: outcome, Version: version, Detail: detail})
+// its user, conversation, tool, members, version and result, or for an
+// admin_exec write its method, path, the API's status and its answer.
+func (a *Assistant) auditWrite(user, conv string, w *Write, outcome string, out *Written, detail string) {
+	e := AuditEntry{User: user, Kind: AuditWrite, Conversation: conv, Tool: w.Tool, Members: slices.Clone(w.Members),
+		Outcome: outcome, Detail: detail}
+	if out != nil {
+		e.Version = out.Version
+	}
+	if w.Tool == ToolAdminExec {
+		e.Kind, e.Method, e.Path, e.Member = AuditExec, w.Method, w.Path, w.Member
+		if out != nil {
+			e.Status, e.Result = out.Status, clip(out.Text, maxAuditResult)
+		}
+	}
+	a.Audit(e)
 }
 
 // writeOf returns user's conversation conv and a copy of the write id it
@@ -348,10 +400,6 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 		_ = r.JSON(400, writeAnswer{Outcome: OutcomeRefused, Error: "a confirm names the write's revision"})
 		return
 	}
-	if body.ETag == "" {
-		_ = r.JSON(400, writeAnswer{Outcome: OutcomeRefused, Error: "a confirm names the config's ETag it saw"})
-		return
-	}
 	// One confirm at a time: two of one write make it once.
 	a.writeMu.Lock()
 	defer a.writeMu.Unlock()
@@ -360,6 +408,8 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 		_ = r.JSON(status, writeAnswer{Outcome: OutcomeRefused, Error: msg})
 		return
 	}
+	// A config change names the ETag it was checked on; an admin_exec request
+	// is no config change, and names none.
 	view := func() *Write { return a.viewWrite(a.redactor(s), w) }
 	switch {
 	case w.Status != WritePending:
@@ -370,7 +420,10 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 		_ = r.JSON(409, writeAnswer{Outcome: OutcomeRefused, Write: view(),
 			Error: "the write changed since it was confirmed: review it again"})
 		return
-	case body.ETag != w.BaseETag:
+	case w.BaseETag != "" && body.ETag == "":
+		_ = r.JSON(400, writeAnswer{Outcome: OutcomeRefused, Write: view(), Error: "a confirm names the config's ETag it saw"})
+		return
+	case w.BaseETag != "" && body.ETag != w.BaseETag:
 		_ = r.JSON(409, writeAnswer{Outcome: OutcomeRefused, Write: view(),
 			Error: "the ETag is not the one this write was checked on: review it again"})
 		return
@@ -400,15 +453,20 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 			a.expireWrite(r, user, conv.ID, w, se.Error())
 			return
 		}
-		v := a.settleWrite(user, conv.ID, w, WriteFailed, nil, err.Error())
-		a.auditWrite(user, conv.ID, w, OutcomeFailed, 0, err.Error())
+		failed := execFailure(err)
+		v := a.settleWrite(user, conv.ID, w, WriteFailed, failed, err.Error())
+		a.auditWrite(user, conv.ID, w, OutcomeFailed, failed, err.Error())
 		a.o.Logf("console: %q: the write %s (%s) failed: %s", user, w.ID, w.Tool, err.Error())
 		_ = r.JSON(422, writeAnswer{Outcome: OutcomeFailed, Error: err.Error(), Write: a.viewWrite(a.redactor(s), v)})
 		return
 	}
 	v := a.settleWrite(user, conv.ID, w, WriteApplied, out, "")
-	a.auditWrite(user, conv.ID, w, OutcomeApplied, out.Version, "")
-	a.o.Logf("console: %q: the write %s (%s) was confirmed: config version %d", user, w.ID, w.Tool, out.Version)
+	a.auditWrite(user, conv.ID, w, OutcomeApplied, out, "")
+	if w.Tool == ToolAdminExec {
+		a.o.Logf("console: %q: the exec %s %s was confirmed: the Admin API answered %d", user, w.Method, w.Path, out.Status)
+	} else {
+		a.o.Logf("console: %q: the write %s (%s) was confirmed: config version %d", user, w.ID, w.Tool, out.Version)
+	}
 	_ = r.JSON(200, writeAnswer{Outcome: OutcomeApplied, Version: out.Version, Write: a.viewWrite(a.redactor(s), v)})
 }
 
@@ -416,7 +474,7 @@ func (a *Assistant) confirmWrite(r *console.Request, user, id string, body write
 // checked: nothing is saved, the write expires, and the log says why.
 func (a *Assistant) expireWrite(r *console.Request, user, convID string, w *Write, msg string) {
 	v := a.settleWrite(user, convID, w, WriteExpired, nil, msg)
-	a.auditWrite(user, convID, w, OutcomeExpired, w.BaseVersion, msg)
+	a.auditWrite(user, convID, w, OutcomeExpired, &Written{Version: w.BaseVersion}, msg)
 	a.o.Logf("console: %q: the write %s (%s) expired: %s", user, w.ID, w.Tool, msg)
 	_ = r.JSON(412, writeAnswer{Outcome: OutcomeExpired, Error: msg, Write: a.viewWrite(a.redactor(a.Settings()), v)})
 }
@@ -453,7 +511,7 @@ func (a *Assistant) cancelWrite(r *console.Request, user, id string, body writeB
 		return
 	}
 	v := a.settleWrite(user, conv.ID, w, WriteCancelled, nil, "")
-	a.auditWrite(user, conv.ID, w, OutcomeCancelled, 0, "")
+	a.auditWrite(user, conv.ID, w, OutcomeCancelled, nil, "")
 	a.o.Logf("console: %q: the write %s (%s) was cancelled: nothing changed", user, w.ID, w.Tool)
 	_ = r.JSON(200, writeAnswer{Outcome: OutcomeCancelled, Write: a.viewWrite(a.redactor(s), v)})
 }

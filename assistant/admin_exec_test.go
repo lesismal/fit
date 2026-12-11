@@ -1,0 +1,564 @@
+package assistant
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/lesismal/fit/assistant/internal/fakeapi"
+)
+
+// execAPI is a fake Admin API for admin_exec: every request it takes is kept,
+// and it answers with what the test set.
+type execAPI struct {
+	mu     sync.Mutex
+	calls  []execCall
+	status int
+	ctype  string
+	body   string
+	etag   string
+}
+
+// execCall is a request execAPI took.
+type execCall struct {
+	Method, URI, CType, IfMatch, Body string
+}
+
+// newExecAPI returns a fake that answers every request with status, body and
+// ETag; a status of 0 is 200.
+func newExecAPI(status int, ctype, body, etag string) *execAPI {
+	return &execAPI{status: status, ctype: ctype, body: body, etag: etag}
+}
+
+func (e *execAPI) handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		e.mu.Lock()
+		e.calls = append(e.calls, execCall{Method: r.Method, URI: r.URL.RequestURI(), CType: r.Header.Get("Content-Type"),
+			IfMatch: r.Header.Get("If-Match"), Body: string(b)})
+		status, ctype, body, etag := e.status, e.ctype, e.body, e.etag
+		e.mu.Unlock()
+		if status == 0 {
+			status = 200
+		}
+		if ctype != "" {
+			w.Header().Set("Content-Type", ctype)
+		}
+		if etag != "" {
+			w.Header().Set("ETag", etag)
+		}
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	})
+}
+
+// taken returns the requests the fake took.
+func (e *execAPI) taken() []execCall {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]execCall(nil), e.calls...)
+}
+
+// execFixture is a chat fixture on execAPI, whose model answers sc's turns.
+type execFixture struct {
+	*chatFixture
+	sc  *script
+	api *execAPI
+}
+
+// startExec starts an assistant on the fake Admin API, with settings extra,
+// whose model answers turns.
+func startExec(t *testing.T, extra string, api *execAPI, turns ...fakeapi.Turn) *execFixture {
+	t.Helper()
+	sc := &script{turns: turns}
+	f := startChat(t, extra, sc.next, func(o *Options) { o.API = api.handler() })
+	return &execFixture{chatFixture: f, sc: sc, api: api}
+}
+
+// execTurn is the model's answer that calls admin_exec with args.
+func execTurn(id string, args map[string]any) fakeapi.Turn {
+	b, _ := json.Marshal(args)
+	return fakeapi.Turn{Calls: []fakeapi.Call{call(id, ToolAdminExec, string(b))}}
+}
+
+// execConfirm confirms a write as the fixture's browser, naming no ETag: an
+// admin_exec request is no config change.
+func execConfirm(t *testing.T, f *chatFixture, conv, id string, rev int) (int, writeAnswer) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"conversation": conv, "revision": rev})
+	status, out := f.do("POST", "/api/m/ai/writes/"+id+"/confirm", string(body))
+	var res writeAnswer
+	if status != 0 && json.Unmarshal([]byte(out), &res) != nil {
+		t.Errorf("a confirm's answer is not JSON: %s", out)
+	}
+	return status, res
+}
+
+// execCancel cancels a write as the fixture's browser.
+func execCancel(t *testing.T, f *chatFixture, conv, id string, rev int) (int, writeAnswer) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"conversation": conv, "revision": rev})
+	status, out := f.do("POST", "/api/m/ai/writes/"+id+"/cancel", string(body))
+	var res writeAnswer
+	_ = json.Unmarshal([]byte(out), &res)
+	return status, res
+}
+
+// execAudit reads the audit log as the fixture's browser.
+func execAudit(t *testing.T, f *chatFixture, query string) []AuditEntry {
+	t.Helper()
+	status, body := f.do("GET", "/api/m/ai/audit"+query, "")
+	var out struct {
+		Entries []AuditEntry `json:"entries"`
+	}
+	if status != 200 || json.Unmarshal([]byte(body), &out) != nil {
+		t.Fatalf("audit: %d %s", status, body)
+	}
+	return out.Entries
+}
+
+// purgeExec is an admin_exec request that changes a cache, with a query and a
+// JSON body.
+var purgeExec = map[string]any{"summary": "Purge the cache's main zone", "method": "POST", "path": "/cache/purge",
+	"query": "zone=main", "body": `{"zone":"main","all":true}`, "body_format": "json"}
+
+// TestAdminExecConfirmRunsOnce: admin_exec's request waits for the person
+// with its method, path, query and body on the card; the confirm makes it
+// exactly once, answered with the status and the body, and recorded in the
+// audit log as an exec; a replay is refused, and the model hears the status
+// and the answer on its next turn.
+func TestAdminExecConfirmRunsOnce(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{"purged":2,"version":2}`, `"etag-2"`)
+	f := startExec(t, `"default_level": "write"`, api, execTurn("e1", purgeExec))
+	s := f.chat(`{"message": "purge the cache"}`)
+	conv, w := confirmEvent(t, s)
+	switch {
+	case w.ID == "" || w.Tool != ToolAdminExec || w.Summary != "Purge the cache's main zone":
+		t.Fatalf("the write: %+v", w)
+	case w.Method != "POST" || w.Path != "/cache/purge" || w.Query != "zone=main" || w.BodyFormat != "json":
+		t.Errorf("the request on the card: %+v", w)
+	case w.Body != `{"zone":"main","all":true}`:
+		t.Errorf("the body on the card: %q", w.Body)
+	case w.Revision != 1 || w.Status != WritePending || !w.Valid || w.BaseETag != "":
+		t.Errorf("the write: %+v", w)
+	}
+	if calls := api.taken(); len(calls) != 0 {
+		t.Errorf("a write that waits for the person was made: %+v", calls)
+	}
+	// The write is kept with the conversation.
+	if c := f.conversation(conv); c.Write == nil || c.Write.ID != w.ID || c.Write.Status != WritePending || c.Write.Method != "POST" {
+		t.Fatalf("the conversation's write: %+v", c.Write)
+	}
+
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 200 || ans.Outcome != OutcomeApplied {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	if ans.Write == nil || ans.Write.Status != WriteApplied || ans.Write.StatusCode != 200 ||
+		!bytes.Contains([]byte(ans.Write.Result), []byte(`"purged":2`)) || !bytes.Contains([]byte(ans.Write.Result), []byte(`"status":200`)) {
+		t.Errorf("the confirm's write: %+v", ans.Write)
+	}
+	calls := api.taken()
+	if len(calls) != 1 {
+		t.Fatalf("the Admin API took %d requests: %+v", len(calls), calls)
+	}
+	c := calls[0]
+	if c.Method != "POST" || c.URI != "/cache/purge?zone=main" || c.CType != "application/json" || c.Body != `{"zone":"main","all":true}` || c.IfMatch != "" {
+		t.Errorf("the request the Admin API took: %+v", c)
+	}
+	// A replay is refused, and makes nothing.
+	if status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision); status != 409 || ans.Outcome != OutcomeRefused {
+		t.Errorf("a replay: %d %+v", status, ans)
+	}
+	if len(api.taken()) != 1 {
+		t.Errorf("a replay made the request again: %+v", api.taken())
+	}
+	// The audit log has it as an exec: its user, conversation, method, path
+	// and the status and result.
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 {
+		t.Fatalf("the audit log's execs: %+v", entries)
+	}
+	e := entries[0]
+	if e.User != "ada" || e.Conversation != conv || e.Kind != AuditExec || e.Tool != ToolAdminExec ||
+		e.Method != "POST" || e.Path != "/cache/purge" || e.Status != 200 || e.Outcome != OutcomeApplied {
+		t.Errorf("the audit entry: %+v", e)
+	}
+	if !bytes.Contains([]byte(e.Result), []byte(`"purged":2`)) {
+		t.Errorf("the audit entry's result: %q", e.Result)
+	}
+	if writes := execAudit(t, f.chatFixture, "?kind=write"); len(writes) != 0 {
+		t.Errorf("an exec is logged as a write: %+v", writes)
+	}
+	// The model hears the status and the answer on its next turn.
+	f.sc.turns, f.sc.n = []fakeapi.Turn{{Text: "Done."}}, 0
+	if s := f.chat(`{"conversation": "` + conv + `", "message": "and now?"}`); s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	reqs := f.model.Requests()
+	if sys := fakeapi.System(reqs[len(reqs)-1]); !bytes.Contains([]byte(sys), []byte("the Admin API answered 200")) ||
+		!bytes.Contains([]byte(sys), []byte(`"purged":2`)) {
+		t.Errorf("the model was not told the request's status and answer: %s", sys)
+	}
+}
+
+// TestAdminExecCancelChangesNothing: a cancel drops the request and sends
+// nothing; a confirm after it is refused.
+func TestAdminExecCancelChangesNothing(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{"ok":true}`, "")
+	f := startExec(t, `"default_level": "write"`, api, execTurn("e1", purgeExec))
+	s := f.chat(`{"message": "purge the cache"}`)
+	conv, w := confirmEvent(t, s)
+	status, ans := execCancel(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 200 || ans.Outcome != OutcomeCancelled {
+		t.Fatalf("the cancel: %d %+v", status, ans)
+	}
+	if ans.Write == nil || ans.Write.Status != WriteCancelled || ans.Write.StatusCode != 0 {
+		t.Errorf("the cancel's write: %+v", ans.Write)
+	}
+	if calls := api.taken(); len(calls) != 0 {
+		t.Errorf("a cancelled request was sent: %+v", calls)
+	}
+	if c := f.conversation(conv); c.Write == nil || c.Write.Status != WriteCancelled {
+		t.Errorf("the conversation's write: %+v", c.Write)
+	}
+	if status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision); status != 409 || ans.Outcome != OutcomeRefused {
+		t.Errorf("a confirm after the cancel: %d %+v", status, ans)
+	}
+	if len(api.taken()) != 0 {
+		t.Errorf("a confirm after the cancel sent the request: %+v", api.taken())
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeCancelled || entries[0].Method != "POST" || entries[0].Path != "/cache/purge" {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecConcurrentConfirm: two confirms of one request send it once:
+// one answers 200, the other 409.
+func TestAdminExecConcurrentConfirm(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{"ok":true}`, "")
+	f := startExec(t, `"default_level": "write"`, api, execTurn("e1", purgeExec))
+	s := f.chat(`{"message": "purge the cache"}`)
+	conv, w := confirmEvent(t, s)
+	body, _ := json.Marshal(map[string]any{"conversation": conv, "revision": w.Revision})
+	var wg sync.WaitGroup
+	statuses := make([]int, 2)
+	for i := range statuses {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			statuses[i], _ = f.do("POST", "/api/m/ai/writes/"+w.ID+"/confirm", string(body))
+		}(i)
+	}
+	wg.Wait()
+	ok, refused := 0, 0
+	for _, status := range statuses {
+		switch status {
+		case 200:
+			ok++
+		case 409:
+			refused++
+		}
+	}
+	if ok != 1 || refused != 1 {
+		t.Fatalf("the concurrent confirms: %v", statuses)
+	}
+	if calls := api.taken(); len(calls) != 1 {
+		t.Errorf("the request was sent %d times: %+v", len(calls), calls)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeApplied || entries[0].Status != 200 {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecWithoutConfirmation: when the user's confirm_writes is off, a
+// request is made at once, with no confirm event, and the audit log has it.
+func TestAdminExecWithoutConfirmation(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{"version":2}`, "")
+	f := startExec(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`, api,
+		execTurn("e1", purgeExec), fakeapi.Turn{Text: "Purged."})
+	s := f.chat(`{"message": "purge the cache"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	if len(s.of(EventConfirm)) != 0 {
+		t.Error("a request with confirmation off sent a confirm event")
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`"status":200`)) ||
+		!bytes.Contains([]byte(res[0].Content), []byte(`"version":2`)) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	if calls := api.taken(); len(calls) != 1 || calls[0].Method != "POST" || calls[0].Body != `{"zone":"main","all":true}` {
+		t.Fatalf("the requests the Admin API took: %+v", calls)
+	}
+	if c := f.conversation(s.of(EventStart)[0].Conversation); c.Write != nil {
+		t.Errorf("a request with confirmation off was kept: %+v", c.Write)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeApplied || entries[0].Status != 200 || entries[0].Method != "POST" {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecGETRunsAtOnce: a GET changes nothing, and runs without a
+// confirm event, so the model reads a state after a change; the audit log
+// still has it.
+func TestAdminExecGETRunsAtOnce(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{"state":"running"}`, "")
+	f := startExec(t, `"default_level": "write"`, api,
+		execTurn("e1", map[string]any{"summary": "Read the status", "method": "GET", "path": "/status"}),
+		fakeapi.Turn{Text: "It is running."})
+	s := f.chat(`{"message": "is it running?"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	if len(s.of(EventConfirm)) != 0 {
+		t.Error("a GET asked for a confirmation")
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`"state":"running"`)) ||
+		!bytes.Contains([]byte(res[0].Content), []byte(`"status":200`)) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	calls := api.taken()
+	if len(calls) != 1 || calls[0].Method != "GET" || calls[0].URI != "/status" || calls[0].Body != "" || calls[0].CType != "" {
+		t.Fatalf("the requests the Admin API took: %+v", calls)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Method != "GET" || entries[0].Path != "/status" || entries[0].Status != 200 {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecRefusedPaths: the paths that issue or revoke a token, change
+// the Admin API's own listener or tunnel, import or export a whole config, or
+// change a manager's records are refused whatever the method, and so is the
+// console's own API; nothing is sent.
+func TestAdminExecRefusedPaths(t *testing.T) {
+	cases := []struct{ path, why string }{
+		{"/tokens", "refused"},
+		{"/tokens/llm", "refused"},
+		{"/api-tokens", "refused"},
+		{"/api-tokens/0123", "refused"},
+		{"/admin-api", "refused"},
+		{"/admin-api/tunnel", "refused"},
+		{"/config/import", "refused"},
+		{"/config/export", "refused"},
+		{"/node/managed", "refused"},
+		{"/%74okens/llm", "refused"},
+		{"/tokens%2Fllm", "refused"},
+		{"/api-tokens%2f0123", "refused"},
+		{"/config/%2e%2e/node/managed", "refused"},
+		{"/%2Fapi-tokens", "refused"},
+		{"/api%2Fm%2Fai%2Fchat", "console's own API"},
+		{"/api/m/ai/chat", "console's own API"},
+		{"/api/session", "console's own API"},
+		{"status", "must start with /"},
+		{"//evil.example/x", "not //host"},
+		{"/status?x=1", "query is its own argument"},
+		{"/status%zz", "not a plain path"},
+	}
+	for _, c := range cases {
+		for _, method := range []string{"GET", "POST", "PUT", "DELETE"} {
+			args := map[string]any{"summary": "Try a path", "method": method, "path": c.path}
+			b, _ := json.Marshal(args)
+			if _, err := prepareAdminExec(&Call{Args: b}); err == nil || !strings.Contains(err.Error(), c.why) {
+				t.Errorf("%s %s: %v, want a refusal saying %q", method, c.path, err, c.why)
+			}
+		}
+	}
+	// The request is checked again once it is decided: a write kept in the
+	// store, checked by other rules, sends nothing.
+	api := newExecAPI(200, "application/json", `{}`, "")
+	f := startExec(t, `"default_level": "write"`, api)
+	c := &Call{Context: context.Background(), a: f.a, Settings: f.a.Settings()}
+	for _, path := range []string{"/tokens/llm", "/admin-api/tunnel", "/api/m/ai/chat", "/%74okens/llm", "/config/%2e%2e/node/managed"} {
+		args, _ := json.Marshal(map[string]any{"summary": "A kept request", "method": "POST", "path": path})
+		w := &Write{Tool: ToolAdminExec, Args: args}
+		if _, err := executeAdminExec(c, w); err == nil {
+			t.Errorf("the kept request to %s was made", path)
+		}
+	}
+	if calls := api.taken(); len(calls) != 0 {
+		t.Errorf("a refused path was sent: %+v", calls)
+	}
+}
+
+// TestAdminExecInvalidArgs: a call that is not a request is refused with its
+// reason, and nothing waits for the person.
+func TestAdminExecInvalidArgs(t *testing.T) {
+	base := func() map[string]any {
+		return map[string]any{"summary": "A request", "method": "POST", "path": "/cache/purge"}
+	}
+	cases := map[string]struct {
+		edit map[string]any
+		why  string
+	}{
+		"summary":      {map[string]any{"summary": "  "}, "summary says what the request does"},
+		"method":       {map[string]any{"method": "HEAD"}, "method is one of"},
+		"body format":  {map[string]any{"body_format": "yaml", "body": "{}"}, `body_format is "json" or "text"`},
+		"GET body":     {map[string]any{"method": "GET", "body": "{}"}, "a GET has no body"},
+		"query":        {map[string]any{"query": "a=%zz"}, "the query does not parse"},
+		"if_match":     {map[string]any{"if_match": "a\x01b"}, "if_match holds a control character"},
+		"summary long": {map[string]any{"summary": strings.Repeat("x", maxSummaryBytes+1)}, "summary is at most"},
+	}
+	for name, c := range cases {
+		args := base()
+		for k, v := range c.edit {
+			args[k] = v
+		}
+		b, _ := json.Marshal(args)
+		if _, err := prepareAdminExec(&Call{Args: b}); err == nil || !strings.Contains(err.Error(), c.why) {
+			t.Errorf("%s: %v, want a refusal saying %q", name, err, c.why)
+		}
+	}
+}
+
+// TestAdminExecCutAndRedacts: an answer is cut to max_tool_result_bytes and
+// redacted, on its way to the model and into the write the panel keeps.
+func TestAdminExecCutAndRedacts(t *testing.T) {
+	const secret = "Bearer abcdefghijklmnop1234"
+	body := `{"log":"` + secret + `","padding":"` + strings.Repeat("x", 4000) + `"}`
+	t.Run("direct", func(t *testing.T) {
+		api := newExecAPI(200, "application/json", body, "")
+		f := startExec(t, `"default_level": "write", "limits": {"max_tool_result_bytes": 400}`, api,
+			execTurn("e1", map[string]any{"summary": "Read a large state", "method": "GET", "path": "/status"}),
+			fakeapi.Turn{Text: "Read."})
+		s := f.chat(`{"message": "read it"}`)
+		res := s.of(EventToolResult)
+		if len(res) != 1 || res[0].Error {
+			t.Fatalf("the call's result: %+v", res)
+		}
+		if len(res[0].Content) > 600 || !bytes.Contains([]byte(res[0].Content), []byte("[cut:")) {
+			t.Errorf("the result is not cut to the bound: %d bytes %q", len(res[0].Content), res[0].Content)
+		}
+		if bytes.Contains([]byte(res[0].Content), []byte("abcdefghijklmnop1234")) ||
+			!bytes.Contains([]byte(res[0].Content), []byte(Redacted)) {
+			t.Errorf("the result is not redacted: %q", res[0].Content)
+		}
+	})
+	t.Run("confirmed", func(t *testing.T) {
+		api := newExecAPI(200, "application/json", body, "")
+		f := startExec(t, `"default_level": "write", "limits": {"max_tool_result_bytes": 400}`, api, execTurn("e1", purgeExec))
+		s := f.chat(`{"message": "purge the cache"}`)
+		conv, w := confirmEvent(t, s)
+		status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+		if status != 200 || ans.Write == nil {
+			t.Fatalf("the confirm: %d %+v", status, ans)
+		}
+		if len(ans.Write.Result) > 600 || !bytes.Contains([]byte(ans.Write.Result), []byte("[cut:")) {
+			t.Errorf("the write's result is not cut to the bound: %d bytes", len(ans.Write.Result))
+		}
+		if bytes.Contains([]byte(ans.Write.Result), []byte("abcdefghijklmnop1234")) ||
+			!bytes.Contains([]byte(ans.Write.Result), []byte(Redacted)) {
+			t.Errorf("the write's result is not redacted: %q", ans.Write.Result)
+		}
+	})
+}
+
+// TestAdminExecAPIErrorIsAudited: a request the Admin API refuses fails with
+// its status and answer, and the audit log keeps it.
+func TestAdminExecAPIErrorIsAudited(t *testing.T) {
+	api := newExecAPI(422, "application/json", `{"error":"the config does not check"}`, "")
+	f := startExec(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`, api,
+		execTurn("e1", map[string]any{"summary": "Save the config text", "method": "PUT", "path": "/config/text",
+			"query": "format=conf&members=admin", "body": "admin { address = 127.0.0.1:2019 }", "body_format": "text",
+			"if_match": `"etag-1"`}),
+		fakeapi.Turn{Text: "It was refused."})
+	s := f.chat(`{"message": "save it"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || !res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte("the Admin API answered 422")) ||
+		!bytes.Contains([]byte(res[0].Content), []byte("the config does not check")) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	calls := api.taken()
+	if len(calls) != 1 || calls[0].Method != "PUT" || calls[0].URI != "/config/text?format=conf&members=admin" ||
+		calls[0].CType != "text/plain" || calls[0].IfMatch != `"etag-1"` {
+		t.Fatalf("the request the Admin API took: %+v", calls)
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeFailed || entries[0].Status != 422 ||
+		!bytes.Contains([]byte(entries[0].Result), []byte("the config does not check")) {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecConfirmAPIError: a confirmed request the API refuses fails the
+// write with the status and answer, and the audit log keeps it.
+func TestAdminExecConfirmAPIError(t *testing.T) {
+	api := newExecAPI(500, "application/json", `{"error":"the change failed"}`, "")
+	f := startExec(t, `"default_level": "write"`, api, execTurn("e1", purgeExec))
+	s := f.chat(`{"message": "purge the cache"}`)
+	conv, w := confirmEvent(t, s)
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 422 || ans.Outcome != OutcomeFailed {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	if ans.Write == nil || ans.Write.Status != WriteFailed || ans.Write.StatusCode != 500 ||
+		!bytes.Contains([]byte(ans.Write.Error), []byte("the Admin API answered 500")) {
+		t.Errorf("the confirm's write: %+v", ans.Write)
+	}
+	if calls := api.taken(); len(calls) != 1 {
+		t.Errorf("the request was sent %d times", len(calls))
+	}
+	entries := execAudit(t, f.chatFixture, "?kind=exec")
+	if len(entries) != 1 || entries[0].Outcome != OutcomeFailed || entries[0].Status != 500 {
+		t.Errorf("the audit log's execs: %+v", entries)
+	}
+}
+
+// TestAdminExecBelowLevel: a call of admin_exec by a user whose level is
+// below write is not run, is not offered, and says the level it needs.
+func TestAdminExecBelowLevel(t *testing.T) {
+	api := newExecAPI(200, "application/json", `{}`, "")
+	f := startExec(t, `"default_level": "propose"`, api, execTurn("e1", purgeExec), fakeapi.Turn{Text: "I cannot."})
+	s := f.chat(`{"message": "purge the cache"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || !res[0].Error {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	for _, want := range []string{"ada's level is propose", "needs the level write"} {
+		if !bytes.Contains([]byte(res[0].Content), []byte(want)) {
+			t.Errorf("the result does not say %q: %s", want, res[0].Content)
+		}
+	}
+	if calls := api.taken(); len(calls) != 0 {
+		t.Errorf("a request below the write level was sent: %+v", calls)
+	}
+	if fakeapi.HasTool(f.model.Requests()[0], ToolAdminExec) {
+		t.Error("admin_exec is offered below the write level")
+	}
+	if entries := execAudit(t, f.chatFixture, "?kind=exec"); len(entries) != 0 {
+		t.Errorf("a refused call has an exec audit entry: %+v", entries)
+	}
+}
+
+// TestAdminExecTool: admin_exec is a write tool of the Admin API's group, and
+// the MCP server does not serve it.
+func TestAdminExecTool(t *testing.T) {
+	tool := adminExecTool()
+	if tool.Name != ToolAdminExec || tool.Level != "write" || tool.Kind != KindWrite || tool.Group != GroupAdmin ||
+		tool.Prepare == nil || tool.Execute == nil {
+		t.Fatalf("the tool: %+v", tool)
+	}
+	if Served(tool) {
+		t.Error("admin_exec is served to outside agents")
+	}
+	if !isObject(tool.Parameters) {
+		t.Error("admin_exec's parameters are not a JSON Schema object")
+	}
+}
