@@ -73,14 +73,17 @@
         h('div', h('ol.small.ai-prop__steps', (p.steps || []).map(function (s) { return h('li', word(UI, 'tool.' + s.tool), ': ', s.summary); })),
           p.changed && p.changed.length ? h('div.small.muted', t('pr.changes', { members: p.changed.join(', ') })) : null));
     }
-    // failureAsk is Ask AI on an entry that failed, was refused or expired: the panel explains it and what to do. The
+    // failureAsk is Ask AI on an entry that failed, was refused or expired: the panel explains it and what to do, an
+    // exec's failure through the admin-ops skill, which knows the Admin API's paths and how to read and retry them. The
     // Audit log is a record, but its failures are exactly where the person wants to know why. / failureAsk 为失败、被拒绝
-    // 或过期的记录提供“问 AI”：由面板解释原因与处理办法。审计日志是记录，但其中的失败正是用户想知道原因之处。
+    // 或过期的记录提供“问 AI”：由面板解释原因与处理办法；exec 的失败交给 admin-ops 技能，它知道管理 API 的路径以及如何重读与重试。
+    // 审计日志是记录，但其中的失败正是用户想知道原因之处。
     function failureAsk(e) {
       if (['failed', 'refused', 'expired', 'error'].indexOf(e.outcome) < 0) return null;
       if (!window.FitAI || !FitAI.askButton) return null;
+      var skill = e.kind === 'exec' ? 'admin-ops' : 'explain';
       return FitAI.askButton(function () {
-        return { skill: 'explain', message: t('au.ask'), inputs: { error: [e.outcome, e.detail || ''].filter(Boolean).join(': ') },
+        return { skill: skill, message: t('au.ask'), inputs: { error: [e.outcome, e.detail || ''].filter(Boolean).join(': ') },
           selection: { kind: e.kind, user: e.user, conversation: e.conversation, outcome: e.outcome, detail: e.detail,
             tool: e.tool, members: e.members, version: e.version, proposal: e.proposal, method: e.method, path: e.path, status: e.status } };
       }, { label: false });

@@ -634,8 +634,8 @@ differences and their counts) and `POST /config/reconcile` (a JSON body of the c
 ## The assistant
 
 `admin.assistant` sets up the workbench's assistant (see
-[decision 031](decisions/031-assistant.md), [039](decisions/039-assistant-switch.md) and
-[043](decisions/043-ai-write-access.md)): the
+[decision 031](decisions/031-assistant.md), [039](decisions/039-assistant-switch.md),
+[043](decisions/043-ai-write-access.md) and [044](decisions/044-assistant-admin-exec.md)): the
 console serves the module `ai`, and the workbench's menu shows **Assistant**. It needs
 `admin.console`; without `admin.assistant` the module is still served, with the assistant off, so
 that its Settings page can set it up. `admin.store` keeps the on/off switch (with the settings and
@@ -719,7 +719,7 @@ certificates, the cache, the media libraries, channels and playback sessions, th
 their locks, the BitTorrent torrents, tracker and feeds, the sync pipelines, where the effective
 config's parts came from, fit's own log and the access log, check a config as `fit validate` does,
 convert nginx or Caddyfile text, and ask the user; at the `write` level they also save changes,
-through the three write tools below. They run on the console's pool, through the Admin API in
+through the write tools below. They run on the console's pool, through the Admin API in
 process, each within 30 seconds, but `page_save`, which may wait for the person to confirm the
 page's review. Every result is redacted before the model sees it (keys, password hashes,
 tokens, private keys, the providers' keys, `data.redact`'s patterns, and the members no tool reads:
@@ -760,11 +760,11 @@ too, at level `write`, and offered only to a user whose level reaches it).
 
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
-(also the propose tools), `apply` (also applies proposals) and `write` (also saves changes:
-`config_write`, `proposal_apply` and `page_save`, after the person confirms them — in the panel for
-`config_write` and `proposal_apply`, in the page's own review for `page_save` — unless their
-`confirm_writes` is off), each including the ones before it; `edit` when left out, so the assistant
-drafts changes and the person saves them.
+(also the propose tools), `apply` (also applies proposals) and `write` (also saves changes and runs
+Admin API requests: `config_write`, `proposal_apply`, `admin_exec` and `page_save`, after the person
+confirms a change — in the panel for all but `page_save`, in the page's own review for it — unless
+their `confirm_writes` is off; a `GET` through `admin_exec` runs at once), each including the ones
+before it; `edit` when left out, so the assistant drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.
@@ -799,7 +799,7 @@ refuses applies nothing, and the proposal stays with the reason, which the model
 a user whose level is `apply` or `write` applies; `propose` users' proposals wait for one, who sees
 every user's pending proposals on the **Proposals** page.
 
-**Writes.** A user whose level is `write` has the three write tools, and the assistant saves through
+**Writes.** A user whose level is `write` has the four write tools, and the assistant saves through
 them as that user:
 
 | Tool | Level | What it does |
@@ -807,6 +807,7 @@ them as that user:
 | `config_write` | `write` | a config change like `config_propose`'s, checked as `fit validate` and with the Admin API's dry run, saved as one new version through the one save path, `PUT /config/text` with `If-Match`; it returns the version, its warnings and the diff |
 | `proposal_apply` | `write` | the conversation's pending proposal, through the panel's own Apply path: its config change as one version, then its cache purges and its media, BitTorrent and WebDAV steps |
 | `page_save` | `write` | the open page's draft, through the page's own Save and apply ([drafts on the page](#drafts-on-the-page)), with the page's review for the person unless their confirmations are off |
+| `admin_exec` | `write` | one request to the Admin API, in process, for the operational actions no other tool covers ([executing the Admin API](#executing-the-admin-api)) |
 
 `confirm_writes`, per user, on unless set false and toggled on the Settings page as **Write without
 confirmation**, decides whether a write waits for its confirmation. Preparing a `config_write` or
@@ -824,11 +825,77 @@ confirmations off, the call saves at once, with no card and no review. None of t
 `admin` or writes a secret, as no proposal does.
 
 **The audit log** keeps what the assistant did: each answer that called tools (its calls, redacted
-and cut, the proposal it left and how it ended), each apply, refusal, offer again and discard, and
-each pending write's confirmation, cancel or expiry, with the user, the time, the conversation, the
-skill, the tool, the members a write wrote, the proposal's steps and the version made.
+and cut, the proposal it left and how it ended), each apply, refusal, offer again and discard, each
+pending write's confirmation, cancel or expiry, and each `admin_exec` request made, confirmed,
+cancelled or failed as kind `exec`, with its method, path, query, member, the status the API
+answered and its result, with the user, the time, the conversation, the skill, the tool, the members
+a write wrote, the proposal's steps and the version made.
 It holds `limits.max_audit_entries` (1000) entries, kept in the store's section `assistant.audit`
 across restarts, and is read on the **Audit log** page.
+
+#### Executing the Admin API
+
+A fourth write tool, `admin_exec`, makes one request to the Admin API in process, as a program with
+the API's own authority would, for the operational actions no other tool covers: `POST /reload`,
+`POST /rollback/{n}`, `POST /config/reconcile`, `POST /cache/purge`, `POST /logs/rotate` and
+`/logs/cleanup`, a media library's rescan, a torrent's pause, resume, recheck or removal, a
+streaming channel or push target's start, stop or skip, a sync pipeline's pause, resume, snapshot or
+dead letters, and the like. It is never the shorter path to a tool's own job: read with the read
+tools, save with `config_write`, and propose with the propose tools when the person wants a proposal
+to review; `admin_exec` is for an operational action no tool does, or one the person asks to run
+now. The call
+is in process, so the API's listener and token are not involved, and it reaches the API even when
+that listens on loopback only; the console's own API is not the Admin API and is never reached.
+
+| Argument | What it is |
+| --- | --- |
+| `summary` | what the request does and changes, in one sentence the person reads on the card |
+| `method` | `GET`, `POST`, `PUT`, `PATCH` or `DELETE` |
+| `path` | the Admin API's path from `/`, as `/reload` or `/rollback/7`; not a URL, and the query is not part of it |
+| `query` | the query string without `?`, as `zone=main` or `dry_run=1` |
+| `body` | the request's body; a `GET` has none |
+| `body_format` | `json` (the default when a body is set, sent as `application/json`) or `text` (`text/plain`) |
+| `if_match` | the config's ETag a change is made on, as `config_get` gives it, when the API takes one |
+| `member` | on a manager, the member whose Admin API runs the request (below) |
+
+A `GET` changes nothing and runs at once, to read a state no tool reads. Every other method is a
+change and goes through the write tools' one path: with `confirm_writes` on, the answer ends with a
+**confirmation card** showing the summary, the method, the path, the query, the member and the body
+(monospace, folded), with **Apply** and **Cancel**; nothing is sent until Apply, it is sent exactly
+once, and the status and result are shown on the card, which the conversation keeps across a
+refresh. With confirmations off, it runs at once and no card is shown. An exec names no config ETag
+of its own: its request is no config change, so a config that moved on does not expire it, and a
+replay or a confirm after a cancel is refused `409` as any write is. The answer is the status the
+API answered, the body redacted and cut to `limits.max_tool_result_bytes`, the ETag it sent, and
+the member it ran on. A JSON body is redacted as `config_get` redacts it; the members no tool hands
+a model (`admin.assistant`, `admin.console.users`, `admin.store`, `admin.address` and
+`admin.token_file`) are left out of `/config` and `/config/effective` and of a `GET
+/config/<pointer>`'s own subtree, so a pointer that names one of them shows none of it, and one that
+names a secret shows none of it either, unless it is the selector a secret keeps — a `rate_limit`'s
+`key`: `ip`, `route` or `header:Name` — which `config_get` shows too. Its arguments are bounded as a
+write's (256 KiB). A status that is not a 2xx is the call's error: the
+model is told the status and the answer, reads the state again with `config_get`, `status_get` or
+the versions, says whether anything was made, and makes the request once more on what it read.
+
+Some paths are never called, whatever the method, and the tool says why: `/tokens` and
+`/api-tokens` (a token is shown once, to the person who asks for it), `/admin-api` (it can lock the
+person out of the API), `/config/import` and `/config/export` (a whole config, its secrets with it)
+and `/node/managed` (a manager's record of what it owns in a node's config). The person does those
+on the pages that are theirs, and the assistant says which.
+
+On a manager ([the assistant on a manager](cluster.md#the-assistant-on-a-manager)), `member` runs
+the request through the manager on that member's Admin API instead: a `GET` needs the role `viewer`
+on the member, and any other method the role `admin` on it; a write also only while the manager's
+members can be written (its document is not read-only) and the member runs this manager's config
+schema. The gate
+is stricter than the member's pages: the switcher passes the text conversions, Check and a dry run
+without the admin role, while every request `admin_exec` sends that is not a `GET` is a change the
+person confirmed and needs the admin role too. The manager records it in its cluster audit log as
+`node.api` with the detail `admin_exec: METHOD path: status`, and `, config version N` when the
+answer carries the version, with the member's version before and after and the digest of the body,
+never the body itself; a request without an answer is `unknown`, and one that cannot be recorded is
+refused. The assistant's level on a manager is capped
+by the user's roles, so only a cluster-wide admin keeps `write`.
 
 The endpoints are `GET /api/m/ai/proposals` (the pending proposals: the user's, and every user's for
 one whose level is `apply` or `write`), `GET /api/m/ai/proposals/{conversation}` (`?user=` for
@@ -840,13 +907,15 @@ error, `changed`, `diff` by format, `valid`, `errors`, `unconverted`, `can_apply
 revision not the proposal's or a conversation answering; `412` when stale, with the proposal
 offered again; `422` when it does not check or the Admin API refused it), `POST
 /api/m/ai/proposals/{conversation}/discard` (`{"id", "user"}`), `POST /api/m/ai/writes/{id}/confirm`
-(`{"conversation", "revision", "etag"}`; `200` with the write applied and its `version`; `403` below
+(`{"conversation", "revision", "etag"}`; `200` with the write applied and its `version`, or, for an
+`admin_exec` request, the `status_code` the Admin API answered and the write's `result`; `403` below
 `write`; `409` for a write already decided, or a revision or ETag not the one the card showed;
-`412` when the config changed, the write expired and nothing was saved), `POST
+`412` when the config changed, the write expired and nothing was saved; `422` when an `admin_exec`
+request itself failed, with its status and answer), `POST
 /api/m/ai/writes/{id}/cancel` (`{"conversation", "revision"}`; a write cancelling changes nothing)
 and `GET /api/m/ai/audit`
-(`?user=`, `?conversation=`, `?kind=` `chat`, `apply`, `discard`, `write` or `media`, `?before=` an
-entry's `seq`, `?limit=` up to 500; the latest first).
+(`?user=`, `?conversation=`, `?kind=` `chat`, `apply`, `discard`, `write`, `exec` or `media`,
+`?before=` an entry's `seq`, `?limit=` up to 500; the latest first).
 
 ### Drafts on the page
 
@@ -978,7 +1047,7 @@ may call, and is narrowed again by the user's level and the settings (`ask_user`
 skill is at most 32 KiB. Front matter that is not this — a key not listed, a value of the wrong
 kind, a name taken, YAML that does not parse — is refused with the line it is about.
 
-fit has thirty-two built-in skills, embedded in the binary: `explain`, `route-builder`,
+fit has thirty-three built-in skills, embedded in the binary: `explain`, `route-builder`,
 `reverse-proxy`, `tls-acme`, `rate-limit-auth`, `cache-tuning`, `diagnose`, `drift-explain`,
 `log-analysis`, `security-review`, `migrate`, `media-setup`, `llm-mesh-setup`, `tunnel-setup`, the
 media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback-troubleshoot`
@@ -987,9 +1056,11 @@ media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback
 and `torrent-troubleshoot` ([below](#bittorrent)), `webdav-setup` ([below](#webdav)), `l4-proxy`,
 `forward-proxy`, `access-lists` and `service-discovery`, `admin-api-access`, `change-review`, which
 the review dialog's
-**Ask AI** runs on the changes a page is about to save, and `save-config`, which makes the config
+**Ask AI** runs on the changes a page is about to save, `save-config`, which makes the config
 change asked for, checks it and saves it as one new version, reporting the version and warnings and
-fixing what does not check.
+fixing what does not check, and `admin-ops`, which runs the operational Admin API requests no tool
+covers — a reload, a rollback, a reconcile, a purge, a log rotation or cleanup, or a media, torrent
+or sync operation — after reading first, and reports the status, the version and the warnings.
 The **Skills** page lists them with those users added: each one's title and what it is for, the
 tools it names (those the user may not call struck through), and whether it is enabled; a skill is
 viewed whole, exported as its `.md`, and run from one of its examples with **Try**. A user whose
@@ -1208,7 +1279,9 @@ changes across its members (I153): the tools `cluster_members`, `cluster_templat
 (the members' BitTorrent roles and distributions), a `member` argument on the read tools
 that read the Admin API, and `rollout_propose`, `cluster_op_propose` and `drift_fix_propose`, which
 make a rollout plan or a checked operation that a person starts on the Cluster pages with its own
-confirm, never a step of the conversation's proposal. The user's roles on the manager and the
+confirm, never a step of the conversation's proposal. At the write level, `admin_exec` takes
+`member` too and runs its request on that member's Admin API through the manager, with the roles,
+read-only and schema gates the cluster guide describes. The user's roles on the manager and the
 assistant's level are both checked, the narrower winning, and no member's credential reaches a
 model. The skills `fleet-health`, `rollout-planner` and `cluster-drift` are offered there only. See
 [the assistant on a manager](cluster.md#the-assistant-on-a-manager).

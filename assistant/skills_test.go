@@ -168,3 +168,53 @@ func TestBuiltinSkills(t *testing.T) {
 		}
 	}
 }
+
+// TestAdminOpsSkill: admin-ops is the operational Admin API skill: it names admin_exec and the read tools, says to
+// read before it runs, that a GET runs at once and a change waits for the person's confirmation, the paths never
+// called, and what to report — the status, the config version and the warnings, or why nothing was made.
+func TestAdminOpsSkill(t *testing.T) {
+	data, err := builtinFiles.ReadFile("skills/admin-ops.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, err := ParseSkill(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sk.Name != "admin-ops" || sk.TitleZh == "" || sk.DescriptionZh == "" || len(sk.Examples) < 3 {
+		t.Fatalf("admin-ops: %+v", sk)
+	}
+	for _, want := range []string{"config_get", "status_get", "versions_diff", "cache_zones", "log_tail", "schema_describe",
+		ToolConfigWrite, ToolConfigPropose, ToolAdminExec} {
+		if !slices.Contains(sk.Tools, want) {
+			t.Errorf("admin-ops lacks the tool %s", want)
+		}
+	}
+	// A skill's prompt may only tell the model about tools it lists: the
+	// narrow offers the skill's own tools and ask_user, nothing else, so a
+	// tool named but not listed would be one it cannot call.
+	reg := NewRegistry()
+	for _, tool := range slices.Concat(readTools(), []*Tool{skillLoadTool()}, writeTools(), proposeTools(), mediaTools(), syncTools(),
+		btTools(), webdavTools(), adminTools(), providerTools(), pageTools(), clusterTools(nil)) {
+		if err := reg.Add(tool); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tool := range reg.Tools() {
+		if strings.Contains(sk.Prompt, "`"+tool.Name+"`") && !slices.Contains(sk.Tools, tool.Name) {
+			t.Errorf("admin-ops names the tool %s, which it does not list in tools", tool.Name)
+		}
+	}
+	for _, want := range []string{
+		"Read before you run anything.",
+		"`POST /reload`", "`POST /rollback/{n}`", "`POST /config/reconcile`", "`POST /cache/purge`",
+		"`POST /logs/rotate`", "`/logs/cleanup`",
+		"A GET runs at once.",
+		"`/tokens`", "`/api-tokens`", "`/admin-api`", "`/config/import`", "`/config/export`", "`/node/managed`",
+		"the status the API answered, and for a config change the new config", "version and its warnings", "`409` or `412`",
+	} {
+		if !strings.Contains(sk.Prompt, want) {
+			t.Errorf("admin-ops lacks %q", want)
+		}
+	}
+}

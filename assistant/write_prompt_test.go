@@ -47,6 +47,9 @@ func TestAdminExecPrompt(t *testing.T) {
 		"a GET changes nothing and runs at once",
 		"Read the state with the read tools before you change it",
 		"call admin_exec for what none of them does",
+		"When it answers 409 or 412, or fails",
+		"read the state again, say what failed and whether anything changed",
+		"make the request once more",
 		"the paths that issue or revoke tokens",
 		"change the Admin API's own listener or tunnel",
 		"import or export a whole config",
@@ -55,5 +58,24 @@ func TestAdminExecPrompt(t *testing.T) {
 		if !strings.Contains(sys, want) {
 			t.Errorf("the write prompt lacks %q: %s", want, sys)
 		}
+	}
+}
+
+// TestClusterPromptAdminExec: on a manager the prompt says admin_exec's member runs the request through the manager,
+// with the member's roles and the manager's gates, and that the change is recorded in the cluster audit log.
+func TestClusterPromptAdminExec(t *testing.T) {
+	sys := systemPrompt(promptParts{level: config.AssistantWrite, cluster: true})
+	for _, want := range []string{
+		"admin_exec, at the write level, also takes member",
+		"a GET as a viewer of the member and any other method as its admin",
+		"only while this manager can write its members and the member runs this manager's version",
+		"each such change is in the cluster audit log",
+	} {
+		if !strings.Contains(sys, want) {
+			t.Errorf("the manager prompt lacks %q: %s", want, sys)
+		}
+	}
+	if local := systemPrompt(promptParts{level: config.AssistantWrite}); strings.Contains(local, "also takes member") {
+		t.Errorf("the prompt of a fit that manages no one tells of a member: %s", local)
 	}
 }

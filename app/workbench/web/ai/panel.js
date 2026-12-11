@@ -58,6 +58,7 @@
       'p.execOk': 'the API answered {status}', 'p.execBad': 'the request failed', 'p.execCancelledWord': 'cancelled',
       'p.execDone': 'The Admin API answered {status}: {summary}', 'p.execCancelled': 'Cancelled, nothing was sent: {summary}',
       'p.execFailed': 'The request failed: {summary} ({error})',
+      'p.execAsk': 'Explain this failure and what to do about it.',
       'tool.admin_exec': 'Admin API request',
       'p.writeSaved': 'Saved as config version {n}.',
       'p.pageSaved': 'Saved the page as config version {n}.',
@@ -129,6 +130,7 @@
       'p.execOk': '已返回 {status}', 'p.execBad': '请求失败', 'p.execCancelledWord': '已取消',
       'p.execDone': '管理 API 返回 {status}：{summary}', 'p.execCancelled': '已取消，未发送任何请求：{summary}',
       'p.execFailed': '请求失败：{summary}（{error}）',
+      'p.execAsk': '解释这次失败以及应如何处理。',
       'tool.admin_exec': '管理 API 请求',
       'p.writeSaved': '已保存为配置版本 {n}。',
       'p.pageSaved': '已把页面保存为配置版本 {n}。',
@@ -801,6 +803,13 @@
         : w.status === 'applied' ? h('div.callout.small.callout--ok', t('p.execDone', { status: status, summary: s }))
         : w.status === 'failed' ? h('div.callout.small.callout--danger', t('p.execFailed', { summary: s, error: w.error || '' }))
         : h('div.callout.small', t('p.execCancelled', { summary: s }));
+      // A failed request has Ask AI: the admin-ops skill explains it and what to do, with the request and its error.
+      // 失败的请求带“问 AI”：由 admin-ops 技能连同请求与错误解释失败及下一步。
+      var ask = w.status === 'failed' && window.FitAI && FitAI.askButton ? FitAI.askButton(function () {
+        return { skill: 'admin-ops', message: t('p.execAsk'),
+          inputs: { error: [w.error || '', w.result || ''].filter(Boolean).join(': ') },
+          selection: { method: w.method, path: w.path, query: w.query, member: w.member, status: w.status_code, summary: w.summary } };
+      }, { label: false }) : null;
       return h('div.ai-prop.ai-write.ai-exec',
         h('div.ai-prop__head', UI.icon('terminal'), h('b', t('p.execTitle')), h('span.small.muted', t('p.writeRev', { n: w.revision || 1 })), badge),
         h('div.stack.ai-prop__body',
@@ -810,7 +819,7 @@
           w.member ? h('div.small', t('p.execMember', { member: w.member })) : null,
           w.body ? h('details.ai-fold', { open: true }, h('summary.small', t('p.execBody', { format: w.body_format || 'text' })), h('pre.ai-pre', w.body)) : null,
           w.if_match ? h('div.small.muted', t('p.execIfMatch', { etag: w.if_match })) : null,
-          outcome,
+          outcome, ask,
           w.result ? h('details.ai-fold', h('summary.small', t('p.result'), ' · ', h('code.small', excerpt(w.result, 160))), h('pre.ai-pre', w.result)) : null),
         pending ? writeDecision(w) : null);
     }

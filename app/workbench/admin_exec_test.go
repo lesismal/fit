@@ -45,6 +45,10 @@ func TestAssistantAdminExecPanel(t *testing.T) {
 		"'p.execDone': '管理 API 返回 {status}：{summary}'",
 		"'tool.admin_exec': 'Admin API request'",
 		"'tool.admin_exec': '管理 API 请求'",
+		"skill: 'admin-ops', message: t('p.execAsk')",
+		"inputs: { error: [w.error || '', w.result || ''].filter(Boolean).join(': ') }",
+		"'p.execAsk': 'Explain this failure and what to do about it.'",
+		"'p.execAsk': '解释这次失败以及应如何处理。'",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/panel.js lacks %q", want)
@@ -60,7 +64,7 @@ func TestAssistantAdminExecPanel(t *testing.T) {
 }
 
 // TestAssistantAdminExecFunctions: the Functions page describes admin_exec in both languages: what it sends, that a GET
-// runs at once, that a change waits for Apply, and the paths it is refused for.
+// runs at once, that a change waits for Apply, the paths it is refused for, and on a manager the member it runs on.
 func TestAssistantAdminExecFunctions(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "ai/functions.js")
 	if err != nil {
@@ -71,9 +75,11 @@ func TestAssistantAdminExecFunctions(t *testing.T) {
 		"['t.admin_exec', 'Calls fit\\'s Admin API in process with one request",
 		"A GET changes nothing and runs at once; any other method waits for your Apply on the card, and runs once.",
 		"paths that issue or revoke tokens, change the API\\'s own listener or tunnel, import or export a whole config, or change a manager\\'s records",
+		"On a manager, member runs the request on that member\\'s Admin API instead: a GET as a viewer of the member, any other method as its admin",
 		"以一条请求在进程内调用 fit 的管理 API",
 		"GET 不做改动、立即执行；其他方法会等待你在确认卡上点“应用”，且只执行一次。",
 		"签发或吊销令牌、修改管理 API 自身的监听或隧道、导入或导出整份配置、修改管理端对节点的记录",
+		"在管理端上，member 让请求改在成员的 Admin API 上执行：GET 需要该成员上的查看者角色，其他方法需要其管理员角色",
 		"专用工具能读的先用专用工具",
 		"['why.needs the level write', 'needs the level write', '需要 write 级别']",
 	} {
@@ -104,6 +110,7 @@ func TestAssistantAdminExecAudit(t *testing.T) {
 		"t('au.member', { member: e.member })",
 		"t('au.status'), ' ', UI.badge(String(e.status)",
 		"{ label: t('au.exec'), render: requested },",
+		"var skill = e.kind === 'exec' ? 'admin-ops' : 'explain';",
 		"each Admin API request made, or confirmed, cancelled or failed, with its method, path, member and status",
 		"每次管理 API 请求的完成、确认、取消或失败及其方法、路径、成员与状态码",
 	} {

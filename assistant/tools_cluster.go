@@ -516,6 +516,7 @@ func (a *Assistant) memberAPI(ctx context.Context, t *memberTarget, method, path
 // clusterNote is what the system prompt says on a manager.
 func clusterNote() string {
 	return fmt.Sprintf("This fit is a manager of other fits (a cluster). The cluster tools read its members; the read tools that take member (%s) read that member instead. "+
+		"%s, at the write level, also takes member: a request on a member runs through this manager, a GET as a viewer of the member and any other method as its admin, and only while this manager can write its members and the member runs this manager's version; each such change is in the cluster audit log. "+
 		"A change across members is proposed with %s, %s or %s: each makes a rollout plan or a checked operation that a person starts on the Cluster pages, never applied here; give the person its link.",
-		strings.Join(memberTools[:6], ", ")+", …", ToolRolloutPropose, ToolClusterOpPropose, ToolDriftFixPropose)
+		strings.Join(memberTools[:6], ", ")+", …", ToolAdminExec, ToolRolloutPropose, ToolClusterOpPropose, ToolDriftFixPropose)
 }

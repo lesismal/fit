@@ -204,7 +204,10 @@ config changed on the member since is refused `412`, and a save's errors link to
 **Every change** (a request that is not a GET or a HEAD, but for the text conversions and Check,
 which change nothing) is recorded in the manager's audit log with its user, the member, the
 method and path and how the member answered (`PUT /config: 200, config version 8`), and in its
-log. A member whose config schema is not the manager's (`schema_digest` in its `GET /node`: it
+log. The assistant's `admin_exec` writes to a member are recorded there too, with the same kind of
+entry and the same gates, its detail prefixed `admin_exec: ` ([the assistant on a
+manager](#the-assistant-on-a-manager)). A member whose config schema is not the manager's
+(`schema_digest` in its `GET /node`: it
 runs another version of fit) opens **read-only**: the band says why, Save is dimmed, and the
 manager refuses its changes (`409`) as the pages do; it reads, checks and converts as any. So is
 a member not read yet, and every member of a manager whose document a newer fit wrote, which could
@@ -486,6 +489,7 @@ member's page, which the person saves through the manager, as on any page:
 | `cluster_log_tail` | `read` | the latest lines of up to 16 members' own logs, merged by time, by logger, level and text, 50 a member by default; offered when `data.send_logs` is on, as `log_tail` is |
 | `cluster_bittorrent` | `read` | the members' BitTorrent roles read now (I206): clients, torrents by state, rates, bytes, peers, publish entries, trackers, their sums, and the latest distributions with each target's progress |
 | `member` argument | `read` | `config_get`, `versions_diff`, `status_get`, `metrics_query`, `upstream_health`, `consistency_check`, `certs_list`, `cache_zones` and the media tools read a member instead of the manager, through the manager's session with it |
+| `admin_exec` | `write` | one Admin API request, on this fit or, with `member`, on that member's Admin API through the manager; a `GET` runs at once, any other method waits for the person's confirmation as the write tools do, and the paths that issue tokens, change the API's own listener or tunnel, import or export a config or change a manager's record are never called |
 | `rollout_propose` | `propose` | a rollout's plan: a template (as it is, or a draft), a sync, a patch or a copy, with a strategy suggested |
 | `cluster_op_propose` | `propose` | an operation (reload, rollback, check, purge, test) checked, not started |
 | `drift_fix_propose` | `propose` | a sync rollout's plan for members out of sync or in conflict, and a reload for those whose consistency check differs |
@@ -497,6 +501,21 @@ it filled in (`#/cluster/ops?op=&members=&purge=` or a group's page), whose conf
 person starts either there, with that page's own confirm. None is a step of the conversation's
 proposal, and the panel's Apply never starts one; the panel draws a card under the tool's result
 with the link. A plan made over MCP answers with the workbench's link.
+
+**Executing on a member.** `admin_exec`, the write tool the console guide describes
+([executing the Admin API](console.md#executing-the-admin-api)), is the one write tool that reaches
+a member: with `member`, the request runs on that member's own Admin API through the manager, once
+the person confirms it on the card unless their confirmations are off. A `GET` needs the role
+`viewer` on the member; any other method needs `admin` on it, and a write also only while the
+manager can write its members (its document is not read-only) and the member runs this manager's
+config schema. The
+gate is stricter than the member's pages: the switcher passes the text conversions, Check and a dry
+run without the admin role, while every request `admin_exec` sends that is not a `GET` is a change
+the person confirmed, so it needs the admin role too. The manager records such a write in its audit
+log as `node.api`, its detail prefixed `admin_exec: `, with the member's config version before and
+after and the digest of the body, never the body; a request it gets no answer to is `unknown`, and
+one it cannot record is refused. The assistant's level is capped by the roles, so only a
+cluster-wide admin keeps `write`, which `admin_exec` needs.
 
 **Roles and levels.** Every call acts as the user and is checked by the manager's roles, as the
 endpoints check them: reads need a role anywhere, a member's own reads a role on it; a template's
@@ -510,9 +529,11 @@ template, and a user at `read` gets no propose tool.
 `max_concurrency` members at once, each within `timeout`, and answers within 20 seconds: a member
 slow or down is reported with its problem, and the others read. A member's read through `member`
 waits 20 seconds at most; a plan waits for its members' dry runs as long, and says when it is still
-planning. Only reads reach a member through `member`: `GET` of the config, versions, status,
-metrics, consistency check, cache, node, schema and the media and streaming reads, and the text
-conversions; never a write, the tokens or the logs' files. A member of another fit version is noted.
+planning; a request `admin_exec` sends to a member waits 25 seconds at most. Through `member` the
+read tools read a member: `GET` of the config, versions, status, metrics, consistency check, cache,
+node, schema and the media and streaming reads, and the text conversions; the assistant's only
+write channel to a member is `admin_exec`, through the manager and its audit log. A member's log
+files are never read. A member of another fit version is noted, and refused a write.
 
 **Secrets.** No member's password, token or session reaches a tool's result: the manager answers
 none, a member's errors are redacted of its own, and every result is redacted as any tool's. The
@@ -572,7 +593,8 @@ the same way. The Users page shows each user's level and the level the roles bou
 
 **The audit log** records every cluster action: members added, changed, removed, enrolled and tested;
 groups, templates and roles changed; operations; each step of a rollout; alert rules, webhooks and
-silences changed and webhooks tested; and every write through the node switcher. Each entry has its user, time, members, operation, outcome (`ok`, `failed`,
+silences changed and webhooks tested; and every write through the node switcher or the manager's
+assistant (`admin_exec`), as action `node.api`. Each entry has its user, time, members, operation, outcome (`ok`, `failed`,
 `partial`, `unknown` for a write sent and not answered, `not_sent`, or the state a rollout ended in),
 the versions before and after, and the change:
 
@@ -583,7 +605,7 @@ the versions before and after, and the change:
 | alert rules, webhooks and silences | the alerts' own version, `a3` → `a4` | of the rules, webhooks (as the API shows them) and silences | the SHA-256 of the whole diff |
 | a rollout's start | each member's version, and the hash of the config it gets | each member's parts, what it has and what it gets, secrets masked | the SHA-256 of the whole diff |
 | a rollout's end | each member's version before, and after it was applied or rolled back | none | each member's config hash |
-| a write through the switcher | the member's config version as last read, and the one it answered | none: what was sent holds the member's config and secrets | the SHA-256 of the body sent |
+| a write through the switcher, or the assistant's `admin_exec` (`node.api`) | the member's config version as last read, and the one it answered | none: what was sent holds the member's config and secrets | the SHA-256 of the body sent |
 
 A diff is kept up to 16 KiB, cut past it with its digest of the whole. The log keeps the last 1,000
 entries and at most about 2 MiB, the oldest going first, in the store, so it holds across restarts.

@@ -468,7 +468,8 @@ fit check -c /etc/fit/fit.json -ca /etc/fit/admin-ca.pem -server-name admin.exam
 ## 助手
 
 `admin.assistant` 配置 workbench 的助手（见 [决定 031](decisions/031-assistant.zh-CN.md)、
-[039](decisions/039-assistant-switch.zh-CN.md) 与 [043](decisions/043-ai-write-access.zh-CN.md)）：控制台提供 `ai` 模块，
+[039](decisions/039-assistant-switch.zh-CN.md)、[043](decisions/043-ai-write-access.zh-CN.md) 与
+[044](decisions/044-assistant-admin-exec.zh-CN.md)）：控制台提供 `ai` 模块，
 workbench 的菜单中显示 **助手**。它需要
 `admin.console`；不设置 `admin.assistant` 时模块仍然提供，助手处于关闭状态，由它的设置页完成配置。`admin.store` 保存开关
 （以及设置与密钥），让设置页无需重启即可立即开启；没有 store 时，开关是启动文件中的 `admin.assistant.enabled`，在 fit
@@ -527,7 +528,7 @@ Markdown 随到随画，每次工具调用为一行可展开的记录（参数�
 
 级别低于 `write` 时，助手只读取、自己不做修改：它调用的工具（**功能** 页列出它们、各自所需级别以及是否启用）读取配置、schema、版本、
 状态、指标、上游健康、一致性检查、证书、缓存、媒体库、频道与播放会话、fit 自身日志与访问日志，像 `fit validate` 一样检查配置，转换 nginx 或
-Caddyfile 文本，并向用户提问；级别为 `write` 时，它们还会通过下面的三个写工具保存变更。它们在控制台的线程池上、经进程内的 Admin API
+Caddyfile 文本，并向用户提问；级别为 `write` 时，它们还会通过下面的写工具保存变更。它们在控制台的线程池上、经进程内的 Admin API
 运行，每次最多 30 秒，但 `page_save` 会等待用户在页面上确认。每个结果在交给模型前都会
 脱敏（密钥、密码哈希、令牌、私钥、各提供方的密钥、`data.redact` 的模式，以及任何工具都不读取的成员：`admin.assistant`、
 `admin.console.users`、`admin.store`、`admin.address` 与 `admin.token_file`），截断到 `limits.max_tool_result_bytes` 并注明，
@@ -555,8 +556,8 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 
 **级别。** `admin.assistant.users` 为每个控制台用户设定级别，`default_level` 为其余用户的级别：`off`（没有面板）、`read`
 （只读工具）、`edit`（另可起草打开页面上的草稿，I154）、`propose`（另可使用提案工具）、`apply`（另可应用提案）与
-`write`（另可保存变更：`config_write`、`proposal_apply` 与 `page_save`，除非用户的 `confirm_writes` 为关闭，否则由用户确认：
-`config_write` 与 `proposal_apply` 在面板中，`page_save` 在页面自己的审阅对话框中），
+`write`（另可保存变更并执行管理 API 请求：`config_write`、`proposal_apply`、`admin_exec` 与 `page_save`；变更除 `page_save`
+在页面自己的审阅对话框中确认外都在面板中由用户确认，除非用户的 `confirm_writes` 为关闭；`admin_exec` 的 `GET` 立即执行），
 每一级都包含之前的各级；**不设置时为 `edit`**，即助手起草修改、由用户保存。只有用户级别达到工具所需级别时，该工具才提供给模型；每次调用在运行时
 还会按当时使用的设置再检查一次，因此在设置页降低某用户的级别后，正在进行的对话的下一次调用就会被拒绝。
 
@@ -578,13 +579,14 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 应用任何内容，提案连同原因保留，模型也会得知。只有级别为 `apply` 或 `write` 的用户能应用；`propose` 用户的提案等待这样的用户，他们在
 **提案** 页可看到所有用户的待处理提案。
 
-**写入。** 级别为 `write` 的用户拥有三个写工具，助手以该用户的身份通过它们保存：
+**写入。** 级别为 `write` 的用户拥有四个写工具，助手以该用户的身份通过它们保存：
 
 | 工具 | 级别 | 作用 |
 | --- | --- | --- |
 | `config_write` | `write` | 与 `config_propose` 相同的配置变更，像 `fit validate` 一样检查并经 Admin API 试运行，然后走唯一的保存路径 `PUT /config/text`（带 `If-Match`）保存为一个新版本；返回版本、warnings 与差异 |
 | `proposal_apply` | `write` | 对话中的待定提案，经面板自己的“应用”路径：配置变更作为一个新版本，随后是其缓存清除以及媒体、BitTorrent 与 WebDAV 步骤 |
 | `page_save` | `write` | 当前页面的草稿，经页面自己的“保存并应用”（见[页面上的草稿](#页面上的草稿)），除非确认关闭，否则由页面先显示审阅 |
+| `admin_exec` | `write` | 在进程内向管理 API 发送一条请求，用于没有其他工具覆盖的运维动作（见[执行管理 API](#执行管理-api)） |
 
 每个用户的 `confirm_writes`（默认开启，可在设置页以**写入无需确认**切换）决定写入是否等待确认。准备 `config_write` 或
 `proposal_apply` 时不保存任何内容：回答以输入框上方的**确认卡**结束，卡片显示改动的成员、检查结果、`.conf`、`.yaml` 与 `.json`
@@ -595,8 +597,51 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 调用立即保存，既没有确认卡也没有审阅。这些工具与提案一样，绝不改动 `admin`，也绝不写入密钥。
 
 **审计日志** 记录助手做过的事：每次调用了工具的回答（其调用，已脱敏并截断；留下的提案；结果），每次应用、拒绝、重新提供
-与丢弃，以及每次待确认写入的确认、取消或过期，含用户、时间、对话、技能、工具、写入的成员、提案的步骤与生成的版本。最多保留
+与丢弃，每次待确认写入的确认、取消或过期，以及每条 `admin_exec` 请求的完成、确认、取消或失败（类型 `exec`，含其方法、路径、
+查询、成员、管理 API 应答的状态码与结果），含用户、时间、对话、技能、工具、写入的成员、提案的步骤与生成的版本。最多保留
 `limits.max_audit_entries`（1000）条，保存在 store 的 `assistant.audit` 段中，重启后仍在，在 **审计日志** 页查看。
+
+#### 执行管理 API
+
+第四个写工具 `admin_exec` 以管理 API 自身的权限、在进程内发送一条请求，用于没有其他工具覆盖的运维动作：`POST /reload`、
+`POST /rollback/{n}`、`POST /config/reconcile`、`POST /cache/purge`、`POST /logs/rotate` 与 `/logs/cleanup`、媒体库重新扫描、
+种子的暂停、恢复、重新校验或删除、推流频道或推流目标的启动、停止或跳过、同步管道的暂停、恢复、快照或死信等。它从不是专用工具的
+捷径：先用只读工具读取、用 `config_write` 保存；用户希望审阅提案时用提案工具，`admin_exec` 只用于没有工具可做的运维动作，或用户要求
+现在就执行的动作。调用在进程内完成，不经过 Admin API 的监听与
+令牌，即使它只监听回环地址也能到达；控制台自身的 API 不是管理 API，从不经过它。
+
+| 参数 | 含义 |
+| --- | --- |
+| `summary` | 这条请求做什么、改变什么，一句话，供用户在确认卡上阅读 |
+| `method` | `GET`、`POST`、`PUT`、`PATCH` 或 `DELETE` |
+| `path` | 从 `/` 开始的管理 API 路径，如 `/reload` 或 `/rollback/7`；不是 URL，查询不属于它 |
+| `query` | 不带 `?` 的查询字符串，如 `zone=main` 或 `dry_run=1` |
+| `body` | 请求体；`GET` 没有请求体 |
+| `body_format` | `json`（有请求体时的默认值，以 `application/json` 发送）或 `text`（`text/plain`） |
+| `if_match` | 配置变更所依据的配置 ETag（由 `config_get` 给出），在管理 API 接受它时使用 |
+| `member` | 在管理端上，改由该成员的 Admin API 执行请求（见下） |
+
+`GET` 不做任何改动、立即执行，用于读取没有工具读取的状态。其他方法都是变更，走写工具唯一的路径：`confirm_writes` 开启时，
+回答以**确认卡**结束，卡片显示摘要、方法、路径、查询、成员与请求体（等宽、可折叠），以及 **应用** 与 **取消**；应用之前不发送任何内容，
+只发送一次，状态码与结果显示在卡片上，并随对话保留、刷新后仍在。确认关闭时立即执行，不显示卡片。exec 不带自己的配置 ETag：
+它不是配置变更，因此配置变化不会使它过期；重复应用或取消之后再确认，与其他写入一样得到 `409`。应答包含管理 API 返回的状态码、
+脱敏并截断到 `limits.max_tool_result_bytes` 的内容、它发送的 ETag，以及所执行的成员。JSON 内容按 `config_get` 的方式脱敏；
+任何工具都不交给模型的成员（`admin.assistant`、`admin.console.users`、`admin.store`、`admin.address` 与 `admin.token_file`）
+会从 `/config`、`/config/effective` 以及 `GET /config/<指针>` 自身子树中略去，因此指向这些成员的指针什么都不显示；指向密钥本身的
+指针也不显示，除非它是密钥保留的选择器——`rate_limit` 的 `key`，即 `ip`、`route` 或 `header:名称`——`config_get` 也会显示它。
+其参数与写入一样有上限（256 KiB）。状态码不是 2xx 时即为调用失败：模型会得知状态码与应答，重新用 `config_get`、`status_get` 或版本信息
+读取状态，说明是否已做任何改动，并基于所读内容再发一次请求。
+
+无论方法是什么，以下路径从不调用，工具会说明原因：`/tokens` 与 `/api-tokens`（令牌只向申请者展示一次）、`/admin-api`
+（可能把用户锁在 API 之外）、`/config/import` 与 `/config/export`（整份配置及其密钥）以及 `/node/managed`（管理端对节点配置中
+其拥有部分的记录）。这些由用户在他们自己的页面上完成，助手会说明是哪个页面。
+
+在管理端上（见[管理端上的助手](cluster.zh-CN.md#管理端上的助手)），`member` 让请求经管理端改在该成员的 Admin API 上执行：
+`GET` 需要该成员上的 `viewer` 角色，其他方法需要其 `admin` 角色；写入还要求管理端可写其成员（其文档不是只读）且成员运行与本管理端
+相同的配置 schema。这道门比成员的页面更严：节点切换器允许在成员页面上不经管理员角色做文本转换、检查与试运行，而 `admin_exec`
+发送的每个非 `GET` 请求都是用户确认过的变更，同样需要管理员角色。管理端把它记入集群审计日志，动作为 `node.api`，detail 为
+`admin_exec: 方法 路径: 状态码`，应答带版本时再附 `, config version N`，并带成员变更前后的版本与请求体的摘要，从不含请求体本身；
+没有应答的请求记为 `unknown`，无法记录写入的请求会被拒绝。管理端上助手的级别受用户角色限制，只有集群范围的管理员才保留 `write`。
 
 端点为 `GET /api/m/ai/proposals`（待处理的提案：用户自己的；级别为 `apply` 或 `write` 时为所有用户的）、
 `GET /api/m/ai/proposals/{conversation}`（`?user=` 读取他人的：在运行中的配置上检查后的提案，含 `revision`、`etag`、`stale`、
@@ -604,10 +649,11 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 `POST /api/m/ai/proposals/{conversation}/apply`（`{"id", "revision", "etag", "media_tag", "user"}`；`200` 带 `outcome` 为 `applied` 或
 `partial`、`version` 与清除结果；级别低于 `apply` 时 `403`；修订号不符或对话正在回答时 `409`；过期时 `412` 并重新提供提案；
 检查未通过或 Admin API 拒绝时 `422`）、`POST /api/m/ai/proposals/{conversation}/discard`（`{"id", "user"}`）、
-`POST /api/m/ai/writes/{id}/confirm`（`{"conversation", "revision", "etag"}`；`200` 带已应用的写入及其 `version`；级别低于
-`write` 时 `403`；写入已决定，或修订号、ETag 不是卡片所示时 `409`；配置已变时 `412`，写入过期、不保存任何内容）、
+`POST /api/m/ai/writes/{id}/confirm`（`{"conversation", "revision", "etag"}`；`200` 带已应用的写入及其 `version`，`admin_exec`
+请求则为管理 API 返回的 `status_code` 与该写入的 `result`；级别低于 `write` 时 `403`；写入已决定，或修订号、ETag 不是卡片所示时
+`409`；配置已变时 `412`，写入过期、不保存任何内容；`admin_exec` 请求本身失败时 `422`，带其状态码与应答）、
 `POST /api/m/ai/writes/{id}/cancel`（`{"conversation", "revision"}`；取消写入不改变任何内容）以及
-`GET /api/m/ai/audit`（`?user=`、`?conversation=`、`?kind=` 为 `chat`、`apply`、`discard`、`write` 或 `media`、`?before=` 某条记录的 `seq`、
+`GET /api/m/ai/audit`（`?user=`、`?conversation=`、`?kind=` 为 `chat`、`apply`、`discard`、`write`、`exec` 或 `media`、`?before=` 某条记录的 `seq`、
 `?limit=` 最多 500；最新的在前）。
 
 ### 页面上的草稿
@@ -704,14 +750,16 @@ Read the status and each upstream's health, and say what is down and why.
 最多 32 KiB。不符合上述格式的 front matter（未列出的键、类型不对的值、已被占用的名称、无法解析的 YAML）会被拒绝，并给出出错
 的行号。
 
-fit 内置 32 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
+fit 内置 33 个技能，嵌入在二进制中：`explain`、`route-builder`、`reverse-proxy`、`tls-acme`、`rate-limit-auth`、
 `cache-tuning`、`diagnose`、`drift-explain`、`log-analysis`、`security-review`、`migrate`、`media-setup`、
 `llm-mesh-setup`、`tunnel-setup`，媒体库的 `vod-setup`、`channel-scheduler`、`library-health` 与
 `playback-troubleshoot`（见[下文](#媒体库)），集群的 `fleet-health`、`rollout-planner` 与 `cluster-drift`
 （见[下文](#跨集群)），数据同步的 `sync-pipeline`（见[下文](#数据同步)），BitTorrent 的 `bittorrent-setup` 与
 `torrent-troubleshoot`（见[下文](#bittorrent)），WebDAV 的 `webdav-setup`（见[下文](#webdav)）、`l4-proxy`、
-`forward-proxy`、`access-lists`、`service-discovery`、`admin-api-access`、`change-review`（保存前的审核对话框中的 **让 AI 审核** 运行它），以及
-`save-config`——把要求的配置变更做好、检查并保存为一个新版本，报告版本与警告，并修正检查不过的地方。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
+`forward-proxy`、`access-lists`、`service-discovery`、`admin-api-access`、`change-review`（保存前的审核对话框中的 **让 AI 审核** 运行它）、
+`save-config`——把要求的配置变更做好、检查并保存为一个新版本，报告版本与警告，并修正检查不过的地方——以及 `admin-ops`
+——执行没有工具覆盖的管理 API 运维请求（重新加载、回滚、一致性修复、缓存清除、日志切割或清理，以及媒体、种子或同步运维），
+先读取，再报告状态码、版本与 warnings。**技能** 页把它们与用户添加的技能一起列出：每个技能的标题与用途、所列的工具（本用户不可
 调用的以删除线显示）以及是否启用；可查看全文、导出为 `.md`，并用 **试用** 以其示例运行。级别为 `apply` 或 `write` 的用户可以添加技能
 （从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任意技能；内置技能不能修改或删除，但可以导出、改名后作为自己的
 技能添加，再停用内置的那个。添加的技能由所有控制台用户共享，最多 64 个，与停用了哪些内置技能一起保存在 store 的
@@ -875,6 +923,7 @@ passkey（由 Tracker 页面为人读取）。**BitTorrent 步骤**与提案的�
 `cluster_rollouts`、`cluster_metrics`、`cluster_certs`、`cluster_log_tail` 与 `cluster_bittorrent`（成员的
 BitTorrent 角色与分发），读取 Admin API 的读取工具上的 `member` 参数，以及 `rollout_propose`、
 `cluster_op_propose` 与 `drift_fix_propose`：它们生成发布规划或经检查的操作，由人在集群页面上以其自身的确认启动，从不是对话提案的步骤。
+在写级别上，`admin_exec` 也接受 `member`，经管理端把请求发到该成员的 Admin API，并受集群指南所述的角色、只读与 schema 门限制。
 用户在管理端上的角色与助手的级别都会检查，取更窄的；成员的凭据不会到达模型。技能 `fleet-health`、`rollout-planner` 与 `cluster-drift`
 只在管理端上提供。见[管理端上的助手](cluster.zh-CN.md#管理端上的助手)。
 
