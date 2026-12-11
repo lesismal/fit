@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/lesismal/fit/assistant/internal/fakeapi"
 )
@@ -1027,5 +1028,27 @@ func TestAdminExecMemberOnlyOnManager(t *testing.T) {
 	}
 	if calls := api.taken(); len(calls) != 0 {
 		t.Errorf("a member's request reached the local Admin API: %+v", calls)
+	}
+}
+
+// TestAdminExecMemberTimeout: the assistant waits for a member no longer than
+// memberExecWait, then the call fails.
+func TestAdminExecMemberTimeout(t *testing.T) {
+	old := memberExecWait
+	memberExecWait = 50 * time.Millisecond
+	t.Cleanup(func() { memberExecWait = old })
+	f, fc := startCluster(t, `"default_level": "write"`, "",
+		execTurn("e1", map[string]any{"summary": "Read the member's status", "member": "slow", "method": "GET", "path": "/status"}),
+		fakeapi.Turn{Text: "It did not answer."})
+	s := f.chat(`{"message": "is it up?"}`)
+	if s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	res := s.of(EventToolResult)
+	if len(res) != 1 || !res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte("context deadline exceeded")) {
+		t.Fatalf("the call's result: %+v", res)
+	}
+	if !strings.Contains(fc.called(), "exec ada slow GET /status") {
+		t.Errorf("the member's request: %s", fc.called())
 	}
 }

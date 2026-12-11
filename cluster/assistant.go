@@ -842,18 +842,33 @@ func (a *AssistantAPI) MemberCall(ctx context.Context, user, member, method, pat
 
 // MemberExec calls the Admin API of the member as the assistant's admin_exec
 // tool does on a manager: a request the person confirmed, sent through the
-// member's own Admin API, as the node switcher sends a page's write. A GET or
-// a HEAD needs the role viewer on the member; every other method needs the
-// role admin, and only while the manager's members can be written and the
-// member runs this manager's config schema, as passOn's writes are. It answers
-// the member's status, headers and body whatever its status, or why there is
-// no answer, naming the member; a request whose body is larger than
-// max_response_bytes is refused, as the switcher's are. It waits for the
-// answer until ctx ends, which the assistant bounds.
+// member's own Admin API, as the node switcher sends a page's write. A GET
+// needs the role viewer on the member; every other method needs the role
+// admin, and only while the manager's members can be written and the member
+// runs this manager's config schema. The gate is deliberately stricter than
+// passOn's writes(), which leave the text conversions and a dry run open:
+// every request admin_exec sends that is not a GET is one the person
+// confirmed, and it is recorded in the manager's audit log as a page's write
+// is.
+//
+// A write is held for its audit entry before anything is sent, as a page's
+// write through the switcher is: its user, the member, the method and path,
+// the member's status, Before and After, and the body's digest, never the
+// body. A write that cannot be recorded is refused, and one that is not
+// answered is AuditUnknown, as the switcher's are. Unlike the switcher's
+// calls it is not queued: a confirmed write is one at a time (the
+// assistant's confirm lock), a direct one is bounded by the chat's own call
+// limits, and the audit hold bounds the entries waiting to be written, while
+// admin.cluster.timeout and max_response_bytes bound each call.
+//
+// It answers the member's status, headers and body whatever its status, or
+// why there is no answer, naming the member; a request whose body is larger
+// than max_response_bytes is refused, as the switcher's are. It waits for
+// the answer until ctx ends, which the assistant bounds.
 func (a *AssistantAPI) MemberExec(ctx context.Context, user, member, method, path, ctype, ifMatch string, body []byte) (int, stdhttp.Header, []byte, error) {
 	m := a.m
 	switch method {
-	case stdhttp.MethodGet, stdhttp.MethodHead, stdhttp.MethodPost, stdhttp.MethodPut, stdhttp.MethodPatch, stdhttp.MethodDelete:
+	case stdhttp.MethodGet, stdhttp.MethodPost, stdhttp.MethodPut, stdhttp.MethodPatch, stdhttp.MethodDelete:
 	default:
 		return 0, nil, nil, fmt.Errorf("%s is not a method a member's Admin API takes", method)
 	}
@@ -867,7 +882,7 @@ func (a *AssistantAPI) MemberExec(ctx context.Context, user, member, method, pat
 	if n == nil {
 		return 0, nil, nil, errNotFound(member)
 	}
-	write := method != stdhttp.MethodGet && method != stdhttp.MethodHead
+	write := method != stdhttp.MethodGet
 	need := Need{Role: RoleViewer, Nodes: []string{member}}
 	if write {
 		need.Role = RoleAdmin
@@ -896,12 +911,34 @@ func (a *AssistantAPI) MemberExec(ctx context.Context, user, member, method, pat
 	if ifMatch != "" {
 		header.Set("If-Match", ifMatch)
 	}
+	// A write's audit entry has its place before the request is sent, so
+	// that it cannot be lost; the place is given back if it is not sent.
+	var before uint64
+	if write {
+		if !m.holdAudit() {
+			return 0, nil, nil, errPassBusy("other changes to members are still being recorded; try again")
+		}
+		before = m.polledVersion(member)
+	}
+	shown, _, _ := strings.Cut(path, "?")
 	type res struct {
 		r *Reply
 		p *Problem
 	}
 	ch := make(chan res, 1)
-	if err := m.Call(member, method, path, header, body, func(r *Reply, p *Problem) { ch <- res{r, p} }); err != nil {
+	if err := m.Call(member, method, path, header, body, func(r *Reply, p *Problem) {
+		if write {
+			var rep *reply
+			if r != nil {
+				rep = &reply{status: r.Status, header: r.Header, body: r.Body}
+			}
+			m.auditedVia("admin_exec", user, member, method, shown, body, before, rep, p)
+		}
+		ch <- res{r, p}
+	}); err != nil {
+		if write {
+			m.unholdAudit()
+		}
 		return 0, nil, nil, err
 	}
 	select {
