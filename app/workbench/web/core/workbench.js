@@ -334,7 +334,7 @@
     // under (a SECTIONS key), for pages that follow the menu, as the Overview's blocks do. / menu 按菜单顺序列出模块、
     // 菜单名称与其分组（SECTIONS 的键），供跟随菜单顺序的页面（如概览分块）使用。
     menu: function () {
-      return mods.filter(function (m) { return !m.def.under && !m.def.hidden; })
+      return mods.filter(function (m) { return !parentOf(m) && !m.def.hidden; })
         .map(function (m) { return { id: m.id, label: labelOf(m), section: SECTIONS[sectionOf(m)][0] }; });
     },
     // refresh reads the modules served again and rebuilds the menu when they changed, as after a config that starts
@@ -438,7 +438,7 @@
   function tree() {
     var out = [], sec = -1;
     mods.forEach(function (m) {
-      if (m.def.under || m.def.hidden) return;
+      if (parentOf(m) || m.def.hidden) return;
       var s2 = sectionOf(m);
       if (s2 !== sec) { sec = s2; out.push(h('div.nav__label', { 'data-sec': String(s2) }, t(SECTIONS[s2][0]))); }
       out.push(entry(m));
@@ -449,9 +449,17 @@
   function underOf(id) {
     return mods.filter(function (m) { return m.def.under === id; }).sort(function (a, b) { return rank(a) - rank(b); });
   }
+  // parentOf is the feature config module a module hangs under, or null when this console does not serve it: a role's
+  // own console serves the role alone, so the role is then an entry of its own, with its pages, rather than a page of a
+  // module that is not there. / parentOf 返回模块所属的功能配置模块；本控制台不提供该模块时返回 null：角色自己的控制台只
+  // 提供该角色，此时角色本身成为菜单项（页面在其下），而不是挂在并不存在的模块下。
+  function parentOf(m) {
+    var p = m.def.under && byId[m.def.under];
+    return p && !p.def.hidden ? p : null;
+  }
   // entry is a module's menu entry. / 模块的菜单条目。
   function entry(m) {
-      var label = labelOf(m), tag = tagOf(m), under = underOf(m.id);
+      var label = labelOf(m), tag = tagOf(m), under = parentOf(m) ? underOf(m.id) : [];
       var one = m.nav.length === 1 && !under.length ? m.nav[0] : null;
       // A module of one external link is itself that link. It is not marked active: the page it opens belongs to
       // another module, whose own entry is what marks it. / 只有一个外链的模块本身即该外链；它不算作活动项：它打开的页面
