@@ -634,7 +634,8 @@ differences and their counts) and `POST /config/reconcile` (a JSON body of the c
 ## The assistant
 
 `admin.assistant` sets up the workbench's assistant (see
-[decision 031](decisions/031-assistant.md) and [039](decisions/039-assistant-switch.md)): the
+[decision 031](decisions/031-assistant.md), [039](decisions/039-assistant-switch.md) and
+[043](decisions/043-ai-write-access.md)): the
 console serves the module `ai`, and the workbench's menu shows **Assistant**. It needs
 `admin.console`; without `admin.assistant` the module is still served, with the assistant off, so
 that its Settings page can set it up. `admin.store` keeps the on/off switch (with the settings and
@@ -711,14 +712,16 @@ answer, working on the page), from the moment the message is sent, so a slow mod
 it did not answer. **Stop** ends an answer, keeping what it came to; **Retry** answers
 the last message again; the head picks a conversation, starts a new one or deletes one.
 
-The assistant reads, and never changes anything itself: the tools it calls (the **Functions** page
-lists them, with the level each needs and whether it is enabled) read the config, the schema, the
-versions, the status, the metrics, the upstreams' health, the Consistency check, the certificates,
-the cache, the media libraries, channels and playback sessions, the WebDAV shares and their locks,
-the BitTorrent torrents, tracker and feeds, the sync pipelines, where the effective config's parts
-came from, fit's own log and the access log,
-check a config as `fit validate` does, convert nginx or Caddyfile text, and ask the user. They run on
-the console's pool, through the Admin API in process, each within 30 seconds. Every result is redacted before the model sees it (keys, password hashes,
+Below the level `write` the assistant reads, and changes nothing itself: the tools it calls (the
+**Functions** page lists them, with the level each needs and whether it is enabled) read the config,
+the schema, the versions, the status, the metrics, the upstreams' health, the Consistency check, the
+certificates, the cache, the media libraries, channels and playback sessions, the WebDAV shares and
+their locks, the BitTorrent torrents, tracker and feeds, the sync pipelines, where the effective
+config's parts came from, fit's own log and the access log, check a config as `fit validate` does,
+convert nginx or Caddyfile text, and ask the user; at the `write` level they also save changes,
+through the three write tools below. They run on the console's pool, through the Admin API in
+process, each within 30 seconds, but `page_save`, which may wait for the person to confirm the
+page's review. Every result is redacted before the model sees it (keys, password hashes,
 tokens, private keys, the providers' keys, `data.redact`'s patterns, and the members no tool reads:
 `admin.assistant`, `admin.console.users`, `admin.store`, `admin.address` and `admin.token_file`), cut
 to `limits.max_tool_result_bytes` with a note saying so, and fenced as data, which the system prompt
@@ -742,27 +745,32 @@ most 8 MiB together; without a store they last until fit restarts. A user sees o
 
 The endpoints are `POST /api/m/ai/chat` (`{"conversation", "message" | "retry": true | "answer":
 {"id", "choice"}, "page", "lang"}`; answered as SSE: `data:` events of type `start`, `text`,
-`thinking`, `tool_call`, `tool_result`, `ask`, `usage`, `summary`, `proposal` and `page_call`, then `event: end` with
-`{"type": "done", "reason"}` (`answer`, `ask`, `max_tool_calls`, `max_tokens_per_day`, `stopped`)
+`thinking`, `tool_call`, `tool_result`, `ask`, `usage`, `summary`, `proposal`, `confirm` (a write
+waiting for the person) and `page_call`, then `event: end` with `{"type": "done", "reason"}`
+(`answer`, `ask`, `confirm`, `max_tool_calls`, `max_tokens_per_day`, `stopped`)
 or `event: error` with `{"message"}`; `403` for a user whose level is `off`, `404` for a
 conversation that is not, `409` without a model, for a conversation answering already or at its
 turns, `429` past the chats at once or the day's tokens), `POST /api/m/ai/chat/stop`
 (`{"conversation"}`), `GET /api/m/ai/conversations`, `GET` and `DELETE
 /api/m/ai/conversations/{id}`, and `GET /api/m/ai/tools` (the user's level, the model, and every
-tool with its level, group, schema and whether this user may call it).
+tool with its level, group, schema and whether this user may call it; the write tools are listed
+too, at level `write`, and offered only to a user whose level reaches it).
 
 ### Proposals, levels and the audit log
 
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
-(also the propose tools) and `apply` (also applies proposals), each including the ones before it;
-`edit` when left out, so the assistant drafts changes and the person saves them.
+(also the propose tools), `apply` (also applies proposals) and `write` (also saves changes:
+`config_write`, `proposal_apply` and `page_save`, after the person confirms them in the panel unless
+their `confirm_writes` is off), each including the ones before it; `edit` when left out, so the
+assistant drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.
 
-**Proposals.** With `propose` or `apply`, the assistant changes nothing either: its propose tools add
-steps to the conversation's one pending proposal. `config_propose` changes members, whole
+**Proposals.** Below `write`, the assistant changes nothing either: with `propose` or `apply` its
+propose tools add steps to the conversation's one pending proposal. `config_propose` changes
+members, whole
 (`members`, `null` removing one) or by operations at JSON pointers (`ops`: `add`, `replace`,
 `remove`); `reconcile_propose` picks Consistency fixes by difference and action;
 `rollback_propose` applies a kept version again; `cache_purge_propose` purges a zone by URL, by tag
@@ -787,26 +795,54 @@ store and listed in the config history, then the purges. Cancelling the dialog s
 config changed since the proposal was checked, the apply is refused and the proposal is moved to
 the new version and offered again, to be reviewed and confirmed anew; a change the Admin API
 refuses applies nothing, and the proposal stays with the reason, which the model is told too. Only
-a user whose level is `apply` applies; `propose` users' proposals wait for one, who sees every
-user's pending proposals on the **Proposals** page.
+a user whose level is `apply` or `write` applies; `propose` users' proposals wait for one, who sees
+every user's pending proposals on the **Proposals** page.
+
+**Writes.** A user whose level is `write` has the three write tools, and the assistant saves through
+them as that user:
+
+| Tool | Level | What it does |
+| --- | --- | --- |
+| `config_write` | `write` | a config change like `config_propose`'s, checked as `fit validate` and with the Admin API's dry run, saved as one new version through the one save path, `PUT /config/text` with `If-Match`; it returns the version, its warnings and the diff |
+| `proposal_apply` | `write` | the conversation's pending proposal, through the panel's own Apply path: its config change as one version, then its cache purges and its media, BitTorrent and WebDAV steps |
+| `page_save` | `write` | the open page's draft, through the page's own Save and apply ([drafts on the page](#drafts-on-the-page)), with the page's review for the person unless their confirmations are off |
+
+Preparing a `config_write` or `proposal_apply` saves nothing: it ends the answer with a
+**confirmation card** above the composer, with the change's members, its check, its diff in `.conf`,
+`.yaml` and `.json`, and **Apply** and **Cancel**. Only Apply sends the write, as the person, with
+the write's revision and the config's ETag the card showed, so that what is saved is what was seen.
+It saves exactly once: a second Apply, a confirm after a Cancel, or one racing another is refused
+`409` and changes nothing, and Cancel changes nothing. When the config changed since the write was
+checked, the confirm is refused `412`, the write expires, and the model is told to read the config
+again and make the change again; `proposal_apply` offers the proposal again, as the panel's apply
+does. `confirm_writes`, per user, on unless set false and toggled on the Settings page as **Write
+without confirmation**, decides whether a write waits for the card: off, the call saves at once,
+with no card. A write never changes `admin` and never writes a secret, as no proposal does.
 
 **The audit log** keeps what the assistant did: each answer that called tools (its calls, redacted
-and cut, the proposal it left and how it ended) and each apply, refusal, offer again and discard,
-with the user, the time, the conversation, the skill, the proposal's steps and the version made.
+and cut, the proposal it left and how it ended), each apply, refusal, offer again and discard, and
+each write's confirmation, cancel or expiry, with the user, the time, the conversation, the skill,
+the tool, the members a write wrote, the proposal's steps and the version made.
 It holds `limits.max_audit_entries` (1000) entries, kept in the store's section `assistant.audit`
 across restarts, and is read on the **Audit log** page.
 
 The endpoints are `GET /api/m/ai/proposals` (the pending proposals: the user's, and every user's for
-one whose level is `apply`), `GET /api/m/ai/proposals/{conversation}` (`?user=` for another's: the
+one whose level is `apply` or `write`), `GET /api/m/ai/proposals/{conversation}` (`?user=` for
+another's: the
 proposal checked on the running config, with `revision`, `etag`, `stale`, `steps` and each step's
 error, `changed`, `diff` by format, `valid`, `errors`, `unconverted`, `can_apply`), `POST
 /api/m/ai/proposals/{conversation}/apply` (`{"id", "revision", "etag", "media_tag", "user"}`; `200` with
 `outcome` `applied` or `partial`, the `version` and the purges; `403` below `apply`; `409` for a
 revision not the proposal's or a conversation answering; `412` when stale, with the proposal
 offered again; `422` when it does not check or the Admin API refused it), `POST
-/api/m/ai/proposals/{conversation}/discard` (`{"id", "user"}`) and `GET /api/m/ai/audit`
-(`?user=`, `?conversation=`, `?kind=` `chat`, `apply` or `discard`, `?before=` an entry's `seq`,
-`?limit=` up to 500; the latest first).
+/api/m/ai/proposals/{conversation}/discard` (`{"id", "user"}`), `POST /api/m/ai/writes/{id}/confirm`
+(`{"conversation", "revision", "etag"}`; `200` with the write applied and its `version`; `403` below
+`write`; `409` for a write already decided, or a revision or ETag not the one the card showed;
+`412` when the config changed, the write expired and nothing was saved), `POST
+/api/m/ai/writes/{id}/cancel` (`{"conversation", "revision"}`; a write cancelling changes nothing)
+and `GET /api/m/ai/audit`
+(`?user=`, `?conversation=`, `?kind=` `chat`, `apply`, `discard`, `write` or `media`, `?before=` an
+entry's `seq`, `?limit=` up to 500; the latest first).
 
 ### Drafts on the page
 
@@ -814,7 +850,9 @@ A user whose level is `edit` or above has the change they ask for drafted where 
 that edits the config (the Feature config and General config pages with a form and `.conf`, `.yaml` and
 `.json` tabs, and the roles' pages), the assistant writes it into the page's form or text tab as an
 unsaved draft, and the person reviews it there and clicks **Save and apply**, which goes through the
-page's ordinary apply path and is recorded as that person's change. The assistant never presses it.
+page's ordinary apply path and is recorded as that person's change. The assistant never presses it;
+a user whose level is `write` may ask it to save the draft with `page_save`, which takes that same
+path.
 
 The page tools: `page_get` (level `read`) reads what the page holds now, unsaved edits included: the
 members it edits as its draft has them (redacted), the tab shown, a text that does not parse and the
@@ -824,7 +862,12 @@ members set whole (`members`, `null` removing one), operations at JSON pointers 
 `json`), with a `summary` the page shows. `page_revert` (level `edit`) takes the assistant's drafts
 out again, back to what the page held before the first of them; it is refused once the person has
 changed the page since, when the page's own **Revert the assistant's draft** (which asks first) or
-**Discard** does it.
+**Discard** does it. `page_save` (level `write`) saves the draft the page holds, through the page's
+own Save and apply: the page lists the changes and asks the person to confirm, unless their
+`confirm_writes` is off and it saves at once, and answers the new config version and its warnings,
+or the page's errors. It does nothing when no page edits the config, or the page has no unsaved
+changes, and it waits for the person's confirmation as long as they take: it is the one page tool
+not bound by the 30 seconds.
 
 A page declares what it edits, and the panel sends it with the page as `editable`
 (`{"members", "formats", "tab", "unsaved", "assistant_draft"}`); the page tools are offered only
@@ -849,7 +892,9 @@ The page tool's call reaches the panel as the stream's event `page_call` (`{"id"
 "arguments"}`, the arguments as fit checked them); the panel runs it on the page shown and answers
 `POST /api/m/ai/chat/page` (`{"conversation", "id", "result" | "error"}`; `409` when the
 conversation does not wait for that call), whose result is redacted and bounded as any tool's. The
-chat waits for the answer at most 30 seconds, and no longer than the browser stays.
+chat waits for the answer at most 30 seconds, and no longer than the browser stays, but
+`page_save`, which waits for the person's confirmation in the page's review; ending or stopping the
+chat ends that wait, and a late answer is refused `409`.
 
 ### Filling a form
 
@@ -929,19 +974,22 @@ may call, and is narrowed again by the user's level and the settings (`ask_user`
 skill is at most 32 KiB. Front matter that is not this — a key not listed, a value of the wrong
 kind, a name taken, YAML that does not parse — is refused with the line it is about.
 
-fit has thirty built-in skills, embedded in the binary: `explain`, `route-builder`,
+fit has thirty-one built-in skills, embedded in the binary: `explain`, `route-builder`,
 `reverse-proxy`, `tls-acme`, `rate-limit-auth`, `cache-tuning`, `diagnose`, `drift-explain`,
 `log-analysis`, `security-review`, `migrate`, `media-setup`, `llm-mesh-setup`, `tunnel-setup`, the
 media library's `vod-setup`, `channel-scheduler`, `library-health` and `playback-troubleshoot`
 ([below](#the-media-library)), the cluster's `fleet-health`, `rollout-planner` and `cluster-drift`
 ([below](#across-a-cluster)), the sync role's `sync-pipeline` ([below](#sync)), `bittorrent-setup`
 and `torrent-troubleshoot` ([below](#bittorrent)), `webdav-setup` ([below](#webdav)), `l4-proxy`,
-`forward-proxy`, `access-lists` and `service-discovery`, and `change-review`, which the review
-dialog's **Ask AI** runs on the changes a page is about to save.
+`forward-proxy`, `access-lists` and `service-discovery`, `change-review`, which the review dialog's
+**Ask AI** runs on the changes a page is about to save, and `save-config`, which makes the config
+change asked for, checks it and saves it as one new version, reporting the version and warnings and
+fixing what does not check.
 The **Skills** page lists them with those users added: each one's title and what it is for, the
 tools it names (those the user may not call struck through), and whether it is enabled; a skill is
 viewed whole, exported as its `.md`, and run from one of its examples with **Try**. A user whose
-level is `apply` adds skills (from a template, or by importing `.md` files), edits and deletes those
+level is `apply` or `write` adds skills (from a template, or by importing `.md` files), edits and
+deletes those
 added, and enables or disables any; a built-in skill is not changed or deleted, but exported,
 renamed and added as one's own, and the built-in one disabled. Skills added are shared by every
 console user, at most 64, kept in the store's section `assistant.skills` with which built-in ones
@@ -963,7 +1011,8 @@ The endpoints are `GET /api/m/ai/skills` (every skill, without its prompt, each 
 (`{"source"}`: added; `400` with `{"error", "line"}`, `409` for a name taken or past 64),
 `GET /api/m/ai/skills/{name}` (whole, with `prompt` and `source`), `PUT` (an added skill replaced,
 its name may change), `DELETE`, and `POST /api/m/ai/skills/{name}/enable` and `.../disable`; a
-change needs the level `apply` (`403` below it). `POST /api/m/ai/chat` takes `"skill"` with a
+change needs the level `apply` or `write` (`403` below `apply`). `POST /api/m/ai/chat` takes
+`"skill"` with a
 message (a name, or `""` to stop the conversation's) and `"inputs"` (the skill's inputs, at most
 2 KiB each, sent to the model as data); a message `/name ...` of an enabled skill is the same as
 `"skill": "name"`. Its `start` event carries the `skill` the chat runs, and an event `skill` says
@@ -999,6 +1048,8 @@ user's message, as if typed.
 | A torrent's row and page, on **BitTorrent → Torrents** and a torrent's page | `torrent-troubleshoot` | `torrent`: its name or ID | its state, why the role holds it, its error, progress, rates, peers and category |
 | The tracker's refusals, on **BitTorrent → Tracker** | `torrent-troubleshoot` | — | the refusals by reason, the torrents and peers tracked, whether it is private and its allow-list |
 | A feed's error, on **BitTorrent → RSS** | `torrent-troubleshoot` | `error`: the error it shows | the feed's result, error, interval, and the items it has seen and added |
+| A proposal whose apply failed, or that does not check, on its card in the panel or on the **Proposals** page | `explain` | `error`: the failure, or each problem at its path | the proposal: its steps, the members it changes, its revision and base version, whether it is stale and its errors |
+| A failed, refused or expired entry on the **Audit log** page | `explain` | `error`: the entry's outcome and detail | the entry: its kind, user, conversation, outcome, detail, tool and members, and the version |
 
 The buttons show only where the panel does: the console serves the module `ai` and the user's level
 is not `off`. Without the module no button is made, nor for a user whose level is `off`, and until
@@ -1230,18 +1281,20 @@ outside agents — Claude Code, Cursor, a client of an MCP SDK — use what the 
 ```
 
 An agent authenticates with an **MCP token**, made on the workbench's **Assistant → MCP** page: a
-name, a level (`read`, or `propose` for a user whose level is `propose` or `apply`), a number of
+name, a level (`read`, or `propose` for a user whose level is `propose`, `apply` or `write`), a
+number of
 days (at most `max_token_days`, 90) and, if wanted, the addresses it is used from. The token is
 shown once — fit keeps only a SHA-256 of its secret, in the store's section `assistant.mcp`, or in
 memory until fit restarts without a store — and is revoked on the same page. A token's calls have
 its level within its user's level in the settings in use at each request, so a user lowered to
 `read` or `off` takes their tokens with them; a token's user no longer a console user is refused.
-A user sees their own tokens; one whose level is `apply` sees and revokes everyone's.
+A user sees their own tokens; one whose level is `apply` or `write` sees and revokes everyone's.
 
 A token whose level is `propose` is offered the propose tools: each adds a step to the token's one
 pending proposal, kept in a conversation of its user's named `MCP: <token name>`, and answers with
 the proposal's ID and a link to the **Proposals** page. There is no apply tool: the proposal is
-applied only there, by a user whose level is `apply`, with the Apply click and the dialog's confirm,
+applied only there, by a user whose level is `apply` or `write`, with the Apply click and the
+dialog's confirm,
 as every proposal is. A token's propose calls run one after another, so that its proposal takes one
 step at a time.
 
