@@ -54,6 +54,7 @@ var skillRuns = map[string][2]string{
 	"admin-api-access":      {`{}`, ""},
 	"change-review":         {`{"members": ["listeners", "routes"]}`, ""},
 	"save-config":           {`{"members": ["routes", "upstreams"]}`, ""},
+	"admin-ops":             {`{"members": ["routes"]}`, ""},
 }
 
 // skillProposes is the propose tool a skill's run calls, when not

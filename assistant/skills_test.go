@@ -168,3 +168,37 @@ func TestBuiltinSkills(t *testing.T) {
 		}
 	}
 }
+
+// TestAdminOpsSkill: admin-ops is the operational Admin API skill: it names admin_exec and the read tools, says to
+// read before it runs, that a GET runs at once and a change waits for the person's confirmation, the paths never
+// called, and what to report — the status, the config version and the warnings, or why nothing was made.
+func TestAdminOpsSkill(t *testing.T) {
+	data, err := builtinFiles.ReadFile("skills/admin-ops.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, err := ParseSkill(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sk.Name != "admin-ops" || sk.TitleZh == "" || sk.DescriptionZh == "" || len(sk.Examples) < 3 {
+		t.Fatalf("admin-ops: %+v", sk)
+	}
+	for _, want := range []string{"config_get", "status_get", "versions_diff", "cache_zones", "log_tail", "schema_describe", ToolAdminExec} {
+		if !slices.Contains(sk.Tools, want) {
+			t.Errorf("admin-ops lacks the tool %s", want)
+		}
+	}
+	for _, want := range []string{
+		"Read before you run anything.",
+		"`POST /reload`", "`POST /rollback/{n}`", "`POST /config/reconcile`", "`POST /cache/purge`",
+		"`POST /logs/rotate`", "`/logs/cleanup`",
+		"A GET runs at once.",
+		"`/tokens`", "`/api-tokens`", "`/admin-api`", "`/config/import`", "`/config/export`", "`/node/managed`",
+		"the status the API answered, and for a config change the new config", "version and its warnings", "`409` or `412`",
+	} {
+		if !strings.Contains(sk.Prompt, want) {
+			t.Errorf("admin-ops lacks %q", want)
+		}
+	}
+}
