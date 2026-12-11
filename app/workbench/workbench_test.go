@@ -717,9 +717,11 @@ func TestAssistantWriteAudit(t *testing.T) {
 	}
 }
 
-// TestAssistantWriteConfirmPanel: the panel draws the confirm event's write
-// and the write a conversation keeps, in both languages, and does not offer a
-// retry while a write waits for the person (M12-T03 adds its card).
+// TestAssistantWriteConfirmPanel: the panel draws a write's confirm card —
+// its tool, members, check, diff, and Apply and Cancel — calls the write's
+// confirm and cancel endpoints with the revision and ETag it saw, handles a
+// config that changed (412) or a write already decided (409), records the
+// version a save made, and words it in both languages.
 func TestAssistantWriteConfirmPanel(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "ai/panel.js")
 	if err != nil {
@@ -730,11 +732,49 @@ func TestAssistantWriteConfirmPanel(t *testing.T) {
 		"case 'confirm': T.write(ev.write); break;",
 		"if (c.write) { if (!T) T = turn(); T.write(c.write); }",
 		"if (why !== 'ask' && why !== 'confirm') T.retry();",
-		"'p.writeWait': 'Waiting for you to confirm the write {summary} ({tool}): nothing has changed yet.'",
+		"function writeCard(w) {",
+		"function writeDiff(diff) {",
+		"function decideWrite(w, action) {",
+		"'/api/writes/' + encodeURIComponent(w.id) + '/' + action",
+		"body.etag = w.base_etag || ''",
+		"res.status === 412",
+		"res.status !== 200",
+		"reloadConversation();",
+		"UI.icon('check'), t('p.writeApply')",
+		"t('p.writeCancel')",
+		"t('p.writeMembers'",
+		"t('p.writeDiff')",
+		"t('p.writeChecks')",
+		"'p.writeSaved': 'Saved as config version {n}.'",
 		"'p.writeApplied': '已保存为配置版本 {n}：{summary}'",
+		"'tool.config_write': '配置写入'",
+		"name === 'config_write' && !isErr",
+		"t('p.writeSaved', { n: saved.version })",
+		"UI.tabs(formats.map(function (f) { return [f, '.' + f]; })",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/panel.js lacks %q", want)
+		}
+	}
+}
+
+// TestAssistantConfigWriteFunctions: the Functions page lists config_write
+// with its words and level in both languages, and says that a write confirms.
+func TestAssistantConfigWriteFunctions(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "ai/functions.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"['t.config_write', 'Saves a change to the config as one new version",
+		"'把配置变更保存为一个新版本",
+		"['why.needs the level write', 'needs the level write', '需要 write 级别']",
+		"config_write saves a checked change",
+		"confirmations off",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("ai/functions.js lacks %q", want)
 		}
 	}
 }
