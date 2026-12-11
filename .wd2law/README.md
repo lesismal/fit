@@ -218,7 +218,7 @@ gantt
 
 ## Token 用量 / Token usage
 
-**2.2B** · 输入 / input 7.9M · 输出 / output 4.9M · 缓存 / cache 2.2B/0 · 7285 次模型调用 / model calls
+**2.2B** · 输入 / input 7.9M · 输出 / output 4.9M · 缓存 / cache 2.2B/0 · 7288 次模型调用 / model calls
 
 | 按人 / By person | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
@@ -239,15 +239,15 @@ gantt
 | .claude | 130M | 6% | 857K | 238K | 129M |
 | assistant | 117M | 5% | 251K | 213K | 117M |
 | .team-worktrees | 100M | 5% | 385K | 293K | 99.3M |
-| config | 88.5M | 4% | 173K | 178K | 88.2M |
-| app/workbench | 82.8M | 4% | 195K | 195K | 82.4M |
+| config | 88.7M | 4% | 173K | 178K | 88.4M |
+| app/workbench | 83M | 4% | 196K | 195K | 82.6M |
 | admin | 74.7M | 3% | 223K | 188K | 74.3M |
-| tlsmgr | 36.4M | 2% | 113K | 88.6K | 36.2M |
+| tlsmgr | 36.6M | 2% | 113K | 88.7K | 36.4M |
 | tunnel | 24M | 1% | 56.8K | 49.1K | 23.9M |
 
 | 按里程碑 / By milestone | Token / Tokens | % | 输入 / input | 输出 / output | 缓存 / cache |
 |---|---|---|---|---|---|
-| (未归属 / unattributed) | 1.6B | 75% | 6.9M | 3.8M | 1.6B |
+| (未归属 / unattributed) | 1.6B | 75% | 6.9M | 3.9M | 1.6B |
 | M6 | 146M | 7% | 146K | 232K | 146M |
 | M4 | 84.3M | 4% | 200K | 164K | 84M |
 | M3 | 57.9M | 3% | 166K | 117K | 57.6M |
