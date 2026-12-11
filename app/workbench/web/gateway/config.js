@@ -651,13 +651,13 @@
   // changes: the page_save tool uses it when the person's confirmations are off. / submit 保存（或 dry 时检查）草稿；
   // review 为 false 时跳过列出变更的审阅对话框：用户的确认关闭时，page_save 工具如此。
   function submit(dry, review) {
-    if (S.rawText != null) { UI.toast(t('cf.raw.bad'), 'error'); return Promise.resolve(); }
+    if (S.rawText != null) { UI.toast(t('cf.raw.bad'), 'error'); return Promise.resolve({ error: t('cf.raw.bad') }); }
     var c = S.current, key = c ? c.key : null, tb = key ? S.tabs[key] : null;
     var fmt = tb && RAW_FORMATS.indexOf(tb.fmt) >= 0 ? tb.fmt : null;
     var members = membersOf(c);
     S.lastRaw = null;
     return flushRaw().then(function (bad) {
-      if (bad) { UI.toast(t('cf.raw.blocked'), 'error'); return; }
+      if (bad) { UI.toast(t('cf.raw.blocked'), 'error'); return { error: t('cf.raw.blocked') }; }
       // The raw text save merges only this page's members into the running config: use it when they are the only
       // unsaved changes, so that its problems carry the text's line and column; otherwise save the whole draft.
       // 原始文本保存只把本页成员合并进运行中的配置：仅当只有它们未保存时才用它（其问题带有文本的行列）；
@@ -671,7 +671,7 @@
           secret: function (p) { try { return secretPath(p.replace(/\[[^\]]*\]/g, '')); } catch (e) { return false; } } }, apply);
       }
       return send();
-    }).catch(UI.fail);
+    }).catch(function (e) { UI.fail(e); return { error: e && e.message ? e.message : String(e) }; });
     function send() {
       var done = dry ? handleCheck : handleSave;
       if (fmt && members.length && !otherChanges(members)) {

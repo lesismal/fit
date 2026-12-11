@@ -793,6 +793,10 @@ func TestAssistantProposalApplyAndPageSave(t *testing.T) {
 		"return { error: res.error || (r.status === 412 ? t('cf.changed')",
 		"the person cancelled the save: nothing was saved",
 		"the page has no unsaved changes to save",
+		"return Promise.resolve({ error: t('cf.raw.bad') })",
+		"return { error: t('cf.raw.blocked') }",
+		"catch(function (e) { UI.fail(e); return { error: e && e.message ? e.message : String(e) }; })",
+		"if (!res) return Promise.reject(new Error('the person cancelled the save: nothing was saved'));",
 		"case 'page_save': return aiSave(args || {});",
 	} {
 		if !strings.Contains(s, want) {
