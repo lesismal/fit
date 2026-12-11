@@ -159,7 +159,7 @@ func adminExecPath(p string) (string, string) {
 		return "", "the path must be a path, not //host"
 	case strings.ContainsAny(p, "?#"):
 		return "", "the path holds ? or #: the query is its own argument, as query"
-	case strings.ContainsFunc(p, func(r rune) bool { return r < 0x20 || r == 0x7f }):
+	case hasControl(p):
 		return "", "the path holds a control character"
 	}
 	// It is checked as the Admin API decodes it: %2f, %74 and %2e%2e reach
@@ -167,6 +167,9 @@ func adminExecPath(p string) (string, string) {
 	u, err := url.Parse(p)
 	if err != nil || u.Scheme != "" || u.Host != "" || u.Opaque != "" {
 		return "", "the path is not a plain path of the Admin API: " + strconv.Quote(p)
+	}
+	if hasControl(u.Path) {
+		return "", "the path holds a control character"
 	}
 	clean := path.Clean(u.Path)
 	for _, r := range adminExecRefused {
@@ -183,6 +186,11 @@ func adminExecPath(p string) (string, string) {
 // underPath reports whether p is prefix itself, or a path under it.
 func underPath(p, prefix string) bool { return p == prefix || strings.HasPrefix(p, prefix+"/") }
 
+// hasControl reports whether s holds a control character.
+func hasControl(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
+}
+
 // adminExecQuery returns the query a request sends, without its ?, or why it
 // is refused.
 func adminExecQuery(q string) (string, string) {
@@ -190,18 +198,24 @@ func adminExecQuery(q string) (string, string) {
 	if q == "" {
 		return "", ""
 	}
-	if strings.ContainsFunc(q, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '#' }) {
+	if hasControl(q) || strings.Contains(q, "#") {
 		return "", "the query holds a control character or #"
 	}
-	if _, err := url.ParseQuery(q); err != nil {
+	vals, err := url.ParseQuery(q)
+	if err != nil {
 		return "", "the query does not parse: " + err.Error()
+	}
+	for k, vs := range vals {
+		if hasControl(k) || slices.ContainsFunc(vs, hasControl) {
+			return "", "the query holds a control character"
+		}
 	}
 	return q, ""
 }
 
 // adminExecIfMatch says what is wrong with an If-Match, or "" when it is one.
 func adminExecIfMatch(etag string) string {
-	if strings.ContainsFunc(etag, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+	if hasControl(etag) {
 		return "if_match holds a control character"
 	}
 	return ""
@@ -265,12 +279,39 @@ func executeAdminExec(c *Call, w *Write) (*Written, error) {
 	if c.Settings != nil {
 		limit = c.Settings.Limits.ToolResultBytes()
 	}
-	text, _ := cutText(execResultText(ans.status, c.a.redactor(c.Settings).text(string(ans.body)), ans.header.Get("ETag")), int(limit))
+	red := c.a.redactor(c.Settings)
+	text, _ := cutText(execResultText(ans.status, execRedacted(red, ans.body), ans.header.Get("ETag")), int(limit))
 	if ans.status/100 != 2 {
 		return nil, &execError{status: ans.status, result: text,
 			msg: fmt.Sprintf("the Admin API answered %d: %s", ans.status, text)}
 	}
 	return &Written{Status: ans.status, Text: text}, nil
+}
+
+// execHide are the members execRedacted leaves out: the config members no
+// tool hands a model, at an answer's root and under the config that
+// GET /config/effective wraps, so that /config and /config/effective are both
+// redacted as config_get redacts them.
+var execHide = func() []string {
+	hide := slices.Clone(hiddenMembers)
+	for _, m := range hiddenMembers {
+		hide = append(hide, "config."+m)
+	}
+	return hide
+}()
+
+// execRedacted returns an Admin API answer with its secrets out: a JSON one
+// through redactJSON, which leaves out the members no tool hands a model
+// (execHide, as config_get does) and replaces every string under a secret's
+// name, and any other through the redactor's text. The panel, the audit log
+// and the model see this one result.
+func execRedacted(red *redactor, body []byte) string {
+	if json.Valid(body) {
+		if out, err := red.redactJSON(body, execHide); err == nil {
+			return string(out)
+		}
+	}
+	return red.text(string(body))
 }
 
 // execResultText is what the model is told an Admin API request answered: its

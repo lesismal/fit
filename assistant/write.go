@@ -256,13 +256,18 @@ func (a *Assistant) settleWrite(user, convID string, w *Write, status string, ou
 	return v.clone()
 }
 
+// maxWriteNoteResult bounds what a decided exec's note carries of its result
+// or its error into the conversation's prompt, which every later call
+// repeats: the panel keeps the whole result.
+const maxWriteNoteResult = 1024
+
 // writeNoteFor says what the model is told of a write once it is decided.
 func writeNoteFor(w *Write) string {
 	who := writeName(w)
 	switch w.Status {
 	case WriteApplied:
 		if w.Tool == ToolAdminExec {
-			return fmt.Sprintf("The %s was confirmed and made: the Admin API answered %d. Its result: %s", who, w.StatusCode, w.Result)
+			return fmt.Sprintf("The %s was confirmed and made: the Admin API answered %d. Its result: %s", who, w.StatusCode, clip(w.Result, maxWriteNoteResult))
 		}
 		return fmt.Sprintf("The write %s was confirmed and saved as config version %d.", who, w.Version)
 	case WriteCancelled:
@@ -273,6 +278,9 @@ func writeNoteFor(w *Write) string {
 	case WriteExpired:
 		return fmt.Sprintf("The write %s was not saved: %s", who, w.Error)
 	case WriteFailed:
+		if w.Tool == ToolAdminExec {
+			return fmt.Sprintf("The write %s failed: %s", who, clip(w.Error, maxWriteNoteResult))
+		}
 		return fmt.Sprintf("The write %s failed: %s", who, w.Error)
 	}
 	return ""
@@ -306,7 +314,7 @@ func (a *Assistant) auditWrite(user, conv string, w *Write, outcome string, out 
 		e.Version = out.Version
 	}
 	if w.Tool == ToolAdminExec {
-		e.Kind, e.Method, e.Path, e.Member = AuditExec, w.Method, w.Path, w.Member
+		e.Kind, e.Method, e.Path, e.Query, e.Member = AuditExec, w.Method, clip(w.Path, maxAuditPath), clip(w.Query, maxAuditPath), w.Member
 		if out != nil {
 			e.Status, e.Result = out.Status, clip(out.Text, maxAuditResult)
 		}

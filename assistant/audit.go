@@ -63,6 +63,7 @@ const (
 	maxAuditArgs   = 512
 	maxAuditDetail = 1024
 	maxAuditResult = 512
+	maxAuditPath   = 512
 	maxAuditSteps  = MaxProposalSteps
 	maxAuditNames  = 64
 )
@@ -90,13 +91,14 @@ type AuditEntry struct {
 	MoreCalls int            `json:"more_calls,omitempty"`
 	Proposal  *AuditProposal `json:"proposal,omitempty"`
 	// Tool and Members are a write's tool, and the config's top-level
-	// members it writes (AuditWrite). Method, Path, Member and Status are an
-	// exec's Admin API request and the status it answered (AuditExec), and
-	// Result its answer, redacted and cut.
+	// members it writes (AuditWrite). Method, Path, Query, Member and Status
+	// are an exec's Admin API request and the status it answered
+	// (AuditExec), and Result its answer, redacted and cut.
 	Tool    string   `json:"tool,omitempty"`
 	Members []string `json:"members,omitempty"`
 	Method  string   `json:"method,omitempty"`
 	Path    string   `json:"path,omitempty"`
+	Query   string   `json:"query,omitempty"`
 	Member  string   `json:"member,omitempty"`
 	Status  int      `json:"status,omitempty"`
 	Result  string   `json:"result,omitempty"`
@@ -218,6 +220,7 @@ func (a *Assistant) Audit(e AuditEntry) {
 	}
 	e.Detail = clip(e.Detail, maxAuditDetail)
 	e.Result = clip(e.Result, maxAuditResult)
+	e.Path, e.Query = clip(e.Path, maxAuditPath), clip(e.Query, maxAuditPath)
 	a.audit.mu.Lock()
 	a.audit.seq++
 	e.Seq = a.audit.seq

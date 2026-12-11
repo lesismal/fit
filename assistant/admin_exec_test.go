@@ -186,7 +186,7 @@ func TestAdminExecConfirmRunsOnce(t *testing.T) {
 	}
 	e := entries[0]
 	if e.User != "ada" || e.Conversation != conv || e.Kind != AuditExec || e.Tool != ToolAdminExec ||
-		e.Method != "POST" || e.Path != "/cache/purge" || e.Status != 200 || e.Outcome != OutcomeApplied {
+		e.Method != "POST" || e.Path != "/cache/purge" || e.Query != "zone=main" || e.Status != 200 || e.Outcome != OutcomeApplied {
 		t.Errorf("the audit entry: %+v", e)
 	}
 	if !bytes.Contains([]byte(e.Result), []byte(`"purged":2`)) {
@@ -365,9 +365,10 @@ func TestAdminExecRefusedPaths(t *testing.T) {
 		{"//evil.example/x", "not //host"},
 		{"/status?x=1", "query is its own argument"},
 		{"/status%zz", "not a plain path"},
+		{"/status%00", "control character"},
 	}
 	for _, c := range cases {
-		for _, method := range []string{"GET", "POST", "PUT", "DELETE"} {
+		for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
 			args := map[string]any{"summary": "Try a path", "method": method, "path": c.path}
 			b, _ := json.Marshal(args)
 			if _, err := prepareAdminExec(&Call{Args: b}); err == nil || !strings.Contains(err.Error(), c.why) {
@@ -560,5 +561,151 @@ func TestAdminExecTool(t *testing.T) {
 	}
 	if !isObject(tool.Parameters) {
 		t.Error("admin_exec's parameters are not a JSON Schema object")
+	}
+}
+
+// TestAdminExecPathDecoded: an allowed path with an escape is normalized to
+// the API's path before it is sent.
+func TestAdminExecPathDecoded(t *testing.T) {
+	args, _ := json.Marshal(map[string]any{"summary": "Read the status", "method": "GET", "path": "/stat%75s"})
+	w, err := prepareAdminExec(&Call{Args: args})
+	if err != nil || w.Path != "/status" {
+		t.Fatalf("the prepared request: %+v %v", w, err)
+	}
+	api := newExecAPI(200, "application/json", `{"state":"running"}`, "")
+	f := startExec(t, `"default_level": "write"`, api,
+		execTurn("e1", map[string]any{"summary": "Read the status", "method": "GET", "path": "/stat%75s"}),
+		fakeapi.Turn{Text: "It is running."})
+	if s := f.chat(`{"message": "is it running?"}`); s.end == nil || s.end.Reason != ReasonAnswer {
+		t.Fatalf("%+v %s", s.end, s.err)
+	}
+	calls := api.taken()
+	if len(calls) != 1 || calls[0].URI != "/status" {
+		t.Fatalf("the requests the Admin API took: %+v", calls)
+	}
+}
+
+// execConfig is an Admin API answer holding what admin_exec must never hand a
+// model or the audit log: console users (a hidden member), the assistant's
+// settings, a JWT secret and basic_auth passwords.
+var execConfig = `{"admin":{"console":{"users":[{"username":"cfguser","password":"hunter2","password_hash":"` + secretHash + `"}]},` +
+	`"assistant":{"providers":[{"name":"p","api_key":"sk-aaaaaaaaaaaaaaaaaaaa"}]},"address":"127.0.0.1:2019"},` +
+	`"routes":[{"name":"api","middleware":[{"module":"jwt","params":{"secret":"jwt-hmac-key-1234"}},` +
+	`{"module":"basic_auth","params":{"users":[{"username":"bob","password":"letmein"}]}}]}]}`
+
+// execEffective is GET /config/effective's answer: the config under config,
+// as the API wraps it.
+var execEffective = `{"version":3,"config":` + execConfig + `,"sources":[{"file":"fit.json"}]}`
+
+// execLeaked are the values execConfig holds, and what it hides: none of them
+// may be in a result, a card, the audit log or the prompt.
+var execLeaked = []string{"hunter2", "letmein", "jwt-hmac-key-1234", "cfguser", secretHash,
+	`"admin":{"console":{"users"`, `"admin":{"assistant"`}
+
+// noExecLeaks fails t when where carries a value execConfig holds.
+func noExecLeaks(t *testing.T, where, text string) {
+	t.Helper()
+	for _, s := range execLeaked {
+		if strings.Contains(text, s) {
+			t.Errorf("%s carries %q: %s", where, s, text)
+		}
+	}
+}
+
+// TestAdminExecRedactsJSON: an answer that is JSON is redacted as config_get
+// redacts it: the members hidden from every tool left out, every secret's
+// string replaced. The model's result, the confirm card, the audit log and
+// the prompt carry the same redacted text, and none of the secrets.
+func TestAdminExecRedactsJSON(t *testing.T) {
+	t.Run("direct", func(t *testing.T) {
+		api := newExecAPI(200, "application/json", execConfig, "")
+		f := startExec(t, `"default_level": "write"`, api,
+			execTurn("e1", map[string]any{"summary": "Read the config", "method": "GET", "path": "/config"}),
+			fakeapi.Turn{Text: "Read."})
+		s := f.chat(`{"message": "read the config"}`)
+		res := s.of(EventToolResult)
+		if len(res) != 1 || res[0].Error {
+			t.Fatalf("the call's result: %+v", res)
+		}
+		noExecLeaks(t, "the model's result", res[0].Content)
+		if !strings.Contains(res[0].Content, Redacted) {
+			t.Errorf("the model's result is not redacted at all: %s", res[0].Content)
+		}
+		entries := execAudit(t, f.chatFixture, "?kind=exec")
+		if len(entries) != 1 {
+			t.Fatalf("the audit log's execs: %+v", entries)
+		}
+		noExecLeaks(t, "the audit's result", entries[0].Result)
+		// The conversation's next turn repeats neither either.
+		f.sc.turns, f.sc.n = []fakeapi.Turn{{Text: "Done."}}, 0
+		if s := f.chat(`{"conversation": "` + entries[0].Conversation + `", "message": "and now?"}`); s.end == nil {
+			t.Fatalf("%+v %s", s.end, s.err)
+		}
+		reqs := f.model.Requests()
+		noExecLeaks(t, "the model's next prompt", fakeapi.System(reqs[len(reqs)-1]))
+	})
+	t.Run("effective", func(t *testing.T) {
+		api := newExecAPI(200, "application/json", execEffective, "")
+		f := startExec(t, `"default_level": "write"`, api,
+			execTurn("e1", map[string]any{"summary": "Read the effective config", "method": "GET", "path": "/config/effective"}),
+			fakeapi.Turn{Text: "Read."})
+		s := f.chat(`{"message": "read the effective config"}`)
+		res := s.of(EventToolResult)
+		if len(res) != 1 || res[0].Error {
+			t.Fatalf("the call's result: %+v", res)
+		}
+		noExecLeaks(t, "the model's result", res[0].Content)
+		if !strings.Contains(res[0].Content, Redacted) {
+			t.Errorf("the model's result is not redacted at all: %s", res[0].Content)
+		}
+		entries := execAudit(t, f.chatFixture, "?kind=exec")
+		if len(entries) != 1 {
+			t.Fatalf("the audit log's execs: %+v", entries)
+		}
+		noExecLeaks(t, "the audit's result", entries[0].Result)
+	})
+	t.Run("confirmed", func(t *testing.T) {
+		api := newExecAPI(200, "application/json", execConfig, "")
+		f := startExec(t, `"default_level": "write"`, api,
+			execTurn("e1", map[string]any{"summary": "Check the config", "method": "POST", "path": "/config/check", "query": "dry_run=1"}))
+		s := f.chat(`{"message": "check the config"}`)
+		conv, w := confirmEvent(t, s)
+		status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+		if status != 200 || ans.Write == nil {
+			t.Fatalf("the confirm: %d %+v", status, ans)
+		}
+		noExecLeaks(t, "the confirm card's result", ans.Write.Result)
+		if !strings.Contains(ans.Write.Result, Redacted) {
+			t.Errorf("the card's result is not redacted at all: %s", ans.Write.Result)
+		}
+		entries := execAudit(t, f.chatFixture, "?kind=exec")
+		if len(entries) != 1 {
+			t.Fatalf("the audit log's execs: %+v", entries)
+		}
+		if entries[0].Query != "dry_run=1" {
+			t.Errorf("the audit entry's query: %+v", entries[0])
+		}
+		noExecLeaks(t, "the audit's result", entries[0].Result)
+		// The model's next turn carries the same redacted result, bounded.
+		f.sc.turns, f.sc.n = []fakeapi.Turn{{Text: "Done."}}, 0
+		if s := f.chat(`{"conversation": "` + conv + `", "message": "and now?"}`); s.end == nil {
+			t.Fatalf("%+v %s", s.end, s.err)
+		}
+		reqs := f.model.Requests()
+		noExecLeaks(t, "the model's next prompt", fakeapi.System(reqs[len(reqs)-1]))
+	})
+}
+
+// TestWriteNoteBoundsExecResult: what a decided exec leaves in the
+// conversation's prompt is cut, not the whole 32 KiB result or error.
+func TestWriteNoteBoundsExecResult(t *testing.T) {
+	long := strings.Repeat("x", 32<<10)
+	w := &Write{Tool: ToolAdminExec, Status: WriteApplied, StatusCode: 200, Method: "GET", Path: "/config", Summary: "Read the config", Result: long}
+	if note := writeNoteFor(w); len(note) > 2048 || !strings.Contains(note, "…") {
+		t.Errorf("the note is %d bytes and not cut: %.200s", len(note), note)
+	}
+	w.Status, w.Result, w.Error = WriteFailed, "", long
+	if note := writeNoteFor(w); len(note) > 2048 || !strings.Contains(note, "…") {
+		t.Errorf("the failed note is %d bytes and not cut: %.200s", len(note), note)
 	}
 }
