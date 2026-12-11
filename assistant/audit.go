@@ -29,6 +29,11 @@ const (
 	// (the user's confirm_writes off), one the person confirmed, or one
 	// that was cancelled or expired.
 	AuditWrite = "write"
+	// AuditExec is the Admin API request admin_exec made, or tried to
+	// (admin_exec.go): one the person confirmed, one made at once, or one
+	// cancelled; it names the method, the path, the member, the status the
+	// API answered and its result.
+	AuditExec = "exec"
 )
 
 // The outcomes of an apply or a write, beside a chat's, which are its
@@ -57,6 +62,8 @@ const (
 	maxAuditCalls  = 32
 	maxAuditArgs   = 512
 	maxAuditDetail = 1024
+	maxAuditResult = 512
+	maxAuditPath   = 512
 	maxAuditSteps  = MaxProposalSteps
 	maxAuditNames  = 64
 )
@@ -84,9 +91,17 @@ type AuditEntry struct {
 	MoreCalls int            `json:"more_calls,omitempty"`
 	Proposal  *AuditProposal `json:"proposal,omitempty"`
 	// Tool and Members are a write's tool, and the config's top-level
-	// members it writes (AuditWrite).
+	// members it writes (AuditWrite). Method, Path, Query, Member and Status
+	// are an exec's Admin API request and the status it answered
+	// (AuditExec), and Result its answer, redacted and cut.
 	Tool    string   `json:"tool,omitempty"`
 	Members []string `json:"members,omitempty"`
+	Method  string   `json:"method,omitempty"`
+	Path    string   `json:"path,omitempty"`
+	Query   string   `json:"query,omitempty"`
+	Member  string   `json:"member,omitempty"`
+	Status  int      `json:"status,omitempty"`
+	Result  string   `json:"result,omitempty"`
 	// Outcome is how it ended: a chat's reason, or an apply's outcome;
 	// Detail why, when it failed.
 	Outcome string `json:"outcome"`
@@ -204,6 +219,8 @@ func (a *Assistant) Audit(e AuditEntry) {
 		e.Calls[i].Args = clip(e.Calls[i].Args, maxAuditArgs)
 	}
 	e.Detail = clip(e.Detail, maxAuditDetail)
+	e.Result = clip(e.Result, maxAuditResult)
+	e.Path, e.Query = clip(e.Path, maxAuditPath), clip(e.Query, maxAuditPath)
 	a.audit.mu.Lock()
 	a.audit.seq++
 	e.Seq = a.audit.seq

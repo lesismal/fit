@@ -27,7 +27,7 @@ type configWriteArgs struct {
 
 // writeTools returns the write tools.
 func writeTools() []*Tool {
-	return []*Tool{configWriteTool(), proposalApplyTool()}
+	return []*Tool{configWriteTool(), proposalApplyTool(), adminExecTool()}
 }
 
 // configWriteTool returns the config_write tool.

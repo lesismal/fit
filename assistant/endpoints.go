@@ -145,8 +145,7 @@ func (a *Assistant) conversationHandler(r *console.Request) {
 					Detail: "deleted with its conversation"})
 			}
 			if w != nil && w.Status == WritePending {
-				a.Audit(AuditEntry{User: user, Kind: AuditWrite, Conversation: id, Tool: w.Tool, Members: slices.Clone(w.Members),
-					Outcome: OutcomeCancelled, Detail: "deleted with its conversation"})
+				a.auditWrite(user, id, w, OutcomeCancelled, nil, "deleted with its conversation")
 			}
 			_ = r.JSON(200, map[string]any{"deleted": id})
 			return
