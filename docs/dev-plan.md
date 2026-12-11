@@ -11530,8 +11530,9 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   - **The level and the setting**: `config.AssistantWrite`, after `apply` and including every level
     before it, in `users[].level` and `default_level`; `users[].confirm_writes`, on when left out
     (old settings read it as on), toggled on the Settings page as **Write without confirmation**,
-    which changes nothing below `write`. A management role still caps a user at `write`, and an MCP
-    token at `propose`.
+    which changes nothing below `write`. A management role caps a cluster administrator at `write`,
+    an operator or a group administrator at `propose` and the rest at `read`; an MCP token stays at
+    `propose`.
   - **The three write tools** (level `write`, group `change`): `config_write`, a `config_propose`
     change checked as `fit validate` and with the Admin API's dry run of the very save it would make,
     saved as one new version through the one save path, `PUT /config/text` with `If-Match`, returning
@@ -11558,12 +11559,18 @@ decisions pending review. The design's own text, in Chinese, is in git history (
     `write` and MCP stays at `propose`; the console guide in both languages, and decision 043.
 - **Tests**: `config`'s `TestAssistantWriteLevel` (the enum, `confirm_writes` default and old
   settings); `assistant`'s `TestWriteLevelSetting`, `TestConfirmWritesFromOldStore`,
-  `TestWriteLevelApplies` and the six write paths with the fake provider (confirm, cancel, replay,
-  concurrent confirm, expiry, a low level, no confirmation), `TestProposalApplySavesAfterConfirm`
-  and its cancel, expiry, stale, invalid, low-level and no-confirmation runs, `TestPageSaveTool`,
-  `TestPageSaveWaitsForThePerson`, `TestPageSaveConfirmationsOff`, `TestPageSaveNoPage`,
-  `TestPageSaveFailure`, `TestPageSaveLowLevel`, `TestCheckPageSave`, `TestConfigWriteSavesAfterConfirm`,
-  the apply tests unchanged behind `applyProposal`, and `TestWritePrompt`; `assistant/mcp`'s
+  `TestWriteLevelApplies`, `TestWriteConfirmSavesOnce`, `TestWriteReplayRefused`,
+  `TestWriteConfirmConcurrent`, `TestWriteCancelChangesNothing`, `TestWriteExpiresWhenConfigChanges`,
+  `TestWriteExecuteStale`, `TestWriteBelowLevelRefused`, `TestWriteWithoutConfirmationSaves`,
+  `TestWriteConfirmWrongRevision`, `TestWriteConfirmWrongETag`, `TestWriteBelowLevelDecide` and
+  `TestWriteSettleReplacesStoredWrite` (the fake provider's write paths),
+  `TestProposalApplySavesAfterConfirm` and its cancel, expiry, stale, invalid, low-level and
+  no-confirmation runs, `TestConfigWriteSavesAfterConfirm`,
+  `TestConfigWriteCancel`, `TestConfigWriteExpires`, `TestConfigWriteValidationFails`,
+  `TestConfigWriteDryRunRefused`, `TestConfigWriteLowLevel`, `TestConfigWriteWithoutConfirm`,
+  `TestPageSaveTool`, `TestPageSaveWaitsForThePerson`, `TestPageSaveConfirmationsOff`,
+  `TestPageSaveNoPage`, `TestPageSaveFailure`, `TestPageSaveLowLevel`, `TestCheckPageSave`, the
+  apply tests unchanged behind `applyProposal`, and `TestWritePrompt`; `assistant/mcp`'s
   `TestWriteLevel`; the cluster's role tests (the `write` cap); `schema`'s `TestAssistantWriteSchema`
   and the generation tests; `app/workbench`'s `TestAssistantWriteSettings`, `TestAssistantWriteAudit`,
   `TestAssistantWriteConfirmPanel`, `TestAssistantProposalApplyAndPageSave`,

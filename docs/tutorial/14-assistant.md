@@ -67,18 +67,18 @@ and finds why a provider's route is not served.
 
 ### Skills
 
-Every skill: the 30 built-in ones and those users added. The cluster's three (`fleet-health`,
-`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 27;
+Every skill: the 32 built-in ones and those users added. The cluster's three (`fleet-health`,
+`rollout-planner` and `cluster-drift`) are offered only on a manager, so a fit that manages no other lists 29;
 among them are the sync role's `sync-pipeline`, `bittorrent-setup`, `torrent-troubleshoot`, `webdav-setup`,
-`l4-proxy`, `forward-proxy`, `access-lists` and `service-discovery`, and the last is `change-review`, which
-the save review's **Ask AI** runs. Each shows its title and what it is for in the workbench's language,
-the tools it names (those this user may not call marked, with why) and whether it is enabled. **View** shows a
-skill whole, **Export** saves its `.md`, **Try** runs one of its examples, and **Use in chat** picks it in the
-panel. Only a user whose level is
-`apply` adds (from the template or by importing `.md` files), edits and deletes the skills users added, and
-enables or disables any skill; the built-in ones cannot be changed or deleted, but can be exported, added under
-a new name as your own, and then the built-in one disabled. Every user reads them and runs one in the panel with
-`/name` or the **Skills** button. Added skills are at most 64, kept in the store; without one they last until
+`l4-proxy`, `forward-proxy`, `access-lists` and `service-discovery`, `change-review`, which the save review's
+**Ask AI** runs, and `save-config`, the last, which makes a config change and saves it. Each shows its
+title and what it is for in the workbench's language, the tools it names (those this user may not call
+marked, with why) and whether it is enabled. **View** shows a skill whole, **Export** saves its `.md`,
+**Try** runs one of its examples, and **Use in chat** picks it in the panel. Only a user whose level is
+`apply` or `write` adds (from the template or by importing `.md` files), edits and deletes the skills
+users added, and enables or disables any skill; the built-in ones cannot be changed or deleted, but can
+be exported, added under a new name as your own, and then the built-in one disabled. Every user reads
+them and runs one in the panel with `/name` or the **Skills** button. Added skills are at most 64, kept in the store; without one they last until
 fit restarts.
 
 ### Proposals

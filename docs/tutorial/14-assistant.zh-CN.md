@@ -56,13 +56,14 @@ Ingress）——各来源的优先顺序，以及提供方提供、但因更靠�
 
 ### 技能
 
-所有技能：30 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
-管理端上提供，所以不管理其他 fit 的 fit 列出 27 个；其中有同步角色的 `sync-pipeline`、`bittorrent-setup`、
+所有技能：32 个内置的与用户添加的。集群的三个（`fleet-health`、`rollout-planner` 与 `cluster-drift`）只在
+管理端上提供，所以不管理其他 fit 的 fit 列出 29 个；其中有同步角色的 `sync-pipeline`、`bittorrent-setup`、
 `torrent-troubleshoot`、`webdav-setup`、`l4-proxy`、`forward-proxy`、`access-lists` 与
-`service-discovery`，最后一个是 `change-review`，由保存前审核的**让 AI 审核**运行。每个技能以工作台的
+`service-discovery`、`change-review`（由保存前审核的**让 AI 审核**运行），以及最后加入的 `save-config`
+（做出配置变更并保存）。每个技能以工作台的
 语言显示标题与用途、它所列的工具（本用户不可调用的会标出原因）以及是否启用。**查看**显示技能全文，**导出**
 保存其 `.md`，**试用**运行它的某个示例，**在对话中使用**在面板中选中它。级别为
-`apply` 的用户才能添加（从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任何技能；内置技能不能
+`apply` 或 `write` 的用户才能添加（从模板或导入 `.md` 文件）、编辑与删除已添加的技能，并启用或停用任何技能；内置技能不能
 修改或删除，但可以导出、改名后作为自己的技能添加，再停用内置的那个。所有用户都能查看，并在面板中用 `/name` 或**技能**按钮运行
 它。添加的技能最多 64 个，保存在 store 中；没有 store 时只保留到 fit 重启。
 

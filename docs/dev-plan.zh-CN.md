@@ -8001,7 +8001,7 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
 - **改动**：
   - **级别与设置**：`config.AssistantWrite` 排在 `apply` 之后并包含之前各级，加入 `users[].level` 与 `default_level`；
     `users[].confirm_writes` 缺省开启（旧设置读作开启），设置页以**写入无需确认**切换，不改变 `write` 以下的任何行为。
-    管理角色仍把用户上限限制为 `write`，MCP 令牌仍止于 `propose`。
+    管理角色把集群管理员限制为 `write`、operator 或组管理员限制为 `propose`、其余为 `read`；MCP 令牌仍止于 `propose`。
   - **三个写工具**（级别 `write`、组 `change`）：`config_write` 接受 `config_propose` 的变更，经 `fit validate` 与
     Admin API 对将要执行的同一保存做试运行，再经唯一保存路径 `PUT /config/text`（带 `If-Match`）保存为一个新版本，返回
     版本、warnings 与差异；`proposal_apply` 经面板自己的 Apply 路径应用对话的待定提案，复用与面板共用的 `applyProposal`
@@ -8017,12 +8017,17 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   - **其余**：Functions 页与提示词说明该级别和三个写工具，以及先读、检查、写、报告的顺序；`save-config` 技能做出并保存变更；
     面板确认卡与聊天记录显示保存的版本；集群管理员上限为 `write`，MCP 仍止于 `propose`；中英控制台指南与决策 043。
 - **测试**：`config` 的 `TestAssistantWriteLevel`（枚举、`confirm_writes` 缺省与旧设置）；`assistant` 的
-  `TestWriteLevelSetting`、`TestConfirmWritesFromOldStore`、`TestWriteLevelApplies`，假 provider 的六条写入路径
-  （确认、取消、重放、并发确认、过期、低级别、无需确认），`TestProposalApplySavesAfterConfirm` 及其取消、过期、stale、
-  无效、低级别与无需确认，`TestPageSaveTool`、`TestPageSaveWaitsForThePerson`、`TestPageSaveConfirmationsOff`、
-  `TestPageSaveNoPage`、`TestPageSaveFailure`、`TestPageSaveLowLevel`、`TestCheckPageSave`、
-  `TestConfigWriteSavesAfterConfirm`，`applyProposal` 之后原样通过的 apply 测试，以及 `TestWritePrompt`；`assistant/mcp`
-  的 `TestWriteLevel`；集群角色测试（`write` 上限）；`schema` 的 `TestAssistantWriteSchema` 与生成测试；`app/workbench`
+  `TestWriteLevelSetting`、`TestConfirmWritesFromOldStore`、`TestWriteLevelApplies`、`TestWriteConfirmSavesOnce`、
+  `TestWriteReplayRefused`、`TestWriteConfirmConcurrent`、`TestWriteCancelChangesNothing`、
+  `TestWriteExpiresWhenConfigChanges`、`TestWriteExecuteStale`、`TestWriteBelowLevelRefused`、
+  `TestWriteWithoutConfirmationSaves`、`TestWriteConfirmWrongRevision`、`TestWriteConfirmWrongETag`、
+  `TestWriteBelowLevelDecide` 与 `TestWriteSettleReplacesStoredWrite`（假 provider 的写入路径），
+  `TestProposalApplySavesAfterConfirm` 及其取消、过期、stale、无效、低级别与无需确认，`TestConfigWriteSavesAfterConfirm`、
+  `TestConfigWriteCancel`、`TestConfigWriteExpires`、`TestConfigWriteValidationFails`、`TestConfigWriteDryRunRefused`、
+  `TestConfigWriteLowLevel`、`TestConfigWriteWithoutConfirm`、`TestPageSaveTool`、`TestPageSaveWaitsForThePerson`、
+  `TestPageSaveConfirmationsOff`、`TestPageSaveNoPage`、`TestPageSaveFailure`、`TestPageSaveLowLevel`、
+  `TestCheckPageSave`，`applyProposal` 之后原样通过的 apply 测试，以及 `TestWritePrompt`；`assistant/mcp` 的
+  `TestWriteLevel`；集群角色测试（`write` 上限）；`schema` 的 `TestAssistantWriteSchema` 与生成测试；`app/workbench`
   的 `TestAssistantWriteSettings`、`TestAssistantWriteAudit`、`TestAssistantWriteConfirmPanel`、
   `TestAssistantProposalApplyAndPageSave`、`TestAssistantConfigWriteFunctions` 与 `TestAssistantWriteWording`；docs 链接测试。
 - **基准**：无；控制面与工作台（规则 26）。
