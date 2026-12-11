@@ -7,8 +7,7 @@
 // a step to the token's one pending proposal, kept in a conversation of the
 // user's, and the proposal is applied only in the workbench, by a person
 // whose level is apply or write, after the Apply click and a second confirm.
-// There
-// is no apply tool. fit's own assistant calls no outside MCP server.
+// There is no apply tool. fit's own assistant calls no outside MCP server.
 //
 // The transport is Streamable HTTP, served for both of the protocol's eras:
 // the stateless revision 2026-07-28, whose every request carries its
