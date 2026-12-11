@@ -75,11 +75,11 @@ func TestAssistantAdminExecFunctions(t *testing.T) {
 		"['t.admin_exec', 'Calls fit\\'s Admin API in process with one request",
 		"A GET changes nothing and runs at once; any other method waits for your Apply on the card, and runs once.",
 		"paths that issue or revoke tokens, change the API\\'s own listener or tunnel, import or export a whole config, or change a manager\\'s records",
-		"On a manager, member runs the request on that member\\'s Admin API instead: a GET as a viewer of the member, any other method as its admin",
+		"On a manager, member runs the request on that member\\'s Admin API instead: a GET needs a viewer of the member, any other method its admin, and a write only while",
 		"以一条请求在进程内调用 fit 的管理 API",
 		"GET 不做改动、立即执行；其他方法会等待你在确认卡上点“应用”，且只执行一次。",
 		"签发或吊销令牌、修改管理 API 自身的监听或隧道、导入或导出整份配置、修改管理端对节点的记录",
-		"在管理端上，member 让请求改在成员的 Admin API 上执行：GET 需要该成员上的查看者角色，其他方法需要其管理员角色",
+		"在管理端上，member 让请求改在成员的 Admin API 上执行：GET 需要该成员上的查看者角色，其他方法需要其管理员角色；写入还要求管理端可写其成员",
 		"专用工具能读的先用专用工具",
 		"['why.needs the level write', 'needs the level write', '需要 write 级别']",
 	} {
