@@ -112,7 +112,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 
 ## 索引
 
-状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I237。
+状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I261。
 
 | ID | 迭代 | 依赖 | 状态 |
 | --- | --- | --- | --- |
@@ -418,6 +418,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I251 | Admin API 与集群 API 的 API 令牌：命名令牌以哈希保存在 store 的 `api_tokens` 分区，与 `token_file` 的令牌并列接受（存在任一时要求），在工作台账户页面及 `GET`、`POST`、`PATCH`、`DELETE /api-tokens` 上签发、过期与吊销 | I104, I141 | done |
 | I254 | Admin API 的加密隧道：`admin.tunnel` 是转发到回环 API 并校验其令牌的 TLS 监听；证书可用 API 的、隧道自己的或自签名，可选客户端 CA 与 `max_conns`；API 令牌页面实时启用与修改（store `admin_tunnel`），`GET /admin-api` 与 `PUT`/`DELETE /admin-api/tunnel` 亦可管理，监听页与概览都列出两个监听；`admin_api`/`admin_tokens` 工具与 `admin-api-access` 技能 | I251, I141 | done |
 | I259 | 证书页重设计：运行中所服务的证书及各自的来源、签发者、有效期与详情弹窗；已配置的证书按提供者分组、按顺序排列，显示检查到的名称、到期、密钥与证书链、是否在提供，可添加、编辑（含移动）、排序、启停、删除与全部检查，全部写入草稿；新增 `GET`/`POST /tls/inspect`，`/status` 的证书带来源、密钥类型、证书链与指纹 | I257, I258 | done |
+| I260 | 助手写级别：`config_write`（fit validate 与 Admin API 试运行后走唯一保存路径 `PUT /config/text` 并带 `If-Match`，返回版本、warnings 与差异）、`proposal_apply`（与人相同的 apply 路径：revision、ETag、media tag、purges 与媒体步骤）与 `page_save`（页面自己的保存并应用与审阅）；默认由用户在面板中确认、`page_save` 在页面上确认，`users[].confirm_writes` 关闭时直接保存；恰好一次与写入确认/取消接口（重放 409、过期 412），待确认写入随对话持久化，审计 `write` 类型，面板确认卡，Functions 页、prompt 与 `save-config` 技能，集群上限 `write`，MCP 仍止于 `propose`，以及中英 console 指南与决策 043 | I259 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -7992,3 +7993,37 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   技能测试；docs 的链接测试。`make test-changed`（对可达包跑竞态检测）通过。
 - **基准**：无；只涉及控制面与工作台（规则 26）。
 - **下一步**：里程碑为 wd2law 的 M11。
+
+### I260 助手写级别：保存变更、应用提案与当前页面草稿 — done
+
+- **为什么**：用户于 2026-12-11 要求 web 管理页面的 AI 助手具有写权限，能够编辑修改并保存配置；确认默认由用户在面板中
+  完成、可按用户关闭，范围限定为配置的设置、待定提案与当前页面的草稿。
+- **改动**：
+  - **级别与设置**：`config.AssistantWrite` 排在 `apply` 之后并包含之前各级，加入 `users[].level` 与 `default_level`；
+    `users[].confirm_writes` 缺省开启（旧设置读作开启），设置页以**写入无需确认**切换，不改变 `write` 以下的任何行为。
+    管理角色仍把用户上限限制为 `write`，MCP 令牌仍止于 `propose`。
+  - **三个写工具**（级别 `write`、组 `change`）：`config_write` 接受 `config_propose` 的变更，经 `fit validate` 与
+    Admin API 对将要执行的同一保存做试运行，再经唯一保存路径 `PUT /config/text`（带 `If-Match`）保存为一个新版本，返回
+    版本、warnings 与差异；`proposal_apply` 经面板自己的 Apply 路径应用对话的待定提案，复用与面板共用的 `applyProposal`
+    核心（revision、ETag 与 media tag 检查，配置变更，随后缓存清除以及媒体、BitTorrent 与 WebDAV 步骤）；`page_save`
+    是页面工具，经页面自己的保存并应用保存当前页面的草稿，除非用户的确认关闭，否则由页面的审阅确认；它会一直等待用户确认，
+    没有页面编辑配置或页面没有未保存改动时不做任何事。
+  - **确认与恰好一次**：需要等待的 `config_write` 或 `proposal_apply` 以 `confirm` 事件结束回答，事件携带写入的 ID、
+    工具、参数、成员、差异、检查结果以及检查时的配置版本与 ETag，并随对话保存，刷新与重启后仍在。面板的确认卡显示这些内容
+    以及**应用**与**取消**，由 `POST /api/m/ai/writes/{id}/confirm`（revision 与 ETag）与 `/cancel` 决定。确认恰好保存
+    一次（同一时间一个；重放或并发确认得到 `409`），取消不改变任何内容，配置已变时得到 `412`，写入过期并告知模型重新读取；
+    会话中保存的写入总是被替换、绝不原地修改。审计日志记录写入的类型、工具、成员、版本与结果，审计日志页显示它并在失败时提供
+    问 AI。
+  - **其余**：Functions 页与提示词说明该级别和三个写工具，以及先读、检查、写、报告的顺序；`save-config` 技能做出并保存变更；
+    面板确认卡与聊天记录显示保存的版本；集群管理员上限为 `write`，MCP 仍止于 `propose`；中英控制台指南与决策 043。
+- **测试**：`config` 的 `TestAssistantWriteLevel`（枚举、`confirm_writes` 缺省与旧设置）；`assistant` 的
+  `TestWriteLevelSetting`、`TestConfirmWritesFromOldStore`、`TestWriteLevelApplies`，假 provider 的六条写入路径
+  （确认、取消、重放、并发确认、过期、低级别、无需确认），`TestProposalApplySavesAfterConfirm` 及其取消、过期、stale、
+  无效、低级别与无需确认，`TestPageSaveTool`、`TestPageSaveWaitsForThePerson`、`TestPageSaveConfirmationsOff`、
+  `TestPageSaveNoPage`、`TestPageSaveFailure`、`TestPageSaveLowLevel`、`TestCheckPageSave`、
+  `TestConfigWriteSavesAfterConfirm`，`applyProposal` 之后原样通过的 apply 测试，以及 `TestWritePrompt`；`assistant/mcp`
+  的 `TestWriteLevel`；集群角色测试（`write` 上限）；`schema` 的 `TestAssistantWriteSchema` 与生成测试；`app/workbench`
+  的 `TestAssistantWriteSettings`、`TestAssistantWriteAudit`、`TestAssistantWriteConfirmPanel`、
+  `TestAssistantProposalApplyAndPageSave`、`TestAssistantConfigWriteFunctions` 与 `TestAssistantWriteWording`；docs 链接测试。
+- **基准**：无；控制面与工作台（规则 26）。
+- **下一步**：里程碑为 wd2law 的 M12。

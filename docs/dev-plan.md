@@ -122,7 +122,7 @@ should touch as few of these as it can.
 
 ## Index
 
-Status: `todo`, `doing` or `done`. The next free iteration number is I237.
+Status: `todo`, `doing` or `done`. The next free iteration number is I261.
 
 | ID | Iteration | Depends on | Status |
 | --- | --- | --- | --- |
@@ -428,6 +428,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I237.
 | I251 | API tokens for the Admin API and the cluster API: named tokens kept by their hashes in the store's `api_tokens` section, accepted beside `token_file`'s while one exists, issued, expired and revoked on the workbench's Account pages and through `GET`, `POST`, `PATCH` and `DELETE /api-tokens` | I104, I141 | done |
 | I254 | The Admin API's encrypted tunnel: `admin.tunnel`, a TLS listener forwarding to the loopback API and checking its token; the Admin API's, its own or a self-signed certificate, a client CA, `max_conns`; the API tokens page enables and changes it at once (store `admin_tunnel`), `GET /admin-api` and `PUT`/`DELETE /admin-api/tunnel` manage it, and the Listeners and Overview pages list both listeners; `admin_api`/`admin_tokens` tools and the `admin-api-access` skill | I251, I141 | done |
 | I259 | The certificates page redesigned: what the running config serves with each certificate's source, issuer, validity and a details dialog; the configured certificates grouped by who serves them, in order, with the files checked (names, expiry, key, chain, fingerprint), served state, add, edit (moving included), reorder, turn on or off, delete and check all, all in the draft; `GET`/`POST /tls/inspect` and `/status`'s certificate source, key type, chain and fingerprint | I257, I258 | done |
+| I260 | The assistant's write level: `config_write` (fit validate and the Admin API's dry run, then the one save path with `If-Match`, returning the version, warnings and diff), `proposal_apply` (the panel's own apply path: revision, ETag, media tag, purges and the media steps) and `page_save` (the page's own Save and apply and review); after the person confirms a write in the panel, or on the page for `page_save`, or at once when `users[].confirm_writes` is off; exactly-once with the write confirm and cancel endpoints (409 replay, 412 expiry), the pending write kept with its conversation, the `write` audit kind, the panel's confirmation card, the Functions page, the prompt and the `save-config` skill, the cluster's `write` cap, MCP at `propose`, and the console guide and decision 043 | I259 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11518,3 +11519,54 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   link test. `make test-changed` (the race detector on the packages reached) passes.
 - **Benchmark**: not run (rule 26); the control plane and the workbench only.
 - **Next**: the milestone is M11 in wd2law.
+
+### I260 The assistant's write level: saving changes, applying proposals and the open page's draft — done
+
+- **Why**: on 2026-12-11 the person asked for the workbench's AI assistant to have write access, so
+  that it can make edits and save the config; they asked for the person's confirmation by default
+  and a per-user switch to turn it off, and set the scope at the config's settings, a pending
+  proposal and the open page's draft.
+- **Done**:
+  - **The level and the setting**: `config.AssistantWrite`, after `apply` and including every level
+    before it, in `users[].level` and `default_level`; `users[].confirm_writes`, on when left out
+    (old settings read it as on), toggled on the Settings page as **Write without confirmation**,
+    which changes nothing below `write`. A management role still caps a user at `write`, and an MCP
+    token at `propose`.
+  - **The three write tools** (level `write`, group `change`): `config_write`, a `config_propose`
+    change checked as `fit validate` and with the Admin API's dry run of the very save it would make,
+    saved as one new version through the one save path, `PUT /config/text` with `If-Match`, returning
+    the version, the warnings and the diff; `proposal_apply`, the conversation's pending proposal
+    through the panel's own Apply path, the `applyProposal` core shared with the panel's handler
+    (revision, ETag and media-tag checks, the config change, then the cache purges and the media,
+    BitTorrent and WebDAV steps); `page_save`, a page tool that saves the open page's draft through
+    the page's own Save and apply, with the page's review for the person unless their confirmations
+    are off, waiting as long as they take, and nothing when no page edits the config or the page has
+    no unsaved changes.
+  - **The confirmation, exactly once**: a `config_write` or `proposal_apply` that waits ends the
+    answer with a `confirm` event carrying the write — its ID, tool, arguments, members, diff,
+    check, and the config version and ETag it was checked on — kept with the conversation, so it
+    survives a refresh and a restart. The panel's card shows it with **Apply** and **Cancel**, and
+    `POST /api/m/ai/writes/{id}/confirm` (revision and ETag) and `/cancel` decide it. A confirm
+    saves exactly once (one at a time; a replay or a concurrent confirm is `409`), a cancel changes
+    nothing, and a config that moved on is `412`, the write expires and the model is told to read
+    the config again; the stored write is replaced, never changed in place. The audit log has the
+    write's kind, tool, members, version and outcome, and the Audit log page shows it and offers Ask
+    AI on a failure.
+  - **The rest**: the Functions page and the prompt describe the level and the three tools, with the
+    order read, check, write, report; the `save-config` skill makes and saves a change; the panel's
+    confirmation card and the chat note the version a save made; the cluster's administrator cap is
+    `write` and MCP stays at `propose`; the console guide in both languages, and decision 043.
+- **Tests**: `config`'s `TestAssistantWriteLevel` (the enum, `confirm_writes` default and old
+  settings); `assistant`'s `TestWriteLevelSetting`, `TestConfirmWritesFromOldStore`,
+  `TestWriteLevelApplies` and the six write paths with the fake provider (confirm, cancel, replay,
+  concurrent confirm, expiry, a low level, no confirmation), `TestProposalApplySavesAfterConfirm`
+  and its cancel, expiry, stale, invalid, low-level and no-confirmation runs, `TestPageSaveTool`,
+  `TestPageSaveWaitsForThePerson`, `TestPageSaveConfirmationsOff`, `TestPageSaveNoPage`,
+  `TestPageSaveFailure`, `TestPageSaveLowLevel`, `TestCheckPageSave`, `TestConfigWriteSavesAfterConfirm`,
+  the apply tests unchanged behind `applyProposal`, and `TestWritePrompt`; `assistant/mcp`'s
+  `TestWriteLevel`; the cluster's role tests (the `write` cap); `schema`'s `TestAssistantWriteSchema`
+  and the generation tests; `app/workbench`'s `TestAssistantWriteSettings`, `TestAssistantWriteAudit`,
+  `TestAssistantWriteConfirmPanel`, `TestAssistantProposalApplyAndPageSave`,
+  `TestAssistantConfigWriteFunctions` and `TestAssistantWriteWording`; the docs' link test.
+- **Benchmark**: not run (rule 26); the control plane and the workbench only.
+- **Next**: the milestone is M12 in wd2law.

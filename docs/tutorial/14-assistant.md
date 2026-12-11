@@ -21,13 +21,17 @@ The assistant is made of its **providers** (`anthropic`, `openai`, `openai_respo
 an environment variable) and its last four characters; an `api_key_env` variable is read at every call, and
 a key kept in the store comes first. A key is sent only over https, or to a loopback host.
 
-The assistant only reads: its tools read what this fit runs, on the console's pool, through the Admin API
-in process, and every result is redacted and cut. It never changes anything itself — the propose tools only
-add steps to a proposal, which a user whose level is `apply` applies on the **Proposals** page.
+Below the level `write` the assistant only reads: its tools read what this fit runs, on the console's pool,
+through the Admin API in process, and every result is redacted and cut. A user whose level is `write` also
+has the three write tools — `config_write`, `proposal_apply` and `page_save` — which save a change after the
+person confirms it: in the panel for the first two, and in the page's own review for `page_save` (and at
+once, with no confirmation, when the user's `confirm_writes` is off). The propose tools only add steps to a
+proposal, which a user whose level is `apply` or `write` applies on the **Proposals** page.
 
 Every console user has a **level**: `off` (no panel), `read` (the read tools), `edit` (also drafts on the
-open page, never submitted), `propose` (also proposals) and `apply` (also applies them), each level
-including the ones before it. A level bounds what the assistant does for a user, not the user: every console
+open page, never submitted), `propose` (also proposals), `apply` (also applies them) and `write` (also saves
+changes, with the person's confirmation unless their `confirm_writes` is off), each level including the ones
+before it. A level bounds what the assistant does for a user, not the user: every console
 user is an administrator, who can change the config on the pages and save the Settings page, levels included.
 
 ## First steps
@@ -80,21 +84,22 @@ fit restarts.
 ### Proposals
 
 The pending proposals: each proposal's **steps**, the members it changes, whether it **checks** (on the
-running config), and its **diff** in `.conf`, `.yaml` and `.json`. A user whose level is `apply` sees every
-user's here; others see their own.
+running config), and its **diff** in `.conf`, `.yaml` and `.json`. A user whose level is `apply` or `write`
+sees every user's here; others see their own.
 
 **Review and apply…** first opens a dialog with the whole diff, and only its **Apply** sends the request,
 with the proposal's revision and the ETag of the config as seen: it makes a new version (source console),
 saves it to the store and lists it in **Versions**, then runs the cache purges. If the config changed
 meanwhile the apply comes back `412` and the proposal is offered again on the new version, to be reviewed
 and confirmed again. **Discard** drops the proposal; the config does not change. Only a user whose level is
-`apply` applies.
+`apply` or `write` applies: through the panel's Apply, or, at the write level, `proposal_apply`.
 
 ### Audit log
 
 What the assistant did for each user, the latest first: the tools an answer called (arguments redacted and
-cut), each proposal applied, refused, offered again or discarded, and the media library files each user
-changed on the workbench's pages, and every call an MCP token made, with the conversation, the skill and how it ended. Filter by user, kind
+cut), each proposal applied, refused, offered again or discarded, each pending write confirmed, cancelled or
+expired, the media library files each user changed on the workbench's pages, and every call an MCP token made,
+with the conversation, the skill and how it ended. Filter by user, kind
 and conversation, a page at a time; kept in the store within `limits.max_audit_entries` (1000), or until fit
 restarts without one.
 
@@ -105,10 +110,10 @@ The MCP server at `/mcp` on the console's address: whether it is on, its setting
 bounds per token, saved with **Save settings** together with the assistant's settings, so a store is needed),
 how to connect a client (the Claude Code command and the JSON config, with the console's own address), and the
 user's **tokens**. **Make a token** takes a name, a level (`read`, or `propose` for a user whose level is
-`propose` or `apply`), the days it lasts (at most `max_token_days`, 90) and, optionally, the addresses it may be
-used from. A token is shown once — fit keeps only its hash — and is revoked on the same page; without a store
-tokens last until fit restarts. A user whose level is `apply` sees and revokes everyone's tokens. Outside agents call the tools the
-panel calls, read the config, the schema, the versions and the reference as resources, and use the enabled
+`propose`, `apply` or `write`), the days it lasts (at most `max_token_days`, 90) and, optionally, the
+addresses it may be used from. A token is shown once — fit keeps only its hash — and is revoked on the same page; without a store
+tokens last until fit restarts. A user whose level is `apply` or `write` sees and revokes everyone's
+tokens. Outside agents call the tools the panel calls, read the config, the schema, the versions and the reference as resources, and use the enabled
 skills as prompts; `ask_user` and the page tools are not served. A token's proposals wait on the
 **Proposals** page and are applied only there.
 
