@@ -146,6 +146,12 @@ func TestPageSaveLowLevel(t *testing.T) {
 	if fakeapi.HasTool(f.model.Requests()[0], ToolPageSave) {
 		t.Error("page_save is offered below the write level")
 	}
+	// The page's write-level prompt says how to save; an edit-level one must
+	// not, or it would tell the model to call a tool it does not have.
+	if sys := fakeapi.System(f.model.Requests()[0]); strings.Contains(sys, "use page_save") || strings.Contains(sys, "Saving the page:") ||
+		strings.Contains(sys, "Call it when the person asks you to save") {
+		t.Errorf("the page save prompt is shown below the write level: %s", sys)
+	}
 }
 
 // TestCheckPageSave: the check before the page gets a page_save call refuses a
