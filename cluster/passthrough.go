@@ -658,13 +658,20 @@ func (m *Manager) unholdAudit() {
 	h.mu.Unlock()
 }
 
-// audited records a write passed on to the member name: in the log at once,
-// and in the audit log of the store on a goroutine of its own, which writes
-// a file.
+// audited records a write passed on to the member name by the node switcher:
+// in the log at once, and in the audit log of the store on a goroutine of its
+// own, which writes a file.
 // The body sent is not kept, as a config holds secrets: its digest is;
 // before is the member's config version as last polled, and the entry's
 // After the one its answer names.
 func (m *Manager) audited(user, name, method, path string, body []byte, before uint64, rep *reply, prob *Problem) {
+	m.auditedVia("", user, name, method, path, body, before, rep, prob)
+}
+
+// auditedVia is audited, with via saying what sent the write when it was not
+// the node switcher: the assistant's admin_exec, whose entries say so. path
+// is the one the switcher shows, without its query.
+func (m *Manager) auditedVia(via, user, name, method, path string, body []byte, before uint64, rep *reply, prob *Problem) {
 	var outcome, result string
 	after := ""
 	switch {
@@ -686,7 +693,12 @@ func (m *Manager) audited(user, name, method, path string, body []byte, before u
 		}
 	}
 	detail := boundString(method+" "+path+": "+outcome, maxMessage)
-	m.logf("cluster: %q, through the node switcher, on the member %q: %s", user, name, detail)
+	where := "through the node switcher"
+	if via != "" {
+		detail = boundString(via+": "+detail, maxMessage)
+		where = "from the assistant's " + via
+	}
+	m.logf("cluster: %q, %s, on the member %q: %s", user, where, name, detail)
 	e := AuditEntry{At: m.now().UTC(), User: user, Action: ActionAPI, Node: name, Detail: detail, Outcome: result, After: after}
 	if before != 0 {
 		e.Before = strconv.FormatUint(before, 10)

@@ -213,8 +213,13 @@ func New(o Options) (*Assistant, error) {
 	tools := slices.Concat(readTools(), []*Tool{skillLoadTool()}, writeTools(), proposeTools(), mediaTools(), syncTools(), btTools(), webdavTools(), adminTools(), providerTools(), pageTools(), o.Tools)
 	if o.Cluster != nil {
 		for i, t := range tools {
-			if slices.Contains(memberTools, t.Name) {
+			switch {
+			case slices.Contains(memberTools, t.Name):
 				tools[i] = withMember(t)
+			case t.Name == ToolAdminExec:
+				// The write tool reads a member too, but changes it: its
+				// own channel through the manager (admin_exec.go).
+				tools[i] = withMemberExec(t)
 			}
 		}
 		tools = append(tools, clusterTools(o.Cluster)...)

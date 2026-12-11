@@ -40,6 +40,9 @@ func (cluster) FixDrift(ctx context.Context, user string, nodes []string) ([]byt
 func (cluster) MemberCall(ctx context.Context, user, member, method, path string, body []byte) (int, http.Header, []byte, string, error) {
 	return 200, http.Header{}, []byte(`{"version":7,"connections":{"open":1}}`), "", nil
 }
+func (cluster) MemberExec(ctx context.Context, user, member, method, path, ctype, ifMatch string, body []byte) (int, http.Header, []byte, error) {
+	return 200, http.Header{}, []byte(`{"version":7}`), nil
+}
 
 // TestClusterTools: on a manager, the MCP server serves the cluster tools
 // within a token's level: a read token reads the cluster and a member, a

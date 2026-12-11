@@ -143,6 +143,31 @@ func (fc *fakeCluster) MemberCall(ctx context.Context, user, member, method, pat
 	return w.Code, w.Header(), w.Body.Bytes(), note, nil
 }
 
+// MemberExec is admin_exec's channel to a member: a GET reads the member's
+// Admin API, and a change answers what it made; the members "down", "slow",
+// "forbidden" and "version" answer why one cannot be made.
+func (fc *fakeCluster) MemberExec(ctx context.Context, user, member, method, path, ctype, ifMatch string, body []byte) (int, http.Header, []byte, error) {
+	fc.record("exec %s %s %s %s %s %s %s", user, member, method, path, ctype, ifMatch, string(body))
+	switch member {
+	case "down":
+		return 0, nil, nil, errors.New(`the member "down": unreachable: connection refused`)
+	case "slow":
+		<-ctx.Done()
+		return 0, nil, nil, ctx.Err()
+	case "forbidden":
+		return 0, nil, nil, errFakeForbidden
+	case "version":
+		return 0, nil, nil, errors.New(`the member "version" is not written: it runs another version of fit`)
+	}
+	if method != "GET" && method != "HEAD" {
+		return 200, http.Header{"Etag": {`"v2"`}}, []byte(`{"version":2,"member":"` + member + `"}`), nil
+	}
+	req := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader(string(body)))
+	w := httptest.NewRecorder()
+	fc.api.ServeHTTP(w, req)
+	return w.Code, w.Header(), w.Body.Bytes(), nil
+}
+
 // withCluster sets fc as the manager, and ada's level capped at cap when
 // not "".
 func withCluster(fc *fakeCluster, cap string) func(*Options) {
