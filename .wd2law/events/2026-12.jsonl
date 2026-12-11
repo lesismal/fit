@@ -633,3 +633,14 @@
 {"ts":"2026-12-11T15:17:02+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M13 完成：AI 助手经 Admin API 执行——admin_exec（受保护路径拒绝、GET 直执行、确认后恰好一次、结果脱敏与指针隐藏、exec 审计）、集群成员执行（MemberExec、RoleAdmin 门、只读/版本检查、集群审计）、面板确认卡、admin-ops 技能、console/cluster 指南中英与决策 044；6 个任务全部合并，全量 go test -race ./... 178 ok"}
 {"ts":"2026-12-11T15:17:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.update","id":"M13"}
 {"ts":"2026-12-11T15:17:07+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M13 完成，里程碑置为 done"}
+{"ts":"2026-12-11T15:31:14+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.done","id":"R3","from":"planned","to":"done","note":"AI 助手增加在管理页面执行的能力：通过请求 fit 管理 API 执行操作；管理端的助手执行其他节点时，经管理端调用该节点的管理 API。默认面板确认（可按用户关闭），允许任意 Admin API 但拒绝受保护路径","meta":{"tasks":"M13-T01,M13-T02,M13-T03,M13-T04,M13-T05,M13-T06"}}
+{"ts":"2026-12-11T15:31:35+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M14","to":"planned","note":"ACME 配置：CA 预设下拉（Let's Encrypt / ZeroSSL）与 EAB，支持自定义目录"}
+{"ts":"2026-12-11T15:31:41+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T01","to":"todo","note":"后端：acme.external_account_binding（kid/hmac_key）与注册时 EAB，CA 预设常量与 schema/参考文档"}
+{"ts":"2026-12-11T15:31:43+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T02","to":"todo","note":"工作台 ACME 页：CA 下拉（Let's Encrypt / staging / ZeroSSL / 自定义）、预设填充、自定义输入与 EAB 字段"}
+{"ts":"2026-12-11T15:31:46+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T03","to":"todo","note":"助手内容与文档：CA 预设/EAB 的提示词与技能、Functions 与 Ask AI、console/配置参考中英、决策 045"}
+{"ts":"2026-12-11T15:31:47+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T04","to":"todo","note":"迭代收尾：dev-plan 与 progress 中英、全量 CI、清理与提交"}
+{"ts":"2026-12-11T15:31:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.link","id":"R4","from":"new","to":"planned","note":"M14-T01 M14-T02 M14-T03 M14-T04","meta":{"prio":"high","tasks":"M14-T01,M14-T02,M14-T03,M14-T04"}}
+{"ts":"2026-12-11T15:31:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T01","from":"todo","to":"doing","note":"session S20261211-153149"}
+{"ts":"2026-12-11T15:31:49+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M14","from":"planned","to":"active"}
+{"ts":"2026-12-11T15:31:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261211-153149","to":"open","note":"M14-T01"}
+{"ts":"2026-12-11T15:34:55+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M13 已推送并部署到三台（aae6d945）"}
