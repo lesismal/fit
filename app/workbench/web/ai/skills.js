@@ -4,14 +4,14 @@
 // description_zh, inputs, tools, model, examples) and the prompt after it: viewed whole (GET /api/skills/{name}), added
 // (POST /api/skills), edited (PUT /api/skills/{name}), enabled or disabled (POST .../enable, .../disable), deleted
 // (DELETE), imported from .md files and exported as one. A skill refused comes back with the line of its Markdown that is
-// wrong, which the editor selects. Only a user whose level is apply changes skills; every user reads them and runs them
+// wrong, which the editor selects. Only a user whose level is apply or write changes skills; every user reads them and runs them
 // in the chat panel with /name or its picker. A skill's prompt is drawn as Markdown built as DOM nodes, never as HTML.
 //
 // 助手的技能页：所有技能（GET /api/skills），包括内置的与用户添加的；每个技能以工作台的语言显示标题与用途、它所列的工具及本用户能否
 // 调用，以及是否启用。技能是带 YAML front matter（name、title、title_zh、description、description_zh、inputs、tools、model、
 // examples）的 Markdown，其后为提示词：可查看全文（GET /api/skills/{name}）、添加（POST /api/skills）、编辑
 // （PUT /api/skills/{name}）、启用或停用（POST .../enable、.../disable）、删除（DELETE），可从 .md 文件导入、导出为 .md。被拒绝的
-// 技能会带回 Markdown 中出错的行号，编辑器会选中该行。只有级别为 apply 的用户可以修改技能；所有用户都可以查看，并在对话面板中用
+// 技能会带回 Markdown 中出错的行号，编辑器会选中该行。只有级别为 apply 或 write 的用户可以修改技能；所有用户都可以查看，并在对话面板中用
 // /name 或选择器运行。技能的提示词以 DOM 节点构建的 Markdown 绘制，从不作为 HTML 插入。
 (function () {
   'use strict';

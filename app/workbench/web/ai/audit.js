@@ -31,7 +31,8 @@
     ['o.confirm', 'awaited confirmation', '等待确认'],
     ['o.applied', 'applied', '已应用'], ['o.partial', 'applied, a purge failed', '已应用，清除失败'], ['o.failed', 'failed', '失败'],
     ['o.stale', 'offered again', '已重新提供'], ['o.refused', 'refused', '已拒绝'], ['o.discarded', 'discarded', '已丢弃'],
-    ['o.cancelled', 'cancelled, nothing changed', '已取消，未做改动'], ['o.expired', 'not saved, the config changed', '未保存，配置已变化']
+    ['o.cancelled', 'cancelled, nothing changed', '已取消，未做改动'], ['o.expired', 'not saved, the config changed', '未保存，配置已变化'],
+    ['au.ask', 'Explain this failure and what to do about it.', '解释这次失败以及应如何处理。']
   ];
   var en = {}, zh = {};
   WORDS.forEach(function (w) { en[w[0]] = w[1]; zh[w[0]] = w[2]; });
@@ -70,6 +71,18 @@
         h('div', h('ol.small.ai-prop__steps', (p.steps || []).map(function (s) { return h('li', word(UI, 'tool.' + s.tool), ': ', s.summary); })),
           p.changed && p.changed.length ? h('div.small.muted', t('pr.changes', { members: p.changed.join(', ') })) : null));
     }
+    // failureAsk is Ask AI on an entry that failed, was refused or expired: the panel explains it and what to do. The
+    // Audit log is a record, but its failures are exactly where the person wants to know why. / failureAsk 为失败、被拒绝
+    // 或过期的记录提供“问 AI”：由面板解释原因与处理办法。审计日志是记录，但其中的失败正是用户想知道原因之处。
+    function failureAsk(e) {
+      if (['failed', 'refused', 'expired', 'error'].indexOf(e.outcome) < 0) return null;
+      if (!window.FitAI || !FitAI.askButton) return null;
+      return FitAI.askButton(function () {
+        return { skill: 'explain', message: t('au.ask'), inputs: { error: [e.outcome, e.detail || ''].filter(Boolean).join(': ') },
+          selection: { kind: e.kind, user: e.user, conversation: e.conversation, outcome: e.outcome, detail: e.detail,
+            tool: e.tool, members: e.members, version: e.version, proposal: e.proposal } };
+      }, { label: false });
+    }
     // written shows a write's tool and the config's members it writes. / written 显示写入的工具与它写入的配置成员。
     function written(e) {
       if (!e.tool) return '—';
@@ -89,7 +102,8 @@
         { label: t('au.proposal'), render: proposal },
         { label: t('au.write'), render: written },
         { label: t('au.outcome'), render: function (e) {
-          return h('span', UI.badge(word(UI, 'o.' + e.outcome), KIND[e.outcome] || '', true), e.detail ? h('div.small.muted.ai-audit__detail', e.detail) : null);
+          return h('span', UI.badge(word(UI, 'o.' + e.outcome), KIND[e.outcome] || '', true), e.detail ? h('div.small.muted.ai-audit__detail', e.detail) : null,
+            failureAsk(e));
         } },
         { label: t('au.version'), render: function (e) { return e.version ? h('a', { href: '#/sys.versions' }, '#' + e.version) : '—'; } }
       ], rows, { empty: t('au.none') }));
