@@ -6,7 +6,7 @@ owner: lesismal
 started_at: "2026-12-11T12:56:53+08:00"
 created_at: "2026-12-11T12:56:53+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T13:45:40+08:00"
+updated_at: "2026-12-11T14:03:44+08:00"
 updated_by: lesismal
 lead: S20261211-125653
 mode: team
@@ -43,7 +43,7 @@ members:
       worktree: ~/Documents/GitHub/lesismal/fit-team/TM3-dev2
       sessions:
         - S20261211-134539
-      status: active
+      status: idle
 ---
 
 ## Log
