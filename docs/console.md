@@ -760,11 +760,11 @@ too, at level `write`, and offered only to a user whose level reaches it).
 
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
-(also the propose tools), `apply` (also applies proposals) and `write` (also saves changes:
-`config_write`, `proposal_apply` and `page_save`, after the person confirms them — in the panel for
-`config_write` and `proposal_apply`, in the page's own review for `page_save` — unless their
-`confirm_writes` is off), each including the ones before it; `edit` when left out, so the assistant
-drafts changes and the person saves them.
+(also the propose tools), `apply` (also applies proposals) and `write` (also saves changes and runs
+Admin API requests: `config_write`, `proposal_apply`, `admin_exec` and `page_save`, after the person
+confirms a change — in the panel for all but `page_save`, in the page's own review for it — unless
+their `confirm_writes` is off; a `GET` through `admin_exec` runs at once), each including the ones
+before it; `edit` when left out, so the assistant drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.
@@ -870,8 +870,10 @@ API answered, the body redacted and cut to `limits.max_tool_result_bytes`, the E
 the member it ran on. A JSON body is redacted as `config_get` redacts it; the members no tool hands
 a model (`admin.assistant`, `admin.console.users`, `admin.store`, `admin.address` and
 `admin.token_file`) are left out of `/config` and `/config/effective` and of a `GET
-/config/<pointer>`'s own subtree, so a pointer that names one, or a secret, shows none of it. Its
-arguments are bounded as a write's (256 KiB). A status that is not a 2xx is the call's error: the
+/config/<pointer>`'s own subtree, so a pointer that names one of them shows none of it, and one that
+names a secret shows none of it either, unless it is the selector a secret keeps — a `rate_limit`'s
+`key`: `ip`, `route` or `header:Name` — which `config_get` shows too. Its arguments are bounded as a
+write's (256 KiB). A status that is not a 2xx is the call's error: the
 model is told the status and the answer, reads the state again with `config_get`, `status_get` or
 the versions, says whether anything was made, and makes the request once more on what it read.
 
@@ -883,14 +885,16 @@ on the pages that are theirs, and the assistant says which.
 
 On a manager ([the assistant on a manager](cluster.md#the-assistant-on-a-manager)), `member` runs
 the request through the manager on that member's Admin API instead: a `GET` needs the role `viewer`
-on the member, any other method the role `admin` on it, and only while the manager's members can be
-written (its document is not read-only) and the member runs this manager's config schema. The gate
+on the member, and any other method the role `admin` on it; a write also only while the manager's
+members can be written (its document is not read-only) and the member runs this manager's config
+schema. The gate
 is stricter than the member's pages: the switcher passes the text conversions, Check and a dry run
 without the admin role, while every request `admin_exec` sends that is not a `GET` is a change the
 person confirmed and needs the admin role too. The manager records it in its cluster audit log as
-`node.api` with the detail `admin_exec: METHOD path: status, config version N`, the member's version
-before and after and the digest of the body, never the body itself; a request without an answer is
-`unknown`, and one that cannot be recorded is refused. The assistant's level on a manager is capped
+`node.api` with the detail `admin_exec: METHOD path: status`, and `, config version N` when the
+answer carries the version, with the member's version before and after and the digest of the body,
+never the body itself; a request without an answer is `unknown`, and one that cannot be recorded is
+refused. The assistant's level on a manager is capped
 by the user's roles, so only a cluster-wide admin keeps `write`.
 
 The endpoints are `GET /api/m/ai/proposals` (the pending proposals: the user's, and every user's for

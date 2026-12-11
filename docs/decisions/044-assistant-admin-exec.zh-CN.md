@@ -3,7 +3,8 @@
 [English](044-assistant-admin-exec.md) | [简体中文](044-assistant-admin-exec.zh-CN.md)
 
 状态：已接受（2026-12-11）。基于[决定 043](043-ai-write-access.zh-CN.md)（助手的写级别与用户确认）与
-[决定 033](033-cluster-management.zh-CN.md)（管理端及其成员）。
+[决定 033](033-cluster-management.zh-CN.md)（管理端及其成员）。它修订 033 的 `member`：只读工具的 `member` 仍然从不写入，
+`admin_exec` 的 `member` 是写入成员的唯一通道，门见下文第 6 条。
 
 ## 背景
 
@@ -36,17 +37,18 @@
 4. **一个脱敏且受限的结果。** 模型、面板与审计日志看到管理 API 返回的状态码、脱敏并截断到 `max_tool_result_bytes` 的内容、它发送的
    ETag，以及所执行的成员。JSON 内容按 `config_get` 的方式脱敏：任何工具都不交给模型的成员（`admin.assistant`、
    `admin.console.users`、`admin.store`、`admin.address`、`admin.token_file`）会从 `/config`、`/config/effective` 以及
-   `GET /config/<指针>` 自身子树中略去，指向这些成员或密钥的指针什么都不显示。请求参数与写入一样有上限（256 KiB）。
+   `GET /config/<指针>` 自身子树中略去；指向这些成员的指针什么都不显示，指向密钥本身的指针也不显示，除非它是密钥保留的选择器——
+   `rate_limit` 的 `key`，即 `ip`、`route` 或 `header:名称`——`config_get` 也会显示它。请求参数与写入一样有上限（256 KiB）。
 
 5. **确认与审计。** 确认后的 exec 与其他写入一样：其决定记入审计，含用户、对话、`method`、`path`、`query`、状态码、结果与结果类型
    （`applied`、`cancelled`、`failed`）；面板把卡片、状态码与结果保留在对话中，刷新或重连后仍能看到做了什么。它是独立的类型 `exec`，
    因此审计日志页可以按它筛选并显示方法、路径、成员与状态码；其中的失败带 **问 AI**。
 
 6. **在管理端上，经管理端的门。** `member` 让请求经管理端在该成员自己的 Admin API 上执行，与节点切换器相同：`GET` 需要该成员上的
-   `viewer` 角色，其他方法需要其 `admin` 角色，且都仅在管理端可写其成员（其文档不是只读）且成员运行与本管理端相同的配置 schema 时。
+   `viewer` 角色，其他方法需要其 `admin` 角色；写入还要求管理端可写其成员（其文档不是只读）且成员运行与本管理端相同的配置 schema。
    这道门有意比切换器更严：切换器允许不经管理员角色做文本转换、检查与试运行，而 `admin_exec` 发送的每个非 `GET` 请求都是用户确认过的
-   变更，并在发送前先记录。管理端的审计日志把它记为动作 `node.api`，detail 为 `admin_exec: 方法 路径: 状态码, config version N`，
-   带成员变更前后的版本与请求体的摘要，从不含请求体本身；没有应答的请求记为 `unknown`，无法记录的请求会被拒绝。助手的级别在管理端上
+   变更，并在发送前先记录。管理端的审计日志把它记为动作 `node.api`，detail 为 `admin_exec: 方法 路径: 状态码`，应答带版本时再附
+   `, config version N`，并带成员变更前后的版本与请求体的摘要，从不含请求体本身；没有应答的请求记为 `unknown`，无法记录的请求会被拒绝。助手的级别在管理端上
    受角色限制，只有集群范围的管理员能达到 `write`。请求最多等待 25 秒，并再次受 `admin.cluster.timeout` 与 `max_response_bytes` 限制。
 
 7. **内容随特性一起交付。** 系统提示说明何时调用——先专用读写工具、变更前先读状态、摘要说明改什么、GET 立即执行、受保护路径、确认，

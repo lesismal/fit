@@ -4,7 +4,8 @@
 
 Status: accepted (2026-12-11). Builds on [decision 043](043-ai-write-access.md), the assistant's
 write level and the person's confirmation, and [decision 033](033-cluster-management.md), the
-manager and its members.
+manager and its members. It amends 033's `member`: the read tools' `member` still never writes,
+and `admin_exec`'s is the one write channel to a member, under the gates in item 6 below.
 
 ## Context
 
@@ -54,8 +55,10 @@ gates, rather than a second one of its own.
    it ran on. A JSON body is redacted as `config_get` redacts it: the members no tool hands a model
    (`admin.assistant`, `admin.console.users`, `admin.store`, `admin.address`,
    `admin.token_file`) are left out of `/config` and `/config/effective` and of a
-   `GET /config/<pointer>`'s own subtree, and a pointer that names one, or a secret, shows none of
-   it. The request's arguments are bounded as a write's (256 KiB).
+   `GET /config/<pointer>`'s own subtree; a pointer that names one of them shows none of it, and one
+   that names a secret shows none of it either, unless it is the selector a secret keeps — a
+   `rate_limit`'s `key`, `ip`, `route` or `header:Name` — which `config_get` shows too. The request's
+   arguments are bounded as a write's (256 KiB).
 
 5. **The confirmation and the audit.** A confirmed exec is a write like the others: its decision is
    audited with the user, the conversation, `method`, `path`, `query`, the status, the result and
@@ -66,16 +69,17 @@ gates, rather than a second one of its own.
 
 6. **On a manager, through the manager's gates.** `member` runs the request on that member's Admin
    API through the manager, as the node switcher does: a `GET` needs the role `viewer` on the
-   member, any other method `admin` on it, and both only while the manager can write its members
-   (its document is not read-only) and the member runs this manager's config schema. The gate is
-   deliberately stricter than the switcher's, which passes the text conversions, Check and a dry run
-   without the admin role: every request `admin_exec` sends that is not a `GET` is a change the
-   person confirmed, and it is recorded before it is sent. The manager's audit log takes it as
-   action `node.api` with the detail `admin_exec: METHOD path: status, config version N`, the
-   member's version before and after, and the digest of the body, never the body; an unanswered
-   request is `unknown`, and one that cannot be recorded is refused. The assistant's level on a
-   manager is capped by the roles, so only a cluster-wide admin reaches `write`. A request waits 25
-   seconds at most, bounded again by `admin.cluster.timeout` and `max_response_bytes`.
+   member, and any other method the role `admin` on it; a write also only while the manager can
+   write its members (its document is not read-only) and the member runs this manager's config
+   schema. The gate is deliberately stricter than the switcher's, which passes the text
+   conversions, Check and a dry run without the admin role: every request `admin_exec` sends that
+   is not a `GET` is a change the person confirmed, and it is recorded before it is sent. The
+   manager's audit log takes it as action `node.api` with the detail `admin_exec: METHOD path:
+   status`, and `, config version N` when the answer carries the version, with the member's version
+   before and after, and the digest of the body, never the body; an unanswered request is
+   `unknown`, and one that cannot be recorded is refused. The assistant's level on a manager is
+   capped by the roles, so only a cluster-wide admin reaches `write`. A request waits 25 seconds at
+   most, bounded again by `admin.cluster.timeout` and `max_response_bytes`.
 
 7. **The content ships with it.** The system prompt says when to call it — the read and write tools
    first, the state read before a change, the summary naming what changes, a GET running at once,

@@ -4,7 +4,7 @@ title: Admin API operations
 title_zh: 管理 API 运维操作
 description: Runs the operational Admin API request no read or write tool covers — a reload, a rollback, a reconcile, a cache purge or cleanup, a log rotation or cleanup, a media, BitTorrent or WebDAV operation — after reading the state first, and reports the status, the config version and what the API answered.
 description_zh: 执行没有专用读写工具覆盖的管理 API 运维请求——重新加载、回滚、一致性修复、缓存清除与清理、日志切割与清理、媒体、BitTorrent 或 WebDAV 运维——先读取状态，再执行，并报告状态码、配置版本与管理 API 的应答。
-tools: [config_get, status_get, versions_diff, consistency_check, cache_zones, log_tail, schema_describe, admin_exec]
+tools: [config_get, status_get, versions_diff, consistency_check, cache_zones, log_tail, schema_describe, config_write, config_propose, admin_exec]
 inputs:
   - name: error
     description: The failure the person shows, when something already went wrong.

@@ -184,9 +184,25 @@ func TestAdminOpsSkill(t *testing.T) {
 	if sk.Name != "admin-ops" || sk.TitleZh == "" || sk.DescriptionZh == "" || len(sk.Examples) < 3 {
 		t.Fatalf("admin-ops: %+v", sk)
 	}
-	for _, want := range []string{"config_get", "status_get", "versions_diff", "cache_zones", "log_tail", "schema_describe", ToolAdminExec} {
+	for _, want := range []string{"config_get", "status_get", "versions_diff", "cache_zones", "log_tail", "schema_describe",
+		ToolConfigWrite, ToolConfigPropose, ToolAdminExec} {
 		if !slices.Contains(sk.Tools, want) {
 			t.Errorf("admin-ops lacks the tool %s", want)
+		}
+	}
+	// A skill's prompt may only tell the model about tools it lists: the
+	// narrow offers the skill's own tools and ask_user, nothing else, so a
+	// tool named but not listed would be one it cannot call.
+	reg := NewRegistry()
+	for _, tool := range slices.Concat(readTools(), []*Tool{skillLoadTool()}, writeTools(), proposeTools(), mediaTools(), syncTools(),
+		btTools(), webdavTools(), adminTools(), providerTools(), pageTools(), clusterTools(nil)) {
+		if err := reg.Add(tool); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tool := range reg.Tools() {
+		if strings.Contains(sk.Prompt, "`"+tool.Name+"`") && !slices.Contains(sk.Tools, tool.Name) {
+			t.Errorf("admin-ops names the tool %s, which it does not list in tools", tool.Name)
 		}
 	}
 	for _, want := range []string{

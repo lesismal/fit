@@ -556,8 +556,8 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 
 **级别。** `admin.assistant.users` 为每个控制台用户设定级别，`default_level` 为其余用户的级别：`off`（没有面板）、`read`
 （只读工具）、`edit`（另可起草打开页面上的草稿，I154）、`propose`（另可使用提案工具）、`apply`（另可应用提案）与
-`write`（另可保存变更：`config_write`、`proposal_apply` 与 `page_save`，除非用户的 `confirm_writes` 为关闭，否则由用户确认：
-`config_write` 与 `proposal_apply` 在面板中，`page_save` 在页面自己的审阅对话框中），
+`write`（另可保存变更并执行管理 API 请求：`config_write`、`proposal_apply`、`admin_exec` 与 `page_save`；变更除 `page_save`
+在页面自己的审阅对话框中确认外都在面板中由用户确认，除非用户的 `confirm_writes` 为关闭；`admin_exec` 的 `GET` 立即执行），
 每一级都包含之前的各级；**不设置时为 `edit`**，即助手起草修改、由用户保存。只有用户级别达到工具所需级别时，该工具才提供给模型；每次调用在运行时
 还会按当时使用的设置再检查一次，因此在设置页降低某用户的级别后，正在进行的对话的下一次调用就会被拒绝。
 
@@ -627,8 +627,9 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 它不是配置变更，因此配置变化不会使它过期；重复应用或取消之后再确认，与其他写入一样得到 `409`。应答包含管理 API 返回的状态码、
 脱敏并截断到 `limits.max_tool_result_bytes` 的内容、它发送的 ETag，以及所执行的成员。JSON 内容按 `config_get` 的方式脱敏；
 任何工具都不交给模型的成员（`admin.assistant`、`admin.console.users`、`admin.store`、`admin.address` 与 `admin.token_file`）
-会从 `/config`、`/config/effective` 以及 `GET /config/<指针>` 自身子树中略去，因此指向这些成员或密钥的指针什么都不显示。其参数与
-写入一样有上限（256 KiB）。状态码不是 2xx 时即为调用失败：模型会得知状态码与应答，重新用 `config_get`、`status_get` 或版本信息
+会从 `/config`、`/config/effective` 以及 `GET /config/<指针>` 自身子树中略去，因此指向这些成员的指针什么都不显示；指向密钥本身的
+指针也不显示，除非它是密钥保留的选择器——`rate_limit` 的 `key`，即 `ip`、`route` 或 `header:名称`——`config_get` 也会显示它。
+其参数与写入一样有上限（256 KiB）。状态码不是 2xx 时即为调用失败：模型会得知状态码与应答，重新用 `config_get`、`status_get` 或版本信息
 读取状态，说明是否已做任何改动，并基于所读内容再发一次请求。
 
 无论方法是什么，以下路径从不调用，工具会说明原因：`/tokens` 与 `/api-tokens`（令牌只向申请者展示一次）、`/admin-api`
@@ -636,11 +637,11 @@ schema 及本用户能否调用；写工具也列出，级别为 `write`，只�
 其拥有部分的记录）。这些由用户在他们自己的页面上完成，助手会说明是哪个页面。
 
 在管理端上（见[管理端上的助手](cluster.zh-CN.md#管理端上的助手)），`member` 让请求经管理端改在该成员的 Admin API 上执行：
-`GET` 需要该成员上的 `viewer` 角色，其他方法需要其 `admin` 角色，且仅在管理端可写其成员（其文档不是只读）且成员运行与本管理端
-相同的配置 schema 时。这道门比成员的页面更严：节点切换器允许在成员页面上不经管理员角色做文本转换、检查与试运行，而 `admin_exec`
+`GET` 需要该成员上的 `viewer` 角色，其他方法需要其 `admin` 角色；写入还要求管理端可写其成员（其文档不是只读）且成员运行与本管理端
+相同的配置 schema。这道门比成员的页面更严：节点切换器允许在成员页面上不经管理员角色做文本转换、检查与试运行，而 `admin_exec`
 发送的每个非 `GET` 请求都是用户确认过的变更，同样需要管理员角色。管理端把它记入集群审计日志，动作为 `node.api`，detail 为
-`admin_exec: 方法 路径: 状态码, config version N`，并带成员变更前后的版本与请求体的摘要，从不含请求体本身；没有应答的请求记为
-`unknown`，无法记录写入的请求会被拒绝。管理端上助手的级别受用户角色限制，只有集群范围的管理员才保留 `write`。
+`admin_exec: 方法 路径: 状态码`，应答带版本时再附 `, config version N`，并带成员变更前后的版本与请求体的摘要，从不含请求体本身；
+没有应答的请求记为 `unknown`，无法记录写入的请求会被拒绝。管理端上助手的级别受用户角色限制，只有集群范围的管理员才保留 `write`。
 
 端点为 `GET /api/m/ai/proposals`（待处理的提案：用户自己的；级别为 `apply` 或 `write` 时为所有用户的）、
 `GET /api/m/ai/proposals/{conversation}`（`?user=` 读取他人的：在运行中的配置上检查后的提案，含 `revision`、`etag`、`stale`、

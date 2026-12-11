@@ -506,8 +506,9 @@ with the link. A plan made over MCP answers with the workbench's link.
 ([executing the Admin API](console.md#executing-the-admin-api)), is the one write tool that reaches
 a member: with `member`, the request runs on that member's own Admin API through the manager, once
 the person confirms it on the card unless their confirmations are off. A `GET` needs the role
-`viewer` on the member; any other method needs `admin` on it, and only while the manager can write
-its members (its document is not read-only) and the member runs this manager's config schema. The
+`viewer` on the member; any other method needs `admin` on it, and a write also only while the
+manager can write its members (its document is not read-only) and the member runs this manager's
+config schema. The
 gate is stricter than the member's pages: the switcher passes the text conversions, Check and a dry
 run without the admin role, while every request `admin_exec` sends that is not a `GET` is a change
 the person confirmed, so it needs the admin role too. The manager records such a write in its audit
