@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/lesismal/fit/config"
 )
 
 // The page loads every script and style of the bundle, and nothing the
@@ -852,6 +854,44 @@ func TestAssistantWriteWording(t *testing.T) {
 			if !strings.Contains(string(b), want) {
 				t.Errorf("%s lacks %q", file, want)
 			}
+		}
+	}
+}
+
+// TestACMEPageCA: the ACME page offers the CAs config names, writes the directory of the one picked (Let's Encrypt's
+// left out, as the default) and leaves it editable for a custom one, and sets ZeroSSL's external account binding with
+// where its values come from; a secret field is masked in the form.
+func TestACMEPageCA(t *testing.T) {
+	src, err := fs.ReadFile(Pages(), "gateway/modules.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, want := range []string{
+		"function caCard(C)", "var acmeCAs = [",
+		config.ACMEDirectoryLetsEncrypt, config.ACMEDirectoryLetsEncryptStaging, config.ACMEDirectoryZeroSSL,
+		"['ca.title', 'Certificate authority', '证书颁发机构']",
+		"['ca.custom', 'Custom', '自定义']",
+		"['ca.zerossl.eab', 'ZeroSSL registers an account only with external account binding:",
+		"['ca.ask', 'Which certificate authority should this fit use, and how do I set up ZeroSSL\\'s external account binding?'",
+		"'https://app.zerossl.com/developer'",
+		"if (ca.def) delete draft.acme.directory",
+		"else if (ca.directory) draft.acme.directory = ca.directory",
+		"draft.acme.external_account_binding = { kid: '', hmac_key: '' }",
+		"C.reveal(ca.eab ? 'acme.external_account_binding' : 'acme.directory')",
+		"skill: 'tls-acme'",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("gateway/modules.js lacks %q", want)
+		}
+	}
+	form, err := fs.ReadFile(Pages(), "gateway/config.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"type: secret ? 'password' : numeric ? 'number' : 'text'", "secretName(toks[toks.length - 1])"} {
+		if !strings.Contains(string(form), want) {
+			t.Errorf("gateway/config.js lacks %q", want)
 		}
 	}
 }

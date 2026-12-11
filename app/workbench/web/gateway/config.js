@@ -1727,8 +1727,14 @@
       return sel;
     }
     var numeric = s.type === 'integer' || s.type === 'number';
+    // A secret's value is masked as it is typed: the form shows a token, a password or a key as the dots of a password
+    // field, while the JSON tab and the config's own text are where one is read. / 密钥字段的值在输入时隐藏：表单里以密码框
+    // 的圆点显示令牌、密码或密钥，需要读取时看 JSON 标签页或配置原文。
+    var toks = pathTokens(slot.path);
+    var secret = !numeric && toks.length > 0 && typeof toks[toks.length - 1] === 'string' && secretName(toks[toks.length - 1]);
     var input = h('input.input.input--sm', {
-      type: numeric ? 'number' : 'text',
+      type: secret ? 'password' : numeric ? 'number' : 'text',
+      autocomplete: secret ? 'new-password' : null,
       value: v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v),
       placeholder: ph,
       step: s.type === 'integer' ? '1' : numeric ? 'any' : null,

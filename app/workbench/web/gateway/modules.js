@@ -181,6 +181,25 @@
     ['c.auto.note', 'HTTPS by default makes the listeners for a config that writes none: HTTPS on https_port, with certificates for the routes\' and hosts\' names, and HTTP on http_port only to redirect. A listener whose tls is empty gets its certificates too.', '默认 HTTPS 为未写监听的配置生成监听：在 https_port 上提供 HTTPS，为路由与 hosts 中的名称获取证书，并在 http_port 上仅作重定向。tls 为空的监听也因此获得证书。'],
     ['c.auto.port', 'The listener {port}, made by automatic HTTPS', '自动 HTTPS 生成的监听 {port}'],
     ['c.acme.port', 'ACME settings for the listener {port}', '监听 {port} 的 ACME 设置'],
+    ['ca.title', 'Certificate authority', '证书颁发机构'],
+    ['ca.pick', 'CA', 'CA'],
+    ['ca.note', 'Pick the CA that obtains the certificates. acme.directory below stays editable, so another CA\'s directory URL works too.',
+      '选择获取证书的 CA。下面的 acme.directory 仍可编辑，因此也可以填其他 CA 的 directory URL。'],
+    ['ca.le', "Let's Encrypt", "Let's Encrypt"],
+    ['ca.staging', "Let's Encrypt (staging)", "Let's Encrypt（staging）"],
+    ['ca.staging.note', 'The staging CA issues test certificates that browsers do not trust: try a change with it, then pick the production CA.',
+      'staging CA 签发的是浏览器不信任的测试证书：可先用它试验改动，之后再选生产 CA。'],
+    ['ca.zerossl', 'ZeroSSL', 'ZeroSSL'],
+    ['ca.zerossl.eab', 'ZeroSSL registers an account only with external account binding: generate EAB credentials in its dashboard\'s Developer section, then fill kid and hmac_key below.',
+      'ZeroSSL 只有在带 external account binding 时才注册账户：在其控制台的 Developer 区生成 EAB 凭据，然后填写下面的 kid 与 hmac_key。'],
+    ['ca.zerossl.link', 'ZeroSSL\'s Developer section', 'ZeroSSL 的 Developer 区'],
+    ['ca.zerossl.add', 'Add the external account binding', '添加 external account binding'],
+    ['ca.zerossl.added', 'external_account_binding is set below: fill kid and hmac_key with the values ZeroSSL gives.',
+      '下面已设置 external_account_binding：请填入 ZeroSSL 给出的 kid 与 hmac_key。'],
+    ['ca.custom', 'Custom', '自定义'],
+    ['ca.custom.note', 'Type the CA\'s directory URL in acme.directory below.', '在下面的 acme.directory 中填入该 CA 的 directory URL。'],
+    ['ca.ask', 'Which certificate authority should this fit use, and how do I set up ZeroSSL\'s external account binding?',
+      '这个 fit 应该用哪个证书颁发机构？ZeroSSL 的 external account binding 怎么配置？'],
     // cache / 缓存
     ['z.routes', 'Cached routes', '缓存的路由'],
     ['z.routes.note', 'Routes with the cache middleware: its zone, sizes and rules are set in each route\'s middleware.', '带 cache 中间件的路由：缓存区、大小与规则在各路由的中间件中设置。'],
@@ -1303,12 +1322,76 @@
           }
         }, members(['auto_https']));
       }
+      // acmeCAs are the CAs the ACME page offers: the directories config.ACMEDirectory* names, and a custom one whose
+      // directory is typed in acme.directory, which stays editable. Let's Encrypt is the default, its directory left out;
+      // ZeroSSL's registration needs external_account_binding, which choosing it sets and the page then fills.
+      // acmeCAs 是 ACME 页提供的 CA：目录与 config.ACMEDirectory* 相同，另有自定义项，其 directory 在仍可编辑的
+      // acme.directory 中手输。Let's Encrypt 是默认，其 directory 不写出；ZeroSSL 注册需要 external_account_binding，
+      // 选择它时会设置该成员，再由页面填写。
+      var acmeCAs = [
+        { id: 'letsencrypt', label: 'ca.le', directory: 'https://acme-v02.api.letsencrypt.org/directory', def: true },
+        { id: 'staging', label: 'ca.staging', directory: 'https://acme-staging-v02.api.letsencrypt.org/directory', note: 'ca.staging.note' },
+        { id: 'zerossl', label: 'ca.zerossl', directory: 'https://acme.zerossl.com/v2/DV90', eab: true },
+        { id: 'custom', label: 'ca.custom', note: 'ca.custom.note' }
+      ];
+      // acmeCA is the entry acme.directory names: Let's Encrypt when it is left out or written, ZeroSSL or the staging CA
+      // when their directory is written, and custom for any other URL.
+      // acmeCA 返回 acme.directory 对应的项：未写或写成 Let's Encrypt 时为 Let's Encrypt，其 staging 与 ZeroSSL 按其
+      // directory 匹配，其他 URL 一律为自定义。
+      function acmeCA(dir) {
+        dir = dir || '';
+        if (!dir) return acmeCAs[0];
+        for (var i = 0; i < acmeCAs.length; i++) if (acmeCAs[i].directory === dir) return acmeCAs[i];
+        return acmeCAs[acmeCAs.length - 1];
+      }
+      // caCard picks the CA: choosing one writes its directory (Let's Encrypt's left out, as the default) and scrolls to
+      // acme.directory for a custom one; choosing ZeroSSL sets external_account_binding and explains where its values come
+      // from. Ask AI asks the tls-acme skill which CA to use.
+      // caCard 选择 CA：选中一项会写入其 directory（Let's Encrypt 不写，即默认），自定义则滚动到 acme.directory；
+      // 选 ZeroSSL 会设置 external_account_binding 并说明其值的来源。问 AI 由 tls-acme 技能回答该用哪个 CA。
+      function caCard(C) {
+        var draft = C.draft || {};
+        var dir = (draft.acme && draft.acme.directory) || '';
+        var cur = acmeCA(dir);
+        var sel = h('select.select', { 'aria-label': t('ca.title') }, acmeCAs.map(function (ca) {
+          return h('option', { value: ca.id, selected: ca.id === cur.id }, t(ca.label));
+        }));
+        sel.addEventListener('change', function () {
+          var ca = acmeCAs.filter(function (x) { return x.id === sel.value; })[0];
+          draft.acme = draft.acme || {};
+          if (ca.def) delete draft.acme.directory;
+          else if (ca.directory) draft.acme.directory = ca.directory;
+          if (ca.eab && !draft.acme.external_account_binding) draft.acme.external_account_binding = { kid: '', hmac_key: '' };
+          C.changed();
+          C.reveal(ca.eab ? 'acme.external_account_binding' : 'acme.directory');
+        });
+        var notes = [h('div.muted.small', t('ca.note'))];
+        if (cur.note) notes.push(h('div.callout', UI.icon('info'), ' ', t(cur.note)));
+        if (cur.eab) {
+          var set = !!(draft.acme && draft.acme.external_account_binding);
+          notes.push(h('div.callout.callout--warn', UI.icon('key'), ' ', t('ca.zerossl.eab'), ' ',
+            h('a', { href: 'https://app.zerossl.com/developer', target: '_blank', rel: 'noopener' }, t('ca.zerossl.link')),
+            set ? h('div.small.muted', t('ca.zerossl.added')) : h('div.btn-row', UI.btn(t('ca.zerossl.add'), 'plus', function () {
+              draft.acme = draft.acme || {};
+              draft.acme.external_account_binding = { kid: '', hmac_key: '' };
+              C.changed();
+              C.reveal('acme.external_account_binding');
+            }))));
+        }
+        var ask = askOf(function () {
+          return { skill: 'tls-acme', message: t('ca.ask'),
+            selection: { ca: cur.id, directory: dir, external_account_binding: !!(draft.acme && draft.acme.external_account_binding) } };
+        });
+        return UI.card(t('ca.title'), h('div.form', UI.field(t('ca.pick'), sel), h('div.stack', notes)), ask ? h('div.btn-row', ask) : null);
+      }
       function acme() {
         var port = FitConfig.with(UI).pagePort();
         edit(UI, sh, 'acme', t('s.acme') + (port ? ' · ' + port : ''), function (body) {
+          var C = FitConfig.with(UI);
           if (port) body.appendChild(h('div.callout', UI.icon('listen'), ' ', t('c.acme.port', { port: port }), ' ',
             h('a', { href: '#/gw.tls/acme' }, t('r.all'))));
-          body.appendChild(FitConfig.with(UI).section('acme'));
+          body.appendChild(caCard(C));
+          body.appendChild(C.section('acme'));
         }, members(['acme']));
       }
       return { routes: { 'overview': function () { FitFeatureOverview.render(UI, sh, 'gw.tls'); },
