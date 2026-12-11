@@ -35,3 +35,25 @@ func TestWritePrompt(t *testing.T) {
 		t.Errorf("the page-save section is missing with page_save: %s", page)
 	}
 }
+
+// TestAdminExecPrompt: the write prompt says when admin_exec is the tool to call — the read tools first, the state read
+// before a change, and its summary telling the person what the request does and changes — that a GET runs at once, and
+// which paths it is refused for, so the model neither guesses a state nor reaches a protected path.
+func TestAdminExecPrompt(t *testing.T) {
+	sys := systemPrompt(promptParts{level: config.AssistantWrite})
+	for _, want := range []string{
+		"admin_exec calls the Admin API in process",
+		"Its summary says what the request does and what it changes",
+		"a GET changes nothing and runs at once",
+		"Read the state with the read tools before you change it",
+		"call admin_exec for what none of them does",
+		"the paths that issue or revoke tokens",
+		"change the Admin API's own listener or tunnel",
+		"import or export a whole config",
+		"change a manager's records",
+	} {
+		if !strings.Contains(sys, want) {
+			t.Errorf("the write prompt lacks %q: %s", want, sys)
+		}
+	}
+}

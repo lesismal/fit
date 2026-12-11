@@ -53,6 +53,12 @@
       'p.writeMembers': 'Changes: {members}', 'p.writeDiff': 'Diff',
       'p.writeApply': 'Apply', 'p.writeCancel': 'Cancel',
       'p.writeWait': 'Nothing has changed yet: Apply saves it as a new config version; Cancel leaves the config as it is.',
+      'p.execTitle': 'Admin API request', 'p.execWait': 'Nothing has been sent yet: Apply sends this one request to the Admin API; Cancel sends nothing.',
+      'p.execQuery': 'Query', 'p.execMember': 'Member: {member}', 'p.execBody': 'Body ({format})', 'p.execIfMatch': 'If-Match: {etag}',
+      'p.execOk': 'the API answered {status}', 'p.execBad': 'the request failed', 'p.execCancelledWord': 'cancelled',
+      'p.execDone': 'The Admin API answered {status}: {summary}', 'p.execCancelled': 'Cancelled, nothing was sent: {summary}',
+      'p.execFailed': 'The request failed: {summary} ({error})',
+      'tool.admin_exec': 'Admin API request',
       'p.writeSaved': 'Saved as config version {n}.',
       'p.pageSaved': 'Saved the page as config version {n}.',
       'p.writeApplied': 'Saved as config version {n}: {summary}',
@@ -118,6 +124,12 @@
       'p.writeMembers': '改动：{members}', 'p.writeDiff': '差异',
       'p.writeApply': '应用', 'p.writeCancel': '取消',
       'p.writeWait': '尚未做任何改动：应用会保存为新的配置版本；取消则保持配置不变。',
+      'p.execTitle': '管理 API 请求', 'p.execWait': '尚未发送任何请求：应用会把这一条请求发给管理 API；取消则什么都不发送。',
+      'p.execQuery': '查询', 'p.execMember': '成员：{member}', 'p.execBody': '请求体（{format}）', 'p.execIfMatch': 'If-Match：{etag}',
+      'p.execOk': '已返回 {status}', 'p.execBad': '请求失败', 'p.execCancelledWord': '已取消',
+      'p.execDone': '管理 API 返回 {status}：{summary}', 'p.execCancelled': '已取消，未发送任何请求：{summary}',
+      'p.execFailed': '请求失败：{summary}（{error}）',
+      'tool.admin_exec': '管理 API 请求',
       'p.writeSaved': '已保存为配置版本 {n}。',
       'p.pageSaved': '已把页面保存为配置版本 {n}。',
       'p.writeApplied': '已保存为配置版本 {n}：{summary}',
@@ -268,6 +280,12 @@
   function pretty(s) {
     if (typeof s !== 'string') s = JSON.stringify(s);
     try { return JSON.stringify(JSON.parse(s), null, 2); } catch (e) { return s; }
+  }
+  // excerpt is a text's first n characters on one line, for a card's summary of a result. / excerpt 取文本单行前 n 个字符，
+  // 用作卡片中的结果摘要。
+  function excerpt(s, n) {
+    s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    return s.length > n ? s.slice(0, n) + '…' : s;
   }
 
   var CONV_KEY = 'fit_ai_conv';
@@ -691,6 +709,11 @@
             scrollDown(true);
             return;
           }
+          if (isExec(w)) {
+            add(execCard(w));
+            scrollDown(true);
+            return;
+          }
           switch (w.status) {
             case 'applied': add(h('div.callout.small.callout--ok', t('p.writeApplied', { n: w.version || 0, summary: s }))); break;
             case 'cancelled': add(h('div.callout.small', t('p.writeCancelled', { summary: s }))); break;
@@ -740,24 +763,12 @@
     }
     // writeCard draws the write a confirm event carries, or one the conversation keeps: its tool and summary, the
     // members it changes, its check, its diff in each format, and Apply or Cancel; a decision redraws the conversation
-    // from the server, which shows the version it made or what became of it.
-    // writeCard 绘制 confirm 事件携带的写入（或对话保存的写入）：工具与摘要、改动的成员、检查结果、各格式差异，以及“应用/取消”；
-    // 决定后从服务器重绘对话，显示生成的版本或结果。
+    // from the server, which shows the version it made or what became of it. admin_exec's Admin API request has its own
+    // card (execCard). / writeCard 绘制 confirm 事件携带的写入（或对话保存的写入）：工具与摘要、改动的成员、检查结果、各格式
+    // 差异，以及“应用/取消”；决定后从服务器重绘对话，显示生成的版本或结果。admin_exec 的管理 API 请求用单独的卡片（execCard）。
     function writeCard(w) {
+      if (isExec(w)) return execCard(w);
       var s = w.summary || '';
-      var done = function (res) {
-        var b = res.body || {};
-        if (res.status !== 200) UI.toast(b.error || String(res.status), res.status === 412 ? '' : 'error');
-        reloadConversation();
-      };
-      var apply = h('button.btn.btn--primary.btn--sm', { type: 'button', disabled: !w.valid, onclick: function () {
-        apply.disabled = cancel.disabled = true;
-        decideWrite(w, 'confirm').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
-      } }, UI.icon('check'), t('p.writeApply'));
-      var cancel = h('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: function () {
-        apply.disabled = cancel.disabled = true;
-        decideWrite(w, 'cancel').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
-      } }, t('p.writeCancel'));
       var problems = w.problems && w.problems.length ? h('ul.small.ai-err', w.problems.map(function (x) {
         return h('li', x.path ? h('code', x.path) : null, x.path ? ' ' : '', x.msg);
       })) : null;
@@ -771,7 +782,56 @@
           problems,
           fold,
           h('div.small.muted', t('p.writeWait'))),
-        h('div.btn-row', apply, cancel));
+        writeDecision(w));
+    }
+    // isExec reports whether a write is admin_exec's Admin API request, which its own card shows. / isExec 判断写入是否为
+    // admin_exec 的管理 API 请求（用其专用卡片显示）。
+    function isExec(w) { return w.tool === 'admin_exec'; }
+    // execCard draws admin_exec's request for the person: the method, the path, the query, the member and the body (in
+    // monospace, folded), and while it waits Apply or Cancel; once decided it says the status the Admin API answered and
+    // the result, so that a reload of the conversation shows it too. / execCard 绘制 admin_exec 的请求：方法、路径、查询、成员与
+    // 请求体（等宽、可折叠），等待时给出“应用/取消”；决定后显示管理 API 应答的状态码与结果，刷新对话后仍可见。
+    function execCard(w) {
+      var s = w.summary || '', pending = w.status === 'pending', status = w.status_code || 0;
+      var badge = pending ? UI.badge(w.method || '', w.method === 'GET' ? 'ok' : 'warn', true)
+        : w.status === 'applied' ? UI.badge(t('p.execOk', { status: status }), 'ok', true)
+        : w.status === 'failed' ? UI.badge(t('p.execBad'), 'danger', true)
+        : UI.badge(t('p.execCancelledWord'), '', true);
+      var outcome = pending ? h('div.small.muted', t('p.execWait'))
+        : w.status === 'applied' ? h('div.callout.small.callout--ok', t('p.execDone', { status: status, summary: s }))
+        : w.status === 'failed' ? h('div.callout.small.callout--danger', t('p.execFailed', { summary: s, error: w.error || '' }))
+        : h('div.callout.small', t('p.execCancelled', { summary: s }));
+      return h('div.ai-prop.ai-write.ai-exec',
+        h('div.ai-prop__head', UI.icon('terminal'), h('b', t('p.execTitle')), h('span.small.muted', t('p.writeRev', { n: w.revision || 1 })), badge),
+        h('div.stack.ai-prop__body',
+          h('div', h('span', s)),
+          h('div.ai-exec__req', h('code', w.method || ''), ' ', h('code', w.path || '')),
+          w.query ? h('div.small', h('span.muted', t('p.execQuery')), ' ', h('code', w.query)) : null,
+          w.member ? h('div.small', t('p.execMember', { member: w.member })) : null,
+          w.body ? h('details.ai-fold', { open: true }, h('summary.small', t('p.execBody', { format: w.body_format || 'text' })), h('pre.ai-pre', w.body)) : null,
+          w.if_match ? h('div.small.muted', t('p.execIfMatch', { etag: w.if_match })) : null,
+          outcome,
+          w.result ? h('details.ai-fold', h('summary.small', t('p.result'), ' · ', h('code.small', excerpt(w.result, 160))), h('pre.ai-pre', w.result)) : null),
+        pending ? writeDecision(w) : null);
+    }
+    // writeDecision is a write's Apply and Cancel: Apply confirms it at the revision and ETag it was shown at, Cancel
+    // cancels it, and both redraw the conversation. / writeDecision 是写入的“应用/取消”：应用按所见的修订号与 ETag 确认，
+    // 取消则取消，之后都重绘对话。
+    function writeDecision(w) {
+      var done = function (res) {
+        var b = res.body || {};
+        if (res.status !== 200) UI.toast(b.error || String(res.status), res.status === 412 ? '' : 'error');
+        reloadConversation();
+      };
+      var apply = h('button.btn.btn--primary.btn--sm', { type: 'button', disabled: !w.valid, onclick: function () {
+        apply.disabled = cancel.disabled = true;
+        decideWrite(w, 'confirm').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
+      } }, UI.icon('check'), t('p.writeApply'));
+      var cancel = h('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: function () {
+        apply.disabled = cancel.disabled = true;
+        decideWrite(w, 'cancel').then(done, function (e) { apply.disabled = cancel.disabled = false; UI.fail(e); });
+      } }, t('p.writeCancel'));
+      return h('div.btn-row', apply, cancel);
     }
     // reloadConversation redraws the conversation from the server, as after a write is decided. / 写入决定后从服务器重绘对话。
     function reloadConversation() {
