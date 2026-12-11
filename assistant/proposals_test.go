@@ -166,6 +166,8 @@ func (f *fakeConfigs) handler() http.Handler {
 	})
 	change := func(w http.ResponseWriter, r *http.Request, edit func(cur []byte) ([]byte, error)) {
 		body, _ := io.ReadAll(r.Body)
+		dry := r.URL.Query().Get("dry_run")
+		dryRun := dry != "" && dry != "0" && dry != "false"
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		cur := f.versions[len(f.versions)-1]
@@ -188,7 +190,9 @@ func (f *fakeConfigs) handler() http.Handler {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
-		f.versions = append(f.versions, data)
+		if !dryRun {
+			f.versions = append(f.versions, data)
+		}
 		writeJSON(w, 200, map[string]any{"version": len(f.versions), "etag": etagOf(data), "warnings": []string{"a warning"}})
 	}
 	mux.HandleFunc("PUT /config/text", func(w http.ResponseWriter, r *http.Request) {
