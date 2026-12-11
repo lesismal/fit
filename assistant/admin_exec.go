@@ -280,7 +280,7 @@ func executeAdminExec(c *Call, w *Write) (*Written, error) {
 		limit = c.Settings.Limits.ToolResultBytes()
 	}
 	red := c.a.redactor(c.Settings)
-	text, _ := cutText(execResultText(ans.status, execRedacted(red, ans.body), ans.header.Get("ETag")), int(limit))
+	text, _ := cutText(execResultText(ans.status, execRedacted(red, method, p, ans.body), ans.header.Get("ETag")), int(limit))
 	if ans.status/100 != 2 {
 		return nil, &execError{status: ans.status, result: text,
 			msg: fmt.Sprintf("the Admin API answered %d: %s", ans.status, text)}
@@ -305,13 +305,84 @@ var execHide = func() []string {
 // (execHide, as config_get does) and replaces every string under a secret's
 // name, and any other through the redactor's text. The panel, the audit log
 // and the model see this one result.
-func execRedacted(red *redactor, body []byte) string {
+//
+// A GET of /config/<pointer> answers the subtree the pointer names, so its
+// hidden members are found from that subtree's own root: the pointer's text
+// is never matched against theirs, and a pointer that names a hidden member,
+// or a secret, shows none of it.
+func execRedacted(red *redactor, method, path string, body []byte) string {
+	if method == "GET" {
+		if ptr, ok := configPointer(path); ok {
+			if hide, whole := execConfigHide(ptr); whole {
+				return execHiddenResult
+			} else if secretPath(ptr) {
+				// The pointer names the secret itself, whose member is not in
+				// the answer: a selector is read, anything else is masked.
+				var s string
+				if json.Unmarshal(body, &s) == nil && selectorValue(ptr[len(ptr)-1], s) {
+					return s
+				}
+				return Redacted
+			} else if json.Valid(body) {
+				if out, err := red.redactJSON(body, hide); err == nil {
+					return string(out)
+				}
+				return red.text(string(body))
+			}
+			return red.text(string(body))
+		}
+	}
 	if json.Valid(body) {
 		if out, err := red.redactJSON(body, execHide); err == nil {
 			return string(out)
 		}
 	}
 	return red.text(string(body))
+}
+
+// execHiddenResult is the body a result carries when the config pointer names
+// a member no tool hands a model: none of it is shown, as config_get leaves
+// it out.
+const execHiddenResult = "[hidden: this part of the config is never handed to a model]"
+
+// configPointer returns the JSON pointer tokens a GET /config/<pointer> path
+// names, as the Admin API reads them, or nil and false when the path is one
+// of the config's own endpoints or not one of its paths at all.
+func configPointer(path string) ([]string, bool) {
+	if path == "" || path == "/config" || path == "/config/effective" || path == "/config/check" {
+		return nil, false
+	}
+	rest, ok := strings.CutPrefix(path, "/config/")
+	if !ok || rest == "" {
+		return nil, false
+	}
+	tokens := strings.Split(rest, "/")
+	for i, t := range tokens {
+		s, err := url.PathUnescape(t)
+		if err != nil || s == "" {
+			return nil, false
+		}
+		tokens[i] = strings.NewReplacer("~1", "/", "~0", "~").Replace(s)
+	}
+	return tokens, true
+}
+
+// execConfigHide returns the members execRedacted leaves out of the answer of
+// the config subtree ptr names, relative to that subtree's root, and whether
+// the whole subtree is one of the members no tool hands a model.
+func execConfigHide(ptr []string) (hide []string, whole bool) {
+	at := strings.Join(ptr, ".")
+	for _, m := range hiddenMembers {
+		switch {
+		case at == m || strings.HasPrefix(at, m+"."):
+			// The pointer names a hidden member, or a part of one.
+			return nil, true
+		case strings.HasPrefix(m, at+"."):
+			// The pointer names a parent of one.
+			hide = append(hide, strings.TrimPrefix(m, at+"."))
+		}
+	}
+	return hide, false
 }
 
 // execResultText is what the model is told an Admin API request answered: its
