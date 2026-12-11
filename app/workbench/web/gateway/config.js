@@ -957,7 +957,8 @@
         for (var a = n; a && a !== el; a = a.parentNode) if (a.tagName === 'DETAILS') a.open = true;
         n.scrollIntoView({ block: 'center' });
         n.classList.add('cf-flash');
-        var f = n.querySelector('input, select, textarea');
+        // The field's own control, not the include checkbox beside its name. / 聚焦字段自己的控件，而不是名称旁的“包含”复选框。
+        var f = n.querySelector('.cf-ctl input, .cf-ctl select, .cf-ctl textarea') || n.querySelector('input, select, textarea');
         if (f) f.focus({ preventScroll: true });
         return;
       }
