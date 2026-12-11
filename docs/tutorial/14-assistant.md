@@ -34,10 +34,10 @@ whose level is `apply` or `write` applies on the **Proposals** page.
 
 Every console user has a **level**: `off` (no panel), `read` (the read tools), `edit` (also drafts on the
 open page, never submitted), `propose` (also proposals), `apply` (also applies them) and `write` (also saves
-changes and runs Admin API requests, with the person's confirmation unless their `confirm_writes` is off),
-each level including the ones before it. A level bounds what the assistant does for a user, not the user:
-every console user is an administrator, who can change the config on the pages and save the Settings page,
-levels included.
+changes and runs Admin API requests, with the person's confirmation unless their `confirm_writes` is off,
+though a `GET` through `admin_exec` runs at once), each level including the ones before it. A level bounds
+what the assistant does for a user, not the user: every console user is an administrator, who can change
+the config on the pages and save the Settings page, levels included.
 
 ## First steps
 
@@ -61,8 +61,8 @@ Page, Change, Convert, Agent): the level it needs, whether this user may call it
 not, what it does, and the JSON Schema of its arguments. The top of the page shows the user's level and the
 model in use (whether it calls tools). No read or page tool writes the config, a version or the store: the
 page tools only draft into the open page, and the propose tools only add steps to a proposal; at the write
-level `config_write`, `page_save` and `admin_exec` do, after the person's confirmation unless their
-`confirm_writes` is off. The groups the newer modules added are in [Tools by group](#tools-by-group)
+level `config_write`, `proposal_apply`, `page_save` and `admin_exec` do, after the person's confirmation
+unless their `confirm_writes` is off. The groups the newer modules added are in [Tools by group](#tools-by-group)
 below.
 
 The Config group has `config_sources` beside the config tools: it says where the effective config's
