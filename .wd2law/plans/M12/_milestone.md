@@ -1,12 +1,13 @@
 ---
 id: M12
 title: AI 助手写权限：助手可直接编辑并保存配置、应用提案与页面草稿（面板确认，可按用户关闭）
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-11T05:36:12+08:00"
+finished_at: "2026-12-11T09:35:36+08:00"
 created_at: "2026-12-11T05:31:37+08:00"
 created_by: lesismal
-updated_at: "2026-12-11T05:36:12+08:00"
+updated_at: "2026-12-11T09:35:36+08:00"
 updated_by: lesismal
 order: 12
 ---
