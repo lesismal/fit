@@ -570,3 +570,7 @@
 {"ts":"2026-12-11T14:46:57+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M13-T04","from":"review","to":"doing","note":"changes TM3/lead rev1 review 退回（lead 代记）：功能与内容主体通过、测试全绿（go test ./docs ./assistant ./app/workbench、-race、make test-changed BASE=main 36 包均过），但 T04 新增的决策 044 有一处与实现/同批文档矛盾（规则 29：文档与实现一致），需小修： 1) [需改] …","meta":{"member":"lead","team":"TM3"}}
 {"ts":"2026-12-11T14:49:47+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M13-T04","to":"impl","meta":{"member":"dev2","team":"TM3"}}
 {"ts":"2026-12-11T14:49:48+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"lead: T04 实质通过，等待状态同步"}
+{"ts":"2026-12-11T14:50:02+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.submit","id":"M13-T04","from":"impl","to":"review","note":"内容未变（add40ef7），rev1 已按 7 项复核通过；仅因状态同步未进 review 而重提","meta":{"member":"dev2","team":"TM3"}}
+{"ts":"2026-12-11T14:50:26+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M13-T04","from":"doing","to":"review","note":"submit TM3/dev2 内容未变（add40ef7），rev1 已按 7 项复核通过；仅因状态同步未进 review 而重提","meta":{"member":"dev2","team":"TM3"}}
+{"ts":"2026-12-11T14:50:26+08:00","by":"lesismal","actor":"human","kind":"team.approve","id":"M13-T04","from":"review","to":"merge","meta":{"member":"lead","team":"TM3"}}
+{"ts":"2026-12-11T14:50:28+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"lead: T04 通过，合并"}
