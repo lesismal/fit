@@ -97,14 +97,20 @@ func wsPair(t *testing.T, e *fib.Engine, got chan<- []byte) (client, server *web
 	t.Helper()
 	opened := make(chan *websocket.Connection, 1)
 	srv := tunneltest.Engine(t)
-	i, err := srv.AddBinding(fib.Binding{Addr: "127.0.0.1:0", Handler: websocket.NewHandler(websocket.HandlerFuncs{
+	wcfg := websocket.DefaultConfig()
+	// As in production, where the hub's console and the web proxies set it: a
+	// Gate-paced connection keeps the limit the engine gives it rather than
+	// pass fib 1.13's send-queue cap, so what waits queues and the Gate holds
+	// reads past the watermark.
+	wcfg.MaxWriteQueueBytes = -1
+	i, err := srv.AddBinding(fib.Binding{Addr: "127.0.0.1:0", Handler: websocket.NewHandlerWithConfig(wcfg, websocket.HandlerFuncs{
 		Open: func(c *websocket.Connection, _ *stdhttp.Request) { opened <- c },
 	})})
 	if err != nil {
 		t.Fatal(err)
 	}
 	addrs, _ := srv.BindingAddrs(i)
-	d := websocket.NewDialer(e, websocket.DialerConfig{PendingWriteLimit: Watermark})
+	d := websocket.NewDialer(e, websocket.DialerConfig{PendingWriteLimit: Watermark, MaxWriteQueueBytes: -1})
 	client, _, err = d.Go("ws://"+addrs[0].String()+"/", nil, websocket.HandlerFuncs{
 		Message: func(_ *websocket.Connection, _ websocket.Opcode, data []byte) { got <- bytes.Clone(data) },
 	}).Wait()

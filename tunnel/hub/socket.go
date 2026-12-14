@@ -82,6 +82,12 @@ func (s *Hub) applySocket(cfg *config.TunnelConsoleSocket) error {
 	wcfg := websocket.DefaultConfig()
 	wcfg.MaxMessageBytes = maxSocketMessage
 	wcfg.PendingWriteLimit = common.Watermark
+	// The socket's Gate holds reads past the watermark and waits for the
+	// queue to drain; fib 1.13 closes a connection whose send queue passes a
+	// cap, which would drop a slow console before the Gate's hold ends it, so
+	// the connection keeps the limit the engine gives it, none when it has
+	// none.
+	wcfg.MaxWriteQueueBytes = -1
 	i, err := s.h.Engine.AddBinding(fib.Binding{Addr: cfg.Address, Handler: ws.NewServer(wcfg, h, ""), Filter: s.gate.Allows})
 	if err != nil {
 		return err

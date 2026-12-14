@@ -261,6 +261,8 @@ func (c *Client) httpClient() (*fibhttp.Client, error) {
 		go func() { _ = own.Run(); close(c.ownDone) }()
 	}
 	cc := fibhttp.DefaultClientConfig()
+	// The answers are read whole; fib 1.13 streams bodies past 4 KiB by default.
+	cc.StreamResponseBody = false
 	cc.Timeout, cc.ResponseHeaderTimeout, cc.DialTimeout = c.timeout, c.timeout, min(c.timeout, 10*time.Second)
 	cc.MaxConnsPerHost, cc.MaxIdleConnsPerHost = 16, 16
 	cc.IdleConnTimeout = 90 * time.Second

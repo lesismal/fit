@@ -351,9 +351,11 @@ func (h *HLS) ServeHTTP(c *fibhttp.Context) {
 					if r.StatusCode != stdhttp.StatusOK {
 						return
 					}
-					if query != "" {
-						r.Body = withQuery(r.Body, query)
-					}
+					// withQuery takes off what fib's handler carried from the
+					// request's query and adds query when there is one: a
+					// grant or a token of the playlist's own, or, with a
+					// grant's cookie, nothing.
+					r.Body = withQuery(r.Body, query)
 					if cookie != "" {
 						if r.Header == nil {
 							r.Header = stdhttp.Header{}
@@ -370,13 +372,28 @@ func (h *HLS) ServeHTTP(c *fibhttp.Context) {
 // uriAttr is a URI attribute of a playlist's tag.
 var uriAttr = regexp.MustCompile(`URI="([^"]*)"`)
 
+// credentialParams are the query parameters of a signed URL and of a
+// grant, mediaauth's own. fib 1.13's HLS handler carries a playlist
+// request's query onto the URIs the playlists it serves name, so what a
+// URI carries of them is the request's: a playlist hands a grant or a
+// token of its own in their place, or, with a grant's cookie, none at all.
+var credentialParams = [...]string{mediaauth.ParamExpiry, mediaauth.ParamKey,
+	mediaauth.ParamAddress, mediaauth.ParamSession, mediaauth.ParamSubject,
+	mediaauth.ParamGrant, mediaauth.ParamSignature}
+
 // withQuery returns playlist with query, a token or a grant, added to the
 // query of every URI it names: its lines that are not tags, and the URI
-// attributes of its tags. A URI that has the query's first parameter is
-// left as it is.
+// attributes of its tags. What fib's handler carried from the request's
+// query — the signed URL's and the grant's parameters — comes off first,
+// an empty query only taking it off; a URI that then has the query's first
+// parameter is left as it is.
 func withQuery(playlist []byte, query string) []byte {
 	first, _, _ := strings.Cut(query, "=")
 	add := func(uri string) string {
+		uri = withoutCredentials(uri)
+		if query == "" {
+			return uri
+		}
 		if uri == "" || strings.Contains(uri, first+"=") {
 			return uri
 		}
@@ -400,6 +417,36 @@ func withQuery(playlist []byte, query string) []byte {
 		}
 	}
 	return []byte(strings.Join(lines, "\n"))
+}
+
+// withoutCredentials removes a URI's query of the signed URL's and the
+// grant's parameters, keeping the rest of its query.
+func withoutCredentials(uri string) string {
+	base, q, ok := strings.Cut(uri, "?")
+	if !ok || q == "" {
+		return uri
+	}
+	kept := make([]string, 0, 4)
+	for _, kv := range strings.Split(q, "&") {
+		if kv == "" {
+			continue
+		}
+		name, _, _ := strings.Cut(kv, "=")
+		drop := false
+		for _, p := range credentialParams {
+			if name == p {
+				drop = true
+				break
+			}
+		}
+		if !drop {
+			kept = append(kept, kv)
+		}
+	}
+	if len(kept) == 0 {
+		return base
+	}
+	return base + "?" + strings.Join(kept, "&")
 }
 
 // StreamWHIP is the stream_whip handler.

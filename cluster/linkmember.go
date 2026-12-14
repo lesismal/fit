@@ -475,6 +475,10 @@ func (l *MemberLink) attempt(mode string, secret linktoken.Secret) outcome {
 	cfg := websocket.DefaultDialerConfig()
 	cfg.HandshakeTimeout = linkHandshake
 	cfg.MaxMessageBytes = l.maxBody + maxHeadBytes + 64
+	// As on the manager's listener: the link's flow control holds reads past
+	// fib's write watermark rather than let a send pass a cap, so the
+	// connection keeps the limit the engine gives it, none when it has none.
+	cfg.MaxWriteQueueBytes = -1
 	cfg.TLSConfig = &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		NextProtos: []string{"http/1.1"},

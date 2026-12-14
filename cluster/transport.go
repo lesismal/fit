@@ -110,6 +110,8 @@ func newTransport(engine *fib.Engine, m *Member, lim limits) *transport {
 	u, _ := url.Parse(strings.TrimSuffix(m.URL, "/"))
 	t := &transport{base: u, lim: lim, calls: map[*call]struct{}{}}
 	cc := fibhttp.DefaultClientConfig()
+	// The answers are read whole; fib 1.13 streams bodies past 4 KiB by default.
+	cc.StreamResponseBody = false
 	cc.Timeout = lim.timeout
 	cc.ResponseHeaderTimeout = lim.timeout
 	cc.DialTimeout = min(lim.timeout, maxDialTimeout)

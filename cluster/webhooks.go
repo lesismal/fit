@@ -172,6 +172,8 @@ type sender struct {
 func (m *Manager) newSender(w Webhook) *sender {
 	t := w.timeout()
 	cc := fibhttp.DefaultClientConfig()
+	// The answers are read whole; fib 1.13 streams bodies past 4 KiB by default.
+	cc.StreamResponseBody = false
 	cc.Timeout, cc.ResponseHeaderTimeout, cc.DialTimeout = t, t, min(t, maxDialTimeout)
 	cc.MaxConnsPerHost, cc.MaxPendingPerHost, cc.MaxIdleConnsPerHost = 1, 2, 1
 	cc.IdleConnTimeout = idleConnTimeout

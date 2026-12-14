@@ -42,6 +42,10 @@ func wsDialer(engine *fib.Engine) *websocket.Dialer {
 		MaxMessageBytes:   2 * sealChunk,
 		MaxHandshakeBytes: 16 << 10,
 		PendingWriteLimit: common.Watermark,
+		// As on the hub's console: the proxyConn's Gates hold reads past the
+		// watermark rather than let a send pass a cap, so the connection
+		// keeps the limit the engine gives it, none when it has none.
+		MaxWriteQueueBytes: -1,
 	})
 }
 

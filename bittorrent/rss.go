@@ -341,6 +341,8 @@ func (s *rssRunner) httpKeyOf() string {
 func (s *rssRunner) clientLocked() *fibhttp.Client {
 	if s.httpc == nil {
 		cc := fibhttp.DefaultClientConfig()
+		// The answers are read whole; fib 1.13 streams bodies past 4 KiB by default.
+		cc.StreamResponseBody = false
 		cc.Timeout = s.cfg.FetchTimeout()
 		cc.DialTimeout = min(cc.Timeout, 10*time.Second)
 		cc.MaxResponseBodyBytes = s.cfg.FeedBytes()

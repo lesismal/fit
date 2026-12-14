@@ -43,6 +43,8 @@ var (
 func (r *Role) httpClientLocked() *fibhttp.Client {
 	if r.httpc == nil {
 		cc := fibhttp.DefaultClientConfig()
+		// The answers are read whole; fib 1.13 streams bodies past 4 KiB by default.
+		cc.StreamResponseBody = false
 		cc.Timeout = r.cfg.URLFetchTimeout()
 		cc.DialTimeout = min(cc.Timeout, 10*time.Second)
 		cc.MaxResponseBodyBytes = MaxURLTorrentBytes

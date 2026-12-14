@@ -257,6 +257,12 @@ func listenLinks(m *Manager, address string, cert tls.Certificate) (*linkListene
 	ln := &linkListener{m: m, engine: m.o.Engine, index: -1}
 	wsCfg := websocket.DefaultConfig()
 	wsCfg.MaxMessageBytes = m.lim.maxBytes + maxHeadBytes + 64
+	// The link's flow control (linkFlow) bounds what waits for a peer that
+	// reads nothing by holding reads past fib's write watermark; fib 1.13
+	// closes a connection whose send queue passes a cap, which would end the
+	// link before the member's own logic does, so the connection keeps the
+	// limit the engine gives it, none when it has no limit.
+	wsCfg.MaxWriteQueueBytes = -1
 	// The path is the link's alone, and no web page opens a link.
 	wsCfg.Path = config.ClusterLinkPath
 	wsCfg.CheckOrigin = func(r *stdhttp.Request) bool { return r.Header.Get("Origin") == "" }

@@ -197,12 +197,20 @@ func (w *WebDAV) Provision(ctx *module.Context) error {
 	}
 	w.share.pool.Store(&poolRef{pool: w.pool, timeout: timeout})
 	w.locks = w.share.locks
+	maxPutBytes := w.MaxUploadBytes
+	if maxPutBytes == 0 {
+		// fib 1.13 bound a PUT at 10 GiB where MaxPutBytes was zero; fit's
+		// webdav promises no bound of the handler's own when max_upload_bytes
+		// is left out, bounded by limits.max_streamed_body_bytes alone, so a
+		// negative removes fib's bound here.
+		maxPutBytes = -1
+	}
 	w.settings = fibwebdav.Handler{
 		Prefix:                prefix,
 		MaxXMLBytes:           w.MaxXMLBytes,
 		AllowPropfindInfinity: w.AllowPropfindInfinity,
 		MaxPropfindResponses:  w.MaxPropfindResponses,
-		MaxPutBytes:           w.MaxUploadBytes,
+		MaxPutBytes:           maxPutBytes,
 		NoListing:             w.Browse != nil && !*w.Browse,
 		Hide:                  hider(w.Dotfiles == dotfile.Deny, dotfile.ShortNames, dotfile.Aliases),
 		Principal:             userOf,

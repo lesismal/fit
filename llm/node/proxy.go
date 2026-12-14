@@ -64,6 +64,8 @@ func newClients(h *app.Host, connect func() time.Duration) (calls, probes *fibht
 	cc.ResponseHeaderTimeout = 0
 	calls = fibhttp.NewClient(engine, cc)
 	pc := fibhttp.DefaultClientConfig()
+	// The probe's answer is read whole; fib 1.13 streams bodies past 4 KiB by default.
+	pc.StreamResponseBody = false
 	pc.Timeout = checkTimeout
 	pc.MaxResponseBodyBytes = maxProbeBody
 	pc.MaxConnsPerHost = 4

@@ -301,10 +301,13 @@ func TestMaxConns(t *testing.T) {
 	}
 }
 
-// A connection counts toward MaxConns from its first Initial: the server's
-// first flight finishes the client's handshake, and a second client that
-// dials then, while the first connection is still being set up, is not let
-// in.
+// A connection counts toward MaxConns from its first Initial: a second
+// client that dials while the first connection is still being accepted is
+// not let in. The first connection's handshake runs by itself: fib 1.13's
+// post-quantum key share makes a ClientHello past one datagram, so the
+// server reads the rest of it after the hook below holds the acceptance in
+// hand, and the hook has to let that reading go on or the first connection
+// never finishes. It dials on its own for that.
 func TestMaxConnsWhileAccepting(t *testing.T) {
 	accepted, release := make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -321,15 +324,23 @@ func TestMaxConnsWhileAccepting(t *testing.T) {
 	s := listenWith(t, "quic://127.0.0.1:0", transport.QUIC{MaxConns: 1}, false)
 	open := func(c transport.Conn) transport.Handler { return newSink(c, false) }
 	e := tunneltest.Engine(t)
-	c, err := transport.Dial(e, "quic://"+s.hostport(t), 5*time.Second, insecureOpts, open)
-	if err != nil {
-		close(release)
-		t.Fatal(err)
+	type firstConn struct {
+		c   transport.Conn
+		err error
 	}
-	defer c.Close()
+	dialed := make(chan firstConn, 1)
+	go func() {
+		c, err := transport.Dial(e, "quic://"+s.hostport(t), 5*time.Second, insecureOpts, open)
+		dialed <- firstConn{c, err}
+	}()
 	<-accepted
-	_, err = transport.Dial(e, "quic://"+s.hostport(t), 300*time.Millisecond, insecureOpts, open)
+	_, err := transport.Dial(e, "quic://"+s.hostport(t), 300*time.Millisecond, insecureOpts, open)
 	close(release)
+	d := <-dialed
+	if d.err != nil {
+		t.Fatalf("the first connection: %v", d.err)
+	}
+	defer d.c.Close()
 	if err == nil {
 		t.Error("a connection past MaxConns was let in while the first was being accepted")
 	}

@@ -565,6 +565,11 @@ func NewHandler(cfg ConnConfig) Listener {
 	wsCfg := websocket.DefaultConfig()
 	wsCfg.MaxMessageBytes = int64(cfg.maxFrame())
 	wsCfg.Path = Path
+	// send holds the streams and the reads once the queue passes fib's write
+	// watermark; fib 1.13 closes a connection whose send queue passes a cap,
+	// which would end the link before that flow control does, so the
+	// connection keeps the limit the engine gives it, none when it has none.
+	wsCfg.MaxWriteQueueBytes = -1
 	// Links are not opened from a browser's page.
 	wsCfg.CheckOrigin = func(*http.Request) bool { return true }
 	wsCfg.HTTP.MaxHeaderBytes = 16 << 10
@@ -768,6 +773,10 @@ func Dial(ctx context.Context, url string, cfg DialConfig) (*Conn, error) {
 	wsCfg := websocket.DefaultDialerConfig()
 	wsCfg.HandshakeTimeout = timeout
 	wsCfg.MaxMessageBytes = int64(cfg.maxFrame())
+	// As on the listener: send's flow control holds past the write watermark
+	// rather than let a send pass a cap, so the connection keeps the limit
+	// the engine gives it, none when it has none.
+	wsCfg.MaxWriteQueueBytes = -1
 	wsCfg.TLSConfig = cfg.TLS
 	dialer := websocket.NewDialer(engine, wsCfg)
 
