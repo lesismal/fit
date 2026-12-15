@@ -24,9 +24,9 @@ a key kept in the store comes first. A key is sent only over https, or to a loop
 Below the level `write` the assistant only reads: its tools read what this fit runs, on the console's pool,
 through the Admin API in process, and every result is redacted and cut. A user whose level is `write` also
 has the four write tools: `config_write`, `proposal_apply` and `page_save` save a change after the person
-confirms it — in the panel for the first two, in the page's own review for `page_save`, and at once when
-the user's `confirm_writes` is off — and `admin_exec` runs one Admin API request in process, at once for a
-`GET` and after the person's confirmation for any other method, for an operation no other tool covers: a
+confirms it — in the panel for the first two, in the page's own review for `page_save` — and `admin_exec`
+runs one Admin API request in process, at once for a `GET` and after the person's confirmation for any
+other method, for an operation no other tool covers: a
 reload, a rollback, a reconcile, a cache purge, a log rotation or cleanup, a media, torrent, streaming or
 sync action. On a manager, `admin_exec`'s `member` runs the request on that member's Admin API through the
 manager, under the manager's roles and audit. The propose tools only add steps to a proposal, which a user
@@ -34,10 +34,10 @@ whose level is `apply` or `write` applies on the **Proposals** page.
 
 Every console user has a **level**: `off` (no panel), `read` (the read tools), `edit` (also drafts on the
 open page, never submitted), `propose` (also proposals), `apply` (also applies them) and `write` (also saves
-changes and runs Admin API requests, with the person's confirmation unless their `confirm_writes` is off,
-though a `GET` through `admin_exec` runs at once), each level including the ones before it. A level bounds
-what the assistant does for a user, not the user: every console user is an administrator, who can change
-the config on the pages and save the Settings page, levels included.
+changes and runs Admin API requests, every save waiting for the person's confirmation, though a `GET`
+through `admin_exec` changes nothing and runs at once), each level including the ones before it. A
+level bounds what the assistant does for a user, not the user: every console user is an
+administrator, who can change the config on the pages and save the Settings page, levels included.
 
 ## First steps
 
@@ -61,9 +61,8 @@ Page, Change, Convert, Agent): the level it needs, whether this user may call it
 not, what it does, and the JSON Schema of its arguments. The top of the page shows the user's level and the
 model in use (whether it calls tools). No read or page tool writes the config, a version or the store: the
 page tools only draft into the open page, and the propose tools only add steps to a proposal; at the write
-level `config_write`, `proposal_apply`, `page_save` and `admin_exec` do, after the person's confirmation
-unless their `confirm_writes` is off. The groups the newer modules added are in [Tools by group](#tools-by-group)
-below.
+level `config_write`, `proposal_apply`, `page_save` and `admin_exec` do, after the person's confirmation.
+The groups the newer modules added are in [Tools by group](#tools-by-group) below.
 
 The Config group has `config_sources` beside the config tools: it says where the effective config's
 members and elements came from — the base as written (file, store, admin, console or cluster), or a

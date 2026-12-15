@@ -6,6 +6,9 @@
 [决定 033](033-cluster-management.zh-CN.md)（管理端及其成员）。它修订 033 的 `member`：只读工具的 `member` 仍然从不写入，
 `admin_exec` 的 `member` 是写入成员的唯一通道，门见下文第 6 条。
 
+由[决定 046](046-assistant-save-needs-confirmation.zh-CN.md)修订：确认不可关闭，因此除 `GET` 外的每条 `admin_exec`
+请求都等待用户确认，`confirm_writes` 被移除。
+
 ## 背景
 
 写级别（决定 043）给助手保存配置变更、应用提案与保存页面草稿三种写入方式，此外没有别的：管理 API 客户端做的每个运维动作——

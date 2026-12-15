@@ -7,6 +7,10 @@ write level and the person's confirmation, and [decision 033](033-cluster-manage
 manager and its members. It amends 033's `member`: the read tools' `member` still never writes,
 and `admin_exec`'s is the one write channel to a member, under the gates in item 6 below.
 
+Amended by [decision 046](046-assistant-save-needs-confirmation.md): confirmation cannot be turned
+off, so every `admin_exec` request other than a `GET` waits for the person and `confirm_writes` is
+retired.
+
 ## Context
 
 The write level (decision 043) gave the assistant three ways to save a config change, apply a

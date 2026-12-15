@@ -766,10 +766,11 @@ too, at level `write`, and offered only to a user whose level reaches it).
 **Levels.** `admin.assistant.users` gives each console user a level, `default_level` the others':
 `off` (no panel), `read` (the read tools), `edit` (also the open page's drafts, I154), `propose`
 (also the propose tools), `apply` (also applies proposals) and `write` (also saves changes and runs
-Admin API requests: `config_write`, `proposal_apply`, `admin_exec` and `page_save`, after the person
-confirms a change — in the panel for all but `page_save`, in the page's own review for it — unless
-their `confirm_writes` is off; a `GET` through `admin_exec` runs at once), each including the ones
-before it; `edit` when left out, so the assistant drafts changes and the person saves them.
+Admin API requests: `config_write`, `proposal_apply`, `admin_exec` and `page_save`; every save waits
+for the person's confirmation — in the panel for `config_write`, `proposal_apply` and any
+`admin_exec` request that is not a `GET`, and in the page's own review for `page_save`; a `GET`
+through `admin_exec` changes nothing and runs at once), each including the ones before it; `edit`
+when left out, so the assistant drafts changes and the person saves them.
 A tool is offered to the model only when the user's level reaches its own, and every call is
 checked again against the settings in use when it runs, so that a level lowered on the Settings
 page stops the next call of a chat under way.
@@ -811,23 +812,22 @@ them as that user:
 | --- | --- | --- |
 | `config_write` | `write` | a config change like `config_propose`'s, checked as `fit validate` and with the Admin API's dry run, saved as one new version through the one save path, `PUT /config/text` with `If-Match`; it returns the version, its warnings and the diff |
 | `proposal_apply` | `write` | the conversation's pending proposal, through the panel's own Apply path: its config change as one version, then its cache purges and its media, BitTorrent and WebDAV steps |
-| `page_save` | `write` | the open page's draft, through the page's own Save and apply ([drafts on the page](#drafts-on-the-page)), with the page's review for the person unless their confirmations are off |
+| `page_save` | `write` | the open page's draft, through the page's own Save and apply ([drafts on the page](#drafts-on-the-page)), always with the page's review for the person |
 | `admin_exec` | `write` | one request to the Admin API, in process, for the operational actions no other tool covers ([executing the Admin API](#executing-the-admin-api)) |
 
-`confirm_writes`, per user, on unless set false and toggled on the Settings page as **Write without
-confirmation**, decides whether a write waits for its confirmation. Preparing a `config_write` or
-`proposal_apply` saves nothing: it ends the answer with a **confirmation card** above the composer,
-with the change's members, its check, its diff in `.conf`, `.yaml` and `.json`, and **Apply** and
-**Cancel**. Only the card's Apply sends the write, as the person, with the write's revision and the
-config's ETag the card showed, so that what is saved is what was seen. A `config_write` or
+Every write waits for the person's confirmation, and the Settings page has no switch to turn it off.
+Preparing a `config_write` or `proposal_apply` saves nothing: it ends the answer with a
+**confirmation card** above the composer, with the change's members, its check, its diff in `.conf`,
+`.yaml` and `.json`, and **Apply** and **Cancel**. Only the card's Apply sends the write, as the
+person, with the write's revision and the config's ETag the card showed, so that what is saved is
+what was seen. A `config_write` or
 `proposal_apply` saves exactly once: a second Apply, a confirm after a Cancel, or one racing another
 is refused `409` and changes nothing, and Cancel changes nothing. When the config changed
 since the write was checked, the confirm is refused `412`, the write expires, and the model is told
 to read the config again and make the change again; `proposal_apply` offers the proposal again, as
 the panel's apply does. `page_save` is instead confirmed by the page's own review dialog: its
-**Confirm and save** sends the page's Save and apply, and **Back to editing** saves nothing. With
-confirmations off, the call saves at once, with no card and no review. None of the tools changes
-`admin` or writes a secret, as no proposal does.
+**Confirm and save** sends the page's Save and apply, and **Back to editing** saves nothing. None of
+the tools changes `admin` or writes a secret, as no proposal does.
 
 **The audit log** keeps what the assistant did: each answer that called tools (its calls, redacted
 and cut, the proposal it left and how it ended), each apply, refusal, offer again and discard, each
@@ -864,13 +864,13 @@ that listens on loopback only; the console's own API is not the Admin API and is
 | `member` | on a manager, the member whose Admin API runs the request (below) |
 
 A `GET` changes nothing and runs at once, to read a state no tool reads. Every other method is a
-change and goes through the write tools' one path: with `confirm_writes` on, the answer ends with a
-**confirmation card** showing the summary, the method, the path, the query, the member and the body
-(monospace, folded), with **Apply** and **Cancel**; nothing is sent until Apply, it is sent exactly
-once, and the status and result are shown on the card, which the conversation keeps across a
-refresh. With confirmations off, it runs at once and no card is shown. An exec names no config ETag
-of its own: its request is no config change, so a config that moved on does not expire it, and a
-replay or a confirm after a cancel is refused `409` as any write is. The answer is the status the
+change and goes through the write tools' one path: the answer ends with a **confirmation card**
+showing the summary, the method, the path, the query, the member and the body (monospace, folded),
+with **Apply** and **Cancel**; nothing is sent until Apply, it is sent exactly once, and the status
+and result are shown on the card, which the conversation keeps across a refresh. An exec names no
+config ETag of its own: its request is no config change, so a config that moved on does not expire
+it, and a replay or a confirm after a cancel is refused `409` as any write is. The answer is the
+status the
 API answered, the body redacted and cut to `limits.max_tool_result_bytes`, the ETag it sent, and
 the member it ran on. A JSON body is redacted as `config_get` redacts it; the members no tool hands
 a model (`admin.assistant`, `admin.console.users`, `admin.store`, `admin.address` and
@@ -941,9 +941,8 @@ members set whole (`members`, `null` removing one), operations at JSON pointers 
 out again, back to what the page held before the first of them; it is refused once the person has
 changed the page since, when the page's own **Revert the assistant's draft** (which asks first) or
 **Discard** does it. `page_save` (level `write`) saves the draft the page holds, through the page's
-own Save and apply: the page lists the changes and asks the person to confirm, unless their
-`confirm_writes` is off and it saves at once, and answers the new config version and its warnings,
-or the page's errors. It does nothing when no page edits the config, or the page has no unsaved
+own Save and apply: the page lists the changes and asks the person to confirm, and answers the new
+config version and its warnings, or the page's errors. It does nothing when no page edits the config, or the page has no unsaved
 changes, and it waits for the person's confirmation as long as they take: it is the one page tool
 not bound by the 30 seconds.
 
