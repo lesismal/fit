@@ -152,7 +152,7 @@ func pageTools() []*Tool {
 			Description: "Remove your drafts from the open page, as the person asks: the page returns to what it held before your first draft (or your fills). Refused when the person has edited the page since; they then revert or discard on the page." + note,
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`)},
 		{Name: ToolPageSave, Group: GroupChange, Level: config.AssistantWrite, Kind: KindPage,
-			Description: "Save the draft the open page holds, through the page's own Save and apply: it applies the page's part of the config after the person confirms the changes it lists (or at once when their confirmations are off), and returns the new config version and its warnings, or the page's errors. Use it when the person asks you to save the page's draft; read the page first with page_get. It does nothing when no page edits the config, or the page has no unsaved changes.",
+			Description: "Save the draft the open page holds, through the page's own Save and apply: it applies the page's part of the config after the person confirms the changes it lists, and returns the new config version and its warnings, or the page's errors. Use it when the person asks you to save the page's draft; read the page first with page_get. It does nothing when no page edits the config, or the page has no unsaved changes.",
 			Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
 			Run:         checkPageSave},
 		{Name: ToolPageFill, Group: GroupPage, Level: config.AssistantEdit, Kind: KindPage,
@@ -164,15 +164,14 @@ func pageTools() []*Tool {
 }
 
 // checkPageSave checks a page_save call before the page gets it: the open page
-// edits members of the config, and the page is told whether to confirm the save
-// with its own review (the user's confirm_writes) or to save at once. The page
-// checks again that it holds unsaved changes.
+// edits members of the config, and the page is always told to confirm the save
+// with its own review. The page checks again that it holds unsaved changes.
 func checkPageSave(c *Call) (string, error) {
 	ed := editableOf(c.Page)
 	if ed == nil || len(ed.Members) == 0 {
 		return "", errors.New("no open page edits the config to save: open the page whose draft you want saved, or the person saves it there")
 	}
-	return jsonText(map[string]any{"confirm": c.a.Settings().ConfirmWrites(c.User)}), nil
+	return jsonText(map[string]any{"confirm": true}), nil
 }
 
 // pageFillArgs are page_fill's arguments.
@@ -586,7 +585,7 @@ page_get reads what the open page holds now, the person's unsaved edits included
 // page edits the config and the person's level has the write tools.
 const pageSavePrompt = `
 
-Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. With the person's confirmations on (the default) the page lists the changes and asks them to confirm before it saves; with them off it saves at once. It answers the new config version and warnings, or the page's errors, and nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
+Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. The page always lists the changes and asks the person to confirm before it saves. It answers the new config version and warnings, or the page's errors, and nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
 
 // writePage writes what the system prompt says of the page tools offered.
 func writePage(b *strings.Builder, p promptParts) {

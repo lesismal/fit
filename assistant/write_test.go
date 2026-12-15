@@ -10,10 +10,8 @@ import (
 	"github.com/lesismal/fit/config"
 )
 
-// TestWriteLevelSetting: the Settings page offers the write level and the
-// writes-without-confirmation switch; saved, both are in the store and in
-// use at once, and a settings document saved before confirm_writes existed
-// reads it as on.
+// TestWriteLevelSetting: the Settings page offers the write level; saved, it
+// is in the store and in use at once.
 func TestWriteLevelSetting(t *testing.T) {
 	st := &memStore{}
 	f := start(t, loadConfig(t, `{"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}]}`), st)
@@ -24,7 +22,7 @@ func TestWriteLevelSetting(t *testing.T) {
 	if got := f.a.Level(f.a.Settings(), "ada"); got != config.AssistantEdit {
 		t.Fatalf("ada's level before: %s", got)
 	}
-	settings := `{"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}], "users": [{"username": "ada", "level": "write", "confirm_writes": false}]}`
+	settings := `{"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}], "users": [{"username": "ada", "level": "write"}]}`
 	status, body := f.do("PUT", "/api/m/ai/settings", `{"settings": `+settings+`, "version": "`+b.Version+`"}`)
 	if status != 200 {
 		t.Fatalf("PUT: %d %s", status, body)
@@ -33,16 +31,13 @@ func TestWriteLevelSetting(t *testing.T) {
 	if got := f.a.Level(f.a.Settings(), "ada"); got != config.AssistantWrite {
 		t.Errorf("ada's level after: %s", got)
 	}
-	if f.a.Settings().ConfirmWrites("ada") {
-		t.Error("a write user still waits for a confirmation")
-	}
 	if status, body := f.do("GET", "/api/m/ai/tools", ""); status != 200 || !strings.Contains(body, `"level":"write"`) {
 		t.Errorf("the tools of the next call: %d %s", status, body)
 	}
-	// The store keeps both, and a restart uses them. / store 保存两者，重启后仍使用。
+	// The store keeps the level, and a restart uses it. / store 保存级别，重启后仍使用。
 	var k kept
 	_ = json.Unmarshal(st.Section(Section), &k)
-	if !strings.Contains(string(k.Settings), `"confirm_writes":false`) || !strings.Contains(string(k.Settings), `"level":"write"`) {
+	if !strings.Contains(string(k.Settings), `"level":"write"`) {
 		t.Errorf("the store: %s", k.Settings)
 	}
 	a, err := New(Options{Engine: engine(t), Settings: f.cfg.Admin.Assistant, Console: f.cfg.Admin.Console,
@@ -51,28 +46,30 @@ func TestWriteLevelSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if a.Level(a.Settings(), "ada") != config.AssistantWrite || a.Settings().ConfirmWrites("ada") {
-		t.Errorf("after a restart: %s %v", a.Level(a.Settings(), "ada"), a.Settings().ConfirmWrites("ada"))
+	if a.Level(a.Settings(), "ada") != config.AssistantWrite {
+		t.Errorf("after a restart: %s", a.Level(a.Settings(), "ada"))
 	}
 }
 
-// TestConfirmWritesFromOldStore: a store saved before confirm_writes
-// existed has no such member, and its write user's changes wait for the
-// person.
+// TestConfirmWritesFromOldStore: a store saved with confirm_writes, true or
+// false, still loads; the setting is ignored with a warning, and the user's
+// level is all it keeps.
 func TestConfirmWritesFromOldStore(t *testing.T) {
-	st := &memStore{sec: map[string][]byte{Section: []byte(`{"settings": {"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}],
-		"users": [{"username": "ada", "level": "write"}]}, "enabled": true}`)}}
-	cfg := loadConfig(t, `null`)
-	a, err := New(Options{Engine: engine(t), Console: cfg.Admin.Console, Config: func() *config.Config { return cfg }, Store: st})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer a.Close()
-	if got := a.Level(a.Settings(), "ada"); got != config.AssistantWrite {
-		t.Fatalf("ada's level: %s", got)
-	}
-	if !a.Settings().ConfirmWrites("ada") {
-		t.Error("a setting without confirm_writes does not wait for the person")
+	for _, val := range []string{"false", "true"} {
+		st := &memStore{sec: map[string][]byte{Section: []byte(`{"settings": {"providers": [{"name": "p", "kind": "ollama", "models": [{"name": "m"}]}],
+			"users": [{"username": "ada", "level": "write", "confirm_writes": ` + val + `}]}, "enabled": true}`)}}
+		cfg := loadConfig(t, `null`)
+		a, err := New(Options{Engine: engine(t), Console: cfg.Admin.Console, Config: func() *config.Config { return cfg }, Store: st})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := a.Level(a.Settings(), "ada"); got != config.AssistantWrite {
+			t.Errorf("ada's level with confirm_writes %s: %s", val, got)
+		}
+		if ws := a.Settings().Warnings(); len(ws) != 1 || !strings.Contains(ws[0].Error(), "confirm_writes: deprecated: ignored") {
+			t.Errorf("the store's confirm_writes %s: warnings %v", val, ws)
+		}
+		a.Close()
 	}
 }
 

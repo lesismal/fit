@@ -243,6 +243,9 @@ func New(o Options) (*Assistant, error) {
 					if s, err := config.LoadAssistant(k.Settings, o.Console); err != nil {
 						o.Logf("assistant: the settings kept in the store do not load, so admin.assistant is used until they are saved again: %v", err)
 					} else {
+						for _, w := range s.Warnings() {
+							o.Logf("assistant: the settings kept in the store: %v", w)
+						}
 						a.raw, a.settings, a.fromStore = k.Settings, s, true
 					}
 				}

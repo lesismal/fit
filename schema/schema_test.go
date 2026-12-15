@@ -110,8 +110,8 @@ func TestCommonFields(t *testing.T) {
 }
 
 // TestAssistantWriteSchema: the assistant's users' level and its
-// default_level offer write, above apply, and confirm_writes is a boolean
-// on when left out.
+// default_level offer write, above apply; confirm_writes, which turned
+// confirmation off, is no longer a field: every write waits for the person.
 func TestAssistantWriteSchema(t *testing.T) {
 	out, err := Generate()
 	if err != nil {
@@ -139,8 +139,7 @@ func TestAssistantWriteSchema(t *testing.T) {
 	}
 	levels("config.Assistant", "default_level")
 	levels("config.AssistantUser", "level")
-	cw := s.Defs["config.AssistantUser"].Properties["confirm_writes"]
-	if cw.Type != "boolean" || string(cw.Default) != "true" {
-		t.Errorf("confirm_writes: %+v", cw)
+	if cw, ok := s.Defs["config.AssistantUser"].Properties["confirm_writes"]; ok {
+		t.Errorf("confirm_writes is still in the schema: %+v", cw)
 	}
 }

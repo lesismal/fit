@@ -253,33 +253,30 @@ func TestConfigWriteLowLevel(t *testing.T) {
 	}
 }
 
-// TestConfigWriteWithoutConfirm: with confirmations off, config_write saves
-// at once, with no confirm event, and the result has the new version, the
-// warnings and the diff.
-func TestConfigWriteWithoutConfirm(t *testing.T) {
+// TestConfigWriteConfirmWritesIgnored: a settings document saved with
+// confirm_writes false no longer turns confirmation off: config_write waits
+// for the person, changes nothing until the confirm, and the confirm saves
+// it.
+func TestConfigWriteConfirmWritesIgnored(t *testing.T) {
 	f := startProposals(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`,
-		configWriteTurn(), fakeapi.Turn{Text: "Saved."})
+		configWriteTurn(), fakeapi.Turn{Text: "Waiting for you to confirm."}, fakeapi.Turn{Text: "Saved."})
 	s := f.chat(`{"message": "add a health route"}`)
-	if s.end == nil || s.end.Reason != ReasonAnswer {
-		t.Fatalf("%+v %s", s.end, s.err)
+	conv, w := confirmEvent(t, s)
+	if w.Tool != ToolConfigWrite || w.Status != WritePending {
+		t.Fatalf("the write: %+v", w)
 	}
-	if len(s.of(EventConfirm)) != 0 {
-		t.Error("a write with confirmations off sent a confirm event")
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("a write that waits for the person saved a version: %d", n)
 	}
-	res := s.of(EventToolResult)
-	if len(res) != 1 || res[0].Error {
+	if res := s.of(EventToolResult); len(res) != 1 || res[0].Error {
 		t.Fatalf("the call's result: %+v", res)
 	}
-	for _, want := range []string{`"version":2`, "a warning", `"diff"`} {
-		if !strings.Contains(res[0].Content, want) {
-			t.Errorf("the result does not hold %q: %s", want, res[0].Content)
-		}
+	status, ans := f.confirmWrite(conv, w)
+	if status != 200 || ans.Outcome != OutcomeApplied || ans.Version != 2 {
+		t.Fatalf("the confirm: %d %+v", status, ans)
 	}
 	if n, data := f.cfgs.current(); n != 2 || !bytes.Contains(data, []byte(`"health"`)) {
 		t.Errorf("the saved config: version %d, %s", n, data)
-	}
-	if c := f.conversation(s.of(EventStart)[0].Conversation); c.Write != nil {
-		t.Errorf("a write with confirmations off was kept: %+v", c.Write)
 	}
 	entries := f.audit("?kind=write")
 	if len(entries) != 1 || entries[0].Outcome != OutcomeApplied || entries[0].Version != 2 {

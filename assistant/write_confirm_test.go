@@ -575,21 +575,24 @@ func TestWriteBelowLevelRefused(t *testing.T) {
 	}
 }
 
-// TestWriteWithoutConfirmationSaves: when the user's confirm_writes is off,
-// a write is made at once, with no confirm event, and the audit log has it.
-func TestWriteWithoutConfirmationSaves(t *testing.T) {
+// TestWriteConfirmWritesIgnored: a settings document that still says
+// confirm_writes false no longer turns confirmation off: a write waits for
+// the person, changes nothing until the confirm, and the confirm makes it
+// exactly once, with the audit log's record.
+func TestWriteConfirmWritesIgnored(t *testing.T) {
 	f := startWrites(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`,
 		writeTurn(), fakeapi.Turn{Text: "Saved."})
 	s := f.chat(`{"message": "add a health route"}`)
-	if s.end == nil || s.end.Reason != ReasonAnswer {
-		t.Fatalf("%+v %s", s.end, s.err)
+	conv, w := confirmEvent(t, s)
+	if f.probe.count() != 0 {
+		t.Errorf("the write was made %d times before the confirm", f.probe.count())
 	}
-	if len(s.of(EventConfirm)) != 0 {
-		t.Error("a write with confirmation off sent a confirm event")
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("the config version before the confirm: %d", n)
 	}
-	res := s.of(EventToolResult)
-	if len(res) != 1 || res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`"version":2`)) {
-		t.Fatalf("the call's result: %+v", res)
+	status, ans := f.confirm(conv, w.ID, w.Revision, w.BaseETag)
+	if status != 200 || ans.Outcome != OutcomeApplied || ans.Version != 2 {
+		t.Fatalf("the confirm: %d %+v", status, ans)
 	}
 	if f.probe.count() != 1 {
 		t.Errorf("the write was made %d times", f.probe.count())
@@ -597,9 +600,9 @@ func TestWriteWithoutConfirmationSaves(t *testing.T) {
 	if n, _ := f.cfgs.current(); n != 2 {
 		t.Errorf("the config version: %d", n)
 	}
-	c := f.conversation(s.of(EventStart)[0].Conversation)
-	if c.Write != nil {
-		t.Errorf("a write with confirmation off was kept: %+v", c.Write)
+	c := f.conversation(conv)
+	if c.Write == nil || c.Write.Status != WriteApplied {
+		t.Errorf("the conversation's write: %+v", c.Write)
 	}
 	entries := f.audit("?kind=write")
 	if len(entries) != 1 || entries[0].Outcome != OutcomeApplied || entries[0].Version != 2 || entries[0].Tool != "test_write" {

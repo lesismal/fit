@@ -26,8 +26,8 @@ const (
 	// sidecar written, its call the change and its arguments.
 	AuditMedia = "media"
 	// AuditWrite is a write the assistant prepared: one it made at once
-	// (the user's confirm_writes off), one the person confirmed, or one
-	// that was cancelled or expired.
+	// (an admin_exec GET, which changes nothing), one the person confirmed,
+	// or one that was cancelled or expired.
 	AuditWrite = "write"
 	// AuditExec is the Admin API request admin_exec made, or tried to
 	// (admin_exec.go): one the person confirmed, one made at once, or one

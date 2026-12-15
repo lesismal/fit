@@ -235,10 +235,11 @@ func TestProposalApplyLowLevel(t *testing.T) {
 	}
 }
 
-// TestProposalApplyWithoutConfirm: with confirmations off, proposal_apply
-// applies the proposal at once, with no confirm event, and the result has the
-// version and the purge's result.
-func TestProposalApplyWithoutConfirm(t *testing.T) {
+// TestProposalApplyConfirmWritesIgnored: a settings document that still says
+// confirm_writes false no longer turns confirmation off: proposal_apply waits
+// for the person, applies nothing until the confirm, and the confirm applies
+// it with the purge.
+func TestProposalApplyConfirmWritesIgnored(t *testing.T) {
 	f := startProposals(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`)
 	conv, v := f.proposeIn(t, call("p", ToolConfigPropose, proposalAddRoute), call("q", ToolPurgePropose, `{"summary": "Purge it", "all": true}`))
 	if !v.Valid {
@@ -246,20 +247,22 @@ func TestProposalApplyWithoutConfirm(t *testing.T) {
 	}
 	f.sc.turns, f.sc.n = []fakeapi.Turn{proposalTurn(ToolProposalApply, `{}`), {Text: "Applied."}}, 0
 	s := f.chat(`{"conversation": "` + conv + `", "message": "apply it"}`)
-	if s.end == nil || s.end.Reason != ReasonAnswer {
-		t.Fatalf("%+v %s", s.end, s.err)
+	startConv, w := confirmEvent(t, s)
+	if startConv != conv || w.Tool != ToolProposalApply {
+		t.Fatalf("the write: in %s, not %s: %+v", startConv, conv, w)
 	}
-	if len(s.of(EventConfirm)) != 0 {
-		t.Error("a proposal applied with confirmations off sent a confirm event")
+	if n, _ := f.cfgs.current(); n != 1 {
+		t.Errorf("a write that waits for the person applied the config: version %d", n)
 	}
-	res := s.of(EventToolResult)
-	if len(res) != 1 || res[0].Error {
-		t.Fatalf("the call's result: %+v", res)
+	if len(f.cfgs.purges) != 0 {
+		t.Errorf("a purge ran before the confirm: %v", f.cfgs.purges)
 	}
-	for _, want := range []string{`"outcome":"applied"`, `"version":2`, `"purged"`} {
-		if !strings.Contains(res[0].Content, want) {
-			t.Errorf("the result does not hold %q: %s", want, res[0].Content)
-		}
+	status, ans := f.confirmWrite(conv, w)
+	if status != 200 || ans.Outcome != OutcomeApplied || ans.Version != 2 {
+		t.Fatalf("the confirm: %d %+v", status, ans)
+	}
+	if ans.Write != nil && (!strings.Contains(ans.Write.Result, `"version":2`) || !strings.Contains(ans.Write.Result, `"purged"`)) {
+		t.Errorf("the write's result: %q", ans.Write.Result)
 	}
 	if n, data := f.cfgs.current(); n != 2 || !bytes.Contains(data, []byte(`"health"`)) {
 		t.Errorf("the applied config: version %d, %s", n, data)
@@ -270,7 +273,7 @@ func TestProposalApplyWithoutConfirm(t *testing.T) {
 	if _, gone, _ := f.view(conv); gone != nil {
 		t.Errorf("the proposal is still pending: %+v", gone)
 	}
-	if c := f.conversation(conv); c.Write != nil {
-		t.Errorf("a write with confirmations off was kept: %+v", c.Write)
+	if c := f.conversation(conv); c.Write == nil || c.Write.Status != WriteApplied {
+		t.Errorf("the conversation's write: %+v", c.Write)
 	}
 }

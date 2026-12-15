@@ -709,9 +709,9 @@ func TestListenerSelection(t *testing.T) {
 }
 
 // TestAssistantWriteSettings: the assistant's Settings page offers the
-// write level and the switch that turns its confirmation off, worded in both
-// languages; the levels it lists are the server's, so the page has only to
-// word write.
+// write level, worded in both languages, and no switch to turn confirmation
+// off: the levels it lists are the server's, so the page has only to word
+// write.
 func TestAssistantWriteSettings(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "ai/settings.js")
 	if err != nil {
@@ -720,13 +720,22 @@ func TestAssistantWriteSettings(t *testing.T) {
 	s := string(src)
 	for _, want := range []string{
 		"['lv.write', 'write', '写入']",
-		"['u.confirm', 'Write without confirmation', '写入无需确认']",
-		"u.confirm_writes === false",
-		"setOrDelete(users[i], 'confirm_writes', on ? false : undefined)",
-		"disabled = effective(u) !== 'write'",
+		"write: also saves changes itself, after you confirm.",
+		"write：另可保存修改，保存前一律由你确认。",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/settings.js lacks %q", want)
+		}
+	}
+	for _, gone := range []string{
+		"Write without confirmation",
+		"写入无需确认",
+		"u.confirm_writes",
+		"'confirm_writes'",
+		"disabled = effective(u) !== 'write'",
+	} {
+		if strings.Contains(s, gone) {
+			t.Errorf("ai/settings.js still has %q", gone)
 		}
 	}
 }
@@ -797,10 +806,9 @@ func TestAssistantWriteConfirmPanel(t *testing.T) {
 }
 
 // TestAssistantProposalApplyAndPageSave: the panel notes a page saved as a
-// version, and the config page's own Save and apply backs page_save: with the
-// person's confirmation through its review dialog, or without it when
-// confirmations are off; it answers the version and warnings, or the page's
-// errors.
+// version, and the config page's own Save and apply backs page_save, always
+// with the person's confirmation through its review dialog; it answers the
+// version and warnings, or the page's errors.
 func TestAssistantProposalApplyAndPageSave(t *testing.T) {
 	src, err := fs.ReadFile(Pages(), "ai/panel.js")
 	if err != nil {
@@ -822,11 +830,10 @@ func TestAssistantProposalApplyAndPageSave(t *testing.T) {
 	}
 	s = string(src)
 	for _, want := range []string{
-		"function submit(dry, review) {",
-		"if (review === false) return apply();",
+		"function submit(dry) {",
 		"return UI.reviewed({ what: t('cf.review.what'",
-		"function aiSave(args) {",
-		"submit(false, args.confirm !== false)",
+		"function aiSave() {",
+		"submit(false)",
 		"return { version: res.version, warnings: w };",
 		"return { error: res.error || (r.status === 412 ? t('cf.changed')",
 		"the person cancelled the save: nothing was saved",
@@ -835,10 +842,15 @@ func TestAssistantProposalApplyAndPageSave(t *testing.T) {
 		"return { error: t('cf.raw.blocked') }",
 		"catch(function (e) { UI.fail(e); return { error: e && e.message ? e.message : String(e) }; })",
 		"if (!res) return Promise.reject(new Error('the person cancelled the save: nothing was saved'));",
-		"case 'page_save': return aiSave(args || {});",
+		"case 'page_save': return aiSave();",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("gateway/config.js lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"review === false", "args.confirm !== false"} {
+		if strings.Contains(s, gone) {
+			t.Errorf("gateway/config.js still has %q, a save that skips the review", gone)
 		}
 	}
 }
