@@ -42,10 +42,12 @@ instead of making it now.
    (the default when a body is set) or `text`, and `if_match` the config's ETag for a change the API
    takes one for. A GET has no body: use it to read a state, after a change or when a read tool does
    not answer it. On a manager, `member` runs the request on that member through the manager.
-4. A GET runs at once. Any other method is a change: with the person's confirmations on, the call
-   ends your turn with a confirmation card, and nothing is sent until they Apply; say that the
-   request waits for them and do not call `admin_exec` again for it. With their confirmations off,
-   it runs at once. A request is made once: never resend a confirmed one.
+4. A GET runs at once. Any other method is a change: the call always ends your turn with a
+   confirmation card, and nothing is sent until the person clicks Apply. Before or with the call,
+   say what the request will do and change, with its method, path, query and body, and never say it
+   is made before they confirm; say that it waits for them and do not call `admin_exec` again for
+   it. A request is made once: never resend a confirmed one. After they apply it, report what came
+   back, as step 6 says.
 5. Some paths are refused, whatever the method, and the tool says why: the ones that issue or
    revoke a token shown once (`/tokens`, `/api-tokens`), change the Admin API's own listener or
    tunnel (`/admin-api`), import or export a whole config (`/config/import`, `/config/export`), or

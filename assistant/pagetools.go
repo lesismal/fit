@@ -585,7 +585,7 @@ page_get reads what the open page holds now, the person's unsaved edits included
 // page edits the config and the person's level has the write tools.
 const pageSavePrompt = `
 
-Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. The page always lists the changes and asks the person to confirm before it saves. It answers the new config version and warnings, or the page's errors, and nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
+Saving the page: page_save saves the draft the open page holds, through the page's own Save and apply. The page always lists the changes and asks the person to confirm before it saves. Say in a few words what the draft changes before or with the call, and never say it is saved until they confirm; after they confirm, report the new config version and warnings, or the page's errors. Nothing is saved when the page has no unsaved changes. Call it when the person asks you to save the draft they have, after reading the page with page_get, and do not call it in place of page_edit when they asked for a change.`
 
 // writePage writes what the system prompt says of the page tools offered.
 func writePage(b *strings.Builder, p promptParts) {

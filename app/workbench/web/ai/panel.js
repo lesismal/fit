@@ -81,7 +81,7 @@
       'p.can.edit': 'I can also draft changes on the page you have open; you review them and save.',
       'p.can.propose': 'I can also propose config changes as a reviewable diff; nothing applies until you approve.',
       'p.can.apply': 'I can also apply proposals you approve.',
-      'p.can.write': 'I can also save changes myself, with your confirmation unless you turned that off.',
+      'p.can.write': 'I can also save changes myself; every save asks you to confirm before it takes effect.',
       'p.tips': 'Enter sends · Shift+Enter new line · /name picks a skill · {key} toggles this panel',
       'p.try': 'Try', 'p.ctxPage': 'Page: {title}', 'p.ctxPageOff': 'Page not sent', 'p.ctxSel': 'Selection · {n} chars', 'p.ctxSelX': 'Do not send the selection',
       'p.ctxTitle': 'What goes with your message', 'p.askSel': 'Ask AI about the selection',
@@ -153,7 +153,7 @@
       'p.can.edit': '我还可以在你打开的页面上起草修改，由你检查后保存。',
       'p.can.propose': '我还可以把配置修改整理成可审阅的差异提案；你批准之前不会生效。',
       'p.can.apply': '我还可以应用你批准的提案。',
-      'p.can.write': '我还可以自行保存修改：除非你关闭了确认，否则会先请你确认。',
+      'p.can.write': '我还可以自行保存修改：每次保存前都会先请你确认，确认后才生效。',
       'p.tips': 'Enter 发送 · Shift+Enter 换行 · /名称 选择技能 · {key} 开关面板',
       'p.try': '试试', 'p.ctxPage': '页面：{title}', 'p.ctxPageOff': '不发送页面', 'p.ctxSel': '选中内容 · {n} 字', 'p.ctxSelX': '不发送选中内容',
       'p.ctxTitle': '随消息发送的上下文', 'p.askSel': '就选中内容问 AI',
@@ -673,8 +673,8 @@
           // 集群提案工具生成的发布规划或操作，链接到启动之处（ai/plans.js，I153）。
           var card = window.FitAI && FitAI.resultCard ? FitAI.resultCard(UI, name, content, isErr) : null;
           if (card) x.d.parentNode.insertBefore(card, x.d.nextSibling);
-          // A config_write saved at once (confirmations off): its result has the new version, which the chat records.
-          // 无需确认、直接保存的 config_write：其结果含新版本，在聊天记录中显示。
+          // A config_write or page_save the person confirmed: its result has the new version, which the chat records.
+          // 用户确认后的 config_write 或 page_save：其结果含新版本，在聊天记录中显示。
           if ((name === 'config_write' || name === 'page_save') && !isErr) {
             try {
               var saved = JSON.parse(content);
