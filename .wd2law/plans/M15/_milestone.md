@@ -1,12 +1,13 @@
 ---
 id: M15
 title: AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 write 级别
-status: active
+status: done
 owner: lesismal
 started_at: "2026-12-15T12:44:32+08:00"
+finished_at: "2026-12-15T15:05:05+08:00"
 created_at: "2026-12-15T12:44:05+08:00"
 created_by: lesismal
-updated_at: "2026-12-15T12:44:32+08:00"
+updated_at: "2026-12-15T15:05:05+08:00"
 updated_by: lesismal
 order: 15
 ---
