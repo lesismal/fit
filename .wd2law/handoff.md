@@ -1,10 +1,10 @@
 ---
-created_at: "2026-12-15T14:57:29+08:00"
+created_at: "2026-12-15T15:04:56+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: aeab6018
-note: 'lead: T04 通过，合并'
+commit: c7b4a3d8
+note: 'lead: T05 通过，合并'
 sessions:
     - S20261215-124050
     - S20261215-124416
@@ -17,4 +17,4 @@ sessions:
 ## S20261215-124416 [open] lead TM4: AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 write 级别
 - by lesismal (agent:dsh) [main], since 12-15 12:44, tasks 
 
-team TM4 · AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 wri… · 3 名成员 · impl 1 · merge 1 · done 3
+team TM4 · AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 wri… · 3 名成员 · merge 1 · done 4
