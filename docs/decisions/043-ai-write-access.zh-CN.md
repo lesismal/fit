@@ -6,6 +6,9 @@
 [决定 039](039-assistant-switch.zh-CN.md)（保存在 store 中的助手开关）之上。迭代为
 [开发计划](../dev-plan.zh-CN.md)中的 I260（M12）。
 
+由[决定 046](046-assistant-save-needs-confirmation.zh-CN.md)修订：每次写入都等待用户确认，确认不可关闭，
+`confirm_writes` 被移除。
+
 ## 背景
 
 在关键之处，助手一直是只读的：级别为 `off`、`read`、`edit`（在打开的页面上起草，由用户保存）、`propose`（提案）与

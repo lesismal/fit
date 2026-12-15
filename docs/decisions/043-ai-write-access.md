@@ -6,6 +6,9 @@ Status: accepted (2026-12-11). Builds on [decision 031](031-assistant.md), the w
 and [decision 039](039-assistant-switch.md), its on/off switch kept in the store. The iteration is
 I260 in the [development plan](../dev-plan.md).
 
+Amended by [decision 046](046-assistant-save-needs-confirmation.md): every write waits for the
+person, confirmation cannot be turned off, and `confirm_writes` is retired.
+
 ## Context
 
 The assistant was read-only where it counted: its levels were `off`, `read`, `edit` (drafts on the
