@@ -112,7 +112,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 
 ## 索引
 
-状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I262。
+状态：`todo`、`doing` 或 `done`。下一个可用的迭代编号是 I264。
 
 | ID | 迭代 | 依赖 | 状态 |
 | --- | --- | --- | --- |
@@ -421,6 +421,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | I260 | 助手写级别：`config_write`（fit validate 与 Admin API 试运行后走唯一保存路径 `PUT /config/text` 并带 `If-Match`，返回版本、warnings 与差异）、`proposal_apply`（与人相同的 apply 路径：revision、ETag、media tag、purges 与媒体步骤）与 `page_save`（页面自己的保存并应用与审阅）；默认由用户在面板中确认、`page_save` 在页面上确认，`users[].confirm_writes` 关闭时直接保存；恰好一次与写入确认/取消接口（重放 409、过期 412），待确认写入随对话持久化，审计 `write` 类型，面板确认卡，Functions 页、prompt 与 `save-config` 技能，集群上限 `write`，MCP 仍止于 `propose`，以及中英 console 指南与决策 043 | I259 | done |
 | I261 | 助手执行管理 API：`admin_exec`（级别 `write`、组 `admin`），参数为方法、路径、查询、请求体、`body_format`、`if_match`，管理端上另有 `member`；签发或吊销令牌、修改管理 API 自身的监听或隧道、导入或导出配置、修改管理端对节点记录的路径被拒绝；`GET` 立即执行，其他方法等待用户确认且恰好一次（重放 `409`）；结果脱敏并截断（`hiddenMembers` 与 `GET /config/<指针>` 子树）；审计类型 `exec`，含方法、路径、查询、成员与状态码；管理端上 `member` 经 `MemberExec`，按成员上的 `viewer` 或 `admin` 角色、管理端只读与 schema 门，并记入集群的 `node.api` 审计；面板请求卡与审计页 `exec` 列、`admin-ops` 技能、中英 console 与 cluster 指南，以及决策 044 | I260 | done |
 | I262 | ACME 页面的证书颁发机构：`acme.external_account_binding`（`kid`、`hmac_key`，base64url，密钥）在要求它的 CA（如 ZeroSSL）注册账户时随注册发送；`config.ACMEDirectory*` 为 Let's Encrypt、其 staging CA 与 ZeroSSL；ACME 页的 CA 卡（默认 Let's Encrypt，不写其 directory；可选 ZeroSSL，或仍可编辑、可填任意其他 CA directory 的自定义项），选 ZeroSSL 时设置并说明其 Developer 区的绑定，以及问 AI；`tls-acme` 技能、prompt、Functions 页、中英 console 指南与决策 045 | I261 | done |
+| I263 | 助手的保存一律等待用户确认：移除 `confirm_writes`（行为、设置页、schema、参考文档与模板）；所有写工具都先确认（`config_write`、`proposal_apply` 与 `admin_exec` 的非 GET 请求走面板确认卡，`page_save` 走页面审阅，`admin_exec` 的 `GET` 立即执行）；旧配置与 store 中的 `confirm_writes` 被忽略并给出废弃警告；`save-config` 与 `admin-ops` 技能、prompt 以及 Functions 与面板文案改为先说明改动、等待确认、确认后报告版本；决定 046；本机实例以 `default_level: write`（`fit.json`）上线，本机、gpu51 与 turtleribs 运行同一版本 | I262 | done |
 | **模块结构**（[决定 038](decisions/038-optional-modules-link-alone.zh-CN.md)） | | | |
 | I244 | 模块代码只随模块链接：`cli` 和 `admin` 不 import 任何可选包；模块包自己注册 Admin API 端点、控制台路由、指标、漂移检查、命令和配置检查 | — | done |
 
@@ -8107,3 +8108,15 @@ fit 是网关，与 nginx、Caddy、Traefik 一样，三者都没有这样的处
   `TestSchemaZh` 与 `TestPages`；`assistant` 的 `TestRedact`；docs 链接测试；`make test-changed` 与 `go test -race ./...`。
 - **基准**：未运行（规则 26）；只涉及控制面与工作台。
 - **下一步**：里程碑为 wd2law 的 M14。
+
+### I263 助手的保存一律等待用户确认 — done
+
+- **为什么**：用户于 2026-12-15 要求更新写权限相关技能，让助手能在 workbench 中增加、编辑与修改配置：保存前先把变更展示给用户并等待确认，用户确认后才生效。
+- **改动**：
+  - **移除开关**：`confirm_writes` 从 `config.AssistantUser`、其 `ConfirmWrites`/`ConfirmsWrites` 访问方法、schema、参考文档、模板和设置页的用户列表中去掉。仍带它的配置文件或 store 照常加载：值被忽略并在该设置的路径给出废弃警告，非布尔值仍被拒绝。
+  - **每次写入都要确认**：`config_write`、`proposal_apply` 以及除 `GET` 外的每条 `admin_exec` 只准备变更，并以面板的确认卡结束本轮；`page_save` 始终打开页面自己的审阅；只有 `admin_exec` 的 `GET` 立即执行。取消、过期、重放或并发确认的 `409`、配置已变的 `412`、随对话保留的待确认写入与审计记录均不变。
+  - **内容**：`save-config` 与 `admin-ops` 技能、prompt（write、`config_write`、`proposal_apply`、`admin_exec` 与页面保存各段）、Functions 页与面板文案改为在调用前说明将要改什么、等待确认卡或页面审阅、在用户应用后报告版本与警告；关于保存不经确认的措辞已去掉。决定 046 修订决定 043 与 044。
+  - **上线**：本机 `~/fit-tunnel-proxy` 实例的 `fit.json` 设 `admin.assistant.default_level: write`；本机、gpu51 与 turtleribs 三台运行同一版本。
+- **测试**：`assistant` 的 `TestWriteConfirmWritesIgnored`、`TestConfigWriteConfirmWritesIgnored`、`TestPageSaveConfirmWritesIgnored`、`TestProposalApplyConfirmWritesIgnored`、`TestAdminExecConfirmWritesIgnored`、`TestConfirmWritesFromOldStore`、`TestConfigWriteSavesAfterConfirm`、`TestPageSaveWaitsForThePerson`、`TestProposalApplySavesAfterConfirm`、`TestAdminExecConfirmRunsOnce`、`TestAdminExecGETRunsAtOnce`、`TestWritePrompt`、`TestSaveConfigSkill` 与 `TestNoSkillSavesWithoutConfirmation`；`config` 的 `TestAssistantWriteLevel`；`schema` 的 `TestSchemaUpToDate` 与 `TestAssistantWriteSchema`；`app/workbench` 的 `TestAssistantWriteSettings`、`TestAssistantWriteConfirmPanel`、`TestAssistantProposalApplyAndPageSave` 与 `TestAssistantConfigWriteFunctions`；docs 链接测试；`make test-changed`、`go vet ./...` 与 `go test -race ./...`。
+- **基准**：未运行（规则 26）；只涉及助手与工作台。
+- **下一步**：里程碑为 wd2law 的 M15。

@@ -122,7 +122,7 @@ should touch as few of these as it can.
 
 ## Index
 
-Status: `todo`, `doing` or `done`. The next free iteration number is I262.
+Status: `todo`, `doing` or `done`. The next free iteration number is I264.
 
 | ID | Iteration | Depends on | Status |
 | --- | --- | --- | --- |
@@ -431,6 +431,7 @@ Status: `todo`, `doing` or `done`. The next free iteration number is I262.
 | I260 | The assistant's write level: `config_write` (fit validate and the Admin API's dry run, then the one save path with `If-Match`, returning the version, warnings and diff), `proposal_apply` (the panel's own apply path: revision, ETag, media tag, purges and the media steps) and `page_save` (the page's own Save and apply and review); after the person confirms a write in the panel, or on the page for `page_save`, or at once when `users[].confirm_writes` is off; exactly-once with the write confirm and cancel endpoints (409 replay, 412 expiry), the pending write kept with its conversation, the `write` audit kind, the panel's confirmation card, the Functions page, the prompt and the `save-config` skill, the cluster's `write` cap, MCP at `propose`, and the console guide and decision 043 | I259 | done |
 | I261 | The assistant executes the Admin API: `admin_exec` (level `write`, group `admin`) with its method, path, query, body, `body_format`, `if_match` and, on a manager, `member`; refused for the paths that issue or revoke a token, change the Admin API's own listener or tunnel, import or export a config or change a manager's record of a node; a `GET` runs at once and any other method waits for the person's confirmation, exactly once (a replay `409`); the result redacted and cut (`hiddenMembers`, and a `GET /config/<pointer>`'s subtree); the `exec` audit kind with the method, path, query, member and status; on a manager, `member` through `MemberExec`, with the member's `viewer` or `admin` role, the manager's read-only and schema gates, and the cluster's `node.api` audit; the panel's request card and the Audit log's `exec` column, the `admin-ops` skill, the console and cluster guides, and decision 044 | I260 | done |
 | I262 | The ACME page's certificate authorities: `acme.external_account_binding` (`kid`, `hmac_key`, base64url, a secret) carried on the account registration when a CA asks for one, as ZeroSSL does; `config.ACMEDirectory*` for Let's Encrypt, its staging CA and ZeroSSL; the ACME page's CA card (Let's Encrypt the default, its directory left out, ZeroSSL, or a custom directory that stays editable, where any other CA's URL goes), ZeroSSL's binding set and explained with its Developer section, and Ask AI; the `tls-acme` skill, the prompt, the Functions page, the console guides, and decision 045 | I261 | done |
+| I263 | The assistant's saves wait for the person's confirmation: `confirm_writes` retired (behavior, the Settings page, the schema, the reference and the templates); every write tool waits for the person (`config_write`, `proposal_apply` and `admin_exec`'s non-GET requests on the panel's confirmation card, `page_save` in the page's own review, an `admin_exec` `GET` at once); old configs and stores with `confirm_writes` ignored with a deprecation warning; the `save-config` and `admin-ops` skills, the prompt and the Functions and panel words say what will change, wait for the confirm, and report the version after it; decision 046; the local instance online with `default_level: write` (`fit.json`), and the local host, gpu51 and turtleribs running the same build | I262 | done |
 | **Module structure** ([decision 038](decisions/038-optional-modules-link-alone.md)) | | | |
 | I244 | A module's code links only with the module: `cli` and `admin` import no optional package; module packages register Admin API endpoints, console routes, metrics, drift checks, commands and config checks | — | done |
 
@@ -11682,3 +11683,42 @@ decisions pending review. The design's own text, in Chinese, is in git history (
   `make test-changed` and `go test -race ./...`.
 - **Benchmark**: not run (rule 26); the control plane and the workbench only.
 - **Next**: the milestone is M14 in wd2law.
+
+### I263 The assistant's saves wait for the person's confirmation — done
+
+- **Why**: on 2026-12-15 the person asked for the write-permission skills to be updated so the
+  assistant can add, edit and change the config in the workbench: show the change to the person and
+  wait for their confirmation before anything is saved, and let it take effect only after they
+  confirm.
+- **Done**:
+  - **The switch retired**: `confirm_writes` is removed from `config.AssistantUser`, its
+    `ConfirmWrites`/`ConfirmsWrites` accessors, the schema, the reference, the templates and the
+    Settings page's user list. A config file or store that still names it loads: the value is
+    ignored with a deprecation warning at the setting's path, and a value it never took is still
+    refused.
+  - **Every write confirmed**: `config_write`, `proposal_apply` and every `admin_exec` request other
+    than a `GET` prepare the change and end the turn with the panel's confirmation card; `page_save`
+    always opens the page's own review; only an `admin_exec` `GET` runs at once. Cancel, expiry, the
+    `409` of a replay or a concurrent confirm, the `412` of a config that moved on, the pending write
+    kept with the conversation and the audit entries are unchanged.
+  - **Content**: the `save-config` and `admin-ops` skills, the prompt (the write, `config_write`,
+    `proposal_apply`, `admin_exec` and page-save sections), the Functions page and the panel's words
+    now say what will change before the call, wait for the confirmation card or the page's review,
+    and report the version and warnings after the person applies it; the wording that a save ran
+    without the confirmation is gone. Decision 046 amends decisions 043 and 044.
+  - **Deployment**: the local instance at `~/fit-tunnel-proxy` runs with
+    `admin.assistant.default_level: write` in its `fit.json`; the local host, gpu51 and turtleribs
+    run the same build.
+- **Tests**: `assistant`'s `TestWriteConfirmWritesIgnored`, `TestConfigWriteConfirmWritesIgnored`,
+  `TestPageSaveConfirmWritesIgnored`, `TestProposalApplyConfirmWritesIgnored`,
+  `TestAdminExecConfirmWritesIgnored`, `TestConfirmWritesFromOldStore`,
+  `TestConfigWriteSavesAfterConfirm`, `TestPageSaveWaitsForThePerson`,
+  `TestProposalApplySavesAfterConfirm`, `TestAdminExecConfirmRunsOnce`,
+  `TestAdminExecGETRunsAtOnce`, `TestWritePrompt`, `TestSaveConfigSkill` and
+  `TestNoSkillSavesWithoutConfirmation`; `config`'s `TestAssistantWriteLevel`; `schema`'s
+  `TestSchemaUpToDate` and `TestAssistantWriteSchema`; `app/workbench`'s
+  `TestAssistantWriteSettings`, `TestAssistantWriteConfirmPanel`,
+  `TestAssistantProposalApplyAndPageSave` and `TestAssistantConfigWriteFunctions`; the docs' link
+  test; `make test-changed`, `go vet ./...` and `go test -race ./...`.
+- **Benchmark**: not run (rule 26); the assistant and the workbench only.
+- **Next**: the milestone is M15 in wd2law.
