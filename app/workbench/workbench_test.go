@@ -798,9 +798,16 @@ func TestAssistantWriteConfirmPanel(t *testing.T) {
 		"(name === 'config_write' || name === 'page_save') && !isErr",
 		"t(name === 'page_save' ? 'p.pageSaved' : 'p.writeSaved', { n: saved.version })",
 		"UI.tabs(formats.map(function (f) { return [f, '.' + f]; })",
+		"'p.can.write': 'I can also save changes myself; every save asks you to confirm before it takes effect.'",
+		"'p.can.write': '我还可以自行保存修改：每次保存前都会先请你确认，确认后才生效。'",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/panel.js lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"unless you turned that off", "除非你关闭了确认", "confirmations off", "无需确认、直接保存"} {
+		if strings.Contains(s, gone) {
+			t.Errorf("ai/panel.js still says %q", gone)
 		}
 	}
 }
@@ -872,10 +879,21 @@ func TestAssistantConfigWriteFunctions(t *testing.T) {
 		"'通过页面自己的“保存并应用”保存当前页面的草稿",
 		"['why.needs the level write', 'needs the level write', '需要 write 级别']",
 		"config_write saves a checked change",
-		"confirmations off",
+		"both wait for your confirmation in the panel before anything is saved or applied",
+		"两者都会先在面板中请你确认，确认后才会保存或应用",
+		"it always waits for your confirmation on the card before it saves",
+		"保存前一律先在确认卡上请你确认，确认后保存并报告新版本与警告",
+		"it always waits for your confirmation on the card before it applies",
+		"the page lists its changes and asks you to confirm before it saves",
+		"页面会列出变更，保存前请你确认",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("ai/functions.js lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"confirmations off", "confirmations on", "unless you turned", "关闭了确认", "关闭时直接保存", "无需确认"} {
+		if strings.Contains(s, gone) {
+			t.Errorf("ai/functions.js still says %q", gone)
 		}
 	}
 }

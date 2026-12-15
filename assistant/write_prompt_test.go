@@ -15,9 +15,20 @@ import (
 func TestWritePrompt(t *testing.T) {
 	sys := systemPrompt(promptParts{level: config.AssistantWrite})
 	for _, want := range []string{"Writes: at the write level", "config_write", "proposal_apply", "page_save", "admin_exec",
-		"confirmations are on", "confirmations are off", "config_validate", "[redacted]", "report the new config version"} {
+		"it always ends your turn with a confirmation card", "Never say it is saved until they apply it",
+		"the members and their new values, or the summary of the diff",
+		"it always waits for their confirmation on the card", "never say it is applied before they confirm",
+		"the page always lists its changes and asks the person to confirm before it saves",
+		"config_validate", "[redacted]", "report the new config version"} {
 		if !strings.Contains(sys, want) {
 			t.Errorf("the write prompt lacks %q: %s", want, sys)
+		}
+	}
+	// A save is never promised without the person's confirmation.
+	for _, gone := range []string{"confirmations are on", "confirmations are off", "saved at once", "is made at once",
+		"unless their confirmations"} {
+		if strings.Contains(sys, gone) {
+			t.Errorf("the write prompt still says %q: %s", gone, sys)
 		}
 	}
 	if low := systemPrompt(promptParts{level: config.AssistantPropose}); strings.Contains(low, "Writes: at the write level") {
@@ -45,6 +56,9 @@ func TestAdminExecPrompt(t *testing.T) {
 		"admin_exec calls the Admin API in process",
 		"Its summary says what the request does and what it changes",
 		"a GET changes nothing and runs at once",
+		"a change it makes always waits for the person's confirmation in the panel",
+		"before or with the call, say what the request will do and change, with its method, path, query and body",
+		"never say it is made before they confirm",
 		"Read the state with the read tools before you change it",
 		"call admin_exec for what none of them does",
 		"When it answers 409 or 412, or fails",

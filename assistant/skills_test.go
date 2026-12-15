@@ -205,16 +205,91 @@ func TestAdminOpsSkill(t *testing.T) {
 			t.Errorf("admin-ops names the tool %s, which it does not list in tools", tool.Name)
 		}
 	}
+	flat := strings.Join(strings.Fields(sk.Prompt), " ")
 	for _, want := range []string{
 		"Read before you run anything.",
 		"`POST /reload`", "`POST /rollback/{n}`", "`POST /config/reconcile`", "`POST /cache/purge`",
 		"`POST /logs/rotate`", "`/logs/cleanup`",
 		"A GET runs at once.",
+		"the call always ends your turn with a confirmation card",
+		"nothing is sent until the person clicks Apply",
+		"Before or with the call, say what the request will do and change, with its method, path, query and body",
+		"never say it is made before they confirm",
+		"After they apply it, report what came back",
 		"`/tokens`", "`/api-tokens`", "`/admin-api`", "`/config/import`", "`/config/export`", "`/node/managed`",
 		"the status the API answered, and for a config change the new config", "version and its warnings", "`409` or `412`",
 	} {
-		if !strings.Contains(sk.Prompt, want) {
+		if !strings.Contains(flat, want) {
 			t.Errorf("admin-ops lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"confirmations off", "confirmations on", "runs at once. A request"} {
+		if strings.Contains(sk.Source, gone) {
+			t.Errorf("admin-ops still says %q", gone)
+		}
+	}
+}
+
+// TestSaveConfigSkill: save-config shows the person what will change, waits
+// for the confirmation card's Apply, and reports the version only once it is
+// saved; it never promises a save without the confirmation.
+func TestSaveConfigSkill(t *testing.T) {
+	data, err := builtinFiles.ReadFile("skills/save-config.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk, err := ParseSkill(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sk.Name != "save-config" || sk.TitleZh == "" || sk.DescriptionZh == "" || len(sk.Examples) < 3 {
+		t.Fatalf("save-config: %+v", sk)
+	}
+	for _, want := range []string{ToolConfigWrite, "config_get", "config_validate"} {
+		if !slices.Contains(sk.Tools, want) {
+			t.Errorf("save-config lacks the tool %s", want)
+		}
+	}
+	flat := strings.Join(strings.Fields(sk.Prompt), " ")
+	for _, want := range []string{
+		"Before or with the call, tell the person in a few words what will change",
+		"the members and their new values, or the summary of the diff",
+		"never a claim that it is saved yet",
+		"The call saves nothing as it runs",
+		"ends your turn with a confirmation card",
+		"nothing is saved until the person clicks Apply on it",
+		"do not call `config_write` again for the same change",
+		"After they apply it, report the new config version and the warnings it returned",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("save-config lacks %q", want)
+		}
+	}
+	for _, gone := range []string{"confirmations off", "confirmations on", "saved at once"} {
+		if strings.Contains(sk.Source, gone) {
+			t.Errorf("save-config still says %q", gone)
+		}
+	}
+}
+
+// TestNoSkillSavesWithoutConfirmation: no built-in skill promises a save or
+// an applied change when the person's confirmations are off; every save
+// waits for the person's confirmation instead.
+func TestNoSkillSavesWithoutConfirmation(t *testing.T) {
+	list, err := builtinSkills()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := []string{
+		"confirmations off", "confirmations on", "saved at once", "it runs at once", "is made at once",
+		"unless confirmations", "unless their confirmations", "unless you turned", "turned that off",
+		"无需确认", "关闭确认", "确认关闭", "关闭时直接保存", "直接保存",
+	}
+	for _, sk := range list {
+		for _, b := range bad {
+			if strings.Contains(sk.Source, b) {
+				t.Errorf("%s says %q", sk.Name, b)
+			}
 		}
 	}
 }
