@@ -689,3 +689,55 @@
 {"ts":"2026-12-15T03:20:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261215-023916","note":"HTTPArena fit v1.0.0 vs fit HEAD(fib v1.13.0) 对比完成：fit 条目恢复为 v1.0.0（fib v1.7.2），新增 frameworks/fit-cur vendored HEAD；2 轮交替（第二轮 fit-cur 因 go mod download 网络重置失败后单独补跑 2 轮成功）；结果：HEAD 在 json-h2c 2.6x、json-tls 1.79x、h2c/h2 约 +3~18%、h3 +1~5%、http/1.1 baseline/pipelined/static-tls/limited-conn 持平；0 错误。qwen4 已恢复 active。报告 /tmp/fit-reports/REPORT-compare.md。"}
 {"ts":"2026-12-15T03:20:04+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261215-023916","from":"open","to":"closed"}
 {"ts":"2026-12-15T03:20:05+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save"}
+{"ts":"2026-12-15T11:40:52+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261215-114052","to":"open"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T06","to":"done","note":"工作台 ACME 页：CA 下拉选择并填入 ZeroSSL 的 external account binding（M14-T02 的会话外提交）"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T06","to":"done","note":"1 commit(s)","meta":{"commits":"2c9a8574"}}
+{"ts":"2026-12-11T15:43:33+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T06","from":"todo","to":"done","meta":{"commits":"2c9a8574","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T07","to":"done","note":"助手与文档：CA 预设与 ZeroSSL 的 external account binding（M14-T03 的会话外提交）"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T07","to":"done","note":"1 commit(s)","meta":{"commits":"06cd4fe8"}}
+{"ts":"2026-12-11T15:47:33+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T07","from":"todo","to":"done","meta":{"commits":"06cd4fe8","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T08","to":"done","note":"dev-plan 与 progress：I262 中英文（M14-T04 的会话外提交）"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T08","to":"done","note":"1 commit(s)","meta":{"commits":"4c192f65"}}
+{"ts":"2026-12-11T15:58:05+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T08","from":"todo","to":"done","meta":{"commits":"4c192f65","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T09","to":"done","note":"工作台 ACME 页：展开自定义目录字段时焦点落在输入控件"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T09","to":"done","note":"1 commit(s)","meta":{"commits":"c7d5337a"}}
+{"ts":"2026-12-11T22:14:52+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T09","from":"todo","to":"done","meta":{"commits":"c7d5337a","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T10","to":"done","note":"工作台：角色自己的控制台保留其模块菜单"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T10","to":"done","note":"1 commit(s)","meta":{"commits":"119cd868"}}
+{"ts":"2026-12-11T22:18:27+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T10","from":"todo","to":"done","meta":{"commits":"119cd868","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T11","to":"done","note":"依赖：fib 升级到 v1.13.0"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T11","to":"done","note":"1 commit(s)","meta":{"commits":"e8520fa7"}}
+{"ts":"2026-12-15T01:05:12+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T11","from":"todo","to":"done","meta":{"commits":"e8520fa7","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M14-T12","to":"done","note":"rules：私有地址（含共享/CGNAT 段）可完整写入"}
+{"ts":"2026-12-15T11:58:00+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M14-T12","to":"done","note":"1 commit(s)","meta":{"commits":"2c64e41d"}}
+{"ts":"2026-12-10T15:47:44+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M14-T12","from":"todo","to":"done","meta":{"commits":"2c64e41d","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T06","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T07","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T08","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T09","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T10","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:25+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T11","from":"done","to":"dropped","note":"误补录：该提交已由其所在会话的宽限期覆盖，不是未归属提交；本任务作废"}
+{"ts":"2026-12-15T11:59:26+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M14-T12","from":"done","to":"dropped","note":"里程碑归属错误（rules 文档提交属于 M5 时段），已丢弃并在 M5 重新补录"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T02","to":"done","note":"工作台：引擎分区容纳端口、监听、Host 与各功能"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T02","to":"done","note":"1 commit(s)","meta":{"commits":"5dc76b79"}}
+{"ts":"2026-12-10T12:14:26+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T02","from":"todo","to":"done","meta":{"commits":"5dc76b79","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T03","to":"done","note":"工作台：监听入口是引擎的端口与功能"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T03","to":"done","note":"1 commit(s)","meta":{"commits":"96863e23"}}
+{"ts":"2026-12-10T13:03:38+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T03","from":"todo","to":"done","meta":{"commits":"96863e23","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T04","to":"done","note":"工作台：配置页是「通用」，不是「全局配置」"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T04","to":"done","note":"1 commit(s)","meta":{"commits":"cb1ac2cc"}}
+{"ts":"2026-12-10T13:10:49+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T04","from":"todo","to":"done","meta":{"commits":"cb1ac2cc","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T05","to":"done","note":"工作台：监听列出各角色的监听"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T05","to":"done","note":"1 commit(s)","meta":{"commits":"76cd331b"}}
+{"ts":"2026-12-10T13:50:53+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T05","from":"todo","to":"done","meta":{"commits":"76cd331b","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T06","to":"done","note":"rules：只有局域网地址完整写出"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T06","to":"done","note":"1 commit(s)","meta":{"commits":"c8cb74ce"}}
+{"ts":"2026-12-10T13:50:53+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T06","from":"todo","to":"done","meta":{"commits":"c8cb74ce","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T07","to":"done","note":"工作台：打开成员的管理页与它自己的控制台"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T07","to":"done","note":"1 commit(s)","meta":{"commits":"702dfbfc"}}
+{"ts":"2026-12-10T13:55:01+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T07","from":"todo","to":"done","meta":{"commits":"702dfbfc","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M5-T08","to":"done","note":"rules：私有地址（含共享/CGNAT 段）可完整写入"}
+{"ts":"2026-12-15T11:59:29+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.adopt","id":"M5-T08","to":"done","note":"1 commit(s)","meta":{"commits":"2c64e41d"}}
+{"ts":"2026-12-10T15:47:44+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T08","from":"todo","to":"done","meta":{"commits":"2c64e41d","imported_by":"lesismal","source":"git"}}
+{"ts":"2026-12-15T11:59:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261215-114052","from":"open","to":"closed","note":"补录 7 个未被任务覆盖的提交：M5-T02 至 M5-T08（工作台的引擎/监听/通用配置/成员页提交与两条 rules 提交）；先误补录的 M14-T06 至 M14-T12 已置为 dropped 并注明原因；wd2law context 的未归属提交警告已消失，doctor 的 L06 通过。"}
+{"ts":"2026-12-15T11:59:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"补录 7 个会话外提交到 M5；误补录的 M14 任务已丢弃；未归属提交警告已清除"}
