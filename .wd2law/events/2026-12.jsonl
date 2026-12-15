@@ -741,3 +741,22 @@
 {"ts":"2026-12-10T15:47:44+08:00","by":"lesismal","actor":"human","kind":"task.status","id":"M5-T08","from":"todo","to":"done","meta":{"commits":"2c64e41d","imported_by":"lesismal","source":"git"}}
 {"ts":"2026-12-15T11:59:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.close","id":"S20261215-114052","from":"open","to":"closed","note":"补录 7 个未被任务覆盖的提交：M5-T02 至 M5-T08（工作台的引擎/监听/通用配置/成员页提交与两条 rules 提交）；先误补录的 M14-T06 至 M14-T12 已置为 dropped 并注明原因；wd2law context 的未归属提交警告已消失，doctor 的 L06 通过。"}
 {"ts":"2026-12-15T11:59:38+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"补录 7 个会话外提交到 M5；误补录的 M14 任务已丢弃；未归属提交警告已清除"}
+{"ts":"2026-12-15T12:40:50+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261215-124050","to":"open"}
+{"ts":"2026-12-15T12:44:05+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.add","id":"M15","to":"planned","note":"AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 write 级别"}
+{"ts":"2026-12-15T12:44:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M15-T01","to":"todo","note":"保存前一律确认：移除 confirm_writes 开关，所有写工具必经确认，配置与 store 兼容旧值"}
+{"ts":"2026-12-15T12:44:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M15-T02","to":"todo","note":"skills 与 prompt：写权限相关技能改为先展示变更、等用户确认、确认后保存；去掉'确认关闭时直接保存'"}
+{"ts":"2026-12-15T12:44:10+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M15-T03","to":"todo","note":"文档与决策：console 中英、043/044 修订或新决策 046、tutorial、配置参考"}
+{"ts":"2026-12-15T12:44:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M15-T04","to":"todo","note":"本机实例上线：构建 main、安装到 ~/fit-tunnel-proxy、fit.json 设 default_level write、重启并验证"}
+{"ts":"2026-12-15T12:44:11+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.add","id":"M15-T05","to":"todo","note":"迭代收尾：dev-plan I263 与 progress 中英、全量 CI、清理与提交"}
+{"ts":"2026-12-15T12:44:12+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.add","id":"R5","to":"new","note":"更新 AI 助手写权限相关 skills：助手能在网页上增加、编辑、修改配置；提交保存前先向用户展示变更并等待确认，用户确认后才能保存生效（一律确认，不可关闭）；本机实例启用 write 级别","meta":{"prio":"high"}}
+{"ts":"2026-12-15T12:44:14+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"want.link","id":"R5","from":"new","to":"planned","note":"M15-T01 M15-T02 M15-T03 M15-T04 M15-T05","meta":{"prio":"high","tasks":"M15-T01,M15-T02,M15-T03,M15-T04,M15-T05"}}
+{"ts":"2026-12-15T12:44:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.checkpoint","id":"S20261215-124050","note":"M15 计划：5 个任务（去掉 confirm_writes 一律确认 / skills+prompt / 文档决策 / 本机上线 default_level=write / 收尾）"}
+{"ts":"2026-12-15T12:44:16+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.status","id":"S20261215-124050","from":"open","to":"paused"}
+{"ts":"2026-12-15T12:44:17+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"session.start","id":"S20261215-124416","to":"open","note":"lead TM4: AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 write 级别"}
+{"ts":"2026-12-15T12:44:17+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.start","id":"TM4","to":"running","note":"AI 助手保存前一律确认：移除写入无需确认、更新写权限 skills 与文档、本机实例启用 write 级别","meta":{"branch":"main","mode":"team","pipeline":"impl,review","scope":"M15"}}
+{"ts":"2026-12-15T12:44:19+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"team.add","id":"TM4","to":"dev1","note":"impl","meta":{"agent":"dsh","launch":"host","tasks":"M15-T01"}}
+{"ts":"2026-12-15T12:44:30+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.join","id":"TM4","to":"S20261215-124430","meta":{"member":"dev1","team":"TM4"}}
+{"ts":"2026-12-15T12:44:30+08:00","by":"lesismal","actor":"agent:dsh","kind":"team.pickup","id":"M15-T01","to":"impl","meta":{"member":"dev1","team":"TM4"}}
+{"ts":"2026-12-15T12:44:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"task.status","id":"M15-T01","from":"todo","to":"doing","note":"pickup TM4/dev1","meta":{"member":"dev1","team":"TM4"}}
+{"ts":"2026-12-15T12:44:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"ms.status","id":"M15","from":"planned","to":"active"}
+{"ts":"2026-12-15T12:44:32+08:00","by":"lesismal","actor":"agent:dsh","branch":"main","kind":"save","note":"M15 计划（5 任务）与 TM4 启动；dev1 开始 T01"}
