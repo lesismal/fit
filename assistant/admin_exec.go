@@ -19,9 +19,8 @@ import (
 // program with this fit's own token would: one request, with its method,
 // path, query and body. It goes through the write tools' one confirmation
 // path (write.go): a change it makes waits for the person to confirm it in
-// the panel, unless their confirmations are off, and is made exactly once;
-// a GET changes nothing, and runs at once so that the model can read a state
-// after a change.
+// the panel, and is made exactly once; a GET changes nothing, and runs at
+// once so that the model can read a state after a change.
 //
 // Some paths are never called, whatever the method: the ones that issue or
 // revoke a token shown once, change the Admin API's own listener or tunnel,
@@ -69,7 +68,7 @@ type adminExecArgs struct {
 // adminExecTool returns admin_exec.
 func adminExecTool() *Tool {
 	return &Tool{Name: ToolAdminExec, Group: GroupAdmin, Level: config.AssistantWrite, Kind: KindWrite,
-		Description: "Call this fit's Admin API in process, as a program with its token would: one request, with its method (GET, POST, PUT, PATCH or DELETE), path (as /status, /config, /config/text, /reload or /cache/purge), query, and its body as JSON or text, with If-Match when the change names the config's ETag. Its answer comes back: the status the API answered, the body redacted and cut to the result's bound, and its ETag when it sent one. A change waits for the person to confirm it in the panel, which shows the method, the path, the query and the body, or runs at once when their confirmations are off; a GET changes nothing, and runs at once, to read a state after a change. It is refused, and says why, for the paths that issue or revoke tokens, change the Admin API's own listener or tunnel, import or export a whole config, or change a manager's records, and for the console's own API. Read with the read tools what one of them reads; call admin_exec for what none of them does, and report the status, and the config version or warnings the answer has.",
+		Description: "Call this fit's Admin API in process, as a program with its token would: one request, with its method (GET, POST, PUT, PATCH or DELETE), path (as /status, /config, /config/text, /reload or /cache/purge), query, and its body as JSON or text, with If-Match when the change names the config's ETag. Its answer comes back: the status the API answered, the body redacted and cut to the result's bound, and its ETag when it sent one. A change waits for the person to confirm it in the panel, which shows the method, the path, the query and the body; a GET changes nothing, and runs at once, to read a state after a change. It is refused, and says why, for the paths that issue or revoke tokens, change the Admin API's own listener or tunnel, import or export a whole config, or change a manager's records, and for the console's own API. Read with the read tools what one of them reads; call admin_exec for what none of them does, and report the status, and the config version or warnings the answer has.",
 		Parameters: json.RawMessage(`{"type":"object","properties":{` +
 			`"summary":{"type":"string","description":"what this request does, in one short sentence the person reads before it runs"},` +
 			`"method":{"type":"string","enum":["GET","POST","PUT","PATCH","DELETE"],"description":"the Admin API's method: a GET reads a state and runs at once; every other method is a change the person confirms"},` +

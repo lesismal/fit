@@ -23,9 +23,9 @@ const (
 	// as the call's result with the user's next request.
 	KindAsk = "ask"
 	// KindWrite is a write tool: its call prepares a change and makes
-	// nothing. The chat makes it at once when the user's confirm_writes is
-	// off, or keeps it with the conversation and ends the turn with a
-	// confirm event for the person (write.go).
+	// nothing. The chat keeps it with the conversation and ends the turn
+	// with a confirm event for the person, save an admin_exec GET, which
+	// changes nothing and runs at once (write.go).
 	KindWrite = "write"
 )
 
@@ -85,8 +85,9 @@ type Tool struct {
 	// does, and no write is prepared.
 	Prepare func(c *Call) (*Write, error)
 	// Execute makes the write w, a KindWrite tool's Prepare returned: at
-	// once when the user's confirm_writes is off, or after the person
-	// confirms it, on the console's pool. It runs to its end once begun.
+	// once for an admin_exec GET, which changes nothing, or after the
+	// person confirms it, on the console's pool. It runs to its end once
+	// begun.
 	// Its error, when from errWriteStale, says the config changed since
 	// Prepare checked it: nothing is saved, and the write expires.
 	Execute func(c *Call, w *Write) (*Written, error)

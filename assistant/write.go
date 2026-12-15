@@ -14,10 +14,10 @@ import (
 
 // The write tools. A write tool changes fit: its call prepares the change
 // (checks it and diffs it against the running config) and changes nothing.
-// The chat then either makes it at once, when the user's confirm_writes is
-// off, or keeps it with the conversation and ends the turn with a confirm
-// event; a person whose level is write confirms it with revision and ETag,
-// exactly once, or cancels it, and its outcome is in the audit log.
+// The chat keeps it with the conversation and ends the turn with a confirm
+// event, save for the one write that changes nothing, an admin_exec GET; a
+// person whose level is write confirms it with revision and ETag, exactly
+// once, or cancels it, and its outcome is in the audit log.
 //
 // KindWrite, Tool.Prepare and Tool.Execute (registry.go) are a write tool's
 // parts.
@@ -156,8 +156,8 @@ func (a *Assistant) viewWrite(red *redactor, w *Write) *Write {
 }
 
 // executeWrite makes w with t, on the console's pool, once it is decided: at
-// once when the user's confirm_writes is off, or after the person confirms
-// it. It runs to its end once begun, whatever the browser does.
+// once for an admin_exec GET, which changes nothing, or after the person
+// confirms it. It runs to its end once begun, whatever the browser does.
 func (a *Assistant) executeWrite(t *Tool, call *Call, w *Write, inChat bool) (*Written, error) {
 	if t == nil || t.Execute == nil {
 		return nil, fmt.Errorf("the tool %s is not here any more, so the write was not made", w.Tool)
@@ -200,10 +200,9 @@ func (a *Assistant) stageWrite(c *chat, w *Write) error {
 	return nil
 }
 
-// writeCall makes the write a write tool prepared: at once when the user's
-// confirm_writes is off, or when it changes nothing (an admin_exec GET), else
-// kept with the conversation and ended with a confirm event, and says what
-// the model is told.
+// writeCall makes the write a write tool prepared: at once when it changes
+// nothing (an admin_exec GET), else kept with the conversation and ended with
+// a confirm event, and says what the model is told.
 func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 	switch {
 	case len(w.Args) > MaxWriteBytes:
@@ -212,7 +211,7 @@ func (c *chat) writeCall(call *Call, t *Tool, w *Write) (string, error) {
 		return "", errors.New("the chat was stopped, and the write was not made")
 	case call.expired != nil && call.expired.Load():
 		return "", errors.New("the write took too long, and was not made")
-	case !c.a.Settings().ConfirmWrites(c.user) || adminExecRead(w):
+	case adminExecRead(w):
 		out, err := c.a.executeWrite(t, call, w, true)
 		if err != nil {
 			c.a.auditWrite(c.user, c.conv.ID, w, OutcomeFailed, execFailure(err), err.Error())

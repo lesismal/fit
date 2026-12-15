@@ -18,9 +18,9 @@ const pageSavePage = `{"module": "gw.http", "page": "routes", "title": "Routes",
 
 // TestPageSaveTool: page_save is offered at the write level on a page that
 // edits the config; the page runs its own Save and apply, and the answer's
-// version and warnings are the call's result. The page is told whether to
-// show its review dialog for the person to confirm (confirm_writes), and the
-// chat notes the version.
+// version and warnings are the call's result. The page is always told to show
+// its review dialog for the person to confirm, and the chat notes the
+// version.
 func TestPageSaveTool(t *testing.T) {
 	f := startProposals(t, `"default_level": "write"`,
 		fakeapi.Turn{Calls: []fakeapi.Call{call("s1", ToolPageSave, `{}`)}}, fakeapi.Turn{Text: "Saved the page."})
@@ -74,9 +74,10 @@ func TestPageSaveWaitsForThePerson(t *testing.T) {
 	}
 }
 
-// TestPageSaveConfirmationsOff: with the user's confirmations off, the page is
-// told to save without showing its review dialog.
-func TestPageSaveConfirmationsOff(t *testing.T) {
+// TestPageSaveConfirmWritesIgnored: a settings document that still says
+// confirm_writes false no longer turns the page's review off: the page is
+// always told to confirm the save.
+func TestPageSaveConfirmWritesIgnored(t *testing.T) {
 	f := startProposals(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`,
 		fakeapi.Turn{Calls: []fakeapi.Call{call("s1", ToolPageSave, `{}`)}}, fakeapi.Turn{Text: "Saved."})
 	p := &pageAnswers{f: f.fixture, answer: func(Event) string { return `"result": {"version": 2}` }}
@@ -84,7 +85,7 @@ func TestPageSaveConfirmationsOff(t *testing.T) {
 	if s := f.chatCtx(context.Background(), `{"message": "save it", "page": `+pageSavePage+`}`, p.on(&conv)); s.end == nil || s.end.Reason != ReasonAnswer {
 		t.Fatalf("%+v %s", s.end, s.err)
 	}
-	if len(p.calls) != 1 || string(p.calls[0].Arguments) != `{"confirm":false}` {
+	if len(p.calls) != 1 || string(p.calls[0].Arguments) != `{"confirm":true}` {
 		t.Fatalf("the page calls: %+v", p.calls)
 	}
 }
@@ -155,16 +156,19 @@ func TestPageSaveLowLevel(t *testing.T) {
 }
 
 // TestCheckPageSave: the check before the page gets a page_save call refuses a
-// page that does not edit the config, and tells a page that does whether to
-// confirm the save with its review.
+// page that does not edit the config, and tells a page that does to confirm
+// the save with its review, whatever a settings document saved with
+// confirm_writes says.
 func TestCheckPageSave(t *testing.T) {
 	on := toolsAssistant(t, &config.Config{}, func(o *Options) {
 		o.Settings = &config.Assistant{Users: []config.AssistantUser{{Username: "ada", Level: config.AssistantWrite}}}
 	})
-	off := toolsAssistant(t, &config.Config{}, func(o *Options) {
-		no := false
-		o.Settings = &config.Assistant{Users: []config.AssistantUser{{Username: "ada", Level: config.AssistantWrite, ConfirmWrites: &no}}}
-	})
+	oldSettings, err := config.LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": false}]}`),
+		&config.Console{Users: []config.ConsoleUser{{Username: "ada"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := toolsAssistant(t, &config.Config{}, func(o *Options) { o.Settings = oldSettings })
 	call := func(a *Assistant, page string) *Call {
 		return &Call{User: "ada", Level: config.AssistantWrite, Settings: a.Settings(), a: a,
 			Page: &PageContext{Editable: json.RawMessage(page)}}
@@ -179,8 +183,8 @@ func TestCheckPageSave(t *testing.T) {
 	if err != nil || got != `{"confirm":true}` {
 		t.Errorf("a page that edits the config: %q %v", got, err)
 	}
-	got, err = checkPageSave(call(off, `{"members": ["routes"], "unsaved": true}`))
-	if err != nil || got != `{"confirm":false}` {
-		t.Errorf("with confirmations off: %q %v", got, err)
+	got, err = checkPageSave(call(old, `{"members": ["routes"], "unsaved": true}`))
+	if err != nil || got != `{"confirm":true}` {
+		t.Errorf("with an old confirm_writes: %q %v", got, err)
 	}
 }

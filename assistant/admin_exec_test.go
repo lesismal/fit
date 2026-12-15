@@ -286,29 +286,31 @@ func TestAdminExecConcurrentConfirm(t *testing.T) {
 	}
 }
 
-// TestAdminExecWithoutConfirmation: when the user's confirm_writes is off, a
-// request is made at once, with no confirm event, and the audit log has it.
-func TestAdminExecWithoutConfirmation(t *testing.T) {
+// TestAdminExecConfirmWritesIgnored: a settings document that still says
+// confirm_writes false no longer makes a request at once: it waits for the
+// person, is sent only on the confirm, and the audit log has it.
+func TestAdminExecConfirmWritesIgnored(t *testing.T) {
 	api := newExecAPI(200, "application/json", `{"version":2}`, "")
 	f := startExec(t, `"users": [{"username": "ada", "level": "write", "confirm_writes": false}]`, api,
 		execTurn("e1", purgeExec), fakeapi.Turn{Text: "Purged."})
 	s := f.chat(`{"message": "purge the cache"}`)
-	if s.end == nil || s.end.Reason != ReasonAnswer {
-		t.Fatalf("%+v %s", s.end, s.err)
+	conv, w := confirmEvent(t, s)
+	if len(api.taken()) != 0 {
+		t.Fatalf("a request that waits for the person was sent: %+v", api.taken())
 	}
-	if len(s.of(EventConfirm)) != 0 {
-		t.Error("a request with confirmation off sent a confirm event")
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 200 || ans.Outcome != OutcomeApplied || ans.Write == nil || ans.Write.Status != WriteApplied {
+		t.Fatalf("the confirm: %d %+v", status, ans)
 	}
-	res := s.of(EventToolResult)
-	if len(res) != 1 || res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte(`"status":200`)) ||
-		!bytes.Contains([]byte(res[0].Content), []byte(`"version":2`)) {
-		t.Fatalf("the call's result: %+v", res)
+	if ans.Write == nil || !bytes.Contains([]byte(ans.Write.Result), []byte(`"version":2`)) {
+		t.Fatalf("the confirm's result: %+v", ans.Write)
 	}
 	if calls := api.taken(); len(calls) != 1 || calls[0].Method != "POST" || calls[0].Body != `{"zone":"main","all":true}` {
 		t.Fatalf("the requests the Admin API took: %+v", calls)
 	}
-	if c := f.conversation(s.of(EventStart)[0].Conversation); c.Write != nil {
-		t.Errorf("a request with confirmation off was kept: %+v", c.Write)
+	c := f.conversation(conv)
+	if c.Write == nil || c.Write.Status != WriteApplied {
+		t.Errorf("the conversation's write: %+v", c.Write)
 	}
 	entries := execAudit(t, f.chatFixture, "?kind=exec")
 	if len(entries) != 1 || entries[0].Outcome != OutcomeApplied || entries[0].Status != 200 || entries[0].Method != "POST" {
@@ -483,13 +485,15 @@ func TestAdminExecAPIErrorIsAudited(t *testing.T) {
 			"if_match": `"etag-1"`}),
 		fakeapi.Turn{Text: "It was refused."})
 	s := f.chat(`{"message": "save it"}`)
-	if s.end == nil || s.end.Reason != ReasonAnswer {
-		t.Fatalf("%+v %s", s.end, s.err)
+	conv, w := confirmEvent(t, s)
+	if len(api.taken()) != 0 {
+		t.Fatalf("a request that waits for the person was sent: %+v", api.taken())
 	}
-	res := s.of(EventToolResult)
-	if len(res) != 1 || !res[0].Error || !bytes.Contains([]byte(res[0].Content), []byte("the Admin API answered 422")) ||
-		!bytes.Contains([]byte(res[0].Content), []byte("the config does not check")) {
-		t.Fatalf("the call's result: %+v", res)
+	status, ans := execConfirm(t, f.chatFixture, conv, w.ID, w.Revision)
+	if status != 422 || ans.Outcome != OutcomeFailed || ans.Write == nil || ans.Write.Status != WriteFailed ||
+		!bytes.Contains([]byte(ans.Write.Error), []byte("the Admin API answered 422")) ||
+		!bytes.Contains([]byte(ans.Write.Error), []byte("the config does not check")) {
+		t.Fatalf("the confirm: %d %+v", status, ans)
 	}
 	calls := api.taken()
 	if len(calls) != 1 || calls[0].Method != "PUT" || calls[0].URI != "/config/text?format=conf&members=admin" ||

@@ -26,7 +26,7 @@ type proposalApplyArgs struct {
 // proposalApplyTool returns the proposal_apply tool.
 func proposalApplyTool() *Tool {
 	return &Tool{Name: ToolProposalApply, Group: GroupChange, Level: config.AssistantWrite, Kind: KindWrite,
-		Description: "Apply this conversation's pending proposal, as the panel's Apply does: its config change as one new version with If-Match, then its cache purges and its media, BitTorrent and WebDAV steps, checked as the proposal was when it was shown. It waits for the person to confirm it in the panel (or is applied at once when their confirmations are off), and applies the proposal as it was checked: if the config changed it is offered again, and a proposal that does not check is not applied. Report the new version, the purges' and media steps' results, or why it was not applied. Call it when the person asks you to apply the proposal.",
+		Description: "Apply this conversation's pending proposal, as the panel's Apply does: its config change as one new version with If-Match, then its cache purges and its media, BitTorrent and WebDAV steps, checked as the proposal was when it was shown. It waits for the person to confirm it in the panel, and applies the proposal as it was checked: if the config changed it is offered again, and a proposal that does not check is not applied. Report the new version, the purges' and media steps' results, or why it was not applied. Call it when the person asks you to apply the proposal.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{}}`),
 		Prepare:     prepareProposalApply,
 		Execute:     executeProposalApply,

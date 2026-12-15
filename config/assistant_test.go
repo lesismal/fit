@@ -233,33 +233,36 @@ func TestAssistantMCP(t *testing.T) {
 }
 
 // TestAssistantWriteLevel: write is the level above apply, listed like the
-// others; confirm_writes says whether a write waits for the person, on when
-// left out, so settings saved before it existed still need a confirmation.
+// others. confirm_writes was retired when every write came to wait for the
+// person: a settings document or a config saved with it still loads, the
+// setting is ignored with a warning, and a value it never took is refused.
 func TestAssistantWriteLevel(t *testing.T) {
-	console := &Console{Users: []ConsoleUser{{Username: "ada"}, {Username: "bob"}, {Username: "cy"}}}
-	a, err := LoadAssistant([]byte(`{"default_level": "write",
-		"users": [{"username": "ada", "level": "write", "confirm_writes": false}, {"username": "bob", "level": "write"}]}`), console)
+	console := &Console{Users: []ConsoleUser{{Username: "ada"}}}
+	a, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": false}]}`), console)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Level("ada") != AssistantWrite || a.Level("bob") != AssistantWrite || a.Level("cy") != AssistantWrite {
-		t.Errorf("levels: %s %s %s", a.Level("ada"), a.Level("bob"), a.Level("cy"))
+	if a.Level("ada") != AssistantWrite {
+		t.Errorf("level: %s", a.Level("ada"))
 	}
-	if a.ConfirmWrites("ada") || !a.ConfirmWrites("bob") || !a.ConfirmWrites("cy") {
-		t.Errorf("confirm_writes: %v %v %v", a.ConfirmWrites("ada"), a.ConfirmWrites("bob"), a.ConfirmWrites("cy"))
+	if ws := a.Warnings(); len(ws) != 1 || !strings.Contains(ws[0].Error(), "users[0].confirm_writes: deprecated: ignored") {
+		t.Errorf("warnings: %v", ws)
 	}
 	if got := AssistantLevels[len(AssistantLevels)-1]; got != AssistantWrite {
 		t.Errorf("the last level is %q", got)
 	}
-	// A store saved before confirm_writes existed reads it as on.
-	old, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write"}]}`), console)
-	if err != nil || !old.ConfirmWrites("ada") {
-		t.Errorf("a setting without confirm_writes: %v %v", old, err)
+	for _, val := range []string{"true", "false", "null"} {
+		if _, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": `+val+`}]}`), console); err != nil {
+			t.Errorf("confirm_writes %s: %v", val, err)
+		}
 	}
-	// Said as true, it is on as well.
-	on, err := LoadAssistant([]byte(`{"users": [{"username": "ada", "level": "write", "confirm_writes": true}]}`), console)
-	if err != nil || !on.ConfirmWrites("ada") {
-		t.Errorf("confirm_writes true: %v %v", on, err)
+	// The same in the config file: it loads, and fit says the setting is gone.
+	c, err := loadAssistantConfig(t, `{"users": [{"username": "ada", "level": "write", "confirm_writes": false}]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws := c.Warnings(); len(ws) != 1 || !strings.Contains(ws[0].Error(), "admin.assistant.users[0].confirm_writes: deprecated: ignored") {
+		t.Errorf("config warnings: %v", ws)
 	}
 	// A level not one of the enum is refused, and so is a confirm_writes
 	// that is not a boolean.

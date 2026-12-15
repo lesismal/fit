@@ -928,6 +928,11 @@ func Load(data []byte) (*Config, error) {
 	if err != nil {
 		return nil, Errors{err.(*Error)}
 	}
+	if admin := root.member("admin"); admin != nil && admin.kind == kindObject {
+		if a := admin.member("assistant"); a != nil {
+			dropRetiredAssistantSettings(a, "admin.assistant")
+		}
+	}
 	c := Config{src: root.src}
 	var d decoder
 	d.decode(root, "", reflect.ValueOf(&c).Elem(), nil)
