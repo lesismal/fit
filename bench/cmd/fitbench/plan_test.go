@@ -193,13 +193,13 @@ func TestDerivePlanBenchHost(t *testing.T) {
 	}
 	if p.ServerCPUs != "0-2,8-10" || p.BackendCPUs != "3-4,11-12" || p.ClientCPUs != "5-7,13-15" ||
 		p.Mid.arg() != "500:20:25" || len(p.W2) != 2 || p.W2[1].InFlight != 2000 || fmt.Sprint(p.W3) != "[100 500]" ||
-		p.W4.arg() != "100:10:10" || fmt.Sprint(p.W6Rates) != "[30000 200000]" || p.Runs != 232 || p.Workers != 6 ||
+		p.W4.arg() != "100:10:10" || fmt.Sprint(p.W6Rates) != "[30000 200000]" || p.Runs != 252 || p.Workers != 6 ||
 		p.BackendWorkers != 4 || p.ClientThreads != 6 || p.Aligned.IdlePerWorker != 2731 ||
 		p.Aligned.WorkerConnections != 65536 || p.TopBounds["cpu"] != 15000 || p.TopBounds["client"] != 10002 ||
 		p.TopBounds["backend"] != 16000 || p.TopBounds["somaxconn"] != 10240 {
 		t.Errorf("%+v", p)
 	}
-	if p.Estimated != "1h33m0s" {
+	if p.Estimated != "1h41m0s" {
 		t.Errorf("estimated %s", p.Estimated)
 	}
 }
@@ -213,7 +213,7 @@ func TestDerivePlanOverrides(t *testing.T) {
 	}
 	if p.ServerCPUs != "0-6" || p.BackendCPUs != "6,14" || p.ClientCPUs != "7,15" || p.Top != 500 || len(p.Levels) != 2 || p.W5Idle != 1000 ||
 		fmt.Sprint(p.W6Rates) != "[1 2 3]" || p.W6From != "set" || p.Aligned.BackendConns != 400 || p.Aligned.IdlePerWorker != 58 ||
-		p.Aligned.Backlog != 4096 || p.Duration != "3s" || p.Warmup != "1s" || p.Runs != 16*2+10*2+15+8*2+26+10+30 {
+		p.Aligned.Backlog != 4096 || p.Duration != "3s" || p.Warmup != "1s" || p.Runs != 16*2+12*2+15+8*2+30+12+12*3 {
 		t.Errorf("%+v", p)
 	}
 	warnings := strings.Join(p.Warnings, "; ")
@@ -359,7 +359,7 @@ func TestRunPlan(t *testing.T) {
 	}
 	for _, want := range []string{"split       server 0-2,8-10 (6 workers), backends 3-4,11-12 (4), load generators 5-7,13-15 (6 threads)",
 		"top level   10000 in flight", "10000 (wrk 10000, h2load 400×25)", "40000 idle TLS connections",
-		"backend connections and waiting requests 16384, nginx idle 2731 a worker, backlog 2048", "runs        232"} {
+		"backend connections and waiting requests 16384, nginx idle 2731 a worker, backlog 2048", "runs        252"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)
 		}

@@ -1,4 +1,4 @@
-// Command fitbench runs nginx, Caddy, Traefik, Envoy and fit through the same
+// Command fitbench runs nginx, Caddy, Traefik, Envoy, Gately and fit through the same
 // scenarios under the same load generators, and writes the results as JSON
 // with the hardware and the versions they were measured on.
 //
@@ -153,7 +153,7 @@ func run(ctx context.Context, args []string) error {
 	}
 	flags := flag.NewFlagSet("fitbench", flag.ContinueOnError)
 	h := &harness{images: map[string]string{}}
-	serverList := flags.String("servers", "nginx,caddy,traefik,envoy,fit", "the servers to run")
+	serverList := flags.String("servers", "nginx,caddy,traefik,envoy,gately,fit", "the servers to run")
 	scenarioList := flags.String("scenarios", "fixed,static,proxy", "the scenarios to run")
 	protocolList := flags.String("protocols", "http/1.1,h2c,h2,h3", "the protocols to run")
 	flags.DurationVar(&h.duration, "duration", 30*time.Second, "how long each measured run lasts")
@@ -333,10 +333,26 @@ func run(ctx context.Context, args []string) error {
 		host, port, _ := net.SplitHostPort(addr)
 		vars["{{"+name+"_HOST}}"], vars["{{"+name+"_PORT}}"] = host, port
 	}
-	if err := h.renderConfigs(vars); err != nil {
+	certDir := filepath.Join(h.work, "certs")
+	if err := writeCert(certDir); err != nil {
 		return err
 	}
-	if err := writeCert(filepath.Join(h.work, "certs")); err != nil {
+	// Gately's uploaded certificate is embedded in its JSON config, so
+	// that it serves TLS as soon as it starts.
+	certPEM, err := os.ReadFile(filepath.Join(certDir, "cert.pem"))
+	if err != nil {
+		return err
+	}
+	keyPEM, err := os.ReadFile(filepath.Join(certDir, "key.pem"))
+	if err != nil {
+		return err
+	}
+	jsonString := func(data []byte) string {
+		b, _ := json.Marshal(string(data))
+		return string(b[1 : len(b)-1])
+	}
+	vars["{{CERT_PEM}}"], vars["{{KEY_PEM}}"] = jsonString(certPEM), jsonString(keyPEM)
+	if err := h.renderConfigs(vars); err != nil {
 		return err
 	}
 	if err := writeData(h.data); err != nil {
@@ -733,27 +749,24 @@ func (h *harness) runServer(ctx context.Context, s server) {
 		printResult(r)
 	}
 	fail := func(err error) {
-		for _, sc := range todo {
+		for _, sc := range h.scenarios {
 			for _, p := range h.protocols {
+				if h.skipReason(s, sc, p) != "" {
+					continue
+				}
 				add(Result{Server: s.name, Scenario: sc, Protocol: p, Error: err.Error()})
 			}
 		}
 	}
+	// Record what the server cannot serve before anything runs: a scenario
+	// it has no config for, a protocol it has no entry for, or a scenario
+	// that runs over other protocols only.
 	for _, sc := range h.scenarios {
-		if !slices.Contains(s.scenarios, sc) {
-			for _, p := range h.protocols {
-				add(Result{Server: s.name, Scenario: sc, Protocol: p, Skipped: s.name + " cannot serve it"})
-			}
-		}
-	}
-	runs := func(sc string) []string {
-		var ps []string
 		for _, p := range h.protocols {
-			if only := scenarioOf(sc).protocols; only == nil || slices.Contains(only, p) {
-				ps = append(ps, p)
+			if reason := h.skipReason(s, sc, p); reason != "" {
+				add(Result{Server: s.name, Scenario: sc, Protocol: p, Skipped: reason})
 			}
 		}
-		return ps
 	}
 	if len(todo) == 0 {
 		return
@@ -761,7 +774,7 @@ func (h *harness) runServer(ctx context.Context, s server) {
 
 	step("starting " + s.name)
 	defer func() {
-		_, _ = docker(context.Background(), "rm", "-f", serverName)
+		_, _ = docker(context.Background(), "rm", "-f", "-v", serverName)
 		h.serverCgroup = ""
 	}()
 	startAnon, err := h.startFresh(ctx, s)
@@ -792,8 +805,7 @@ func (h *harness) runServer(ctx context.Context, s server) {
 			if ctx.Err() != nil {
 				return
 			}
-			if !slices.Contains(runs(sc), p) {
-				add(Result{Server: s.name, Scenario: sc, Protocol: p, Skipped: "the scenario runs over " + strings.Join(scenarioOf(sc).protocols, ", ")})
+			if h.skipReason(s, sc, p) != "" {
 				continue
 			}
 			if !fresh {
@@ -808,10 +820,26 @@ func (h *harness) runServer(ctx context.Context, s server) {
 	}
 }
 
+// skipReason says why a server cannot serve scenario sc over protocol p, or
+// "" when it can. A scenario it has no config for comes first, then the
+// scenario's own protocols, then the server's.
+func (h *harness) skipReason(s server, sc, p string) string {
+	if !slices.Contains(s.scenarios, sc) {
+		return s.name + " cannot serve it"
+	}
+	if only := scenarioOf(sc).protocols; only != nil && !slices.Contains(only, p) {
+		return "the scenario runs over " + strings.Join(only, ", ")
+	}
+	if !s.servesProtocol(p) {
+		return s.name + " cannot serve it over " + p
+	}
+	return ""
+}
+
 // startFresh starts s as the server, in place of any server running, waits
 // until it is ready and has settled, and returns its anonymous memory then.
 func (h *harness) startFresh(ctx context.Context, s server) (int64, error) {
-	_, _ = docker(ctx, "rm", "-f", serverName)
+	_, _ = docker(ctx, "rm", "-f", "-v", serverName)
 	h.serverCgroup = ""
 	if err := h.start(ctx, s, serverName, h.serverCPUs); err != nil {
 		return 0, err
@@ -1195,7 +1223,7 @@ func (h *harness) serverCPU(ctx context.Context) (time.Duration, bool) {
 // this run or an earlier one that was interrupted.
 func cleanup(network bool) {
 	ctx := context.Background()
-	_, _ = docker(ctx, "rm", "-f", serverName, backendName, wsBackendName, cacheName, loadgenName, loadgenH3Name)
+	_, _ = docker(ctx, "rm", "-f", "-v", serverName, backendName, wsBackendName, cacheName, loadgenName, loadgenH3Name)
 	_, _ = docker(ctx, "volume", "rm", wwwVolume)
 	if network {
 		_, _ = docker(ctx, "network", "rm", networkName)

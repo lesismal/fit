@@ -115,7 +115,7 @@ should touch as few of these as it can.
 | `plugin/...` | compile-time modules and WASM |
 | `sync/...` | sync: records, pipelines, checkpoints, transforms, and each connector with its wire protocol (`sync/mysql`, `sync/postgres`, `sync/mongo`, `sync/kafka`, ...; decision 036) |
 | `adapter/...` | config adapters: friendly format, nginx |
-| `bench` | the benchmark harness, configs for nginx, Caddy, Traefik and fit, results |
+| `bench` | the benchmark harness, configs for nginx, Caddy, Traefik, Envoy, Gately and fit, results |
 | `test/e2e` | end-to-end and conformance suites |
 | `internal/fibtest` | running fib handlers in tests without a network |
 | `examples` | example configs; moved to [fit-examples](https://github.com/lesismal/fit-examples) |

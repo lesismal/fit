@@ -291,12 +291,12 @@ const (
 // The runs each workload makes at each of its levels, or in all (W4).
 const (
 	runsW0 = 16 // nginx, Caddy, Envoy, fit × HTTP/1.1, h2c, h2, HTTP/3
-	runsW1 = 10 // all five × HTTP/1.1, h2
+	runsW1 = 12 // all six × HTTP/1.1, h2
 	runsW2 = 15 // site: nginx, Caddy, fit × 3 protocols; edge: nginx, fit × 3
 	runsW3 = 8  // nginx, Caddy, Envoy, fit × churn-1, churn-10
-	runsW4 = 26 // download, proxy-download, proxy-upload over HTTP/1.1 and h2, by who serves them
-	runsW5 = 10
-	runsW6 = 10
+	runsW4 = 30 // download, proxy-download, proxy-upload over HTTP/1.1 and h2, by who serves them
+	runsW5 = 12
+	runsW6 = 12
 )
 
 // A Level is a level of load: InFlight requests, as wrk's Conns over

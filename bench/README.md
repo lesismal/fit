@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-The harness runs nginx, Caddy, Traefik, Envoy and fit with equivalent configs under the same load
+The harness runs nginx, Caddy, Traefik, Envoy, Gately and fit with equivalent configs under the same load
 generators, and writes the results as JSON along with the hardware, the versions and the
 settings they were measured with. It is how fit checks itself against the
 [roadmap's](../docs/roadmap.md#performance-targets) performance targets.
@@ -22,7 +22,7 @@ common ones are:
 
 | Flag | Default | |
 | --- | --- | --- |
-| `-servers` | `nginx,caddy,traefik,envoy,fit` | the servers to run |
+| `-servers` | `nginx,caddy,traefik,envoy,gately,fit` | the servers to run |
 | `-scenarios` | `fixed,static,proxy` | the throughput scenarios; empty for none |
 | `-protocols` | `http/1.1,h2c,h2,h3` | |
 | `-idle` | `http1,tls,ws` | the kinds of idle connection to measure memory for; empty for none |
@@ -34,7 +34,7 @@ common ones are:
 | `-server-cpus`, `-client-cpus`, `-backend-cpus` | split from what Docker has | CPU lists, as in `0-7` |
 | `-backend-conns`, `-backlog` | half again the run's requests in flight, rounded up to a power of two and at least 16,384; the host's `somaxconn` | the [aligned settings](#aligned-settings) the configs are rendered with |
 | `-derived` | | the plan the run belongs to, from `fitbench plan -format json`, kept in the results' `params` |
-| `-nginx-image`, `-caddy-image`, `-traefik-image`, `-envoy-image`, `-base-image` | pinned versions | |
+| `-nginx-image`, `-caddy-image`, `-traefik-image`, `-envoy-image`, `-gately-image`, `-base-image` | pinned versions | |
 | `-out` | `bench/results/run-<time>/results.json` | |
 
 fit's results come only from the benchmark host, a Linux machine with `-network host`
@@ -105,9 +105,13 @@ through their affinity.
 Every server's config, in [`configs`](configs), serves the same routes on five ports: 8080 for
 HTTP/1.1, driven by wrk; 8443 for HTTP/1.1 over TLS 1.3 (`https/1.1`), driven by wrk; 8081 for
 h2c (HTTP/2 with prior knowledge), driven by h2load; 8445 for h2 (HTTP/2 over TLS 1.3, by ALPN),
-driven by h2load; and UDP 8444 for HTTP/3, over TLS 1.3, driven by the HTTP/3 h2load. fit's
-configs are in its own format, `.conf`. h2 and HTTP/3 use the harness's throwaway certificate, and the same
-connections and streams as h2c.
+driven by h2load; and UDP 8444 for HTTP/3, over TLS 1.3, driven by the HTTP/3 h2load. Gately has
+no h2c entry: its other four ports serve the routes. fit's configs are in its own format, `.conf`;
+Gately's are its JSON files under [`configs/gately`](configs/gately), which fitbench mounts and
+Gately applies to its config directory at startup (`-apply`). h2 and HTTP/3 use the harness's
+throwaway certificate, which fitbench embeds in Gately's config as an uploaded certificate
+(Gately's file source reads the file only at its first 30s check); connections and streams are
+the same as h2c.
 
 QUIC servers that size their own UDP socket buffers (Caddy and Traefik, through quic-go, ask for
 about 7 MB) get no more than the host's `net.core.rmem_max` and `wmem_max`. The benchmark host
@@ -122,12 +126,12 @@ sets both to 7500000, in `/etc/sysctl.d/90-fitbench-udp-buffers.conf`, since 202
 | `cache-zipf` | `/cache/1` to `/cache/100000` | the same, 100,000 paths, the n-th most popular asked for as often as 1/n (Zipf's law, by [`loadgen/zipf.lua`](loadgen/zipf.lua)); HTTP/1.1 only |
 
 The cache scenarios are not run unless named (`-scenarios cache-hot,cache-zipf`). Each server keeps
-64 MiB of responses: nginx's `proxy_cache` on disk (and so in the page cache), with a lock, and
-fit's `cache` in memory; 4 KiB responses to 100,000 paths are about 430 MB, so the Zipf scenario
-measures what each keeps of the popular paths as much as its speed. Their results add the requests
-that reached the cache origin during the run, from its `stub_status`, and the hit ratio, the share
-of the requests the server answered without it. Only Linux host networking reaches the origin's
-counters.
+1 GiB of responses: nginx's `proxy_cache` on disk (and so in the page cache), with a lock, fit's
+`cache` in memory, and Gately's proxy-site cache in memory (entries of up to 4 MiB, its limit);
+4 KiB responses to 100,000 paths are about 430 MB, so the Zipf scenario measures what each keeps
+of the popular paths as much as its speed. Their results add the requests that reached the cache
+origin during the run, from its `stub_status`, and the hit ratio, the share of the requests the
+server answered without it. Only Linux host networking reaches the origin's counters.
 
 The backends are nginx, in configs of their own, [`configs/backends`](configs/backends): no server
 under test, fast on their own CPUs (6 in the load test plan), and the same for every server, so that a proxy's results are its
@@ -141,7 +145,12 @@ protocol and the body against the expected ones, so a server whose config drifte
 than being measured doing something else. A server that cannot serve a scenario is recorded as
 skipped: Traefik only proxies, Envoy serves no files, Caddy, Traefik and Envoy have no cache of
 their own here, and fit gains
-`static` in I12, `proxy` in I15 and the cache scenarios in I69.
+`static` in I12, `proxy` in I15 and the cache scenarios in I69. Gately's site here is a proxy site
+with its cache: it serves the proxy, API and cache scenarios, not files, and it has no h2c. Its
+cache does not store a request that carries cookies, as the website workload's browser headers
+do, so it does not run `edge`. Gately runs its default modules with its admin UI on loopback;
+its config turns off its update check and net-traffic history and keeps its runtime log in
+memory.
 
 Each measured run records requests per second, latency (percentiles from wrk; mean, standard
 deviation and maximum from h2load, which reports no percentiles), errors by kind, the CPU the
@@ -198,22 +207,22 @@ for 10,000 requests in flight with 6 workers, and each run records its own in `p
 
 | Setting | Value | How |
 | --- | --- | --- |
-| Backend connections | at most 16,384, half again the top level rounded up to a power of two | nginx `max_conns` with a shared `zone`, Caddy `max_conns_per_host`, Envoy's circuit breakers, fit `max_conns`; Traefik has no such setting |
-| Requests waiting for a backend connection | at most 16,384 | fit `max_pending`, Envoy `max_pending_requests`; nginx cannot queue, Caddy and Traefik do without a bound |
-| Idle backend connections kept | 16,384 in all, each closed after 60s idle | nginx 2,731 for each of its 6 workers (the bound divided by its workers) and `keepalive_timeout 60s`; Caddy `keepalive_idle_conns` and `keepalive 60s` (2m by default); Traefik `maxIdleConnsPerHost` and `idleConnTimeout 60s` (90s by default); Envoy has no bound, `idle_timeout 60s` (1h by default); fit `max_idle_conns`, `idle_timeout` |
-| Passive health checks | none: a failure does not take the only backend out of rotation | nginx `max_fails=0` and fit `max_fails 0` (1 by default for both); Caddy, Traefik and Envoy have none by default |
-| Headers sent to the backend | the client's `Host`, and `X-Forwarded-For`, `-Proto` and `-Host` | nginx `proxy_set_header` (it sends its upstream's name as `Host`, and none of them, by default); Envoy `use_remote_address`, and no `x-request-id` made up for each request (`generate_request_id: false`); Caddy, Traefik and fit by default, fit adding `Forwarded` as well |
+| Backend connections | at most 16,384, half again the top level rounded up to a power of two | nginx `max_conns` with a shared `zone`, Caddy `max_conns_per_host`, Envoy's circuit breakers, fit `max_conns`; Traefik and Gately have no such setting |
+| Requests waiting for a backend connection | at most 16,384 | fit `max_pending`, Envoy `max_pending_requests`; nginx cannot queue, Caddy, Traefik and Gately do without a bound |
+| Idle backend connections kept | 16,384 in all, each closed after 60s idle | nginx 2,731 for each of its 6 workers (the bound divided by its workers) and `keepalive_timeout 60s`; Caddy `keepalive_idle_conns` and `keepalive 60s` (2m by default); Traefik `maxIdleConnsPerHost` and `idleConnTimeout 60s` (90s by default); Envoy has no bound, `idle_timeout 60s` (1h by default); fit `max_idle_conns`, `idle_timeout`; Gately 256 for each backend, closed after 90s (its default, not settable) |
+| Passive health checks | none: a failure does not take the only backend out of rotation | nginx `max_fails=0` and fit `max_fails 0` (1 by default for both); Caddy, Traefik, Envoy and Gately have none by default |
+| Headers sent to the backend | the client's `Host`, and `X-Forwarded-For`, `-Proto` and `-Host` | nginx `proxy_set_header` (it sends its upstream's name as `Host`, and none of them, by default); Envoy `use_remote_address`, and no `x-request-id` made up for each request (`generate_request_id: false`); Caddy, Traefik and fit by default, fit adding `Forwarded` as well; Gately `forwardedHeaders`, which adds `X-Forwarded-For`, `-Proto`, `-Host`, `-Port` and `X-Real-IP` |
 | Listen backlog | 2,048, the host's `somaxconn` | nginx `backlog=2048` (511 by default), Envoy `tcp_backlog_size` (128 by default), fit `engine.backlog`; the Go servers use `somaxconn` |
-| Request body size | 16 MiB | nginx `client_max_body_size` (1 MiB by default), Caddy `request_body`, fit's default; Traefik and Envoy, streaming, set none |
+| Request body size | 16 MiB | nginx `client_max_body_size` (1 MiB by default), Caddy `request_body`, fit's default; Traefik, Envoy and Gately, streaming, set none |
 | Proxied bodies | streamed, or buffered in memory | nginx buffers responses in memory but never in temporary files, and streams uploads; the others stream |
-| Waiting for the backend | 5s to connect, 60s for a response | nginx `proxy_connect_timeout`, `proxy_read_timeout`; Caddy `dial_timeout`, `response_header_timeout`; Traefik `forwardingTimeouts`; Envoy `connect_timeout` and its route's (15s by default); fit `connect_timeout` and the proxy's `timeout` |
+| Waiting for the backend | 5s to connect, 60s for a response | nginx `proxy_connect_timeout`, `proxy_read_timeout`; Caddy `dial_timeout`, `response_header_timeout`; Traefik `forwardingTimeouts`; Envoy `connect_timeout` and its route's (15s by default); fit `connect_timeout` and the proxy's `timeout`; Gately `timeouts.connect` and `timeouts.responseHeader` |
 | Requests a client connection | no limit | nginx `keepalive_requests` 1,000,000,000 (1,000 by default, for HTTP/2 and HTTP/3 too); the others have none |
-| Idle client connections | closed after 120s | nginx `keepalive_timeout` (65s by default), Caddy `timeouts idle`, Traefik `idleTimeout`, Envoy `idle_timeout`; fit's, fib's default, cannot be set |
+| Idle client connections | closed after 120s | nginx `keepalive_timeout` (65s by default), Caddy `timeouts idle`, Traefik `idleTimeout`, Envoy `idle_timeout`; fit's, fib's default, cannot be set; Gately's listener has 120s |
 | HTTP/2 and HTTP/3 streams a connection | 250 | the Go servers' and fib's default; nginx and Envoy set to it |
-| HTTP/2 stream receive window | 1 MiB | nginx `http2_body_preread_size` (64 KiB by default), Envoy (256 MiB by default); the others have it |
-| HTTP/2 connection receive window | 16 MiB where it can be set | Envoy, fit; Caddy and Traefik, in Go, keep 1 MiB, which can slow their large uploads over h2 |
+| HTTP/2 stream receive window | 1 MiB; Gately's 4 MiB | nginx `http2_body_preread_size` (64 KiB by default), Envoy (256 MiB by default); Caddy, Traefik and fit keep Go's 1 MiB, Gately its 4 MiB |
+| HTTP/2 connection receive window | 16 MiB where it can be set | Envoy, fit; Gately's 8 MiB (its own); Caddy and Traefik, in Go, keep 1 MiB, which can slow their large uploads over h2 |
 | Workers | one a CPU: 6 on the benchmark host | nginx `worker_processes`, Envoy `--cpuset-threads`, the Go servers by the CPUs they are pinned to |
-| Cache | 1 GiB, entries of up to 2 MiB | nginx `proxy_cache_path`, fit's `cache` |
+| Cache | 1 GiB, entries of up to 2 MiB | nginx `proxy_cache_path`, fit's `cache`; Gately's proxy-site cache (entries of up to 4 MiB) |
 | Static files | what is learned of a path trusted for 1s | fit's static handler (`check_interval`), which also keeps files of up to 1 MiB in memory, 64 MiB at most; nginx `open_file_cache` for 10,000 paths, `open_file_cache_valid 1s`, the bytes from the page cache by `sendfile`; Caddy reads each file through the page cache |
 
 Every TLS run records what curl and the server agreed on (`tls`: version, cipher, key exchange),
@@ -242,17 +251,17 @@ before, and the backends get 4 CPUs, nearly twice the 2.18 they used at most in 
 so the server has 6 CPUs where it had 4. Every result records the backends' CPU
 (`backend_cpu_cores`, `origin_cpu_cores`), which stays well below their 4. The kernel pressures TCP
 buffers past 1 GiB across all sockets, which keeps the bytes in flight of every run well below.
-Each run is a 5s warm-up and 15s measured; the 232 runs take about 1 h 33 min.
+Each run is a 5s warm-up and 15s measured; the 252 runs take about 1 h 41 min.
 
 | Workload | Scenarios | Protocols | Requests in flight | Servers | Runs |
 | --- | --- | --- | --- | --- | ---: |
 | W0, the raw ceiling | `fixed` | HTTP/1.1, h2c, h2, HTTP/3 | 100, 500, 2,000, 5,000, 10,000 | nginx, Caddy, Envoy, fit | 80 |
-| W1, the API gateway | `api` | HTTP/1.1, h2 | 100, 500, 2,000, 5,000, 10,000 | all five | 50 |
+| W1, the API gateway | `api` | HTTP/1.1, h2 | 100, 500, 2,000, 5,000, 10,000 | all six | 60 |
 | W2, the website | `site`, `edge` | HTTP/1.1 over TLS, h2, HTTP/3 | 500, 2,000 | nginx, Caddy, fit (`edge`: nginx, fit) | 30 |
 | W3, connection churn | `churn-1`, `churn-10` | HTTP/1.1 over TLS | 100, 500 connections | nginx, Caddy, Envoy, fit | 16 |
-| W4, large transfers | `download`, `proxy-download`, `proxy-upload` | HTTP/1.1, h2 | 100 | all that serve them | 26 |
-| W5, idle and active | `api` with 40,000 idle TLS connections | HTTP/1.1, h2 | 500 | all five | 10 |
-| W6, latency at a fixed rate | `api` at 30k and 200k requests a second (calibrated) | HTTP/1.1, h2 | 500 connections | all five | 20 |
+| W4, large transfers | `download`, `proxy-download`, `proxy-upload` | HTTP/1.1, h2 | 100 | all that serve them | 30 |
+| W5, idle and active | `api` with 40,000 idle TLS connections | HTTP/1.1, h2 | 500 | all six | 12 |
+| W6, latency at a fixed rate | `api` at 30k and 200k requests a second (calibrated) | HTTP/1.1, h2 | 500 connections | all six | 24 |
 
 Over HTTP/1.1 each connection has one request in flight, and wrk gives each of its 6 threads
 `connections / threads`, so a level is a multiple of 6 just under it: 96, 498, 1,998, 4,998 and
@@ -321,7 +330,7 @@ side's least, or 0.9 of the faster side's least when they overlap. From the host
 results this gives 30,000 (Caddy's 58,010 over h2, halved and rounded) and 200,000 (between Envoy's
 113,057 over h2 and fit's 207,144).
 
-On the benchmark host the derived plan keeps the levels, W2 to W6 and the 232 runs, and splits the
+On the benchmark host the derived plan keeps the levels, W2 to W6 and the 252 runs, and splits the
 CPUs so that the server under test gets 6 of the 16 rather than 4: the load generators keep the 6
 threads that drove 10,000 in flight, and the backends keep 4 CPUs, nearly twice the 2.18 they used
 at most in the earlier plan. Its bounds show how near the host is to its limits: `somaxconn` allows 10,240 and the load
@@ -359,7 +368,7 @@ latest is [the 2026-11-11 sync plan (second run)](results/sync-2026-11-11b/repor
 reproduce a run, run the harness with the `params` recorded in it, on the benchmark host:
 
 ```bash
-go run ./bench/cmd/fitbench -servers nginx,caddy,traefik,envoy,fit -out bench/results/run-$(date +%Y%m%d)/results.json
+go run ./bench/cmd/fitbench -servers nginx,caddy,traefik,envoy,gately,fit -out bench/results/run-$(date +%Y%m%d)/results.json
 ```
 
 The reports' tables are rendered from a run's JSON by `benchreport`: a table for each scenario and

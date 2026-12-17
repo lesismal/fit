@@ -68,7 +68,7 @@ run() {
 	echo "$name exit $status $(date -u +%FT%TZ)" >> plan.log
 }
 
-all=nginx,caddy,traefik,envoy,fit
+all=nginx,caddy,traefik,envoy,gately,fit
 
 # A level is IN-FLIGHT:H2-CONNS:H2-STREAMS. Over HTTP/1.1 it is wrk's
 # connections, of which it opens a multiple of its threads (100 is 96, 500

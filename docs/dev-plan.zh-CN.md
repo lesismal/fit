@@ -105,7 +105,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | `plugin/...` | 编译期模块和 WASM |
 | `sync/...` | 数据同步：记录、流水线、检查点、变换，以及每个连接器及其线协议（`sync/mysql`、`sync/postgres`、`sync/mongo`、`sync/kafka` 等；决定 036） |
 | `adapter/...` | 配置适配器：友好格式、nginx |
-| `bench` | 基准测试框架，nginx、Caddy、Traefik 和 fit 的配置，测试结果 |
+| `bench` | 基准测试框架，nginx、Caddy、Traefik、Envoy、Gately 和 fit 的配置，测试结果 |
 | `test/e2e` | 端到端测试和一致性测试 |
 | `internal/fibtest` | 在测试中不经网络运行 fib handler |
 | `examples` | 示例配置；已迁到 [fit-examples](https://github.com/lesismal/fit-examples) |

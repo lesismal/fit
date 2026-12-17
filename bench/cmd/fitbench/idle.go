@@ -83,7 +83,7 @@ func (h *harness) runIdle(ctx context.Context, s server) {
 }
 
 func (h *harness) measureIdle(ctx context.Context, s server, kind string, r *IdleResult) {
-	defer func() { _, _ = docker(context.Background(), "rm", "-f", serverName) }()
+	defer func() { _, _ = docker(context.Background(), "rm", "-f", "-v", serverName) }()
 	if err := h.start(ctx, s, serverName, h.serverCPUs); err != nil {
 		r.Error = err.Error()
 		return

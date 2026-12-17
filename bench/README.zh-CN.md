@@ -2,7 +2,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-这套工具用等价的配置、同样的压测客户端跑 nginx、Caddy、Traefik、Envoy 和 fit，把结果连同硬件、版本和
+这套工具用等价的配置、同样的压测客户端跑 nginx、Caddy、Traefik、Envoy、Gately 和 fit，把结果连同硬件、版本和
 参数一起写成 JSON。fit 用它对照[路线图](../docs/roadmap.zh-CN.md)里的性能目标检查自己。
 
 ## 运行
@@ -19,7 +19,7 @@ go run ./bench/cmd/fitbench
 
 | 参数 | 默认值 | |
 | --- | --- | --- |
-| `-servers` | `nginx,caddy,traefik,envoy,fit` | 要跑的服务器 |
+| `-servers` | `nginx,caddy,traefik,envoy,gately,fit` | 要跑的服务器 |
 | `-scenarios` | `fixed,static,proxy` | 吞吐场景；为空则不跑 |
 | `-protocols` | `http/1.1,h2c,h2,h3` | |
 | `-idle` | `http1,tls,ws` | 要测内存的空闲连接类型；为空则不测 |
@@ -31,7 +31,7 @@ go run ./bench/cmd/fitbench
 | `-server-cpus`、`-client-cpus`、`-backend-cpus` | 按 Docker 可用的 CPU 划分 | CPU 列表，如 `0-7` |
 | `-backend-conns`、`-backlog` | 本轮在途请求数的 1.5 倍向上取到 2 的幂、至少 16,384；压测机的 `somaxconn` | 渲染配置所用的[对齐设置](#对齐的设置) |
 | `-derived` | | 本轮所属的方案，即 `fitbench plan -format json` 的输出，记入结果的 `params` |
-| `-nginx-image`、`-caddy-image`、`-traefik-image`、`-envoy-image`、`-base-image` | 固定的版本 | |
+| `-nginx-image`、`-caddy-image`、`-traefik-image`、`-envoy-image`、`-gately-image`、`-base-image` | 固定的版本 | |
 | `-out` | `bench/results/run-<时间>/results.json` | |
 
 fit 的结果只来自压测机，即使用 `-network host` 的 Linux 机器（[规则 16](../docs/rules.zh-CN.md#八压测)）。
@@ -84,9 +84,11 @@ fit 的结果只来自压测机，即使用 `-network host` 的 Linux 机器（[
 
 [`configs`](configs) 里每个服务器的配置都在五个端口上提供同样的路由：8080 是 HTTP/1.1，由 wrk 压；8443 是 TLS 1.3
 上的 HTTP/1.1（`https/1.1`），由 wrk 压；8081 是 h2c（预先知道的明文 HTTP/2），由 h2load 压；8445 是 h2（走 TLS
-1.3、经 ALPN 协商的 HTTP/2），由 h2load 压；UDP 8444 是 HTTP/3，走 TLS 1.3，由支持 HTTP/3 的 h2load 压。fit 的配置
-用它自己的 `.conf` 格式。h2 和 HTTP/3 用工具自带的一次性证书，连接数和
-并发流数与 h2c 相同。
+1.3、经 ALPN 协商的 HTTP/2），由 h2load 压；UDP 8444 是 HTTP/3，走 TLS 1.3，由支持 HTTP/3 的 h2load 压。Gately
+没有 h2c 入口：它的另外四个端口提供这些路由。fit 的配置用它自己的 `.conf` 格式；Gately 的是
+[`configs/gately`](configs/gately) 下的 JSON 文件，fitbench 把它挂进容器，Gately 启动时按 `-apply` 应用到自己的配置
+目录。h2 和 HTTP/3 用工具自带的一次性证书；Gately 的证书以上传方式写进它的配置，因为它的文件来源要到第一次 30 秒
+检查才读文件。连接数和并发流数与 h2c 相同。
 
 自己设置 UDP socket 缓冲区的 QUIC 服务器（Caddy 和 Traefik 通过 quic-go 申请约 7 MB）最多只能拿到主机的
 `net.core.rmem_max` 和 `wmem_max`。压测机自 2026-10-23 起把两者设为 7500000，写在
@@ -100,10 +102,11 @@ fit 的结果只来自压测机，即使用 `-network host` 的 Linux 机器（[
 | `cache-hot` | `/cache/hot` | 经服务器的缓存到缓存后端：同一个路径，反复请求；4 KiB |
 | `cache-zipf` | `/cache/1` 到 `/cache/100000` | 同上，100,000 个路径，第 n 热门的路径被请求的频率为 1/n（齐夫定律，见 [`loadgen/zipf.lua`](loadgen/zipf.lua)）；只用 HTTP/1.1 |
 
-缓存场景只有点名时才运行（`-scenarios cache-hot,cache-zipf`）。每个服务器保存 64 MiB 的响应：nginx 的
-`proxy_cache` 在磁盘上（因而在页缓存中），并开启锁；fit 的 `cache` 在内存中。100,000 个路径的 4 KiB 响应约
-430 MB，因此齐夫场景既测速度，也测各自保住了多少热门路径。其结果另外记录本轮中到达缓存后端的请求数（取自
-其 `stub_status`），以及命中率，即服务器不经源站回答的请求所占比例。只有 Linux 的 host 网络能访问到源站的计数器。
+缓存场景只有点名时才运行（`-scenarios cache-hot,cache-zipf`）。每个服务器保存 1 GiB 的响应：nginx 的
+`proxy_cache` 在磁盘上（因而在页缓存中），并开启锁；fit 的 `cache` 在内存中；Gately 的代理站点缓存也在内存中
+（单条最多 4 MiB，是它的上限）。100,000 个路径的 4 KiB 响应约 430 MB，因此齐夫场景既测速度，也测各自保住了多少
+热门路径。其结果另外记录本轮中到达缓存后端的请求数（取自其 `stub_status`），以及命中率，即服务器不经源站回答的
+请求所占比例。只有 Linux 的 host 网络能访问到源站的计数器。
 
 后端都是 nginx，配置在单独的 [`configs/backends`](configs/backends) 目录：它不是被测服务器之一，在自己的 CPU 上（压测方案中为 6 个）
 足够快，且对每个服务器都相同，代理的结果反映的是代理本身，而不是它的后端。
@@ -111,8 +114,11 @@ fit 的结果只来自压测机，即使用 `-network host` 的 Linux 机器（[
 各服务器共有的设置都已对齐，见[对齐的设置](#对齐的设置)，没有服务器被其他服务器没有的自身配置限制拖累。
 
 每轮之前，工具先用该协议请求一次，检查状态码、协议和响应体是否符合预期，配置走样的服务器会报错，
-而不是测了别的东西。服务器不支持的场景记为跳过：Traefik 只能代理，Envoy 不提供静态文件，Caddy、Traefik 和 Envoy 在这里没有自带的缓存；fit 在 I12 支持
-`static`，在 I15 支持 `proxy`，在 I69 支持缓存场景。
+而不是测了别的东西。服务器不支持的场景记为跳过：Traefik 只能代理，Envoy 不提供静态文件，Caddy、Traefik 和 Envoy
+在这里没有自带的缓存；fit 在 I12 支持 `static`，在 I15 支持 `proxy`，在 I69 支持缓存场景。Gately 在这里的站点是
+带缓存的代理站点：它跑代理、API 和缓存场景，不提供文件，也没有 h2c。它的缓存不保存带 Cookie 的请求，而网站工作负载
+的浏览器请求头带 Cookie，因此它不跑 `edge`。Gately 以默认模块运行，管理界面只在回环地址上；配置关闭了它的更新检查
+和网卡流量历史，运行日志只留在内存中。
 
 每轮测量记录每秒请求数、延迟（wrk 给出百分位；h2load 不给百分位，只有均值、标准差和最大值）、按
 类型分的错误数、服务器用掉的 CPU（取自其 cgroup 的 `cpu.stat`，以核数计），以及结束时的内存
@@ -160,22 +166,22 @@ benchreport 此时按 p99 排名。`-hold-idle N` 在每轮期间向服务器保
 
 | 设置 | 值 | 方式 |
 | --- | --- | --- |
-| 后端连接数 | 最多 16,384，即最高档的 1.5 倍向上取到 2 的幂 | nginx 带共享 `zone` 的 `max_conns`、Caddy `max_conns_per_host`、Envoy 熔断器、fit `max_conns`；Traefik 没有此设置 |
-| 等待后端连接的请求 | 最多 16,384 | fit `max_pending`、Envoy `max_pending_requests`；nginx 不能排队，Caddy 和 Traefik 排队不设上限 |
-| 保持的空闲后端连接 | 共 16,384，空闲 60 秒后关闭 | nginx 每个 worker 2,731（共 6 个，即上限除以 worker 数）和 `keepalive_timeout 60s`；Caddy `keepalive_idle_conns` 和 `keepalive 60s`（默认 2 分钟）；Traefik `maxIdleConnsPerHost` 和 `idleConnTimeout 60s`（默认 90 秒）；Envoy 不设上限，`idle_timeout 60s`（默认 1 小时）；fit `max_idle_conns`、`idle_timeout` |
-| 被动健康检查 | 无：一次失败不会让唯一的后端退出轮转 | nginx `max_fails=0`、fit `max_fails 0`（两者默认都是 1）；Caddy、Traefik、Envoy 默认没有 |
-| 发给后端的请求头 | 客户端的 `Host`，以及 `X-Forwarded-For`、`-Proto`、`-Host` | nginx `proxy_set_header`（默认把上游名作为 `Host`，且都不发）；Envoy `use_remote_address`，且不为每个请求生成 `x-request-id`（`generate_request_id: false`）；Caddy、Traefik、fit 默认如此，fit 还多发 `Forwarded` |
+| 后端连接数 | 最多 16,384，即最高档的 1.5 倍向上取到 2 的幂 | nginx 带共享 `zone` 的 `max_conns`、Caddy `max_conns_per_host`、Envoy 熔断器、fit `max_conns`；Traefik 和 Gately 没有此设置 |
+| 等待后端连接的请求 | 最多 16,384 | fit `max_pending`、Envoy `max_pending_requests`；nginx 不能排队，Caddy、Traefik 和 Gately 排队不设上限 |
+| 保持的空闲后端连接 | 共 16,384，空闲 60 秒后关闭 | nginx 每个 worker 2,731（共 6 个，即上限除以 worker 数）和 `keepalive_timeout 60s`；Caddy `keepalive_idle_conns` 和 `keepalive 60s`（默认 2 分钟）；Traefik `maxIdleConnsPerHost` 和 `idleConnTimeout 60s`（默认 90 秒）；Envoy 不设上限，`idle_timeout 60s`（默认 1 小时）；fit `max_idle_conns`、`idle_timeout`；Gately 每个后端 256 个，空闲 90 秒后关闭（它的默认值，不能设置） |
+| 被动健康检查 | 无：一次失败不会让唯一的后端退出轮转 | nginx `max_fails=0`、fit `max_fails 0`（两者默认都是 1）；Caddy、Traefik、Envoy 和 Gately 默认没有 |
+| 发给后端的请求头 | 客户端的 `Host`，以及 `X-Forwarded-For`、`-Proto`、`-Host` | nginx `proxy_set_header`（默认把上游名作为 `Host`，且都不发）；Envoy `use_remote_address`，且不为每个请求生成 `x-request-id`（`generate_request_id: false`）；Caddy、Traefik、fit 默认如此，fit 还多发 `Forwarded`；Gately 开启 `forwardedHeaders`，加发 `X-Forwarded-For`、`-Proto`、`-Host`、`-Port` 和 `X-Real-IP` |
 | 监听队列 | 2,048，即压测机的 `somaxconn` | nginx `backlog=2048`（默认 511）、Envoy `tcp_backlog_size`（默认 128）、fit `engine.backlog`；Go 服务器用 `somaxconn` |
-| 请求体大小 | 16 MiB | nginx `client_max_body_size`（默认 1 MiB）、Caddy `request_body`、fit 的默认值；Traefik 和 Envoy 流式转发，不设限 |
+| 请求体大小 | 16 MiB | nginx `client_max_body_size`（默认 1 MiB）、Caddy `request_body`、fit 的默认值；Traefik、Envoy 和 Gately 流式转发，不设限 |
 | 代理的消息体 | 流式，或在内存中缓冲 | nginx 在内存中缓冲响应，但不写临时文件，上传流式转发；其余流式 |
-| 等待后端 | 连接 5 秒，响应 60 秒 | nginx `proxy_connect_timeout`、`proxy_read_timeout`；Caddy `dial_timeout`、`response_header_timeout`；Traefik `forwardingTimeouts`；Envoy `connect_timeout` 和路由超时（默认 15 秒）；fit `connect_timeout` 和代理的 `timeout` |
+| 等待后端 | 连接 5 秒，响应 60 秒 | nginx `proxy_connect_timeout`、`proxy_read_timeout`；Caddy `dial_timeout`、`response_header_timeout`；Traefik `forwardingTimeouts`；Envoy `connect_timeout` 和路由超时（默认 15 秒）；fit `connect_timeout` 和代理的 `timeout`；Gately `timeouts.connect` 和 `timeouts.responseHeader` |
 | 每个客户端连接的请求数 | 不限 | nginx `keepalive_requests` 1,000,000,000（默认 1,000，HTTP/2 和 HTTP/3 也适用）；其余的没有此限制 |
-| 空闲客户端连接 | 120 秒后关闭 | nginx `keepalive_timeout`（默认 65 秒）、Caddy `timeouts idle`、Traefik `idleTimeout`、Envoy `idle_timeout`；fit 用 fib 的默认值，不能设置 |
+| 空闲客户端连接 | 120 秒后关闭 | nginx `keepalive_timeout`（默认 65 秒）、Caddy `timeouts idle`、Traefik `idleTimeout`、Envoy `idle_timeout`；fit 用 fib 的默认值，不能设置；Gately 的监听器为 120 秒 |
 | 每连接的 HTTP/2、HTTP/3 流 | 250 | Go 服务器和 fib 的默认值；nginx 和 Envoy 设成它 |
-| HTTP/2 流接收窗口 | 1 MiB | nginx `http2_body_preread_size`（默认 64 KiB）、Envoy（默认 256 MiB）；其余已是 |
-| HTTP/2 连接接收窗口 | 能设的设为 16 MiB | Envoy、fit；Caddy 和 Traefik 用 Go 的 1 MiB，可能拖慢它们在 h2 上的大上传 |
+| HTTP/2 流接收窗口 | 1 MiB；Gately 为 4 MiB | nginx `http2_body_preread_size`（默认 64 KiB）、Envoy（默认 256 MiB）；Caddy、Traefik 和 fit 用 Go 的 1 MiB，Gately 用自己的 4 MiB |
+| HTTP/2 连接接收窗口 | 能设的设为 16 MiB | Envoy、fit；Gately 为自己的 8 MiB；Caddy 和 Traefik 用 Go 的 1 MiB，可能拖慢它们在 h2 上的大上传 |
 | 工作线程 | 每 CPU 一个：压测机上 6 个 | nginx `worker_processes`、Envoy `--cpuset-threads`，Go 服务器按绑定的 CPU 数 |
-| 缓存 | 1 GiB，单条最多 2 MiB | nginx `proxy_cache_path`、fit 的 `cache` |
+| 缓存 | 1 GiB，单条最多 2 MiB | nginx `proxy_cache_path`、fit 的 `cache`；Gately 的代理站点缓存（单条最多 4 MiB） |
 | 静态文件 | 对路径所知的信息信任 1 秒 | fit 的静态处理器（`check_interval`），它还把 1 MiB 以内的文件放在内存里，最多 64 MiB；nginx `open_file_cache` 缓存 10,000 个路径，`open_file_cache_valid 1s`，内容经 `sendfile` 来自页缓存；Caddy 每次经页缓存读文件 |
 
 每个 TLS 轮次都记录 curl 和服务器协商的结果（`tls`：版本、加密套件、密钥交换），与同容器的压测客户端协商一致。
@@ -196,17 +202,17 @@ Envoy 按客户端的顺序选择，OpenSSL 默认把 AES-256-GCM 排在前面�
 压测客户端用核 5-7（`5-7,13-15`，6 个线程）。服务器拿走其余角色不需要的每一个核：压测客户端保留此前驱动 10,000 个
 在途请求的 6 个线程，后端保留 4 个 CPU，接近上一轮方案中它们最多用掉的 2.18 个的两倍，服务器因此从 4 个 CPU 升到
 6 个。每个结果都记录后端的 CPU（`backend_cpu_cores`、`origin_cpu_cores`），都远低于它们的 4 个。内核在所有 socket
-的 TCP 缓冲超过 1 GiB 时开始限制，每轮在途的字节数都远低于此。每轮预热 5 秒、测 15 秒；232 轮约需 1 小时 33 分钟。
+的 TCP 缓冲超过 1 GiB 时开始限制，每轮在途的字节数都远低于此。每轮预热 5 秒、测 15 秒；252 轮约需 1 小时 41 分钟。
 
 | 工作负载 | 场景 | 协议 | 在途请求 | 服务器 | 轮数 |
 | --- | --- | --- | --- | --- | ---: |
 | W0，原始上限 | `fixed` | HTTP/1.1、h2c、h2、HTTP/3 | 100、500、2,000、5,000、10,000 | nginx、Caddy、Envoy、fit | 80 |
-| W1，API 网关 | `api` | HTTP/1.1、h2 | 100、500、2,000、5,000、10,000 | 全部五个 | 50 |
+| W1，API 网关 | `api` | HTTP/1.1、h2 | 100、500、2,000、5,000、10,000 | 全部六个 | 60 |
 | W2，网站 | `site`、`edge` | TLS 上的 HTTP/1.1、h2、HTTP/3 | 500、2,000 | nginx、Caddy、fit（`edge`：nginx、fit） | 30 |
 | W3，连接频繁新建 | `churn-1`、`churn-10` | TLS 上的 HTTP/1.1 | 100、500 个连接 | nginx、Caddy、Envoy、fit | 16 |
-| W4，大文件传输 | `download`、`proxy-download`、`proxy-upload` | HTTP/1.1、h2 | 100 | 所有支持的 | 26 |
-| W5，空闲加活跃 | `api`，并保持 40,000 个空闲 TLS 连接 | HTTP/1.1、h2 | 500 | 全部五个 | 10 |
-| W6，固定速率下的延迟 | `api`，每秒 3 万和 20 万个请求（校准后） | HTTP/1.1、h2 | 500 个连接 | 全部五个 | 20 |
+| W4，大文件传输 | `download`、`proxy-download`、`proxy-upload` | HTTP/1.1、h2 | 100 | 所有支持的 | 30 |
+| W5，空闲加活跃 | `api`，并保持 40,000 个空闲 TLS 连接 | HTTP/1.1、h2 | 500 | 全部六个 | 12 |
+| W6，固定速率下的延迟 | `api`，每秒 3 万和 20 万个请求（校准后） | HTTP/1.1、h2 | 500 个连接 | 全部六个 | 24 |
 
 HTTP/1.1 每个连接一个请求在途，wrk 给它的 6 个线程各 `connections / threads` 个连接，所以每档是略低于它的 6 的倍数：
 96、498、1,998、4,998 和 9,996，每个结果的 `in_flight` 都有记录。h2c、h2 和 HTTP/3 的档位是 h2load 的连接数乘以流数：
@@ -256,7 +262,7 @@ W6 的速率由先于它运行的 W1 在最接近 500 一档的结果校准，�
 是慢的一侧最高值（任何协议）与快的一侧最低值之间最整的数，两者重叠时取快的一侧最低值的 0.9。按压测机 2026-10-27 的 W1 结果，
 得到 30,000（Caddy 在 h2 下的 58,010 的一半取整）和 200,000（介于 Envoy 在 h2 下的 113,057 和 fit 的 207,144 之间）。
 
-在压测机上，推导出的方案保留手工调定的各档、W2 到 W6 和 232 轮，CPU 划分则让被测服务器拿到 16 个 CPU 中的 6 个，
+在压测机上，推导出的方案保留手工调定的各档、W2 到 W6 和 252 轮，CPU 划分则让被测服务器拿到 16 个 CPU 中的 6 个，
 而不是原来的 4 个：压测客户端保留驱动 10,000 个在途请求的 6 个线程，后端保留 4 个 CPU，接近它们最多用掉的 2.18 个的
 两倍。它的各上限显示压测机离极限多近：`somaxconn` 允许 10,240，压测客户端允许 10,002；服务器 6 个 CPU 允许 15,000，
 后端 16,000，内存 31,715，TCP 内存 32,768，端口 51,609。
@@ -287,7 +293,7 @@ worker），不含页缓存；相当于 RSS 去掉文件映射的部分。WebSoc
 `params` 运行：
 
 ```bash
-go run ./bench/cmd/fitbench -servers nginx,caddy,traefik,envoy,fit -out bench/results/run-$(date +%Y%m%d)/results.json
+go run ./bench/cmd/fitbench -servers nginx,caddy,traefik,envoy,gately,fit -out bench/results/run-$(date +%Y%m%d)/results.json
 ```
 
 报告里的表格由 `benchreport` 从结果 JSON 生成：每个场景和协议一张表，每个服务器一行，按每秒请求数（TPS）、

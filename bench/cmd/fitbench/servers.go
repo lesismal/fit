@@ -1,6 +1,9 @@
 package main
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // A server under test: how its container is run, and what it can serve.
 type server struct {
@@ -11,9 +14,12 @@ type server struct {
 	// of idle connection it can hold.
 	scenarios []string
 	idle      []string
-	// mounts maps a file under the rendered configs, "www" for the static
-	// files or "certs" for the TLS certificate, to where the container
-	// expects it.
+	// protocols, when set, are the only ones the server can serve; the
+	// others are recorded as skipped.
+	protocols []string
+	// mounts maps a file or directory under the rendered configs, "www"
+	// for the static files or "certs" for the TLS certificate, to where
+	// the container expects it.
 	mounts [][2]string
 	// cmd, when set, replaces the image's command.
 	cmd []string
@@ -26,6 +32,12 @@ type server struct {
 	// admin is the address of the server's Admin API, whose /metrics has
 	// go_goroutines, for counting its goroutines; "" when it has none.
 	admin string
+}
+
+// servesProtocol says whether the server can serve p: every protocol when
+// protocols is empty, and only those it names otherwise.
+func (s server) servesProtocol(p string) bool {
+	return len(s.protocols) == 0 || slices.Contains(s.protocols, p)
 }
 
 // scenario is what the load generators ask a server for.
@@ -141,6 +153,26 @@ var servers = []server{
 		cmd:     []string{"envoy", "-c", "/etc/envoy/envoy.yaml", "--cpuset-threads", "--log-level", "error"},
 		version: []string{"envoy", "--version"},
 		ready:   "/fixed",
+	},
+	{
+		// Gately's sites are one type each: a proxy site serves the proxy
+		// and API workloads and the cache in front of them, not files, and
+		// its listeners have no h2c entry. Its config is applied to the
+		// container's own config directory at startup (-apply); the
+		// certificate is embedded as an uploaded one, because Gately
+		// reads a file-source certificate only at its first 30s check.
+		// Its site's cache keeps 1 GiB as the others' do, and does not
+		// cache requests that carry cookies, which the website workload's
+		// browser headers do.
+		name:      "gately",
+		image:     "ghcr.io/wangwanjie/gately:v0.7.7",
+		scenarios: []string{"proxy", "cache-hot", "cache-zipf", "api", "proxy-download", "proxy-upload"},
+		idle:      []string{"http1", "tls", "ws"},
+		protocols: []string{"http/1.1", "https/1.1", "h2", "h3"},
+		mounts:    [][2]string{{"gately", "/etc/gately-apply"}},
+		cmd:       []string{"-apply", "/etc/gately-apply"},
+		version:   []string{"gately", "-version"},
+		ready:     "/fixed",
 	},
 	{
 		name: "fit",

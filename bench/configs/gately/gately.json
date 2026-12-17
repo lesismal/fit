@@ -1,0 +1,7 @@
+{
+  "listen": "127.0.0.1:16680",
+  "disableUpdateCheck": true,
+  "disableLogPersist": true,
+  "disableNetTraffic": true,
+  "logLevel": "error"
+}

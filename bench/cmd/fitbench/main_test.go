@@ -234,6 +234,40 @@ func TestRunAll(t *testing.T) {
 	}
 }
 
+// TestRunGately runs a server whose config serves some scenarios and not
+// every protocol: what it cannot serve is skipped rather than failed.
+func TestRunGately(t *testing.T) {
+	installFake(t)
+	root, bin := fakeRoot(t)
+	out := filepath.Join(t.TempDir(), "results.json")
+	err := run(context.Background(), runArgs(root, bin, out,
+		"-servers", "gately", "-scenarios", "fixed,api", "-protocols", "http/1.1,h2c,h2",
+		"-warmup", "1s", "-duration", "1s",
+		"-server-cpus", "0-3", "-client-cpus", "4-7", "-backend-cpus", "8"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := readReport(t, out)
+	got := map[string]Result{}
+	for _, r := range rep.Results {
+		got[r.Server+" "+r.Scenario+" "+r.Protocol] = r
+	}
+	if len(rep.Results) != 6 || len(got) != 6 {
+		t.Fatalf("%d results: %+v", len(rep.Results), rep.Results)
+	}
+	if r := got["gately fixed http/1.1"]; r.Skipped != "gately cannot serve it" {
+		t.Errorf("fixed over HTTP/1.1: %+v", r)
+	}
+	if r := got["gately api h2c"]; r.Skipped != "gately cannot serve it over h2c" {
+		t.Errorf("api over h2c: %+v", r)
+	}
+	for p, requests := range map[string]int64{"http/1.1": 1000000, "h2": 3207346} {
+		if r := got["gately api "+p]; r.Error != "" || r.Requests != requests {
+			t.Errorf("api over %s: %+v", p, r)
+		}
+	}
+}
+
 // testHarness is a harness as run sets one up over host networking, on the
 // fake root.
 func testHarness(t *testing.T) *harness {

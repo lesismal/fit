@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "enable": false,
+    "renewBeforeDays": 30,
+    "shortLivedRenewHours": 24
+  },
+  "certs": [
+    {
+      "key": "c-bench",
+      "remark": "bench",
+      "enable": true,
+      "source": "upload",
+      "certPem": "{{CERT_PEM}}",
+      "keyPem": "{{KEY_PEM}}"
+    }
+  ]
+}

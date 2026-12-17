@@ -1,0 +1,168 @@
+{
+  "settings": {
+    "enable": true
+  },
+  "listeners": [
+    {
+      "key": "l-http",
+      "name": "http",
+      "enable": true,
+      "network": "tcp",
+      "listenIp": "",
+      "port": 8080,
+      "tls": false,
+      "sites": [
+        {
+          "key": "s-http",
+          "name": "bench",
+          "enable": true,
+          "domains": ["*"],
+          "type": "proxy",
+          "targets": ["http://{{BACKEND}}"],
+          "forwardedHeaders": true,
+          "accessLog": false,
+          "timeouts": {
+            "connect": 5,
+            "responseHeader": 60
+          },
+          "locations": [
+            {"prefix": "/cache", "targets": ["http://{{CACHEBACKEND}}"]},
+            {"prefix": "/ws", "targets": ["http://{{WSBACKEND}}"]}
+          ],
+          "cache": {
+            "enable": true,
+            "maxMb": 1024,
+            "rules": [
+              {"path": "/proxy", "noCache": true},
+              {"path": "/api", "noCache": true},
+              {"path": "/ws", "noCache": true},
+              {"path": "/idle", "noCache": true}
+            ]
+          }
+        }
+      ],
+      "default": {"type": "close"}
+    },
+    {
+      "key": "l-https",
+      "name": "https",
+      "enable": true,
+      "network": "tcp",
+      "listenIp": "",
+      "port": 8443,
+      "tls": true,
+      "sites": [
+        {
+          "key": "s-https",
+          "name": "bench",
+          "enable": true,
+          "domains": ["*"],
+          "type": "proxy",
+          "targets": ["http://{{BACKEND}}"],
+          "forwardedHeaders": true,
+          "accessLog": false,
+          "timeouts": {
+            "connect": 5,
+            "responseHeader": 60
+          },
+          "locations": [
+            {"prefix": "/cache", "targets": ["http://{{CACHEBACKEND}}"]},
+            {"prefix": "/ws", "targets": ["http://{{WSBACKEND}}"]}
+          ],
+          "cache": {
+            "enable": true,
+            "maxMb": 1024,
+            "rules": [
+              {"path": "/proxy", "noCache": true},
+              {"path": "/api", "noCache": true},
+              {"path": "/ws", "noCache": true},
+              {"path": "/idle", "noCache": true}
+            ]
+          }
+        }
+      ],
+      "default": {"type": "close"}
+    },
+    {
+      "key": "l-h2",
+      "name": "h2",
+      "enable": true,
+      "network": "tcp",
+      "listenIp": "",
+      "port": 8445,
+      "tls": true,
+      "sites": [
+        {
+          "key": "s-h2",
+          "name": "bench",
+          "enable": true,
+          "domains": ["*"],
+          "type": "proxy",
+          "targets": ["http://{{BACKEND}}"],
+          "forwardedHeaders": true,
+          "accessLog": false,
+          "timeouts": {
+            "connect": 5,
+            "responseHeader": 60
+          },
+          "locations": [
+            {"prefix": "/cache", "targets": ["http://{{CACHEBACKEND}}"]},
+            {"prefix": "/ws", "targets": ["http://{{WSBACKEND}}"]}
+          ],
+          "cache": {
+            "enable": true,
+            "maxMb": 1024,
+            "rules": [
+              {"path": "/proxy", "noCache": true},
+              {"path": "/api", "noCache": true},
+              {"path": "/ws", "noCache": true},
+              {"path": "/idle", "noCache": true}
+            ]
+          }
+        }
+      ],
+      "default": {"type": "close"}
+    },
+    {
+      "key": "l-h3",
+      "name": "h3",
+      "enable": true,
+      "network": "tcp",
+      "listenIp": "",
+      "port": 8444,
+      "tls": true,
+      "http3": true,
+      "sites": [
+        {
+          "key": "s-h3",
+          "name": "bench",
+          "enable": true,
+          "domains": ["*"],
+          "type": "proxy",
+          "targets": ["http://{{BACKEND}}"],
+          "forwardedHeaders": true,
+          "accessLog": false,
+          "timeouts": {
+            "connect": 5,
+            "responseHeader": 60
+          },
+          "locations": [
+            {"prefix": "/cache", "targets": ["http://{{CACHEBACKEND}}"]},
+            {"prefix": "/ws", "targets": ["http://{{WSBACKEND}}"]}
+          ],
+          "cache": {
+            "enable": true,
+            "maxMb": 1024,
+            "rules": [
+              {"path": "/proxy", "noCache": true},
+              {"path": "/api", "noCache": true},
+              {"path": "/ws", "noCache": true},
+              {"path": "/idle", "noCache": true}
+            ]
+          }
+        }
+      ],
+      "default": {"type": "close"}
+    }
+  ]
+}
