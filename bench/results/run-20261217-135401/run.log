@@ -1,0 +1,191 @@
+==> building fit and idleconn for linux/amd64
+==> building the load generator image
+==> starting the load generators
+==> building and starting the HTTP/3 load generators
+==> starting the proxy backend
+==> starting the WebSocket backend
+==> starting the cache backend
+==> starting nginx
+    nginx    fixed      http/1.1        765183 req/s  mean    0.22ms  max     5.14ms  errors 0  cpu 6.38 (8.34us/req)  peak 197MiB
+    nginx    fixed      h2c             589683 req/s  mean    3.48ms  max     9.36ms  errors 0  cpu 6.99 (11.85us/req)  peak 198MiB
+    nginx    fixed      h2              883107 req/s  mean    2.15ms  max     6.11ms  errors 0  cpu 6.98 (7.91us/req)  peak 201MiB
+    nginx    fixed      h3             2358301 req/s  mean    0.90ms  max     5.91ms  errors 0  cpu 6.62 (2.81us/req)  peak 284MiB
+    nginx    static     http/1.1        601500 req/s  mean    0.41ms  max     4.15ms  errors 0  cpu 6.98 (11.61us/req)  peak 197MiB
+    nginx    static     h2c             471365 req/s  mean    4.39ms  max    13.46ms  errors 0  cpu 6.99 (14.82us/req)  peak 198MiB
+    nginx    static     h2              694458 req/s  mean    2.79ms  max     6.60ms  errors 0  cpu 6.98 (10.05us/req)  peak 201MiB
+    nginx    static     h3             1445765 req/s  mean    1.46ms  max    10.71ms  errors 0  cpu 6.98 (4.83us/req)  peak 285MiB
+    nginx    proxy      http/1.1        253184 req/s  mean    0.99ms  max     2.66ms  errors 0  cpu 4.83 (19.06us/req)  peak 200MiB
+    nginx    proxy      h2c             247662 req/s  mean    8.23ms  max    22.24ms  errors 0  cpu 5.80 (23.43us/req)  peak 229MiB
+    nginx    proxy      h2              244794 req/s  mean    8.35ms  max    20.61ms  errors 0  cpu 5.69 (23.23us/req)  peak 233MiB
+    nginx    proxy      h3              284836 req/s  mean    4.68ms  max    27.36ms  errors 0  cpu 3.34 (11.71us/req)  peak 291MiB
+    nginx    idle-http1   10000 connections       548 bytes each  (anon 208355328 -> 213831680)  closed by server 0
+    nginx    idle-tls     10000 connections     29919 bytes each  (anon 208359424 -> 507551744)  closed by server 0
+    nginx    idle-ws      10000 connections     22276 bytes each  (anon 208355328 -> 431112192)  closed by server 0
+==> starting caddy
+    caddy    fixed      http/1.1        332327 req/s  mean    1.00ms  max    15.39ms  errors 0  cpu 6.57 (19.78us/req)  peak 32MiB
+    caddy    fixed      h2c             213913 req/s  mean    9.55ms  max   148.72ms  errors 0  cpu 6.80 (31.79us/req)  peak 68MiB
+    caddy    fixed      h2              217999 req/s  mean    9.35ms  max   150.62ms  errors 0  cpu 6.80 (31.18us/req)  peak 73MiB
+    caddy    fixed      h3              380106 req/s  mean    5.40ms  max    56.41ms  errors 0  cpu 6.86 (18.05us/req)  peak 117MiB
+    caddy    static     http/1.1        148023 req/s  mean    2.23ms  max    32.10ms  errors 0  cpu 6.78 (45.81us/req)  peak 36MiB
+    caddy    static     h2c             108558 req/s  mean   18.75ms  max   299.89ms  errors 0  cpu 6.83 (62.87us/req)  peak 89MiB
+    caddy    static     h2              104425 req/s  mean   19.42ms  max   429.62ms  errors 0  cpu 6.80 (65.16us/req)  peak 86MiB
+    caddy    static     h3              151968 req/s  mean   13.40ms  max   103.52ms  errors 0  cpu 6.89 (45.34us/req)  peak 106MiB
+    caddy    proxy      http/1.1        120185 req/s  mean    2.21ms  max    28.40ms  errors 0  cpu 6.66 (55.46us/req)  peak 51MiB
+    caddy    proxy      h2c              87742 req/s  mean   23.27ms  max   167.13ms  errors 0  cpu 6.87 (78.28us/req)  peak 247MiB
+    caddy    proxy      h2               84521 req/s  mean   24.08ms  max   191.19ms  errors 0  cpu 6.77 (80.06us/req)  peak 264MiB
+    caddy    proxy      h3               97245 req/s  mean   20.94ms  max   147.65ms  errors 0  cpu 6.71 (69.00us/req)  peak 273MiB
+    caddy    idle-http1   10000 connections     20695 bytes each  (anon 11554816 -> 218501120)  closed by server 0
+    caddy    idle-tls     10000 connections     46945 bytes each  (anon 12820480 -> 482275328)  closed by server 0
+    caddy    idle-ws      10000 connections    102751 bytes each  (anon 12644352 -> 1040158720)  closed by server 0
+    traefik  fixed      http/1.1  skipped: traefik cannot serve it
+    traefik  fixed      h2c       skipped: traefik cannot serve it
+    traefik  fixed      h2        skipped: traefik cannot serve it
+    traefik  fixed      h3        skipped: traefik cannot serve it
+    traefik  static     http/1.1  skipped: traefik cannot serve it
+    traefik  static     h2c       skipped: traefik cannot serve it
+    traefik  static     h2        skipped: traefik cannot serve it
+    traefik  static     h3        skipped: traefik cannot serve it
+==> starting traefik
+    traefik  proxy      http/1.1  error: fitbench-server did not answer at http://127.0.0.1:8080/proxy within 30s; its last logs:
+[90m2026-12-17T14:10:25Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+
+    traefik  proxy      h2c       error: fitbench-server did not answer at http://127.0.0.1:8080/proxy within 30s; its last logs:
+[90m2026-12-17T14:10:25Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+
+    traefik  proxy      h2        error: fitbench-server did not answer at http://127.0.0.1:8080/proxy within 30s; its last logs:
+[90m2026-12-17T14:10:25Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+
+    traefik  proxy      h3        error: fitbench-server did not answer at http://127.0.0.1:8080/proxy within 30s; its last logs:
+[90m2026-12-17T14:10:25Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+
+    traefik  idle-http1  error: fitbench-server did not answer at http://127.0.0.1:8080/proxy within 30s; its last logs:
+[90m2026-12-17T14:10:55Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+
+    traefik  idle-tls     10000 connections     42224 bytes each  (anon 20000768 -> 442236928)  closed by server 0
+    traefik  idle-ws      10000 connections    124419 bytes each  (anon 20013056 -> 1264201728)  closed by server 0
+    envoy    static     http/1.1  skipped: envoy cannot serve it
+    envoy    static     h2c       skipped: envoy cannot serve it
+    envoy    static     h2        skipped: envoy cannot serve it
+    envoy    static     h3        skipped: envoy cannot serve it
+==> starting envoy
+    envoy    fixed      http/1.1        379731 req/s  mean    0.66ms  max     4.95ms  errors 0  cpu 6.98 (18.38us/req)  peak 23MiB
+    envoy    fixed      h2c             899062 req/s  mean    2.32ms  max     5.13ms  errors 0  cpu 6.98 (7.76us/req)  peak 40MiB
+    envoy    fixed      h2              871626 req/s  mean    2.37ms  max    13.06ms  errors 0  cpu 6.98 (8.01us/req)  peak 42MiB
+    envoy    fixed      h3              314707 req/s  mean    6.52ms  max   119.77ms  errors 0  cpu 6.98 (22.19us/req)  peak 1430MiB
+    envoy    proxy      http/1.1        144217 req/s  mean    1.76ms  max    10.07ms  errors 0  cpu 6.83 (47.37us/req)  peak 29MiB
+    envoy    proxy      h2c             233109 req/s  mean    8.81ms  max    30.91ms  errors 0  cpu 6.95 (29.81us/req)  peak 94MiB
+    envoy    proxy      h2              231406 req/s  mean    8.90ms  max    38.82ms  errors 0  cpu 6.98 (30.18us/req)  peak 94MiB
+    envoy    proxy      h3               63440 req/s  mean   32.30ms  max    89.79ms  errors 0  cpu 6.98 (110.09us/req)  peak 119MiB
+    envoy    idle-http1   10000 connections     16505 bytes each  (anon 17760256 -> 182808576)  closed by server 0
+    envoy    idle-tls     10000 connections     21469 bytes each  (anon 17760256 -> 232448000)  closed by server 0
+    envoy    idle-ws      10000 connections     50529 bytes each  (anon 17686528 -> 522973184)  closed by server 0
+    gately   fixed      http/1.1  skipped: gately cannot serve it
+    gately   fixed      h2c       skipped: gately cannot serve it
+    gately   fixed      h2        skipped: gately cannot serve it
+    gately   fixed      h3        skipped: gately cannot serve it
+    gately   static     http/1.1  skipped: gately cannot serve it
+    gately   static     h2c       skipped: gately cannot serve it
+    gately   static     h2        skipped: gately cannot serve it
+    gately   static     h3        skipped: gately cannot serve it
+    gately   proxy      h2c       skipped: gately cannot serve it over h2c
+==> starting gately
+    gately   proxy      http/1.1        146069 req/s  mean    1.77ms  max    12.37ms  errors 0  cpu 6.92 (47.39us/req)  peak 83MiB
+    gately   proxy      h2               71382 req/s  mean   28.56ms  max   184.16ms  errors 0  cpu 6.80 (95.24us/req)  peak 345MiB
+    gately   proxy      h3               55794 req/s  mean   36.74ms  max   191.82ms  errors 0  cpu 6.79 (121.69us/req)  peak 357MiB
+    gately   idle-http1   10000 connections     25528 bytes each  (anon 30699520 -> 285978624)  closed by server 0
+    gately   idle-tls     10000 connections     47247 bytes each  (anon 30584832 -> 503054336)  closed by server 0
+    gately   idle-ws      10000 connections     54958 bytes each  (anon 29085696 -> 578662400)  closed by server 0
+==> starting fit
+    fit      fixed      http/1.1        725142 req/s  mean    0.31ms  max    10.07ms  errors 0  cpu 6.41 (8.84us/req)  peak 20MiB  goroutines 141
+    fit      fixed      h2c            4287708 req/s  mean    0.40ms  max     3.89ms  errors 0  cpu 6.98 (1.63us/req)  peak 26MiB  goroutines 176
+    fit      fixed      h2             3991967 req/s  mean    0.43ms  max     4.16ms  errors 0  cpu 6.98 (1.75us/req)  peak 23MiB  goroutines 205
+    fit      fixed      h3             2657573 req/s  mean    0.73ms  max     9.46ms  errors 0  cpu 6.57 (2.47us/req)  peak 39MiB  goroutines 359
+    fit      static     http/1.1        725921 req/s  mean    0.25ms  max     8.11ms  errors 0  cpu 6.81 (9.38us/req)  peak 19MiB  goroutines 139
+    fit      static     h2c            2964620 req/s  mean    0.59ms  max     4.57ms  errors 0  cpu 6.97 (2.35us/req)  peak 27MiB  goroutines 166
+    fit      static     h2             2480538 req/s  mean    0.69ms  max     4.05ms  errors 0  cpu 6.97 (2.81us/req)  peak 28MiB  goroutines 216
+    fit      static     h3             1566049 req/s  mean    1.24ms  max    12.93ms  errors 0  cpu 6.95 (4.44us/req)  peak 158MiB  goroutines 507
+    fit      proxy      http/1.1        253899 req/s  mean    1.01ms  max     8.57ms  errors 0  cpu 5.71 (22.50us/req)  peak 28MiB  goroutines 526
+    fit      proxy      h2c             238319 req/s  mean    8.59ms  max    33.38ms  errors 0  cpu 6.29 (26.40us/req)  peak 123MiB  goroutines 1479
+    fit      proxy      h2              232477 req/s  mean    8.80ms  max    32.07ms  errors 0  cpu 6.51 (28.01us/req)  peak 68MiB  goroutines 1131
+    fit      proxy      h3              245720 req/s  mean    8.33ms  max    53.22ms  errors 0  cpu 5.79 (23.57us/req)  peak 92MiB  goroutines 1170
+    fit      idle-http1   10000 connections      1518 bytes each  (anon 9838592 -> 25018368)  closed by server 0
+    fit      idle-tls     10000 connections      9723 bytes each  (anon 9527296 -> 106762240)  closed by server 0
+    fit      idle-ws      10000 connections      6432 bytes each  (anon 7778304 -> 72101888)  closed by server 0
+
+req/s                          nginx         caddy       traefik         envoy        gately           fit
+fixed http/1.1                765183        332327             -        379731             -        725142
+fixed h2c                     589683        213913             -        899062             -       4287708
+fixed h2                      883107        217999             -        871626             -       3991967
+fixed h3                     2358301        380106             -        314707             -       2657573
+static http/1.1               601500        148023             -             -             -        725921
+static h2c                    471365        108558             -             -             -       2964620
+static h2                     694458        104425             -             -             -       2480538
+static h3                    1445765        151968             -             -             -       1566049
+proxy http/1.1                253184        120185         error        144217        146069        253899
+proxy h2c                     247662         87742         error        233109             -        238319
+proxy h2                      244794         84521         error        231406         71382        232477
+proxy h3                      284836         97245         error         63440         55794        245720
+
+cpu us/req                     nginx         caddy       traefik         envoy        gately           fit
+fixed http/1.1                  8.34         19.78             -         18.38             -          8.84
+fixed h2c                      11.85         31.79             -          7.76             -          1.63
+fixed h2                        7.91         31.18             -          8.01             -          1.75
+fixed h3                        2.81         18.05             -         22.19             -          2.47
+static http/1.1                11.61         45.81             -             -             -          9.38
+static h2c                     14.82         62.87             -             -             -          2.35
+static h2                      10.05         65.16             -             -             -          2.81
+static h3                       4.83         45.34             -             -             -          4.44
+proxy http/1.1                 19.06         55.46         error         47.37         47.39         22.50
+proxy h2c                      23.43         78.28         error         29.81             -         26.40
+proxy h2                       23.23         80.06         error         30.18         95.24         28.01
+proxy h3                       11.71         69.00         error        110.09        121.69         23.57
+
+peak anon MiB                  nginx         caddy       traefik         envoy        gately           fit
+fixed http/1.1                   197            32             -            23             -            20
+fixed h2c                        198            68             -            40             -            26
+fixed h2                         201            73             -            42             -            23
+fixed h3                         284           117             -          1430             -            39
+static http/1.1                  197            36             -             -             -            19
+static h2c                       198            89             -             -             -            27
+static h2                        201            86             -             -             -            28
+static h3                        285           106             -             -             -           158
+proxy http/1.1                   200            51         error            29            83            28
+proxy h2c                        229           247         error            94             -           123
+proxy h2                         233           264         error            94           345            68
+proxy h3                         291           273         error           119           357            92
+
+req/s per MiB                  nginx         caddy       traefik         envoy        gately           fit
+fixed http/1.1                  3879         10385             -         16535             -         35665
+fixed h2c                       2977          3168             -         22481             -        165859
+fixed h2                        4394          3005             -         20897             -        172334
+fixed h3                        8309          3245             -           220             -         68266
+static http/1.1                 3048          4113             -             -             -         37756
+static h2c                      2379          1214             -             -             -        108825
+static h2                       3451          1219             -             -             -         89933
+static h3                       5080          1440             -             -             -          9901
+proxy http/1.1                  1266          2355         error          4954          1766          8974
+proxy h2c                       1082           355         error          2490             -          1944
+proxy h2                        1050           320         error          2466           207          3412
+proxy h3                         980           357         error           533           156          2660
+
+bytes/in-flight                nginx         caddy       traefik         envoy        gately           fit
+fixed http/1.1                  1219         86926             -         32150             -         53150
+fixed h2c                        562         29056             -         12666             -          9338
+fixed h2                        2010         31462             -         13564             -          8188
+fixed h3                       44466         54360             -        724462             -         16002
+static http/1.1                 1382        105098             -             -             -         49786
+static h2c                       586         40394             -             -             -         10036
+static h2                       2174         38280             -             -             -         10160
+static h3                      44846         48556             -             -             -         77078
+proxy http/1.1                 12386        166554         error         57702        252375         87381
+proxy h2c                      16330        121092         error         40126             -         58786
+proxy h2                       18552        129890         error         40256        165194         31124
+proxy h3                       47988        134318         error         53092        168824         43422
+
+bytes/idle conn            nginx         caddy       traefik         envoy        gately           fit
+http1                        548         20695         error         16505         25528          1518
+tls                        29919         46945         42224         21469         47247          9723
+ws                         22276        102751        124419         50529         54958          6432
+
+goroutines fit      started 46  under load at most 1479  idle-http1 45 -> 44  idle-tls 46 -> 45  idle-ws 46 -> 44
+results written to /root/fit-bench-5090/bench/results/run-20261217-135401/results.json
