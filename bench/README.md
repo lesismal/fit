@@ -148,7 +148,8 @@ their own here, and fit gains
 `static` in I12, `proxy` in I15 and the cache scenarios in I69. Gately's site here is a proxy site
 with its cache: it serves the proxy, API and cache scenarios, not files, and it has no h2c. Its
 cache does not store a request that carries cookies, as the website workload's browser headers
-do, so it does not run `edge`. Gately runs its default modules with its admin UI on loopback;
+do, so it does not run `edge`. Gately runs its default modules with its admin UI on a loopback
+port the OS picks;
 its config turns off its update check and net-traffic history and keeps its runtime log in
 memory.
 
