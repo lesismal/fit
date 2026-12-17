@@ -1,10 +1,10 @@
 ---
-created_at: "2026-12-17T20:45:39+08:00"
+created_at: "2026-12-18T00:21:00+08:00"
 created_by: lesismal
 actor: agent:dsh
 branch: main
-commit: 07ee4b2b
-note: bench 新增 Gately 对比：fitbench 的服务器增加 gately（ghcr.io/wangwanjie/gately:v0.7.7），以 JSON 配置跑代理、API、缓存场景，按服务器协议能力跳过它没有的 h2c；配置在 bench/configs/gately，plan.sh 的 all 与方案轮数同步（252 轮），中英文 bench README 与进度文档更新。未在压测机运行基准（规则 26）。
+commit: 96707ffa
+note: bench 参考 HttpArena 增加 resilience 攻击测试：fitbench 新子命令 resilience（42 个 Go 客户端攻击，按 HttpArena 的 4g/2 CPU 盒子、存活探测、峰值内存、OOM 与恢复判定，结果写 bench/results/resilience-<time>/results.json）；idleconn 增加 -serve-sink 后端；bench 配置路由映射 /proxy、/proxy/upload、/proxy/large、/ws、/parse；启动器攻击客户端与 MIT 许可；中英文 bench README、决定 047、dev-plan/progress 同步；测试已加并通过。未在压测机跑攻击（功能任务，规则 26）。
 sessions:
     - S20261215-124050
 ---
