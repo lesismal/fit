@@ -482,6 +482,7 @@ iteration's numbers in its section here and in [progress](progress.md).
 | WebRTC: SFU, WHIP and WHEP proxy, TURN | I87, I109-I111 | no | no | Packets a second a viewer and TURN relay throughput, against coturn and an SFU |
 | Sync | I163-I222 | yes (2026-11-11, `sync-2026-11-11b`) | yes (I193, I165b, `131c08c1`) | First at 98.1 |
 | BitTorrent | I196-I205, I210 | yes (2026-11-09, `bt-2026-11-09`) | partial (fib A89: one torrent's download 470 to 2,687 MiB/s) | I205's download was 0.68-0.73 times anacrolix's MiB/s: run `bench/bt.sh` again on fib after A89 |
+| Resilience attacks | — | yes (2026-12-18, `resilience-final`) | no | nginx 36/36, Caddy 32.5/36, Traefik 27/36, Envoy 30/36, Gately 19.5/28, fit 36/36 (decision 049); remaining h2c frame floods, Gately header/body limits, Traefik and Envoy slow/range OOMs; normal round after limits in `run-20261218-tuned` |
 
 Open, by the table: HTTP/3 for the website; HTTP/1.1 in W1 and at high rate; the 20-32 KiB static
 gap; kernel TLS offload; HTTP/2 upstreams; compression and middleware under load; WebSocket,

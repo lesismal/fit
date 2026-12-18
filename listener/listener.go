@@ -85,11 +85,16 @@ type binding struct {
 	// does; a reload that changes it binds it anew, since the TLS
 	// configuration is fixed once the binding is made.
 	clientAuth [sha256.Size]byte
-	// maxHeaderBytes, maxBodyBytes and maxStreamedBodyBytes are the limits
-	// its handlers were made with; a reload that changes them binds it anew.
+	// maxHeaderBytes, maxBodyBytes, maxStreamedBodyBytes and maxChunks are
+	// the limits its handlers were made with; a reload that changes them
+	// binds it anew.
 	maxHeaderBytes       int
 	maxBodyBytes         int64
 	maxStreamedBodyBytes int64
+	maxChunks            int
+	maxHTTP2Streams      int
+	streamResetBurst     int
+	streamResetRate      int
 	// proxyTrusted are the addresses its HTTP takes PROXY headers from, and
 	// socks identifies its SOCKS rules; a reload that changes either binds
 	// it anew.
@@ -138,7 +143,9 @@ func (b *binding) same(l *runtime.Listener) bool {
 	return b.name == l.Name && b.address == l.Address && slices.Equal(b.protocols, l.Protocols) &&
 		(b.certs.Load() != nil) == (l.Certificates != nil) &&
 		b.maxHeaderBytes == l.MaxHeaderBytes && b.maxBodyBytes == l.MaxBodyBytes &&
-		b.maxStreamedBodyBytes == l.MaxStreamedBodyBytes &&
+		b.maxStreamedBodyBytes == l.MaxStreamedBodyBytes && b.maxChunks == l.MaxChunks &&
+		b.maxHTTP2Streams == l.MaxHTTP2Streams && b.streamResetBurst == l.HTTP2StreamResetBurst &&
+		b.streamResetRate == l.HTTP2StreamResetRate &&
 		slices.Equal(b.proxyTrusted, l.ProxyTrusted) && b.socks == l.SOCKS.Key() &&
 		b.clientAuth == clientAuthSum(l) && b.maxTLSVersion == l.MaxTLSVersion && b.mptcp == l.MPTCP
 }
@@ -271,7 +278,9 @@ const maxPortZeroBinds = 8
 // bindOnce is bind's one try.
 func (s *Server) bindOnce(l *runtime.Listener, shared bool) (*binding, error) {
 	b := &binding{index: -1, udpIndex: -1, name: l.Name, address: l.Address, protocols: l.Protocols,
-		maxHeaderBytes: l.MaxHeaderBytes, maxBodyBytes: l.MaxBodyBytes, maxStreamedBodyBytes: l.MaxStreamedBodyBytes, clientAuth: clientAuthSum(l), proxyTrusted: l.ProxyTrusted, socks: l.SOCKS.Key(),
+		maxHeaderBytes: l.MaxHeaderBytes, maxBodyBytes: l.MaxBodyBytes, maxStreamedBodyBytes: l.MaxStreamedBodyBytes, maxChunks: l.MaxChunks,
+		maxHTTP2Streams: l.MaxHTTP2Streams, streamResetBurst: l.HTTP2StreamResetBurst, streamResetRate: l.HTTP2StreamResetRate,
+		clientAuth: clientAuthSum(l), proxyTrusted: l.ProxyTrusted, socks: l.SOCKS.Key(),
 		mptcp: l.MPTCP, kernelTLS: s.kernelTLSFor(l), maxTLSVersion: l.MaxTLSVersion}
 	b.setAccess(l)
 	b.filter = b.accept.Allows
@@ -697,6 +706,10 @@ func httpConfig(l *runtime.Listener) fibhttp.Config {
 	c.MaxHeaderBytes = l.MaxHeaderBytes
 	c.MaxBodyBytes = l.MaxBodyBytes
 	c.MaxStreamedBodyBytes = l.MaxStreamedBodyBytes
+	c.MaxChunks = l.MaxChunks
+	c.MaxConcurrentStreams = uint32(l.MaxHTTP2Streams)
+	c.StreamResetBurst = l.HTTP2StreamResetBurst
+	c.StreamResetRate = l.HTTP2StreamResetRate
 	// A body past the threshold reaches its handler as it arrives, so that
 	// the proxy can pass an upload on without holding it whole; smaller ones
 	// arrive whole, as most do.

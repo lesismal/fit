@@ -2900,9 +2900,23 @@
     "config.Limits": {
       "additionalProperties": false,
       "properties": {
+        "http2_stream_reset_burst": {
+          "description": "How many HTTP/2 streams a client may reset, or have the server reset for a stream error, in a burst before the connection ends with GOAWAY. 0 means fib's default of 1000; below zero, no limit.",
+          "type": "integer"
+        },
+        "http2_stream_reset_rate": {
+          "description": "How many HTTP/2 resets the burst token bucket refills a second. 0 means fib's default of 100; below zero, no limit.",
+          "type": "integer"
+        },
         "max_body_bytes": {
           "default": 16777216,
           "description": "The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0.",
+          "minimum": 0,
+          "type": "integer",
+          "x-fit-common": true
+        },
+        "max_chunks": {
+          "description": "The most chunks an HTTP/1 chunked request body may carry. A request with more is answered 413 when its body is held whole, and its streamed body ends with ErrBodyTooLarge. 0, no limit, when left out.",
           "minimum": 0,
           "type": "integer"
         },
@@ -2915,6 +2929,11 @@
         "max_header_bytes": {
           "default": 1048576,
           "description": "The largest request header a listener takes; a larger one gets 431. 1 MiB when left out or 0.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_http2_streams": {
+          "description": "The most HTTP/2 streams one connection may have open at once. 0 means 250, fib's default. HTTP/3 has its own limits.",
           "minimum": 0,
           "type": "integer"
         },
@@ -2936,7 +2955,8 @@
           "default": 1073741824,
           "description": "The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB.",
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "x-fit-common": true
         },
         "max_write_queue_bytes": {
           "default": 33554432,
@@ -7003,6 +7023,11 @@
         "max_file_bytes": {
           "default": 1048576,
           "description": "The largest file kept in memory, in bytes; 1 MiB when left out.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "max_ranges": {
+          "description": "The most ranges one Range request may ask for; a request with more gets 416. 0, no limit, when left out. Several ranges are answered as multipart/byteranges from memory, or with the whole file when it is sent from disk, as RFC 9110 allows.",
           "minimum": 0,
           "type": "integer"
         },

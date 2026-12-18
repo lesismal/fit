@@ -45,3 +45,32 @@ func TestLimitsStreamedBodyBytes(t *testing.T) {
 		t.Error("a negative max_streamed_body_bytes was taken")
 	}
 }
+
+func TestLimitsMaxChunks(t *testing.T) {
+	c, err := Load([]byte(`{"listeners": [{"name": "a", "address": ":1"}], "limits": {"max_chunks": 1024}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Limits.MaxChunks; got != 1024 {
+		t.Errorf("loaded max_chunks = %d, want 1024", got)
+	}
+	if _, err := Load([]byte(`{"listeners": [{"name": "a", "address": ":1"}], "limits": {"max_chunks": -1}}`)); err == nil {
+		t.Error("a negative max_chunks was taken")
+	}
+}
+
+func TestLimitsHTTP2(t *testing.T) {
+	c, err := Load([]byte(`{"listeners": [{"name": "a", "address": ":1"}], "limits": {"max_http2_streams": 32, "http2_stream_reset_burst": 100, "http2_stream_reset_rate": 10}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Limits.MaxHTTP2Streams != 32 || c.Limits.HTTP2StreamResetBurst != 100 || c.Limits.HTTP2StreamResetRate != 10 {
+		t.Fatalf("loaded HTTP/2 limits = %d/%d/%d", c.Limits.MaxHTTP2Streams, c.Limits.HTTP2StreamResetBurst, c.Limits.HTTP2StreamResetRate)
+	}
+	if _, err := Load([]byte(`{"listeners": [{"name": "a", "address": ":1"}], "limits": {"max_http2_streams": -1}}`)); err == nil {
+		t.Error("a negative max_http2_streams was taken")
+	}
+	if _, err := Load([]byte(`{"listeners": [{"name": "a", "address": ":1", "protocols": ["h2c"]}], "limits": {"http2_stream_reset_burst": -1}}`)); err != nil {
+		t.Errorf("a negative reset burst, meaning no limit, was refused: %v", err)
+	}
+}

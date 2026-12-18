@@ -151,6 +151,9 @@ func run(ctx context.Context, args []string) error {
 	if len(args) > 0 && args[0] == "plan" {
 		return runPlan(args[1:], os.Stdout)
 	}
+	if len(args) > 0 && args[0] == "resilience" {
+		return runResilience(ctx, args[1:])
+	}
 	flags := flag.NewFlagSet("fitbench", flag.ContinueOnError)
 	h := &harness{images: map[string]string{}}
 	serverList := flags.String("servers", "nginx,caddy,traefik,envoy,gately,fit", "the servers to run")
@@ -333,26 +336,7 @@ func run(ctx context.Context, args []string) error {
 		host, port, _ := net.SplitHostPort(addr)
 		vars["{{"+name+"_HOST}}"], vars["{{"+name+"_PORT}}"] = host, port
 	}
-	certDir := filepath.Join(h.work, "certs")
-	if err := writeCert(certDir); err != nil {
-		return err
-	}
-	// Gately's uploaded certificate is embedded in its JSON config, so
-	// that it serves TLS as soon as it starts.
-	certPEM, err := os.ReadFile(filepath.Join(certDir, "cert.pem"))
-	if err != nil {
-		return err
-	}
-	keyPEM, err := os.ReadFile(filepath.Join(certDir, "key.pem"))
-	if err != nil {
-		return err
-	}
-	jsonString := func(data []byte) string {
-		b, _ := json.Marshal(string(data))
-		return string(b[1 : len(b)-1])
-	}
-	vars["{{CERT_PEM}}"], vars["{{KEY_PEM}}"] = jsonString(certPEM), jsonString(keyPEM)
-	if err := h.renderConfigs(vars); err != nil {
+	if err := h.renderConfigsWithCert(vars); err != nil {
 		return err
 	}
 	if err := writeData(h.data); err != nil {
@@ -432,9 +416,7 @@ func run(ctx context.Context, args []string) error {
 	// Both backends run whatever is chosen: nginx will not start while a
 	// name in its config does not resolve.
 	step("starting the WebSocket backend")
-	wsArgs := append(append([]string{"run", "-d", "--name", wsBackendName, "--ulimit", "nofile=1048576:1048576",
-		"-v", filepath.Join(h.work, "idleconn") + ":/usr/local/bin/idleconn:ro"}, h.netArgs...), h.backendCPUs...)
-	if _, err := docker(ctx, append(wsArgs, h.baseImage, "/usr/local/bin/idleconn", "-serve-ws", ":9001")...); err != nil {
+	if err := h.startIdleconn(ctx, wsBackendName, h.backendCPUs, "-serve-ws", ":9001"); err != nil {
 		return err
 	}
 
@@ -581,17 +563,44 @@ func moduleRoot() (string, error) {
 // buildTools builds fit and idleconn for Linux on Docker's architecture,
 // statically, to be mounted into the base image.
 func (h *harness) buildTools(ctx context.Context, root, arch string) error {
+	return h.buildToolsNamed(ctx, root, arch, []toolSpec{
+		{"fit", "./cmd/fit"},
+		{"idleconn", "./bench/cmd/idleconn"},
+	})
+}
+
+// toolSpec is one Go program built for the Linux host.
+type toolSpec struct{ name, pkg string }
+
+// buildResilienceTools builds fit, idleconn and the resilience attack client
+// for Linux on Docker's architecture.
+func (h *harness) buildResilienceTools(ctx context.Context, root, arch string) error {
+	return h.buildToolsNamed(ctx, root, arch, []toolSpec{
+		{"fit", "./cmd/fit"},
+		{"idleconn", "./bench/cmd/idleconn"},
+		{"resilienceattacker", "./bench/cmd/resilienceattacker"},
+	})
+}
+
+func (h *harness) buildToolsNamed(ctx context.Context, root, arch string, tools []toolSpec) error {
 	goarch := map[string]string{"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64", "amd64": "amd64"}[arch]
 	if goarch == "" {
 		return fmt.Errorf("docker architecture %q is not one fitbench knows", arch)
 	}
-	step("building fit and idleconn for linux/" + goarch)
-	for name, pkg := range map[string]string{"fit": "./cmd/fit", "idleconn": "./bench/cmd/idleconn"} {
-		cmd := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(h.work, name), pkg)
+	if err := os.MkdirAll(h.work, 0o755); err != nil {
+		return err
+	}
+	names := make([]string, len(tools))
+	for i, t := range tools {
+		names[i] = t.name
+	}
+	step("building " + strings.Join(names, ", ") + " for linux/" + goarch)
+	for _, t := range tools {
+		cmd := exec.CommandContext(ctx, "go", "build", "-o", filepath.Join(h.work, t.name), t.pkg)
 		cmd.Dir = root
 		cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH="+goarch, "CGO_ENABLED=0")
 		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("building %s: %v\n%s", name, err, out)
+			return fmt.Errorf("building %s: %v\n%s", t.name, err, out)
 		}
 	}
 	return nil
@@ -600,11 +609,20 @@ func (h *harness) buildTools(ctx context.Context, root, arch string) error {
 // copyTools takes fit and idleconn from dir, built elsewhere for this host,
 // for a host without Go.
 func (h *harness) copyTools(dir string) error {
-	step("taking fit and idleconn from " + dir)
+	return h.copyToolsNamed(dir, []string{"fit", "idleconn"})
+}
+
+// copyResilienceTools takes fit, idleconn and the attack client from dir.
+func (h *harness) copyResilienceTools(dir string) error {
+	return h.copyToolsNamed(dir, []string{"fit", "idleconn", "resilienceattacker"})
+}
+
+func (h *harness) copyToolsNamed(dir string, names []string) error {
+	step("taking " + strings.Join(names, ", ") + " from " + dir)
 	if err := os.MkdirAll(h.work, 0o755); err != nil {
 		return err
 	}
-	for _, name := range []string{"fit", "idleconn"} {
+	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			return err
@@ -639,6 +657,31 @@ func (h *harness) renderConfigs(vars map[string]string) error {
 		}
 		return os.WriteFile(filepath.Join(dst, rel), []byte(s), 0o644)
 	})
+}
+
+// renderConfigsWithCert writes the harness's throwaway certificate and
+// renders the configs, embedding it as an uploaded certificate for Gately
+// (which reads a file-source certificate only at its first 30s check).
+func (h *harness) renderConfigsWithCert(vars map[string]string) error {
+	certDir := filepath.Join(h.work, "certs")
+	if err := writeCert(certDir); err != nil {
+		return err
+	}
+	certPEM, err := os.ReadFile(filepath.Join(certDir, "cert.pem"))
+	if err != nil {
+		return err
+	}
+	keyPEM, err := os.ReadFile(filepath.Join(certDir, "key.pem"))
+	if err != nil {
+		return err
+	}
+	vars["{{CERT_PEM}}"], vars["{{KEY_PEM}}"] = jsonStringContent(certPEM), jsonStringContent(keyPEM)
+	return h.renderConfigs(vars)
+}
+
+func jsonStringContent(data []byte) string {
+	b, _ := json.Marshal(string(data))
+	return string(b[1 : len(b)-1])
 }
 
 // describeHost records the hardware and the load generators' versions, as
@@ -692,8 +735,34 @@ func firstLine(out, prefix string) string {
 
 // start runs s in a container called name.
 func (h *harness) start(ctx context.Context, s server, name string, cpus []string) error {
-	args := append([]string{"run", "-d", "--name", name, "--ulimit", "nofile=1048576:1048576"}, h.netArgs...)
+	return h.startWith(ctx, s, name, cpus, startOptions{nofile: "1048576:1048576"})
+}
+
+// startOptions are the container limits a start may add beyond the harness's
+// usual ones.
+type startOptions struct {
+	nofile string // "soft:hard", empty for the harness's default
+	memory string // Docker's --memory and --memory-swap, empty for none
+	init   bool   // run with Docker's --init
+}
+
+// startWith runs s in a container called name with the given limits.
+func (h *harness) startWith(ctx context.Context, s server, name string, cpus []string, o startOptions) error {
+	if o.nofile == "" {
+		o.nofile = "1048576:1048576"
+	}
+	args := []string{"run", "-d", "--name", name, "--ulimit", "nofile=" + o.nofile}
+	if o.memory != "" {
+		args = append(args, "--memory", o.memory, "--memory-swap", o.memory)
+	}
+	if o.init {
+		args = append(args, "--init")
+	}
+	args = append(args, h.netArgs...)
 	args = append(args, cpus...)
+	for _, e := range s.env {
+		args = append(args, "-e", e)
+	}
 	for _, m := range s.mounts {
 		src := filepath.Join(h.work, "configs", m[0])
 		switch m[0] {
@@ -716,6 +785,19 @@ func (h *harness) start(ctx context.Context, s server, name string, cpus []strin
 	args = append(args, image)
 	args = append(args, s.cmd...)
 	_, err := docker(ctx, args...)
+	return err
+}
+
+// startIdleconn runs idleconn from the work directory in the base image,
+// as a WebSocket or resilience backend.
+func (h *harness) startIdleconn(ctx context.Context, name string, cpus []string, args ...string) error {
+	runArgs := []string{"run", "-d", "--name", name, "--ulimit", "nofile=1048576:1048576",
+		"-v", filepath.Join(h.work, "idleconn") + ":/usr/local/bin/idleconn:ro"}
+	runArgs = append(runArgs, h.netArgs...)
+	runArgs = append(runArgs, cpus...)
+	runArgs = append(runArgs, h.baseImage, "/usr/local/bin/idleconn")
+	runArgs = append(runArgs, args...)
+	_, err := docker(ctx, runArgs...)
 	return err
 }
 

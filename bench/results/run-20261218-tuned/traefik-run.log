@@ -1,0 +1,100 @@
+==> taking fit, idleconn from /root/fit-resilience-5090/bin
+==> building the load generator image
+==> starting the load generators
+==> building and starting the HTTP/3 load generators
+==> starting the proxy backend
+==> starting the WebSocket backend
+==> starting the cache backend
+    traefik  fixed      http/1.1  skipped: traefik cannot serve it
+    traefik  fixed      h2c       skipped: traefik cannot serve it
+    traefik  fixed      h2        skipped: traefik cannot serve it
+    traefik  fixed      h3        skipped: traefik cannot serve it
+    traefik  static     http/1.1  skipped: traefik cannot serve it
+    traefik  static     h2c       skipped: traefik cannot serve it
+    traefik  static     h2        skipped: traefik cannot serve it
+    traefik  static     h3        skipped: traefik cannot serve it
+==> starting traefik
+    traefik  proxy      http/1.1        160242 req/s  mean    1.64ms  max    28.07ms  errors 0  cpu 6.89 (42.99us/req)  peak 111MiB
+    traefik  proxy      h2c             105586 req/s  mean   19.39ms  max   102.87ms  errors 0  cpu 6.95 (65.81us/req)  peak 592MiB
+    traefik  proxy      h2              104456 req/s  mean   19.58ms  max   110.44ms  errors 0  cpu 6.95 (66.53us/req)  peak 579MiB
+    traefik  proxy      h3              129631 req/s  mean   15.80ms  max    67.32ms  errors 0  cpu 6.93 (53.49us/req)  peak 607MiB
+    traefik  idle-http1   10000 connections     21859 bytes each  (anon 20111360 -> 238698496)  closed by server 0
+    traefik  idle-tls     10000 connections     47602 bytes each  (anon 20389888 -> 496414720)  closed by server 0
+    traefik  idle-ws      10000 connections    120624 bytes each  (anon 20418560 -> 1226653696)  closed by server 0
+
+req/s                        traefik
+fixed http/1.1                     -
+fixed h2c                          -
+fixed h2                           -
+fixed h3                           -
+static http/1.1                    -
+static h2c                         -
+static h2                          -
+static h3                          -
+proxy http/1.1                160242
+proxy h2c                     105586
+proxy h2                      104456
+proxy h3                      129631
+
+cpu us/req                   traefik
+fixed http/1.1                     -
+fixed h2c                          -
+fixed h2                           -
+fixed h3                           -
+static http/1.1                    -
+static h2c                         -
+static h2                          -
+static h3                          -
+proxy http/1.1                 42.99
+proxy h2c                      65.81
+proxy h2                       66.53
+proxy h3                       53.49
+
+peak anon MiB                traefik
+fixed http/1.1                     -
+fixed h2c                          -
+fixed h2                           -
+fixed h3                           -
+static http/1.1                    -
+static h2c                         -
+static h2                          -
+static h3                          -
+proxy http/1.1                   111
+proxy h2c                        592
+proxy h2                         579
+proxy h3                         607
+
+req/s per MiB                traefik
+fixed http/1.1                     -
+fixed h2c                          -
+fixed h2                           -
+fixed h3                           -
+static http/1.1                    -
+static h2c                         -
+static h2                          -
+static h3                          -
+proxy http/1.1                  1450
+proxy h2c                        178
+proxy h2                         181
+proxy h3                         214
+
+bytes/in-flight              traefik
+fixed http/1.1                     -
+fixed h2c                          -
+fixed h2                           -
+fixed h3                           -
+static http/1.1                    -
+static h2c                         -
+static h2                          -
+static h3                          -
+proxy http/1.1                388129
+proxy h2c                     294134
+proxy h2                      287330
+proxy h3                      301818
+
+bytes/idle conn          traefik
+http1                      21859
+tls                        47602
+ws                        120624
+
+results written to /root/fit-resilience-5090/bench/results/traefik-check2/results.json

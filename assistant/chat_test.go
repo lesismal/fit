@@ -287,7 +287,7 @@ func TestChatSummarizes(t *testing.T) {
 	// The window holds the system prompt, which names every feature, and
 	// the read tools, WebDAV's and the Admin API's among them, with some
 	// room.
-	const window = 9600
+	const window = 9800
 	long := strings.Repeat("The upstream api has backends in three zones. ", 60)
 	var summaries int
 	var mu sync.Mutex

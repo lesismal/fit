@@ -197,6 +197,69 @@ HTTP/1.1 too), and reads the latency percentiles from its per-request log; bench
 the servers by their p99. `-hold-idle N` holds N idle TLS connections open to the server during
 each run, and records how many the server closed.
 
+## Resilience attacks
+
+`fitbench resilience` runs adversarial clients against the same servers and configs, following
+HttpArena's [resilience suite](https://http-arena.com/docs/test-profiles/resilience/): the 42
+attacks of HttpArena's Go attack client. `dheat` is left out because it needs a TLS client that
+can offer finite-field DHE, which Go's `crypto/tls` cannot.
+
+Each attack gets a fresh server container capped at 4 GiB (`--memory` and `--memory-swap`), pinned
+to one physical core and its SMT sibling; the backends get another core and the attack client the
+rest. A plaintext GET to `/proxy` runs every second as the liveness probe; the cgroup's
+`memory.peak`, the container's OOM state and the time it takes to answer again after the attack
+are recorded. The backends are `idleconn -serve-sink` on 9000 and `-serve-ws` on 9001:
+`/proxy` answers 200, `/proxy/upload` reads and discards a body without buffering,
+`/proxy/vendor.js` serves the 300 KiB asset the slow-read, range-bomb, window-stall and
+abort-storm attacks use, `/proxy/large` is the 1 MiB response of the throughput download
+scenario, and `/parse` is 404, so the parser-differential attacks — which need a server that
+parses request bodies — are reported as `no-endpoint` and not scored. Gately is skipped for the
+h2c attacks; it has no h2c listener.
+
+The attacks use the servers' routes on 8080, the h2c listener on 8081, the TLS listener on 8443
+and `/ws`. `abort-storm` and `fd-exhaustion` cut the server's open-file limit to 4096, and
+`abort-storm` runs under Docker's init. The verdicts are `survived` (pass), `degraded` (shed load
+then recovered, half a point), `hung`, `crashed`, `oom-killed` and `error`; `no-endpoint` and
+`skipped` attacks are not counted. The suite is destructive and needs the host to itself; it is
+not part of the throughput plan.
+
+The 300 KiB asset is written into the shared www volume for the run. nginx, Caddy and fit serve
+that path from their static handler, as HttpArena serves `/static/vendor.js`; Traefik, Envoy and
+Gately proxy it from the sink. `pipelining-flood` uses `/fixed` on the servers that have that
+direct response and `/proxy` on the others.
+
+The server configs carry the limits that keep the 4 GiB box from being the first limit, while the
+throughput scenarios still use their normal requests:
+
+| Server | Limits |
+| --- | --- |
+| nginx | 2 KiB + two 4 KiB request-header buffers; `max_ranges 8`; `lingering_close off`; 16 KiB proxy buffers and 4 KiB output buffers; h2c 32 streams, 1 s `send_timeout` |
+| Caddy | `max_header_size 2KB`; 16 MiB body cap; 2 s read deadline on `/proxy/upload` and 2 s write deadline on `/proxy/vendor.js`; 2 s h2c server timeouts; `GOMEMLIMIT=2GiB` |
+| Traefik | `maxHeaderBytes 2048`; h2c 32 streams and 2 s read/write timeouts; `GOMEMLIMIT=2GiB` |
+| Envoy | 16 KiB per-connection buffer on every listener and cluster; `max_request_headers_kb 4` |
+| Gately | `GOMEMLIMIT=2GiB`; the framework has no header or body limit setting |
+| fit | `max_header_bytes 8KiB`; `max_chunks 1024`; HTTP/2 reset burst 100 and rate 10; static `/proxy/vendor.js` `max_ranges 8`; `GOMEMLIMIT=2GiB` |
+
+```bash
+go run ./bench/cmd/fitbench resilience -servers fit -attacks slow-headers,slow-body
+go run ./bench/cmd/fitbench resilience -servers nginx,caddy,traefik,envoy,gately,fit
+```
+
+The default `-attacks` is every attack and the default `-servers` is all six. The box and the
+attack sizes are environment variables with HttpArena's names and defaults: `RES_MEM` (4g),
+`RES_DURATION` (45 s), `RES_MIN_DURATION` (8), `RES_SETTLE` (6), `RES_RECOVERY` (15),
+`RES_NOFILE` (4096), the connection counts `RES_CONNS`, `RES_H2_CONNS`, `RES_DECOMP_CONNS`,
+`RES_WS_CONNS`, `RES_TLS_CONNS`, `RES_ABORT_CONNS` and `RES_FD_CONNS`, `RES_FD_HOLD` (20 s), and
+the per-attack sizes (`RES_BODY_SIZE`, `RES_DRIP`, `RES_DRIP_BYTES` and the rest of HttpArena's
+Running & Tuning knobs). Results go to `bench/results/resilience-<time>/results.json`. The
+attack client is adapted from HttpArena's MIT-licensed
+[`scripts/resilience/attacker`](cmd/resilienceattacker); with `-bin`, that directory must hold
+`fit`, `idleconn` and `resilienceattacker`.
+
+The latest 4 GiB run on the 5090 is in
+[`results/resilience-final/report.md`](results/resilience-final/report.md); the normal round after
+these config limits is in [`results/run-20261218-tuned/`](results/run-20261218-tuned/).
+
 ## Aligned settings
 
 Each server's bench config sets what the servers have in common to the same value, so that

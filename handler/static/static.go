@@ -110,6 +110,7 @@ type Static struct {
 	StripPrefix   string   `json:"strip_prefix,omitempty" fit:"common" doc:"A prefix removed from the request path before it is looked up under the root; a request whose path lacks it gets 404."`
 	MaxFileBytes  int64    `json:"max_file_bytes,omitempty" min:"0" default:"1048576" doc:"The largest file kept in memory, in bytes; 1 MiB when left out."`
 	MaxCacheBytes int64    `json:"max_cache_bytes,omitempty" min:"0" default:"67108864" doc:"How many bytes of files are kept in memory at most; 64 MiB when left out."`
+	MaxRanges     int      `json:"max_ranges,omitempty" min:"0" doc:"The most ranges one Range request may ask for; a request with more gets 416. 0, no limit, when left out. Several ranges are answered as multipart/byteranges from memory, or with the whole file when it is sent from disk, as RFC 9110 allows."`
 	Precompressed []string `json:"precompressed,omitempty" fit:"common" enum:"br,zstd,gzip" doc:"Encodings whose compressed twins, name.br, name.zst and name.gz, are served in place of a file to a client that accepts them: the one it prefers by Accept-Encoding, and among equals the first listed. None when left out."`
 	Compress      []string `json:"compress,omitempty" enum:"zstd,br,gzip" doc:"Encodings a file kept in memory is also kept compressed with, for a client that accepts one: the one it prefers by Accept-Encoding, and among equals the first listed. Each copy is made once, on the file pool, at a level that makes it small (gzip 9, brotli 9, zstd's best), the first time a client asks for it, and kept until the file changes; until then the file goes as it is, for a compress middleware to compress. A file smaller than 1400 bytes, of a type that does not compress, as images and archives, or that compresses by less than a twentieth is not; nor is a ranged request answered from a copy. The copies count in max_cache_bytes. A precompressed twin on disk goes ahead of a copy. None when left out."`
 	TryFiles      []string `json:"try_files,omitempty" fit:"common" doc:"Paths tried in turn for a request, as nginx's try_files: {path} stands for the request's path, and one ending in / for a directory, served by its index file. The first that exists is served, and when none does the answer is 404; [\"{path}\", \"{path}/\", \"/index.html\"] serves a single-page app. A directory asked for without its slash is not redirected then."`
@@ -288,6 +289,10 @@ func (s *Static) ServeHTTP(c *fibhttp.Context) {
 	r := c.Request
 	if r.Method != stdhttp.MethodGet && r.Method != stdhttp.MethodHead {
 		respondError(c, stdhttp.StatusMethodNotAllowed, "Allow", "GET, HEAD")
+		return
+	}
+	if s.MaxRanges > 0 && rangeCount(r) > s.MaxRanges {
+		respondError(c, stdhttp.StatusRequestedRangeNotSatisfiable)
 		return
 	}
 	urlPath := r.URL.Path
@@ -867,6 +872,20 @@ func copyHeader(dst, src stdhttp.Header) {
 	for key, values := range src {
 		dst[key] = values
 	}
+}
+
+// rangeCount reports how many byte ranges r asks for. Other units are left
+// to ServeContent to refuse.
+func rangeCount(r *stdhttp.Request) int {
+	n := 0
+	for _, value := range r.Header.Values("Range") {
+		value = strings.TrimSpace(value)
+		if !strings.HasPrefix(strings.ToLower(value), "bytes=") {
+			continue
+		}
+		n += strings.Count(value, ",") + 1
+	}
+	return n
 }
 
 // hasConditions reports whether r asks for anything but the whole file as it

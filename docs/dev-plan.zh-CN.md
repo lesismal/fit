@@ -468,6 +468,7 @@ I01 建立、后续迭代逐步填充的结构。名字可以调整，但每个�
 | WebRTC：SFU、WHIP 与 WHEP 代理、TURN | I87、I109-I111 | no | no | 每个观众每秒包数与 TURN 中继吞吐，对照 coturn 与一个 SFU |
 | 数据同步 | I163-I222 | yes（2026-11-11，`sync-2026-11-11b`） | yes（I193、I165b、`131c08c1`） | 第一，98.1 |
 | BitTorrent | I196-I205、I210 | yes（2026-11-09，`bt-2026-11-09`） | partial（fib A89：单个种子下载 470 提到 2,687 MiB/s） | I205 的下载为 anacrolix 的 0.68-0.73 倍：在 A89 之后的 fib 上重跑 `bench/bt.sh` |
+| 健壮性攻击 | — | yes（2026-12-18，`resilience-final`） | no | nginx 36/36、Caddy 32.5/36、Traefik 27/36、Envoy 30/36、Gately 19.5/28、fit 36/36（决定 049）；仍有 h2c 帧洪水、Gately 请求头/请求体限制、Traefik 与 Envoy 慢读/range OOM；限制后的正常一轮在 `run-20261218-tuned` |
 
 按上表尚未完成的：网站经 HTTP/3；W1 与高速率下的 HTTP/1.1；静态文件 20-32 KiB 的差距；内核 TLS 卸载；HTTP/2 上游；
 负载下的压缩与中间件；WebSocket、`websockify`、gRPC、TCP、UDP 代理；tunnel、LLM 代理、流媒体、点播、WebRTC 与

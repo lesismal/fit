@@ -2326,3 +2326,14 @@ chunk，尽管该正文已超过阈值、本应改走流式。Go 客户端发送
 **改动。** 开启 `StreamRequestBody` 且 `MaxBodyBytes` 不小于阈值时，chunk 声明超过 `MaxBodyBytes` 的 chunked 正文立即改走流式，受
 `MaxStreamedBodyBytes` 限制；`MaxBodyBytes` 小于阈值时仍然拒绝，因为此时它还不可能开始流式。fit 的 `TestStreamedBodyLimit` 随后恢复以单个
 chunk 发送这种正文的用例。
+
+## A111：HTTP/1 chunked 请求的 chunk 数量上限
+
+**状态。** 2026-12-18 在 fib（`http`，`a022e35`）提出并完成，供 fit 的 `limits.max_chunks` 使用。
+
+**问题。** fib 对整体读入的正文用 `MaxBodyBytes` 限制（包括 chunked 正文在链路上的分帧开销），对流式正文用 `MaxStreamedBodyBytes`
+限制。流式 chunked 正文解码后可以很小，发送方却可以发大量一字节 chunk 及其分帧；chunk 数量没有上限，转发正文的代理没有配置项可以在它
+花掉连接内存之前阻止这种 tiny-chunk 分帧。
+
+**改动。** `http.Config.MaxChunks` 限制 chunked 请求正文的 chunk 数：整体读入的正文超限回答 413，流式正文的解码器返回
+`ErrBodyTooLarge`。为 0 表示不限。fit 把它暴露为 `limits.max_chunks`，监听器传入 fib 的 HTTP 配置。

@@ -157,6 +157,57 @@ Admin API 自己的几个协程；短于 100ms 的峰值可能落在两次采样
 `-rate N` 让每轮保持每秒 N 个请求，所有协议都用 h2load（它也支持 HTTP/1.1），并从它的逐请求日志读出延迟分位数；
 benchreport 此时按 p99 排名。`-hold-idle N` 在每轮期间向服务器保持 N 个空闲 TLS 连接，并记录服务器关闭了多少。
 
+## 健壮性攻击
+
+`fitbench resilience` 按 HttpArena 的[健壮性测试集](https://http-arena.com/docs/test-profiles/resilience/)
+对同样的服务器和配置跑对抗性客户端：HttpArena 的 Go 攻击客户端实现的 42 个攻击。`dheat` 没有包含，因为它需要能提供
+有限域 DHE 的 TLS 客户端，而 Go 的 `crypto/tls` 做不到。
+
+每个攻击都用一个新的服务器容器：内存限制 4 GiB（`--memory` 与 `--memory-swap`），绑在一个物理核及其 SMT 兄弟线程上；
+后端拿另一个核，其余 CPU 给攻击客户端。每秒用一个明文 GET `/proxy` 探测存活；记录 cgroup 的 `memory.peak`、容器的 OOM
+状态，以及攻击停止后多久重新应答。后端是 9000 端口上的 `idleconn -serve-sink` 和 9001 端口上的 `-serve-ws`：
+`/proxy` 返回 200，`/proxy/upload` 边读边丢弃请求体而不缓冲，`/proxy/vendor.js` 返回慢读、Range、窗口挂死和
+abort-storm 攻击使用的 300 KiB 资源，`/proxy/large` 是吞吐下载场景的 1 MiB 响应，`/parse` 返回 404，因此需要服务器解析
+请求体的解析器差异攻击记为 `no-endpoint`、不计分。Gately 没有 h2c 监听，h2c 攻击对它跳过。
+
+攻击使用服务器在 8080 上的路由、8081 的 h2c 监听、8443 的 TLS 监听和 `/ws`。`abort-storm` 与 `fd-exhaustion`
+把服务器的文件描述符上限降到 4096，`abort-storm` 还在 Docker 的 init 下运行。判定为 `survived`（通过）、`degraded`
+（先丢负载再恢复，半分）、`hung`、`crashed`、`oom-killed` 和 `error`；`no-endpoint` 与 `skipped` 不计分。这个套件有破坏性、
+需要独占压测机，不在吞吐方案里运行。
+
+运行前把 300 KiB 资源写入共享的 www volume。nginx、Caddy 和 fit 由自己的静态处理器提供该路径，和 HttpArena 提供
+`/static/vendor.js` 一样；Traefik、Envoy 和 Gately 把它代理到 sink。`pipelining-flood` 对提供 `/fixed` 的服务器使用
+`/fixed`，其余使用 `/proxy`。
+
+各服务器配置带有让 4 GiB 盒子不先成为限制的上限，同时吞吐场景仍使用正常请求：
+
+| 服务器 | 限制 |
+| --- | --- |
+| nginx | 2 KiB 加两个 4 KiB 请求头缓冲；`max_ranges 8`；`lingering_close off`；16 KiB 代理缓冲和 4 KiB 输出缓冲；h2c 32 流、1 秒 `send_timeout` |
+| Caddy | `max_header_size 2KB`；16 MiB 请求体上限；`/proxy/upload` 2 秒读超时、`/proxy/vendor.js` 2 秒写超时；h2c 2 秒服务器超时；`GOMEMLIMIT=2GiB` |
+| Traefik | `maxHeaderBytes 2048`；h2c 32 流与 2 秒读写超时；`GOMEMLIMIT=2GiB` |
+| Envoy | 每个监听器和 cluster 的 16 KiB 每连接缓冲；`max_request_headers_kb 4` |
+| Gately | `GOMEMLIMIT=2GiB`；框架没有请求头或请求体上限设置 |
+| fit | `max_header_bytes 8KiB`；`max_chunks 1024`；HTTP/2 reset burst 100、rate 10；静态 `/proxy/vendor.js` 的 `max_ranges 8`；`GOMEMLIMIT=2GiB` |
+
+```bash
+go run ./bench/cmd/fitbench resilience -servers fit -attacks slow-headers,slow-body
+go run ./bench/cmd/fitbench resilience -servers nginx,caddy,traefik,envoy,gately,fit
+```
+
+`-attacks` 默认是全部攻击，`-servers` 默认是六个服务器。内存盒子和攻击规模用 HttpArena 的环境变量名及其默认值：
+`RES_MEM`（4g）、`RES_DURATION`（45 秒）、`RES_MIN_DURATION`（8）、`RES_SETTLE`（6）、`RES_RECOVERY`（15）、
+`RES_NOFILE`（4096）、连接数 `RES_CONNS`、`RES_H2_CONNS`、`RES_DECOMP_CONNS`、`RES_WS_CONNS`、`RES_TLS_CONNS`、
+`RES_ABORT_CONNS` 与 `RES_FD_CONNS`、`RES_FD_HOLD`（20 秒），以及各攻击的规模（`RES_BODY_SIZE`、`RES_DRIP`、
+`RES_DRIP_BYTES` 等 HttpArena「Running & Tuning」里的旋钮）。结果写到
+`bench/results/resilience-<时间>/results.json`。攻击客户端改编自 HttpArena 的 MIT 许可
+[`scripts/resilience/attacker`](cmd/resilienceattacker)；使用 `-bin` 时该目录必须含 `fit`、`idleconn` 与
+`resilienceattacker`。
+
+最近一次在 5090 上的 4 GiB 运行在
+[`results/resilience-final/report.md`](results/resilience-final/report.md)；这些配置限制之后的正常一轮在
+[`results/run-20261218-tuned/`](results/run-20261218-tuned/)。
+
 ## 对齐的设置
 
 各服务器的压测配置把它们共有的设置设成同样的值，使方案的最高档（以其 worker 数）之内，没有服务器被自身配置的限制拖累。这些

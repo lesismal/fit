@@ -1,0 +1,100 @@
+==> taking fit, idleconn from /root/fit-resilience-5090/bin
+==> building the load generator image
+==> starting the load generators
+==> building and starting the HTTP/3 load generators
+==> starting the proxy backend
+==> starting the WebSocket backend
+==> starting the cache backend
+==> starting caddy
+    caddy    fixed      http/1.1        328614 req/s  mean    0.99ms  max    14.86ms  errors 0  cpu 6.62 (20.13us/req)  peak 30MiB
+    caddy    fixed      h2c             206594 req/s  mean    9.93ms  max   177.99ms  errors 0  cpu 6.77 (32.77us/req)  peak 66MiB
+    caddy    fixed      h2              217327 req/s  mean    9.38ms  max   146.65ms  errors 0  cpu 6.82 (31.38us/req)  peak 78MiB
+    caddy    fixed      h3              374622 req/s  mean    5.49ms  max    86.62ms  errors 0  cpu 6.85 (18.29us/req)  peak 113MiB
+    caddy    static     http/1.1        146178 req/s  mean    2.25ms  max    33.21ms  errors 0  cpu 6.81 (46.58us/req)  peak 33MiB
+    caddy    static     h2c             106860 req/s  mean   19.22ms  max   277.85ms  errors 0  cpu 6.86 (64.16us/req)  peak 99MiB
+    caddy    static     h2              104309 req/s  mean   19.51ms  max   277.66ms  errors 0  cpu 6.84 (65.58us/req)  peak 89MiB
+    caddy    static     h3              156954 req/s  mean   13.01ms  max   122.02ms  errors 0  cpu 6.88 (43.84us/req)  peak 104MiB
+    caddy    proxy      http/1.1        122022 req/s  mean    2.16ms  max    19.92ms  errors 0  cpu 6.80 (55.69us/req)  peak 51MiB
+    caddy    proxy      h2c              86033 req/s  mean   23.75ms  max   162.06ms  errors 0  cpu 6.81 (79.18us/req)  peak 245MiB
+    caddy    proxy      h2               84475 req/s  mean   24.21ms  max   198.15ms  errors 0  cpu 6.84 (80.91us/req)  peak 261MiB
+    caddy    proxy      h3               97956 req/s  mean   20.86ms  max   129.09ms  errors 0  cpu 6.79 (69.36us/req)  peak 276MiB
+    caddy    idle-http1   10000 connections     21914 bytes each  (anon 13504512 -> 232648704)  closed by server 0
+    caddy    idle-tls     10000 connections     45758 bytes each  (anon 13021184 -> 470601728)  closed by server 0
+    caddy    idle-ws      10000 connections    105635 bytes each  (anon 13221888 -> 1069572096)  closed by server 0
+
+req/s                          caddy
+fixed http/1.1                328614
+fixed h2c                     206594
+fixed h2                      217327
+fixed h3                      374622
+static http/1.1               146178
+static h2c                    106860
+static h2                     104309
+static h3                     156954
+proxy http/1.1                122022
+proxy h2c                      86033
+proxy h2                       84475
+proxy h3                       97956
+
+cpu us/req                     caddy
+fixed http/1.1                 20.13
+fixed h2c                      32.77
+fixed h2                       31.38
+fixed h3                       18.29
+static http/1.1                46.58
+static h2c                     64.16
+static h2                      65.58
+static h3                      43.84
+proxy http/1.1                 55.69
+proxy h2c                      79.18
+proxy h2                       80.91
+proxy h3                       69.36
+
+peak anon MiB                  caddy
+fixed http/1.1                    30
+fixed h2c                         66
+fixed h2                          78
+fixed h3                         113
+static http/1.1                   33
+static h2c                        99
+static h2                         89
+static h3                        104
+proxy http/1.1                    51
+proxy h2c                        245
+proxy h2                         261
+proxy h3                         276
+
+req/s per MiB                  caddy
+fixed http/1.1                 10820
+fixed h2c                       3137
+fixed h2                        2800
+fixed h3                        3330
+static http/1.1                 4479
+static h2c                      1079
+static h2                       1166
+static h3                       1505
+proxy http/1.1                  2374
+proxy h2c                        352
+proxy h2                         323
+proxy h3                         355
+
+bytes/in-flight                caddy
+fixed http/1.1                 78068
+fixed h2c                      27846
+fixed h2                       33840
+fixed h3                       52050
+static http/1.1                89446
+static h2c                     45140
+static h2                      39930
+static h3                      47496
+proxy http/1.1                166912
+proxy h2c                     119526
+proxy h2                      128062
+proxy h3                      135438
+
+bytes/idle conn            caddy
+http1                      21914
+tls                        45758
+ws                        105635
+
+results written to /root/fit-resilience-5090/bench/results/caddy-check/results.json

@@ -1514,6 +1514,12 @@ routes:
         # # integer, 0 or more; default 67108864.
         # max_cache_bytes: 67108864
 
+        # # The most ranges one Range request may ask for; a request with more gets 416. 0, no limit,
+        # # when left out. Several ranges are answered as multipart/byteranges from memory, or with the
+        # # whole file when it is sent from disk, as RFC 9110 allows.
+        # # integer, 0 or more.
+        # max_ranges: 0
+
         # # Encodings whose compressed twins, name.br, name.zst and name.gz, are served in place of a
         # # file to a client that accepts them: the one it prefers by Accept-Encoding, and among equals
         # # the first listed. None when left out.
@@ -2619,6 +2625,28 @@ upstreams:
   # # further. When left out or 0: max_body_bytes, if that is written, else 1 GiB.
   # # integer, 0 or more; default 1073741824.
   # max_streamed_body_bytes: 1073741824
+
+  # # The most chunks an HTTP/1 chunked request body may carry. A request with more is answered
+  # # 413 when its body is held whole, and its streamed body ends with ErrBodyTooLarge. 0, no
+  # # limit, when left out.
+  # # integer, 0 or more.
+  # max_chunks: 0
+
+  # # The most HTTP/2 streams one connection may have open at once. 0 means 250, fib's default.
+  # # HTTP/3 has its own limits.
+  # # integer, 0 or more.
+  # max_http2_streams: 0
+
+  # # How many HTTP/2 streams a client may reset, or have the server reset for a stream error, in
+  # # a burst before the connection ends with GOAWAY. 0 means fib's default of 1000; below zero,
+  # # no limit.
+  # # integer.
+  # http2_stream_reset_burst: 0
+
+  # # How many HTTP/2 resets the burst token bucket refills a second. 0 means fib's default of
+  # # 100; below zero, no limit.
+  # # integer.
+  # http2_stream_reset_rate: 0
 
   # # The bytes one connection may have queued for its client before fit closes it, the bound on a
   # # peer that stops reading. 32 MiB when left out or 0. Takes effect at start, not on a reload.

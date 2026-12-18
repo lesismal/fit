@@ -175,6 +175,20 @@ func TestTraversal(t *testing.T) {
 	}
 }
 
+func TestMaxRanges(t *testing.T) {
+	s := mustLoad(t, tree(t, map[string]string{"a.txt": "0123456789"}), `, "max_ranges": 2`)
+	two := "bytes=0-0,1-1"
+	got := get(s, "GET", "/a.txt", map[string]string{"Range": two}).Response
+	if got.StatusCode != 206 {
+		t.Errorf("two ranges: status %d, want 206", got.StatusCode)
+	}
+	three := "bytes=0-0,1-1,2-2"
+	got = get(s, "GET", "/a.txt", map[string]string{"Range": three}).Response
+	if got.StatusCode != 416 {
+		t.Errorf("three ranges: status %d, want 416", got.StatusCode)
+	}
+}
+
 func TestConditional(t *testing.T) {
 	root := tree(t, map[string]string{"a.txt": "0123456789"})
 	modTime := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)

@@ -239,3 +239,41 @@ func TestConnLimit(t *testing.T) {
 		t.Fatal("a connection after one closed was not served")
 	}
 }
+
+// The chunk count limit reaches the fib HTTP config and makes a binding
+// stale when a reload changes it.
+func TestListenerMaxChunks(t *testing.T) {
+	l := &runtime.Listener{Name: "web", Address: "127.0.0.1:0", Protocols: []string{"http/1.1"}, MaxChunks: 64}
+	if got := httpConfig(l).MaxChunks; got != 64 {
+		t.Fatalf("httpConfig MaxChunks = %d, want 64", got)
+	}
+	b := &binding{index: -1, udpIndex: -1, name: l.Name, address: l.Address, protocols: l.Protocols, maxChunks: 64}
+	if !b.same(l) {
+		t.Fatal("a binding does not serve the listener it was made for")
+	}
+	changed := *l
+	changed.MaxChunks = 65
+	if b.same(&changed) {
+		t.Fatal("a binding serves a listener with another max_chunks")
+	}
+}
+
+// The HTTP/2 stream and reset bounds reach fib's HTTP config and make a
+// binding stale when a reload changes them.
+func TestListenerHTTP2Limits(t *testing.T) {
+	l := &runtime.Listener{Name: "web", Address: "127.0.0.1:0", Protocols: []string{"h2c"}, MaxHTTP2Streams: 32, HTTP2StreamResetBurst: 100, HTTP2StreamResetRate: 10}
+	c := httpConfig(l)
+	if c.MaxConcurrentStreams != 32 || c.StreamResetBurst != 100 || c.StreamResetRate != 10 {
+		t.Fatalf("httpConfig HTTP/2 limits = %d/%d/%d", c.MaxConcurrentStreams, c.StreamResetBurst, c.StreamResetRate)
+	}
+	b := &binding{index: -1, udpIndex: -1, name: l.Name, address: l.Address, protocols: l.Protocols,
+		maxHTTP2Streams: 32, streamResetBurst: 100, streamResetRate: 10}
+	if !b.same(l) {
+		t.Fatal("a binding does not serve the listener it was made for")
+	}
+	changed := *l
+	changed.MaxHTTP2Streams = 33
+	if b.same(&changed) {
+		t.Fatal("a binding serves a listener with another max_http2_streams")
+	}
+}

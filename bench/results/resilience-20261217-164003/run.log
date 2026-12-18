@@ -1,0 +1,282 @@
+==> taking fit, idleconn, resilienceattacker from /root/fit-resilience-5090/bin
+==> starting the resilience backend
+==> starting the WebSocket backend
+    nginx    slow-body                survived     peak  558.4 MiB  live  19/19   rec 0.0s   cpu 0.13  client 32768/0
+    nginx    slow-headers             survived     peak  557.1 MiB  live  13/13   rec 0.0s   cpu 0.15  client 32768/0
+    nginx    slow-read                oom-killed   peak 4145.5 MiB  live  11/11   rec 0.0s   cpu 0.52  client 32768/7047
+    nginx    huge-chunk               survived     peak  574.8 MiB  live   9/9    rec 0.0s   cpu 0.24  client 32768/0
+    nginx    tiny-chunk-flood         survived     peak 3090.4 MiB  live  14/18   rec 0.0s   cpu 1.67  client 32768/32768
+    nginx    chunk-extension-flood    survived     peak 1172.6 MiB  live  10/10   rec 0.1s   cpu 0.87  client 32768/0
+    nginx    chunk-size-overflow      survived     peak  566.2 MiB  live   2/2    rec 0.0s   cpu 0.82  client 32768/32768
+    nginx    content-length-prealloc  survived     peak  557.3 MiB  live   6/6    rec 0.0s   cpu 0.23  client 32768/32768
+    nginx    large-upload             survived     peak 2644.0 MiB  live   9/9    rec 0.2s   cpu 1.61  client 32768/0
+    nginx    expect-100-continue      survived     peak  556.8 MiB  live   6/6    rec 0.0s   cpu 0.22  client 32768/32768
+    nginx    keepalive-hoard          survived     peak  605.2 MiB  live   8/8    rec 0.0s   cpu 0.30  client 32768/0
+    nginx    header-bomb              survived     peak 2852.4 MiB  live   6/6    rec 0.2s   cpu 1.69  client 32768/287
+    nginx    header-count-flood       oom-killed   peak 4096.3 MiB  live   2/3    rec 0.0s   cpu 1.32  client 32768/32768
+    nginx    duplicate-header-merge   oom-killed   peak 4135.2 MiB  live   3/3    rec 0.0s   cpu 1.17  client 32768/32768
+    nginx    pipelining-flood         survived     peak 2235.2 MiB  live   3/3    rec 0.2s   cpu 1.87  client 32768/0
+    nginx    trailer-flood            survived     peak  871.0 MiB  live  10/10   rec 0.1s   cpu 0.39  client 32768/0
+    nginx    decompression-bomb       no-endpoint  peak  126.5 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    nginx    decomp-codec-bypass      no-endpoint  peak  126.3 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    nginx    hashdos                  no-endpoint  peak  125.8 MiB  live   1/1    rec 0.0s   cpu 0.03  client 0/0
+    nginx    json-nesting-bomb        no-endpoint  peak  126.0 MiB  live   1/1    rec 0.0s   cpu 0.14  client 0/0
+    nginx    multipart-flood          no-endpoint  peak  126.4 MiB  live   1/1    rec 0.0s   cpu 0.03  client 0/0
+    nginx    redos-headers            survived     peak 1705.7 MiB  live   5/5    rec 0.8s   cpu 1.64  client 32768/0
+    nginx    qvalue-cpu-bomb          survived     peak 1301.9 MiB  live   7/7    rec 0.7s   cpu 1.60  client 32768/0
+    nginx    cookie-flood             survived     peak 1275.3 MiB  live   6/6    rec 0.6s   cpu 1.72  client 32768/0
+    nginx    percent-decode-quadratic degraded     peak  705.6 MiB  live   2/16   rec 0.2s   cpu 1.99  client 32768/0
+    nginx    range-bomb               oom-killed   peak 4144.8 MiB  live   7/8    rec 0.0s   cpu 0.92  client 32768/32768
+    nginx    json-bignum              no-endpoint  peak  137.5 MiB  live   1/1    rec 0.0s   cpu 0.09  client 0/0
+    nginx    abort-storm              survived     peak  164.0 MiB  live  44/44   rec 0.0s   cpu 1.98  client 926555/154436
+    nginx    fd-exhaustion            survived     peak  191.7 MiB  live   2/8    rec 0.0s   cpu 0.02  client 7792/2416
+    nginx    continuation-flood       survived     peak  126.3 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    nginx    hpack-bomb               survived     peak  126.1 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    nginx    rapid-reset              survived     peak  126.1 MiB  live   6/6    rec 0.0s   cpu 0.00  client 32507/32507
+    nginx    madeyoureset             survived     peak  125.9 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    nginx    settings-flood           survived     peak  126.1 MiB  live   7/7    rec 0.0s   cpu 0.00  client 25653/25653
+    nginx    ping-flood               survived     peak  126.6 MiB  live  11/11   rec 0.0s   cpu 0.00  client 26984/26980
+    nginx    empty-frame-flood        survived     peak  126.2 MiB  live  11/11   rec 0.0s   cpu 0.00  client 26696/26695
+    nginx    window-stall             survived     peak  126.5 MiB  live  19/19   rec 0.0s   cpu 0.00  client 32768/25198
+    nginx    ws-giant-frame           survived     peak 1103.6 MiB  live   8/8    rec 0.2s   cpu 0.50  client 32768/0
+    nginx    ws-fragment-bomb         survived     peak 3122.0 MiB  live  12/19   rec 0.0s   cpu 1.94  client 32768/0
+    nginx    ws-deflate-bomb          survived     peak 3161.7 MiB  live   7/8    rec 0.0s   cpu 1.36  client 32768/0
+    nginx    ws-pong-flood            survived     peak  944.4 MiB  live  26/26   rec 0.1s   cpu 1.99  client -1/-1
+    nginx    tls-handshake-flood      survived     peak  429.0 MiB  live  17/18   rec 0.1s   cpu 2.00  client 4000/0
+    caddy    slow-body                survived     peak 2827.2 MiB  live  39/41   rec 2.5s   cpu 1.64  client 32768/0
+    caddy    slow-headers             survived     peak  907.7 MiB  live  45/45   rec 0.4s   cpu 0.19  client 32768/0
+    caddy    slow-read                oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/20670
+    caddy    huge-chunk               survived     peak 2881.4 MiB  live  42/43   rec 1.5s   cpu 0.30  client 32768/0
+    caddy    tiny-chunk-flood         degraded     peak 2915.8 MiB  live   5/15   rec 0.0s   cpu 1.87  client 32768/32768
+    caddy    chunk-extension-flood    survived     peak 1309.1 MiB  live   2/3    rec 0.0s   cpu 1.68  client 32768/32768
+    caddy    chunk-size-overflow      survived     peak 2449.3 MiB  live  43/44   rec 0.7s   cpu 0.17  client 32768/0
+    caddy    content-length-prealloc  survived     peak 2549.0 MiB  live  41/42   rec 1.3s   cpu 1.13  client 32768/0
+    caddy    large-upload             oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/32508
+    caddy    expect-100-continue      survived     peak 2764.5 MiB  live  39/41   rec 1.0s   cpu 1.20  client 32768/0
+    caddy    keepalive-hoard          survived     peak 2438.9 MiB  live  42/43   rec 0.0s   cpu 0.20  client 32768/0
+    caddy    header-bomb              oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    caddy    header-count-flood       oom-killed   peak 4096.0 MiB  live   1/7    rec dead   cpu 0.00  client 32768/32551
+    caddy    duplicate-header-merge   oom-killed   peak 4096.0 MiB  live   1/8    rec dead   cpu 0.00  client 32768/32019
+    caddy    pipelining-flood         survived     peak 3382.6 MiB  live   1/2    rec 2.8s   cpu 1.96  client 32768/0
+    caddy    trailer-flood            survived     peak 2570.8 MiB  live  42/43   rec 1.0s   cpu 0.28  client 32768/0
+    caddy    decompression-bomb       no-endpoint  peak   14.1 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    caddy    decomp-codec-bypass      no-endpoint  peak   14.1 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    caddy    hashdos                  no-endpoint  peak   14.3 MiB  live   1/1    rec 0.0s   cpu 0.06  client 0/0
+    caddy    json-nesting-bomb        no-endpoint  peak   14.5 MiB  live   1/1    rec 0.0s   cpu 0.21  client 0/0
+    caddy    multipart-flood          no-endpoint  peak   13.1 MiB  live   1/1    rec 0.0s   cpu 0.05  client 0/0
+    caddy    redos-headers            oom-killed   peak 4096.0 MiB  live   1/6    rec dead   cpu 0.00  client 32768/32768
+    caddy    qvalue-cpu-bomb          oom-killed   peak 4096.0 MiB  live   1/6    rec dead   cpu 0.00  client 32768/32768
+    caddy    cookie-flood             oom-killed   peak 4096.0 MiB  live   1/8    rec dead   cpu 0.00  client 32768/32768
+    caddy    percent-decode-quadratic degraded     peak 2476.5 MiB  live   2/18   rec 0.0s   cpu 1.97  client 32768/0
+    caddy    range-bomb               oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32762
+    caddy    json-bignum              no-endpoint  peak   13.4 MiB  live   1/1    rec 0.0s   cpu 0.20  client 0/0
+    caddy    abort-storm              survived     peak  126.9 MiB  live  44/44   rec 0.0s   cpu 1.99  client 547999/6
+    caddy    fd-exhaustion            survived     peak  173.5 MiB  live   1/7    rec 0.4s   cpu 0.03  client 2985/0
+    caddy    continuation-flood       survived     peak   14.6 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    caddy    hpack-bomb               survived     peak   13.1 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    caddy    rapid-reset              survived     peak   13.9 MiB  live   9/9    rec 0.0s   cpu 0.00  client 30866/30866
+    caddy    madeyoureset             survived     peak   12.4 MiB  live   6/6    rec 0.0s   cpu 0.00  client 32663/32663
+    caddy    settings-flood           survived     peak   13.7 MiB  live  11/11   rec 0.0s   cpu 0.00  client 24471/24471
+    caddy    ping-flood               survived     peak   13.5 MiB  live  11/11   rec 0.0s   cpu 0.00  client 29288/29232
+    caddy    empty-frame-flood        survived     peak   13.4 MiB  live   6/6    rec 0.0s   cpu 0.00  client 31079/31079
+    caddy    window-stall             survived     peak   14.2 MiB  live  23/23   rec 0.0s   cpu 0.00  client 32768/24957
+    caddy    ws-giant-frame           survived     peak 3127.5 MiB  live  41/43   rec 0.0s   cpu 0.31  client 18405/0
+    caddy    ws-fragment-bomb         survived     peak 3867.7 MiB  live  32/34   rec 0.0s   cpu 1.97  client 14327/0
+    caddy    ws-deflate-bomb          survived     peak 3876.9 MiB  live  43/45   rec 0.0s   cpu 0.75  client 14946/0
+    caddy    ws-pong-flood            survived     peak 2574.8 MiB  live  44/44   rec 0.3s   cpu 1.99  client 21639/0
+    caddy    tls-handshake-flood      survived     peak  194.8 MiB  live  16/16   rec 0.3s   cpu 1.99  client 0/0
+    traefik  slow-body                error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+[90m2026-12-17T17:06:40Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+    traefik  slow-headers             error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+[90m2026-12-17T17:07:10Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+    traefik  slow-read                oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/13041
+    traefik  huge-chunk               survived     peak 3032.3 MiB  live  42/43   rec 1.0s   cpu 0.32  client 32768/0
+    traefik  tiny-chunk-flood         degraded     peak 3680.1 MiB  live   7/16   rec 0.0s   cpu 1.80  client 32768/32768
+    traefik  chunk-extension-flood    survived     peak 1145.5 MiB  live   2/3    rec 0.0s   cpu 1.69  client 32768/32768
+    traefik  chunk-size-overflow      survived     peak 2562.9 MiB  live  42/43   rec 0.5s   cpu 0.20  client 32768/0
+    traefik  content-length-prealloc  survived     peak 2662.0 MiB  live  42/43   rec 0.5s   cpu 0.21  client 32768/0
+    traefik  large-upload             oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/32766
+    traefik  expect-100-continue      survived     peak 2822.7 MiB  live  42/43   rec 0.0s   cpu 0.25  client 32768/0
+    traefik  keepalive-hoard          survived     peak 2302.1 MiB  live  42/43   rec 0.0s   cpu 0.22  client 32768/0
+    traefik  header-bomb              oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    traefik  header-count-flood       oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/32737
+    traefik  duplicate-header-merge   oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32250
+    traefik  pipelining-flood         survived     peak 3253.4 MiB  live   1/2    rec 2.5s   cpu 1.95  client 32768/0
+    traefik  trailer-flood            survived     peak 2566.9 MiB  live  42/43   rec 0.7s   cpu 0.30  client 32768/0
+    traefik  decompression-bomb       no-endpoint  peak   21.0 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    traefik  decomp-codec-bypass      no-endpoint  peak   26.2 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    traefik  hashdos                  no-endpoint  peak   20.6 MiB  live   1/1    rec 0.0s   cpu 0.06  client 0/0
+    traefik  json-nesting-bomb        no-endpoint  peak   20.0 MiB  live   1/1    rec 0.0s   cpu 0.19  client 0/0
+    traefik  multipart-flood          no-endpoint  peak   20.0 MiB  live   1/1    rec 0.0s   cpu 0.05  client 0/0
+    traefik  redos-headers            oom-killed   peak 4096.0 MiB  live   1/6    rec dead   cpu 0.00  client 32768/32768
+    traefik  qvalue-cpu-bomb          oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32768
+    traefik  cookie-flood             oom-killed   peak 4096.0 MiB  live   1/7    rec dead   cpu 0.00  client 32768/32768
+    traefik  percent-decode-quadratic degraded     peak 1320.3 MiB  live   1/17   rec 2.5s   cpu 2.00  client 32768/0
+    traefik  range-bomb               oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32742
+    traefik  json-bignum              no-endpoint  peak   22.1 MiB  live   1/1    rec 0.0s   cpu 0.22  client 0/0
+    traefik  abort-storm              survived     peak  223.7 MiB  live  44/44   rec 0.0s   cpu 1.99  client 480773/5
+    traefik  fd-exhaustion            degraded     peak  419.7 MiB  live   1/7    rec 0.1s   cpu 1.09  client 2527/0
+    traefik  continuation-flood       survived     peak   31.6 MiB  live   6/6    rec 0.0s   cpu 0.00  client 30428/30428
+    traefik  hpack-bomb               survived     peak   20.7 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    traefik  rapid-reset              survived     peak   34.1 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    traefik  madeyoureset             survived     peak   21.7 MiB  live   9/9    rec 0.0s   cpu 0.00  client 30045/30045
+    traefik  settings-flood           survived     peak   19.5 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    traefik  ping-flood               survived     peak   20.5 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    traefik  empty-frame-flood        survived     peak   20.5 MiB  live   9/9    rec 0.0s   cpu 0.00  client 25359/25359
+    traefik  window-stall             survived     peak   20.7 MiB  live  19/19   rec 0.0s   cpu 0.00  client 32768/26615
+    traefik  ws-giant-frame           survived     peak 3740.2 MiB  live  43/44   rec 0.0s   cpu 0.26  client 18141/0
+    traefik  ws-fragment-bomb         survived     peak 3369.7 MiB  live  35/37   rec 0.0s   cpu 1.98  client 8797/0
+    traefik  ws-deflate-bomb          survived     peak 3571.9 MiB  live  45/47   rec 0.0s   cpu 0.94  client 11008/0
+    traefik  ws-pong-flood            oom-killed   peak 4096.1 MiB  live   1/3    rec dead   cpu 0.00  client 31630/31630
+    traefik  tls-handshake-flood      survived     peak  256.4 MiB  live  10/10   rec 0.5s   cpu 1.99  client 0/0
+    envoy    slow-body                survived     peak 1911.6 MiB  live  42/43   rec 0.8s   cpu 0.75  client 32768/0
+    envoy    slow-headers             survived     peak  936.3 MiB  live  45/45   rec 0.4s   cpu 0.20  client 32768/0
+    envoy    slow-read                oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/976
+    envoy    huge-chunk               survived     peak 1880.1 MiB  live   9/9    rec 0.4s   cpu 1.10  client 32768/0
+    envoy    tiny-chunk-flood         survived     peak 3076.7 MiB  live   8/10   rec 0.0s   cpu 1.40  client 32768/32768
+    envoy    chunk-extension-flood    survived     peak 2004.6 MiB  live  41/42   rec 0.8s   cpu 1.27  client 32768/0
+    envoy    chunk-size-overflow      survived     peak 1536.7 MiB  live  11/11   rec 0.5s   cpu 0.47  client 32768/0
+    envoy    content-length-prealloc  survived     peak 1563.5 MiB  live   9/9    rec 0.5s   cpu 0.56  client 32768/0
+    envoy    large-upload             oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/31248
+    envoy    expect-100-continue      survived     peak 1634.9 MiB  live  11/11   rec 0.4s   cpu 0.52  client 32768/0
+    envoy    keepalive-hoard          survived     peak 1691.9 MiB  live  43/44   rec 0.0s   cpu 0.16  client 32768/0
+    envoy    header-bomb              oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    envoy    header-count-flood       oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    envoy    duplicate-header-merge   oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    envoy    pipelining-flood         oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32728
+    envoy    trailer-flood            survived     peak 1779.4 MiB  live  11/11   rec 0.4s   cpu 0.60  client 32768/0
+    envoy    decompression-bomb       no-endpoint  peak   17.9 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    envoy    decomp-codec-bypass      no-endpoint  peak   16.6 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    envoy    hashdos                  no-endpoint  peak   17.3 MiB  live   1/1    rec 0.0s   cpu 0.07  client 0/0
+    envoy    json-nesting-bomb        no-endpoint  peak   17.1 MiB  live   1/1    rec 0.0s   cpu 0.25  client 0/0
+    envoy    multipart-flood          no-endpoint  peak   17.0 MiB  live   1/1    rec 0.0s   cpu 0.08  client 0/0
+    envoy    redos-headers            degraded     peak 2725.6 MiB  live   1/16   rec 0.1s   cpu 1.99  client 32768/0
+    envoy    qvalue-cpu-bomb          degraded     peak 2338.4 MiB  live   2/17   rec 0.0s   cpu 1.99  client 32768/0
+    envoy    cookie-flood             degraded     peak 2362.4 MiB  live   2/17   rec 0.0s   cpu 1.99  client 32768/0
+    envoy    percent-decode-quadratic degraded     peak 1185.9 MiB  live   1/16   rec 0.1s   cpu 2.00  client 32768/0
+    envoy    range-bomb               oom-killed   peak 4096.0 MiB  live   2/5    rec dead   cpu 0.00  client 32768/32768
+    envoy    json-bignum              no-endpoint  peak   17.4 MiB  live   1/1    rec 0.0s   cpu 0.25  client 0/0
+    envoy    abort-storm              survived     peak  218.3 MiB  live  43/43   rec 0.0s   cpu 1.98  client 641490/106911
+    envoy    fd-exhaustion            degraded     peak  160.6 MiB  live   1/7    rec 0.0s   cpu 1.99  client 4040/0
+    envoy    continuation-flood       survived     peak   16.5 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    hpack-bomb               survived     peak   17.2 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    rapid-reset              survived     peak   16.8 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    madeyoureset             survived     peak   17.5 MiB  live   7/7    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    settings-flood           survived     peak   17.1 MiB  live   6/6    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    ping-flood               survived     peak   17.1 MiB  live   8/8    rec 0.0s   cpu 0.00  client 26624/26624
+    envoy    empty-frame-flood        survived     peak   17.1 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    envoy    window-stall             survived     peak   17.1 MiB  live   9/9    rec 0.0s   cpu 0.00  client 32768/22846
+    envoy    ws-giant-frame           survived     peak 2038.1 MiB  live  44/45   rec 0.1s   cpu 0.19  client 32768/0
+    envoy    ws-fragment-bomb         oom-killed   peak 4128.9 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32749
+    envoy    ws-deflate-bomb          oom-killed   peak 4096.0 MiB  live   4/6    rec dead   cpu 0.00  client 28678/28678
+    envoy    ws-pong-flood            survived     peak 2030.2 MiB  live  42/43   rec 0.7s   cpu 1.88  client 32556/0
+    envoy    tls-handshake-flood      survived     peak  203.6 MiB  live   5/5    rec 0.3s   cpu 1.99  client 0/0
+    gately   slow-body                survived     peak 2463.3 MiB  live  42/43   rec 1.0s   cpu 0.70  client 32768/0
+    gately   slow-headers             survived     peak  831.9 MiB  live  33/33   rec 0.0s   cpu 0.18  client 32768/32768
+    gately   slow-read                oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/10612
+    gately   huge-chunk               survived     peak 2615.6 MiB  live  42/43   rec 1.3s   cpu 0.27  client 32768/0
+    gately   tiny-chunk-flood         survived     peak 2389.7 MiB  live  10/18   rec 0.0s   cpu 1.76  client 32768/32768
+    gately   chunk-extension-flood    survived     peak 1858.9 MiB  live   2/3    rec 0.0s   cpu 1.54  client 32768/32768
+    gately   chunk-size-overflow      survived     peak 2201.2 MiB  live  43/44   rec 0.6s   cpu 0.17  client 32768/0
+    gately   content-length-prealloc  survived     peak 2295.5 MiB  live  43/44   rec 0.6s   cpu 0.17  client 32768/0
+    gately   large-upload             oom-killed   peak 4101.6 MiB  live   2/5    rec dead   cpu 0.00  client 32768/32730
+    gately   expect-100-continue      survived     peak 2637.5 MiB  live  43/44   rec 0.0s   cpu 0.22  client 32768/0
+    gately   keepalive-hoard          survived     peak 2162.1 MiB  live  43/44   rec 0.0s   cpu 0.18  client 32768/0
+    gately   header-bomb              oom-killed   peak 4096.0 MiB  live   1/2    rec dead   cpu 0.00  client 32768/32768
+    gately   header-count-flood       oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32764
+    gately   duplicate-header-merge   oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32362
+    gately   pipelining-flood         survived     peak 3410.7 MiB  live   1/2    rec 2.5s   cpu 1.96  client 32768/0
+    gately   trailer-flood            survived     peak 2241.3 MiB  live  42/43   rec 0.9s   cpu 0.28  client 32768/0
+    gately   decompression-bomb       no-endpoint  peak   20.4 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    gately   decomp-codec-bypass      no-endpoint  peak   20.2 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    gately   hashdos                  no-endpoint  peak   22.3 MiB  live   1/1    rec 0.0s   cpu 0.08  client 0/0
+    gately   json-nesting-bomb        no-endpoint  peak   22.8 MiB  live   1/1    rec 0.0s   cpu 0.26  client 0/0
+    gately   multipart-flood          no-endpoint  peak   22.5 MiB  live   1/1    rec 0.0s   cpu 0.08  client 0/0
+    gately   redos-headers            oom-killed   peak 4096.0 MiB  live   1/9    rec dead   cpu 0.00  client 32768/32575
+    gately   qvalue-cpu-bomb          oom-killed   peak 4096.0 MiB  live   1/7    rec dead   cpu 0.00  client 32768/32768
+    gately   cookie-flood             oom-killed   peak 4096.0 MiB  live   1/7    rec dead   cpu 0.00  client 32768/32768
+    gately   percent-decode-quadratic oom-killed   peak 4096.0 MiB  live   1/8    rec dead   cpu 0.00  client 32768/32768
+    gately   range-bomb               oom-killed   peak 4243.2 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32768
+    gately   json-bignum              no-endpoint  peak   26.5 MiB  live   1/1    rec 0.0s   cpu 0.22  client 0/0
+    gately   abort-storm              survived     peak  164.8 MiB  live  44/44   rec 0.0s   cpu 1.99  client 597056/5
+    gately   fd-exhaustion            survived     peak  185.5 MiB  live   1/7    rec 0.5s   cpu 0.03  client 3824/0
+    gately   continuation-flood       skipped: gately has no h2c listener
+    gately   hpack-bomb               skipped: gately has no h2c listener
+    gately   rapid-reset              skipped: gately has no h2c listener
+    gately   madeyoureset             skipped: gately has no h2c listener
+    gately   settings-flood           skipped: gately has no h2c listener
+    gately   ping-flood               skipped: gately has no h2c listener
+    gately   empty-frame-flood        skipped: gately has no h2c listener
+    gately   window-stall             skipped: gately has no h2c listener
+    gately   ws-giant-frame           survived     peak 2935.4 MiB  live  44/45   rec 0.0s   cpu 0.22  client 32768/0
+    gately   ws-fragment-bomb         oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 25481/24790
+    gately   ws-deflate-bomb          survived     peak 3444.0 MiB  live  44/46   rec 0.0s   cpu 0.98  client 13919/0
+    gately   ws-pong-flood            survived     peak 3788.5 MiB  live  42/42   rec 0.6s   cpu 1.99  client 32761/0
+    gately   tls-handshake-flood      survived     peak  200.2 MiB  live  10/10   rec 0.2s   cpu 1.99  client 0/0
+    fit      slow-body                error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+2026-12-17 17:47:19.137 INFO  listener "h1" on [::]:8080 (http/1.1) logger=server
+2026-12-17 17:47:19.138 INFO  listener "h2c" on [::]:18081 (h2c) logger=server
+2026-12-17 17:47:19.138 INFO  listener "tls" on [::]:8443 (http/1.1) logger=server
+2026-12-17 17:47:19.138 INFO  listener "h2" on [::]:8445 (h2) logger=server
+2026-12-17 17:47:19.138 INFO  listener "h3" on [::]:8444 (h3) logger=server
+2026-12-17 17:47:19.138 INFO  config listeners=5 limits{max_pending_bytes=2147483648 max_conns=1000000 max_header_bytes=1048576 max_body_bytes=16777216 max_streamed_body_bytes=1073741824 max_write_queue_bytes=33554432 write_stall_timeout=30s} engine{name=fit network=tcp backlog=32768 workers=200 maxEvents=1048576 pollBatch=1024 readBuffer=65536 readBufferStart=16384 writeWatermark=65536 writeLowWatermark=16384 maxPendingBytes=2147483648 maxWriteQueueBytes=33554432 maxConns=1000000 taskPool=fit-workers taskPoolMode=adaptive minWorkers=0 streamWorkers=400 sharedTaskPool=true fib-client=4096/1048576 fib-tls-handshake=4915/1048576 fib-file=256/1048576 fib-flush=4096/1048576 fib-notify=4096/131072 splitEventLoops=true eventLoopCount=0 eventLoops=1 engineLoop=false reusePort=true balanceReusePort=false accept=fd-modulo coalesceWrites=true useWritev=true socketSyscalls=true blockingWait=false udpIdleTimeout=1m0s maxUDPPeers=16384 logStatus=false logSettings=false} logger=server
+2026-12-17 17:47:19.138 INFO  upstream engine{name=fit-upstream network=tcp backlog=32768 workers=200 maxEvents=1048576 pollBatch=1024 readBuffer=65536 readBufferStart=16384 writeWatermark=81920 writeLowWatermark=20480 maxPendingBytes=0 maxWriteQueueBytes=33554432 maxConns=838860 taskPool=fit-upstream-workers taskPoolMode=adaptive minWorkers=0 streamWorkers=400 sharedTaskPool=true fib-client=4096/1048576 fib-tls-handshake=4915/1048576 fib-file=256/1048576 fib-flush=4096/1048576 fib-notify=4096/131072 splitEventLoops=true eventLoopCount=0 eventLoops=1 engineLoop=false reusePort=true balanceReusePort=false accept=fd-modulo coalesceWrites=true useWritev=true socketSyscalls=true blockingWait=false udpIdleTimeout=1m0s maxUDPPeers=16384 logStatus=false logSettings=false} logger=server
+2026-12-17 17:47:19.138 ERROR admin: listen tcp 127.0.0.1:9005: bind: address already in use logger=server
+    fit      slow-headers             error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+2026-12-17 17:47:49.281 INFO  listener "h1" on [::]:8080 (http/1.1) logger=server
+2026-12-17 17:47:49.281 INFO  listener "h2c" on [::]:18081 (h2c) logger=server
+2026-12-17 17:47:49.281 INFO  listener "tls" on [::]:8443 (http/1.1) logger=server
+2026-12-17 17:47:49.281 INFO  listener "h2" on [::]:8445 (h2) logger=server
+2026-12-17 17:47:49.281 INFO  listener "h3" on [::]:8444 (h3) logger=server
+2026-12-17 17:47:49.281 INFO  config listeners=5 limits{max_pending_bytes=2147483648 max_conns=1000000 max_header_bytes=1048576 max_body_bytes=16777216 max_streamed_body_bytes=1073741824 max_write_queue_bytes=33554432 write_stall_timeout=30s} engine{name=fit network=tcp backlog=32768 workers=200 maxEvents=1048576 pollBatch=1024 readBuffer=65536 readBufferStart=16384 writeWatermark=65536 writeLowWatermark=16384 maxPendingBytes=2147483648 maxWriteQueueBytes=33554432 maxConns=1000000 taskPool=fit-workers taskPoolMode=adaptive minWorkers=0 streamWorkers=400 sharedTaskPool=true fib-client=4096/1048576 fib-tls-handshake=4915/1048576 fib-file=256/1048576 fib-flush=4096/1048576 fib-notify=4096/131072 splitEventLoops=true eventLoopCount=0 eventLoops=1 engineLoop=false reusePort=true balanceReusePort=false accept=fd-modulo coalesceWrites=true useWritev=true socketSyscalls=true blockingWait=false udpIdleTimeout=1m0s maxUDPPeers=16384 logStatus=false logSettings=false} logger=server
+2026-12-17 17:47:49.281 INFO  upstream engine{name=fit-upstream network=tcp backlog=32768 workers=200 maxEvents=1048576 pollBatch=1024 readBuffer=65536 readBufferStart=16384 writeWatermark=81920 writeLowWatermark=20480 maxPendingBytes=0 maxWriteQueueBytes=33554432 maxConns=838860 taskPool=fit-upstream-workers taskPoolMode=adaptive minWorkers=0 streamWorkers=400 sharedTaskPool=true fib-client=4096/1048576 fib-tls-handshake=4915/1048576 fib-file=256/1048576 fib-flush=4096/1048576 fib-notify=4096/131072 splitEventLoops=true eventLoopCount=0 eventLoops=1 engineLoop=false reusePort=true balanceReusePort=false accept=fd-modulo coalesceWrites=true useWritev=true socketSyscalls=true blockingWait=false udpIdleTimeout=1m0s maxUDPPeers=16384 logStatus=false logSettings=false} logger=server
+2026-12-17 17:47:49.282 ERROR admin: listen tcp 127.0.0.1:9005: bind: address already in use logger=server
+    fit      slow-read                oom-killed   peak 4096.0 MiB  live   1/4    rec dead   cpu 0.00  client 32768/814
+    fit      huge-chunk               survived     peak  742.9 MiB  live  44/44   rec 0.4s   cpu 0.52  client 32768/0
+    fit      tiny-chunk-flood         oom-killed   peak 4096.0 MiB  live   1/5    rec dead   cpu 0.00  client 32768/32763
+    fit      chunk-extension-flood    survived     peak  391.7 MiB  live   3/3    rec 0.0s   cpu 0.52  client 32768/32768
+    fit      chunk-size-overflow      survived     peak  300.2 MiB  live   2/2    rec 0.0s   cpu 0.70  client 32768/32768
+    fit      content-length-prealloc  survived     peak  293.3 MiB  live   2/2    rec 0.0s   cpu 0.75  client 32768/32768
+    fit      large-upload             survived     peak 1125.6 MiB  live   2/2    rec 0.0s   cpu 1.17  client 32768/32768
+    fit      expect-100-continue      survived     peak  300.3 MiB  live   2/2    rec 0.0s   cpu 0.77  client 32768/32768
+    fit      keepalive-hoard          survived     peak  560.9 MiB  live  10/10   rec 0.1s   cpu 0.25  client 32768/0
+    fit      header-bomb              oom-killed   peak 4096.0 MiB  live   2/4    rec dead   cpu 0.00  client 32768/32766
+    fit      header-count-flood       oom-killed   peak 4168.6 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32768
+    fit      duplicate-header-merge   oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32768
+    fit      pipelining-flood         oom-killed   peak 4096.0 MiB  live   1/3    rec dead   cpu 0.00  client 32768/32768
+    fit      trailer-flood            survived     peak  290.5 MiB  live  32/32   rec 0.1s   cpu 0.09  client 32768/0
+    fit      decompression-bomb       no-endpoint  peak   12.9 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    fit      decomp-codec-bypass      no-endpoint  peak    9.4 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    fit      hashdos                  no-endpoint  peak   11.4 MiB  live   1/1    rec 0.0s   cpu 0.27  client 0/0
+    fit      json-nesting-bomb        no-endpoint  peak    9.2 MiB  live   1/1    rec 0.0s   cpu 0.20  client 0/0
+    fit      multipart-flood          no-endpoint  peak   11.9 MiB  live   1/1    rec 0.0s   cpu 0.05  client 0/0
+    fit      redos-headers            survived     peak 2500.6 MiB  live  23/24   rec 0.0s   cpu 1.29  client 32768/0
+    fit      qvalue-cpu-bomb          survived     peak 1819.4 MiB  live  12/12   rec 0.6s   cpu 1.41  client 32768/0
+    fit      cookie-flood             survived     peak 1697.9 MiB  live  15/15   rec 0.6s   cpu 1.45  client 32768/0
+    fit      percent-decode-quadratic survived     peak  539.1 MiB  live   8/8    rec 0.5s   cpu 1.98  client 32768/0
+    fit      range-bomb               oom-killed   peak 4096.0 MiB  live   2/4    rec dead   cpu 0.00  client 32768/32710
+    fit      json-bignum              no-endpoint  peak    9.5 MiB  live   1/1    rec 0.0s   cpu 0.16  client 0/0
+    fit      abort-storm              survived     peak   93.4 MiB  live  44/44   rec 0.0s   cpu 1.97  client 1104108/184013
+    fit      fd-exhaustion            survived     peak   54.1 MiB  live   1/7    rec 0.2s   cpu 0.01  client 4066/0
+    fit      continuation-flood       survived     peak    9.2 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    fit      hpack-bomb               survived     peak   10.1 MiB  live   4/4    rec 0.0s   cpu 0.00  client 32768/32768
+    fit      rapid-reset              survived     peak    9.0 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    fit      madeyoureset             survived     peak    9.2 MiB  live   5/5    rec 0.0s   cpu 0.00  client 32768/32768
+    fit      settings-flood           survived     peak   11.6 MiB  live   7/7    rec 0.0s   cpu 0.00  client 32590/32590
+    fit      ping-flood               survived     peak    8.9 MiB  live   6/6    rec 0.0s   cpu 0.00  client 32695/32695
+    fit      empty-frame-flood        survived     peak    9.9 MiB  live   6/6    rec 0.0s   cpu 0.00  client 31576/31576
+    fit      window-stall             survived     peak    9.6 MiB  live  11/11   rec 0.0s   cpu 0.00  client 32768/25244
+    fit      ws-giant-frame           survived     peak  617.9 MiB  live  10/10   rec 0.1s   cpu 0.40  client 32768/0
+    fit      ws-fragment-bomb         survived     peak 2854.6 MiB  live  30/32   rec 0.0s   cpu 1.96  client 22582/0
+    fit      ws-deflate-bomb          survived     peak 2446.7 MiB  live  47/48   rec 0.0s   cpu 0.48  client 22450/0
+    fit      ws-pong-flood            survived     peak  478.2 MiB  live  23/23   rec 0.1s   cpu 1.94  client -1/-1
+    fit      tls-handshake-flood      survived     peak  190.9 MiB  live   9/9    rec 0.4s   cpu 1.95  client 0/0
+
+server      score survived  degraded   failed   skip no-end
+nginx     31.5/36        31        1        4      0     6
+caddy     26.0/36        25        2        9      0     6
+traefik   22.5/36        21        3       12      0     6
+envoy     24.5/36        22        5        9      0     6
+gately    17.0/28        17        0       11      8     6
+fit       27.0/36        27        0        9      0     6
+results written to /root/fit-resilience-5090/bench/results/resilience-20261217-164003/results.json

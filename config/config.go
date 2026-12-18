@@ -406,11 +406,25 @@ type Limits struct {
 	MaxPendingBytes Memory `json:"max_pending_bytes,omitempty" default:"\"50%\"" doc:"How many bytes of responses may wait, across every connection, for clients to take them, the backpressure on them all; past it, every connection stops reading until some go. A number of bytes, or a share of the memory fit may use, such as \"25%\": the machine's, or the container's memory limit where that is lower. Takes effect at start, not on a reload. \"50%\" when left out or 0; 256 MiB where the memory cannot be read."`
 	MaxHeaderBytes  int    `json:"max_header_bytes,omitempty" min:"0" default:"1048576" doc:"The largest request header a listener takes; a larger one gets 431. 1 MiB when left out or 0."`
 	MaxConns        int    `json:"max_conns,omitempty" min:"0" default:"100000" doc:"The most client connections the listeners keep open at once, across all of them; one past it is closed as soon as it is accepted. Takes effect at start, not on a reload. 100000 when left out or 0."`
-	MaxBodyBytes    int64  `json:"max_body_bytes,omitempty" min:"0" default:"16777216" doc:"The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0."`
+	MaxBodyBytes    int64  `json:"max_body_bytes,omitempty" fit:"common" min:"0" default:"16777216" doc:"The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0."`
 	// MaxStreamedBodyBytes bounds a body that streams through, which fit
 	// does not hold; see fib's Config.MaxStreamedBodyBytes. Left out, it
 	// keeps a config written before it had its own field as it was.
-	MaxStreamedBodyBytes int64 `json:"max_streamed_body_bytes,omitempty" min:"0" default:"1073741824" doc:"The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB."`
+	MaxStreamedBodyBytes int64 `json:"max_streamed_body_bytes,omitempty" fit:"common" min:"0" default:"1073741824" doc:"The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB."`
+	// MaxChunks bounds the number of chunks in an HTTP/1 chunked request
+	// body, separately from the decoded body size; see fib's
+	// Config.MaxChunks. It does not apply to Content-Length bodies or
+	// HTTP/2 and HTTP/3, which have no chunks.
+	MaxChunks int `json:"max_chunks,omitempty" min:"0" doc:"The most chunks an HTTP/1 chunked request body may carry. A request with more is answered 413 when its body is held whole, and its streamed body ends with ErrBodyTooLarge. 0, no limit, when left out."`
+	// MaxHTTP2Streams bounds the HTTP/2 streams one connection may have
+	// open; see fib's Config.MaxConcurrentStreams. Zero means fib's default.
+	MaxHTTP2Streams int `json:"max_http2_streams,omitempty" min:"0" doc:"The most HTTP/2 streams one connection may have open at once. 0 means 250, fib's default. HTTP/3 has its own limits."`
+	// HTTP2StreamResetBurst and HTTP2StreamResetRate bound the HTTP/2
+	// streams a client may reset, or have the server reset for its stream
+	// error, before the connection ends; see fib's Config.StreamResetBurst
+	// and StreamResetRate.
+	HTTP2StreamResetBurst int `json:"http2_stream_reset_burst,omitempty" doc:"How many HTTP/2 streams a client may reset, or have the server reset for a stream error, in a burst before the connection ends with GOAWAY. 0 means fib's default of 1000; below zero, no limit."`
+	HTTP2StreamResetRate  int `json:"http2_stream_reset_rate,omitempty" doc:"How many HTTP/2 resets the burst token bucket refills a second. 0 means fib's default of 100; below zero, no limit."`
 	// MaxWriteQueueBytes caps the bytes one connection may have queued for its
 	// client before fit closes it; see fib's Config.MaxWriteQueueBytes. It is
 	// a backstop for a peer that stops reading, above what the response paths

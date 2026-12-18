@@ -1,0 +1,101 @@
+==> taking fit, idleconn from /root/fit-resilience-5090/bin
+==> building the load generator image
+==> starting the load generators
+==> building and starting the HTTP/3 load generators
+==> starting the proxy backend
+==> starting the WebSocket backend
+==> starting the cache backend
+==> starting fit
+    fit      fixed      http/1.1        711549 req/s  mean    0.36ms  max    12.10ms  errors 0  cpu 6.39 (8.97us/req)  peak 20MiB  goroutines 154
+    fit      fixed      h2c            4038497 req/s  mean    0.44ms  max     4.20ms  errors 0  cpu 6.98 (1.73us/req)  peak 25MiB  goroutines 188
+    fit      fixed      h2             3740808 req/s  mean    0.47ms  max     4.64ms  errors 0  cpu 6.98 (1.87us/req)  peak 23MiB  goroutines 211
+    fit      fixed      h3             2678070 req/s  mean    0.73ms  max    10.68ms  errors 0  cpu 6.78 (2.53us/req)  peak 41MiB  goroutines 310
+    fit      static     http/1.1        723296 req/s  mean    0.32ms  max     9.84ms  errors 0  cpu 6.88 (9.51us/req)  peak 19MiB  goroutines 129
+    fit      static     h2c            2848476 req/s  mean    0.64ms  max     5.65ms  errors 0  cpu 6.99 (2.45us/req)  peak 27MiB  goroutines 181
+    fit      static     h2             2373370 req/s  mean    0.75ms  max     6.59ms  errors 0  cpu 6.98 (2.94us/req)  peak 26MiB  goroutines 198
+    fit      static     h3             1592634 req/s  mean    1.22ms  max    13.82ms  errors 0  cpu 6.95 (4.36us/req)  peak 157MiB  goroutines 411
+    fit      proxy      http/1.1        260908 req/s  mean    0.98ms  max    10.40ms  errors 0  cpu 5.83 (22.35us/req)  peak 27MiB  goroutines 409
+    fit      proxy      h2c             238878 req/s  mean    8.55ms  max    32.92ms  errors 0  cpu 6.37 (26.68us/req)  peak 62MiB  goroutines 534
+    fit      proxy      h2              232694 req/s  mean    8.79ms  max    37.35ms  errors 0  cpu 6.56 (28.21us/req)  peak 64MiB  goroutines 640
+    fit      proxy      h3              245332 req/s  mean    8.34ms  max    50.47ms  errors 0  cpu 5.80 (23.63us/req)  peak 112MiB  goroutines 1257
+    fit      idle-http1   10000 connections      1513 bytes each  (anon 10285056 -> 25419776)  closed by server 0
+    fit      idle-tls     10000 connections     10058 bytes each  (anon 9834496 -> 110415872)  closed by server 0
+    fit      idle-ws      10000 connections      6798 bytes each  (anon 10104832 -> 78082048)  closed by server 0
+
+req/s                            fit
+fixed http/1.1                711549
+fixed h2c                    4038497
+fixed h2                     3740808
+fixed h3                     2678070
+static http/1.1               723296
+static h2c                   2848476
+static h2                    2373370
+static h3                    1592634
+proxy http/1.1                260908
+proxy h2c                     238878
+proxy h2                      232694
+proxy h3                      245332
+
+cpu us/req                       fit
+fixed http/1.1                  8.97
+fixed h2c                       1.73
+fixed h2                        1.87
+fixed h3                        2.53
+static http/1.1                 9.51
+static h2c                      2.45
+static h2                       2.94
+static h3                       4.36
+proxy http/1.1                 22.35
+proxy h2c                      26.68
+proxy h2                       28.21
+proxy h3                       23.63
+
+peak anon MiB                    fit
+fixed http/1.1                    20
+fixed h2c                         25
+fixed h2                          23
+fixed h3                          41
+static http/1.1                   19
+static h2c                        27
+static h2                         26
+static h3                        157
+proxy http/1.1                    27
+proxy h2c                         62
+proxy h2                          64
+proxy h3                         112
+
+req/s per MiB                    fit
+fixed http/1.1                 35647
+fixed h2c                     163300
+fixed h2                      160841
+fixed h3                       65858
+static http/1.1                37812
+static h2c                    103610
+static h2                      92268
+static h3                      10158
+proxy http/1.1                  9520
+proxy h2c                       3871
+proxy h2                        3625
+proxy h3                        2192
+
+bytes/in-flight                  fit
+fixed http/1.1                 51525
+fixed h2c                       8568
+fixed h2                        7986
+fixed h3                       16822
+static http/1.1                45316
+static h2c                     10114
+static h2                       9218
+static h3                      76130
+proxy http/1.1                 80717
+proxy h2c                      27554
+proxy h2                       28756
+proxy h3                       53370
+
+bytes/idle conn              fit
+http1                       1513
+tls                        10058
+ws                          6798
+
+goroutines fit      started 47  under load at most 1257  idle-http1 47 -> 46  idle-tls 47 -> 47  idle-ws 47 -> 46
+results written to /root/fit-resilience-5090/normal-fit-final/results.json

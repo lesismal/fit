@@ -14,29 +14,42 @@
 # stream window, which it does not let a config change, opens as many backend
 # connections as its requests need, with no setting to bound them, and sets
 # no limit on request bodies. Nothing is compressed: no compress middleware.
+# The header limit and the h2c stream/deadline bounds below are for the
+# resilience box; the throughput scenarios' requests stay inside them.
 entryPoints:
   h1:
     address: ":8080"
     transport: &transport
       respondingTimeouts:
         idleTimeout: 120s
+    http:
+      maxHeaderBytes: 2048
     http2: &http2
       maxConcurrentStreams: 250
   h2c:
     address: ":8081"
-    transport: *transport
-    http2: *http2
+    transport:
+      respondingTimeouts:
+        idleTimeout: 60s
+        readTimeout: 2s
+        writeTimeout: 2s
+    http2:
+      maxConcurrentStreams: 32
+    http:
+      maxHeaderBytes: 2048
   tls:
     address: ":8443"
     transport: *transport
     http:
       tls: {}
+      maxHeaderBytes: 2048
   h2:
     address: ":8445"
     transport: *transport
     http2: *http2
     http:
       tls: {}
+      maxHeaderBytes: 2048
   h3:
     address: ":8444"
     transport: *transport
@@ -44,6 +57,7 @@ entryPoints:
     http3: {}
     http:
       tls: {}
+      maxHeaderBytes: 2048
 # {{BACKEND_CONNS}} backend connections kept idle, an idle one closed after 60s, a 5s
 # connect timeout and 60s for a response's header. Traefik, as every proxy
 # here, keeps the client's Host and adds X-Forwarded-For, -Proto and -Host,

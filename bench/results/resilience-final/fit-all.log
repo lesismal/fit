@@ -1,0 +1,49 @@
+==> taking fit, idleconn, resilienceattacker from /root/fit-resilience-5090/bin
+==> starting the resilience backend
+==> starting the WebSocket backend
+    fit      slow-body                survived     peak  305.5 MiB  live   3/3    rec 0.0s   cpu 0.56  client 32768/32768
+    fit      slow-headers             survived     peak  296.7 MiB  live  13/13   rec 0.0s   cpu 0.12  client 32768/32768
+    fit      slow-read                survived     peak 2299.8 MiB  live  23/23   rec 0.0s   cpu 0.09  client 32768/0
+    fit      huge-chunk               survived     peak  717.2 MiB  live  43/43   rec 0.5s   cpu 0.56  client 32768/0
+    fit      tiny-chunk-flood         survived     peak 1559.6 MiB  live   1/1    rec 0.0s   cpu 1.70  client 32768/32768
+    fit      chunk-extension-flood    survived     peak  379.3 MiB  live   3/3    rec 0.0s   cpu 0.54  client 32768/32768
+    fit      chunk-size-overflow      survived     peak  300.7 MiB  live   2/2    rec 0.0s   cpu 0.78  client 32768/32768
+    fit      content-length-prealloc  survived     peak  293.6 MiB  live   2/2    rec 0.0s   cpu 0.74  client 32768/32768
+    fit      large-upload             survived     peak 1077.9 MiB  live   2/2    rec 0.0s   cpu 1.21  client 32768/32768
+    fit      expect-100-continue      survived     peak  306.5 MiB  live   2/2    rec 0.0s   cpu 0.74  client 32768/32768
+    fit      keepalive-hoard          survived     peak  555.6 MiB  live   8/8    rec 0.0s   cpu 0.31  client 32768/0
+    fit      header-bomb              survived     peak 1622.0 MiB  live   2/2    rec 0.0s   cpu 1.20  client 32768/32768
+    fit      header-count-flood       survived     peak 1556.1 MiB  live   2/2    rec 0.0s   cpu 1.20  client 32768/32768
+    fit      duplicate-header-merge   survived     peak 1436.0 MiB  live   2/2    rec 0.0s   cpu 1.28  client 32768/32768
+    fit      pipelining-flood         survived     peak 2193.4 MiB  live   1/2    rec 11.3s  cpu 1.88  client 32768/0
+    fit      trailer-flood            survived     peak  296.4 MiB  live  32/32   rec 0.1s   cpu 0.10  client 32768/0
+    fit      decompression-bomb       no-endpoint  peak   11.9 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    fit      decomp-codec-bypass      no-endpoint  peak   12.6 MiB  live   2/2    rec 0.0s   cpu 0.00  client 0/0
+    fit      hashdos                  no-endpoint  peak   12.6 MiB  live   1/1    rec 0.0s   cpu 0.05  client 0/0
+    fit      json-nesting-bomb        no-endpoint  peak    9.8 MiB  live   1/1    rec 0.0s   cpu 0.17  client 0/0
+    fit      multipart-flood          no-endpoint  peak    9.4 MiB  live   1/1    rec 0.0s   cpu 0.04  client 0/0
+    fit      redos-headers            survived     peak  709.6 MiB  live   1/1    rec 0.1s   cpu 1.44  client 32768/32768
+    fit      qvalue-cpu-bomb          survived     peak 1830.9 MiB  live  24/25   rec 0.0s   cpu 1.46  client 32768/0
+    fit      cookie-flood             survived     peak 1725.9 MiB  live  26/26   rec 0.0s   cpu 1.50  client 32768/0
+    fit      percent-decode-quadratic survived     peak  556.3 MiB  live  12/12   rec 0.5s   cpu 1.98  client 32768/0
+    fit      range-bomb               survived     peak  511.6 MiB  live   6/6    rec 0.3s   cpu 1.96  client 32768/0
+    fit      json-bignum              no-endpoint  peak   12.1 MiB  live   1/1    rec 0.0s   cpu 0.16  client 0/0
+    fit      abort-storm              survived     peak  168.9 MiB  live  37/43   rec 0.0s   cpu 1.95  client 650658/54281
+    fit      fd-exhaustion            survived     peak   44.4 MiB  live   1/7    rec 0.2s   cpu 0.01  client 3579/0
+    fit      continuation-flood       survived     peak 1901.2 MiB  live   3/3    rec 0.0s   cpu 1.49  client 32768/32768
+    fit      hpack-bomb               survived     peak 2295.6 MiB  live   3/3    rec 0.0s   cpu 1.55  client 32768/32768
+    fit      rapid-reset              survived     peak  610.4 MiB  live  21/21   rec 0.0s   cpu 1.87  client 20727/15780
+    fit      madeyoureset             survived     peak 1111.2 MiB  live  15/15   rec 0.0s   cpu 1.85  client 17464/12963
+    fit      settings-flood           survived     peak  106.1 MiB  live  26/26   rec 0.0s   cpu 1.85  client 26032/24662
+    fit      ping-flood               survived     peak  126.7 MiB  live  24/24   rec 0.0s   cpu 1.85  client -1/-1
+    fit      empty-frame-flood        survived     peak   98.2 MiB  live  19/19   rec 0.0s   cpu 1.85  client 19214/15946
+    fit      window-stall             survived     peak 1955.2 MiB  live  42/43   rec 0.0s   cpu 0.24  client 32768/0
+    fit      ws-giant-frame           survived     peak  592.3 MiB  live  12/12   rec 0.2s   cpu 0.34  client 32768/0
+    fit      ws-fragment-bomb         survived     peak 2786.9 MiB  live  33/34   rec 0.0s   cpu 1.96  client 22461/0
+    fit      ws-deflate-bomb          survived     peak 2466.7 MiB  live  45/47   rec 0.0s   cpu 0.43  client 23204/0
+    fit      ws-pong-flood            survived     peak  460.0 MiB  live  18/18   rec 0.1s   cpu 1.94  client -1/-1
+    fit      tls-handshake-flood      survived     peak  251.7 MiB  live  10/10   rec 0.6s   cpu 1.94  client 0/0
+
+server      score survived  degraded   failed   skip no-end
+fit       36.0/36        36        0        0      0     6
+results written to /root/fit-resilience-5090/fit-all.json

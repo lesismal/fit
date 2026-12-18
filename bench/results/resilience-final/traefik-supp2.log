@@ -1,0 +1,9 @@
+==> taking fit, idleconn, resilienceattacker from /root/fit-resilience-5090/bin
+==> starting the resilience backend
+==> starting the WebSocket backend
+    traefik  slow-body                survived     peak 2714.8 MiB  live  36/39   rec 1.3s   cpu 1.60  client 32768/0
+    traefik  slow-headers             survived     peak  997.3 MiB  live  45/45   rec 0.4s   cpu 0.19  client 32768/0
+
+server      score survived  degraded   failed   skip no-end
+traefik    2.0/2          2        0        0      0     0
+results written to /root/fit-resilience-5090/bench/results/resilience-final/traefik-supp2.json

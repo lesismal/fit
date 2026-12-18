@@ -1245,8 +1245,11 @@ capped at 32 MiB by default, above what the response paths queue, so a peer that
 closed rather than holding a share of the budget forever. A request body up to 64 KiB is held
 whole before its handler runs, bounded by `max_body_bytes` (16 MiB); a larger one streams to its
 handler, as a proxied upload does, without being held, and is bounded by `max_streamed_body_bytes`
-(1 GiB). A config written before `max_streamed_body_bytes` had its own field, one that writes
-`max_body_bytes` alone, keeps that for both. The
+(1 GiB). `max_chunks` bounds how many chunks an HTTP/1 chunked body may carry, apart from its
+decoded size; it is unlimited when left out. `max_http2_streams`, `http2_stream_reset_burst`
+and `http2_stream_reset_rate` bound HTTP/2 streams and resets, with fib's defaults when left out
+or zero. A config written before `max_streamed_body_bytes`
+had its own field, one that writes `max_body_bytes` alone, keeps that for both. The
 [`body_limit`](#http-middleware-body_limit) middleware limits a route's bodies further.
 
 In a .conf file:
@@ -1315,6 +1318,10 @@ In JSON:
 | `max_conns` | integer, 0 or more | `100000` | The most client connections the listeners keep open at once, across all of them; one past it is closed as soon as it is accepted. Takes effect at start, not on a reload. 100000 when left out or 0. |
 | `max_body_bytes` | integer, 0 or more | `16777216` | The largest request body a listener holds whole before its handler runs, decoded; a larger one gets 413. A body past 64 KiB streams to its handler instead and is bounded by max_streamed_body_bytes. 16 MiB when left out or 0. |
 | `max_streamed_body_bytes` | integer, 0 or more | `1073741824` | The largest request body a listener lets stream through to its handler, as a proxied upload does; one whose Content-Length is larger gets 413, and one without a length is ended, its connection or stream with it, once it grows past this. A route's body_limit bounds it further. When left out or 0: max_body_bytes, if that is written, else 1 GiB. |
+| `max_chunks` | integer, 0 or more |  | The most chunks an HTTP/1 chunked request body may carry. A request with more is answered 413 when its body is held whole, and its streamed body ends with ErrBodyTooLarge. 0, no limit, when left out. |
+| `max_http2_streams` | integer, 0 or more |  | The most HTTP/2 streams one connection may have open at once. 0 means 250, fib's default. HTTP/3 has its own limits. |
+| `http2_stream_reset_burst` | integer |  | How many HTTP/2 streams a client may reset, or have the server reset for a stream error, in a burst before the connection ends with GOAWAY. 0 means fib's default of 1000; below zero, no limit. |
+| `http2_stream_reset_rate` | integer |  | How many HTTP/2 resets the burst token bucket refills a second. 0 means fib's default of 100; below zero, no limit. |
 | `max_write_queue_bytes` | integer, 0 or more | `33554432` | The bytes one connection may have queued for its client before fit closes it, the bound on a peer that stops reading. 32 MiB when left out or 0. Takes effect at start, not on a reload. |
 | `write_stall_timeout` | duration | `"30s"` | How long a response may wait for its client to take what it was sent, each time it waits, before the client loses it: its HTTP/1 connection closed, its HTTP/2 or HTTP/3 stream reset. A client that keeps reading, however slowly, is not cut off, and nor is a response that has nothing to send. 30s when left out. |
 
@@ -5783,6 +5790,7 @@ In JSON:
 | `strip_prefix` | string |  | A prefix removed from the request path before it is looked up under the root; a request whose path lacks it gets 404. |
 | `max_file_bytes` | integer, 0 or more | `1048576` | The largest file kept in memory, in bytes; 1 MiB when left out. |
 | `max_cache_bytes` | integer, 0 or more | `67108864` | How many bytes of files are kept in memory at most; 64 MiB when left out. |
+| `max_ranges` | integer, 0 or more |  | The most ranges one Range request may ask for; a request with more gets 416. 0, no limit, when left out. Several ranges are answered as multipart/byteranges from memory, or with the whole file when it is sent from disk, as RFC 9110 allows. |
 | `precompressed` | list of string: `br`, `zstd`, `gzip` |  | Encodings whose compressed twins, name.br, name.zst and name.gz, are served in place of a file to a client that accepts them: the one it prefers by Accept-Encoding, and among equals the first listed. None when left out. |
 | `compress` | list of string: `zstd`, `br`, `gzip` |  | Encodings a file kept in memory is also kept compressed with, for a client that accepts one: the one it prefers by Accept-Encoding, and among equals the first listed. Each copy is made once, on the file pool, at a level that makes it small (gzip 9, brotli 9, zstd's best), the first time a client asks for it, and kept until the file changes; until then the file goes as it is, for a compress middleware to compress. A file smaller than 1400 bytes, of a type that does not compress, as images and archives, or that compresses by less than a twentieth is not; nor is a ranged request answered from a copy. The copies count in max_cache_bytes. A precompressed twin on disk goes ahead of a copy. None when left out. |
 | `try_files` | list of string |  | Paths tried in turn for a request, as nginx's try_files: {path} stands for the request's path, and one ending in / for a directory, served by its index file. The first that exists is served, and when none does the answer is 404; ["{path}", "{path}/", "/index.html"] serves a single-page app. A directory asked for without its slash is not redirected then. |

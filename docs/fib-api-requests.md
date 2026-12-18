@@ -3033,3 +3033,21 @@ should.
 whose chunks declare more than `MaxBodyBytes` streams at once, bounded by `MaxStreamedBodyBytes`.
 With `MaxBodyBytes` below the threshold it is still refused, since it could not have streamed yet.
 fit's `TestStreamedBodyLimit` then sends such a body as one chunk again.
+
+## A111: A bound on the count of chunks in an HTTP/1 chunked request
+
+**Status.** Requested and done on 2026-12-18 in fib (`http`, `a022e35`), for fit's
+`limits.max_chunks`.
+
+**Problem.** fib bounds a body held whole by `MaxBodyBytes`, including the wire
+size of a chunked body's framing, and a streamed body by
+`MaxStreamedBodyBytes`. A streamed chunked body's decoded size can stay small
+while its sender spends a large number of one-byte chunks and their framing;
+the count was not bounded, so a proxy forwarding the body had no configuration
+to stop tiny-chunk framing before it spent the memory of its connections.
+
+**Change.** `http.Config.MaxChunks` bounds the number of chunks a chunked
+request body may carry: a buffered body with more is answered 413, and a
+streamed body's decoder fails with `ErrBodyTooLarge`. Zero leaves it
+unbounded. fit exposes it as `limits.max_chunks` and its listener passes it to
+fib's HTTP config.

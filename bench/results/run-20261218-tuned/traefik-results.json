@@ -1,0 +1,250 @@
+{
+  "started": "2026-12-17T21:22:04.787222507Z",
+  "finished": "2026-12-17T21:25:26.881559125Z",
+  "host": {
+    "architecture": "x86_64",
+    "cores": "8",
+    "cpu(s)": "16",
+    "docker_arch": "x86_64",
+    "docker_cpus": "16",
+    "file_max": "2000500",
+    "kernel": "Linux 7.0.0-44-generic",
+    "max_mhz": "5053",
+    "memory": "64953064 kB",
+    "model_name": "AMD Ryzen 7 7800X3D 8-Core Processor",
+    "nr_open": "2000500",
+    "numa_nodes": "1",
+    "os": "linux",
+    "port_range": "1024-65535",
+    "rmem_max": "16777216",
+    "somaxconn": "32768",
+    "tcp_mem_pressure_bytes": "1073741824",
+    "threads_per_core": "2"
+  },
+  "params": {
+    "duration": "30s",
+    "warmup": "5s",
+    "connections": 256,
+    "h2_connections": 64,
+    "h2_streams": 32,
+    "idle_connections": 10000,
+    "idle_settle": "5s",
+    "network": "host",
+    "server_cpus": "0-6",
+    "client_cpus": "7-13",
+    "backend_cpus": "14-15",
+    "aligned": {
+      "backend_conns": 16384,
+      "backend_idle_per_worker": 2341,
+      "backlog": 32768,
+      "nginx_worker_connections": 65536
+    }
+  },
+  "versions": {
+    "docker": "29.1.3",
+    "h2load": "h2load nghttp2/1.59.0",
+    "h2load-h3": "h2load nghttp2/1.68.0",
+    "traefik": "Version:      3.5.0",
+    "wrk": "wrk debian/4.1.0-4build2 [epoll] Copyright (C) 2012 Will Glozer"
+  },
+  "images": {
+    "traefik": "traefik@sha256:4e7175cfe19be83c6b928cae49dde2f2788fb307189a4dc9550b67acf30c11a5"
+  },
+  "results": [
+    {
+      "server": "traefik",
+      "scenario": "fixed",
+      "protocol": "http/1.1",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "fixed",
+      "protocol": "h2c",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "fixed",
+      "protocol": "h2",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "fixed",
+      "protocol": "h3",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "static",
+      "protocol": "http/1.1",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "static",
+      "protocol": "h2c",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "static",
+      "protocol": "h2",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "static",
+      "protocol": "h3",
+      "skipped": "traefik cannot serve it",
+      "errors": 0
+    },
+    {
+      "server": "traefik",
+      "scenario": "proxy",
+      "protocol": "http/1.1",
+      "tool": "wrk",
+      "requests_per_sec": 160241.72270535745,
+      "requests": 4813774,
+      "errors": 0,
+      "latency_ms": {
+        "p50": 1.467,
+        "p90": 2.932,
+        "p99": 4.936,
+        "p99.9": 7.425,
+        "mean": 1.63832,
+        "stdev": 1.06646,
+        "max": 28.074
+      },
+      "cpu_cores": 6.88955457248657,
+      "backend_cpu_cores": 1.4883615428028183,
+      "memory_bytes": 114868224,
+      "anon_bytes": 111345664,
+      "anon_start_bytes": 18063360,
+      "anon_peak_bytes": 115871744,
+      "in_flight": 252,
+      "cpu_us_per_request": 42.99476101586012,
+      "requests_per_sec_per_mib": 1450.1000746781967,
+      "bytes_per_in_flight": 388128.50793650793
+    },
+    {
+      "server": "traefik",
+      "scenario": "proxy",
+      "protocol": "h2c",
+      "tool": "h2load",
+      "requests_per_sec": 105586.43,
+      "requests": 3167593,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 19.39,
+        "stdev": 5.73,
+        "max": 102.87
+      },
+      "cpu_cores": 6.948684088384953,
+      "backend_cpu_cores": 1.0778121980542739,
+      "memory_bytes": 619466752,
+      "anon_bytes": 609599488,
+      "anon_start_bytes": 18251776,
+      "anon_peak_bytes": 620638208,
+      "in_flight": 2048,
+      "cpu_us_per_request": 65.81038953949815,
+      "requests_per_sec_per_mib": 178.38959154715783,
+      "bytes_per_in_flight": 294134
+    },
+    {
+      "server": "traefik",
+      "scenario": "proxy",
+      "protocol": "h2",
+      "tool": "h2load",
+      "requests_per_sec": 104456.03,
+      "requests": 3133681,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 19.58,
+        "stdev": 5.9,
+        "max": 110.44
+      },
+      "cpu_cores": 6.949757294945278,
+      "backend_cpu_cores": 1.083497284074863,
+      "memory_bytes": 523735040,
+      "anon_bytes": 513806336,
+      "anon_start_bytes": 18276352,
+      "anon_peak_bytes": 606728192,
+      "in_flight": 2048,
+      "tls": "TLSv1.3 / TLS_AES_128_GCM_SHA256 / X25519 / id-ecPublicKey",
+      "cpu_us_per_request": 66.53284922799841,
+      "requests_per_sec_per_mib": 180.52578989650772,
+      "bytes_per_in_flight": 287330
+    },
+    {
+      "server": "traefik",
+      "scenario": "proxy",
+      "protocol": "h3",
+      "tool": "h2load-h3",
+      "requests_per_sec": 129631.13,
+      "requests": 3888934,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 15.8,
+        "stdev": 5.14,
+        "max": 67.32
+      },
+      "cpu_cores": 6.93411704257343,
+      "backend_cpu_cores": 1.276570609247366,
+      "memory_bytes": 631353344,
+      "anon_bytes": 618389504,
+      "anon_start_bytes": 18137088,
+      "anon_peak_bytes": 636260352,
+      "in_flight": 2048,
+      "cpu_us_per_request": 53.491140920961115,
+      "requests_per_sec_per_mib": 213.6359610395463,
+      "bytes_per_in_flight": 301818
+    }
+  ],
+  "idle": [
+    {
+      "server": "traefik",
+      "kind": "http1",
+      "connections": 10000,
+      "anon_before": 20111360,
+      "anon_after": 238698496,
+      "memory_before": 23412736,
+      "memory_after": 283652096,
+      "bytes_per_conn": 21858.7136,
+      "closed_by_server": 0
+    },
+    {
+      "server": "traefik",
+      "kind": "tls",
+      "connections": 10000,
+      "anon_before": 20389888,
+      "anon_after": 496414720,
+      "memory_before": 23461888,
+      "memory_after": 540999680,
+      "bytes_per_conn": 47602.4832,
+      "closed_by_server": 0
+    },
+    {
+      "server": "traefik",
+      "kind": "ws",
+      "connections": 10000,
+      "anon_before": 20418560,
+      "anon_after": 1226653696,
+      "memory_before": 23683072,
+      "memory_after": 1315049472,
+      "bytes_per_conn": 120623.5136,
+      "closed_by_server": 0
+    }
+  ],
+  "startup_anon_bytes": {
+    "traefik": 18063360
+  }
+}

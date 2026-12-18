@@ -1,0 +1,9 @@
+==> taking fit, idleconn, resilienceattacker from /root/fit-resilience-5090/bin
+==> starting the resilience backend
+==> starting the WebSocket backend
+    nginx    ping-flood               survived     peak 2218.5 MiB  live  37/37   rec 0.0s   cpu 1.98  client 24233/5836
+    nginx    window-stall             survived     peak 2912.0 MiB  live  39/41   rec 0.2s   cpu 0.29  client 32768/0
+
+server      score survived  degraded   failed   skip no-end
+nginx      2.0/2          2        0        0      0     0
+results written to /root/fit-resilience-5090/bench/results/resilience-final/nginx-supp.json

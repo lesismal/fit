@@ -42,11 +42,16 @@ func main() {
 	concurrency := flag.Int("concurrency", 64, "how many connections to open at once")
 	hold := flag.Duration("hold", 5*time.Minute, "the longest the connections are held")
 	serveWS := flag.String("serve-ws", "", "serve as a WebSocket backend on this address instead")
+	serveSinkAddr := flag.String("serve-sink", "", "serve as the resilience attack backend on this address instead")
 	sources := flag.Int("sources", 1, "how many loopback addresses, 127.0.0.1 up, to open the connections from, for more than one address's ports allow; only for a loopback target")
 	flag.Parse()
 
 	if *serveWS != "" {
 		fmt.Fprintln(os.Stderr, stdhttp.ListenAndServe(*serveWS, stdhttp.HandlerFunc(acceptWS)))
+		os.Exit(1)
+	}
+	if *serveSinkAddr != "" {
+		fmt.Fprintln(os.Stderr, serveSink(*serveSinkAddr))
 		os.Exit(1)
 	}
 	u, err := url.Parse(*target)

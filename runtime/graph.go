@@ -151,12 +151,17 @@ type Listener struct {
 	// MaxTLSVersion is the newest TLS version its TCP connections may use,
 	// from tls.max_version, or 0 for the newest Go has.
 	MaxTLSVersion uint16
-	// MaxHeaderBytes, MaxBodyBytes and MaxStreamedBodyBytes bound the
-	// requests it takes: their headers, the bodies held whole and those that
-	// stream; see config.Limits.
-	MaxHeaderBytes       int
-	MaxBodyBytes         int64
-	MaxStreamedBodyBytes int64
+	// MaxHeaderBytes, MaxBodyBytes, MaxStreamedBodyBytes and MaxChunks
+	// bound the requests it takes: their headers, the bodies held whole and
+	// those that stream, and the chunks of an HTTP/1 chunked body; see
+	// config.Limits.
+	MaxHeaderBytes        int
+	MaxBodyBytes          int64
+	MaxStreamedBodyBytes  int64
+	MaxChunks             int
+	MaxHTTP2Streams       int
+	HTTP2StreamResetBurst int
+	HTTP2StreamResetRate  int
 	// RedirectHTTPS, when not 0, is the HTTPS port every request this
 	// listener in the clear takes is redirected to, but for ACME's HTTP-01
 	// challenges; it serves no routes. HTTPS by default makes such a
@@ -483,7 +488,9 @@ func Compile(c *config.Config, env Env) (*Graph, error) {
 	for _, lc := range listeners {
 		l := &Listener{Name: lc.Name, Address: lc.Address, Protocols: lc.Protocols, MPTCP: lc.MPTCP, RedirectHTTPS: redirect[lc.Name],
 			MaxHeaderBytes: c.Limits.HeaderBytes(), MaxBodyBytes: c.Limits.BodyBytes(),
-			MaxStreamedBodyBytes: c.Limits.StreamedBodyBytes()}
+			MaxStreamedBodyBytes: c.Limits.StreamedBodyBytes(), MaxChunks: c.Limits.MaxChunks,
+			MaxHTTP2Streams: c.Limits.MaxHTTP2Streams, HTTP2StreamResetBurst: c.Limits.HTTP2StreamResetBurst,
+			HTTP2StreamResetRate: c.Limits.HTTP2StreamResetRate}
 		if len(l.Protocols) == 0 {
 			l.Protocols = config.DefaultProtocols
 			if lc.TLS != nil {

@@ -1,0 +1,14 @@
+==> taking fit, idleconn, resilienceattacker from /root/fit-resilience-5090/bin
+==> starting the resilience backend
+==> starting the WebSocket backend
+    traefik  slow-body                error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+[90m2026-12-17T17:57:58Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+    traefik  slow-headers             error: server did not come up: http://127.0.0.1:8080/proxy did not answer 200 within 30s; its last logs:
+[90m2026-12-17T17:58:28Z[0m [31mERR[0m [1mCommand error[0m [36merror=[0m[31m[1m"command traefik error: error while building entryPoint h3: error preparing server: error opening listener: listen tcp :8444: bind: address already in use"[0m[0m
+    fit      slow-body                survived     peak  747.7 MiB  live  27/27   rec 0.1s   cpu 0.12  client 32768/0
+    fit      slow-headers             survived     peak  300.1 MiB  live  13/13   rec 0.0s   cpu 0.12  client 32768/32768
+
+server      score survived  degraded   failed   skip no-end
+traefik    0.0/2          0        0        2      0     0
+fit        2.0/2          2        0        0      0     0
+results written to /root/fit-resilience-5090/supp.json

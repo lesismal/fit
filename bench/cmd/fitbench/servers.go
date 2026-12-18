@@ -32,6 +32,11 @@ type server struct {
 	// admin is the address of the server's Admin API, whose /metrics has
 	// go_goroutines, for counting its goroutines; "" when it has none.
 	admin string
+	// env is passed to the container. A Go server keeps a soft memory limit
+	// below the resilience box so its collector does not let the heap use
+	// the whole box before the OOM killer does; the normal round's memory
+	// stays well below this limit.
+	env []string
 }
 
 // servesProtocol says whether the server can serve p: every protocol when
@@ -129,6 +134,7 @@ var servers = []server{
 		idle:      []string{"http1", "tls", "ws"},
 		mounts:    [][2]string{{"caddy/Caddyfile", "/etc/caddy/Caddyfile"}, {"www", "/srv/www"}, {"certs", "/certs"}},
 		version:   []string{"caddy", "version"},
+		env:       []string{"GOMEMLIMIT=2GiB"},
 		ready:     "/fixed",
 	},
 	{
@@ -139,6 +145,7 @@ var servers = []server{
 		mounts: [][2]string{{"traefik/traefik.yml", "/etc/traefik/traefik.yml"}, {"traefik/dynamic.yml", "/etc/traefik/dynamic.yml"},
 			{"certs", "/certs"}},
 		version: []string{"traefik", "version"},
+		env:     []string{"GOMEMLIMIT=2GiB"},
 		// Traefik listens before its file provider has loaded the routes.
 		ready: "/proxy",
 	},
@@ -172,6 +179,7 @@ var servers = []server{
 		mounts:    [][2]string{{"gately", "/etc/gately-apply"}},
 		cmd:       []string{"-apply", "/etc/gately-apply"},
 		version:   []string{"gately", "-version"},
+		env:       []string{"GOMEMLIMIT=2GiB"},
 		ready:     "/fixed",
 	},
 	{
@@ -182,6 +190,7 @@ var servers = []server{
 		mounts:  [][2]string{{"fit/fit.conf", "/etc/fit/fit.conf"}, {"www", "/srv/www"}, {"certs", "/certs"}},
 		cmd:     []string{"/usr/local/bin/fit", "run", "-c", "/etc/fit/fit.conf"},
 		version: []string{"/usr/local/bin/fit", "version"},
+		env:     []string{"GOMEMLIMIT=2GiB"},
 		ready:   "/fixed",
 		fit:     true,
 		admin:   "127.0.0.1:9005",

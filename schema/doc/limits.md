@@ -8,8 +8,11 @@ capped at 32 MiB by default, above what the response paths queue, so a peer that
 closed rather than holding a share of the budget forever. A request body up to 64 KiB is held
 whole before its handler runs, bounded by `max_body_bytes` (16 MiB); a larger one streams to its
 handler, as a proxied upload does, without being held, and is bounded by `max_streamed_body_bytes`
-(1 GiB). A config written before `max_streamed_body_bytes` had its own field, one that writes
-`max_body_bytes` alone, keeps that for both. The
+(1 GiB). `max_chunks` bounds how many chunks an HTTP/1 chunked body may carry, apart from its
+decoded size; it is unlimited when left out. `max_http2_streams`, `http2_stream_reset_burst`
+and `http2_stream_reset_rate` bound HTTP/2 streams and resets, with fib's defaults when left out
+or zero. A config written before `max_streamed_body_bytes`
+had its own field, one that writes `max_body_bytes` alone, keeps that for both. The
 [`body_limit`](#http-middleware-body_limit) middleware limits a route's bodies further.
 
 ```json
